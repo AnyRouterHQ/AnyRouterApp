@@ -22,19 +22,59 @@ struct ModelDescriptor: Identifiable, Hashable, Codable, Sendable {
 
 struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
     enum Role: String, Codable, Sendable { case system, user, assistant }
+
+    /// One piece of a message (agent v2 K1b). It wraps the stored attachment, call and result types unchanged, so a
+    /// saved reply still reads. Each engine renders the parts its own way.
+    enum Part: Hashable, Codable, Sendable {
+        case text(String)
+        case attachment(ChatAttachment)
+        case toolCall(ToolCall)
+        case toolResult(ToolResult)
+
+        var isText: Bool {
+            if case .text = self { true } else { false }
+        }
+    }
+
     var id: UUID
     var role: Role
-    var content: String
+    var parts: [Part]
     var createdAt: Date
-    /// Files and photos attached to a user message.
-    var attachments: [ChatAttachment]
 
-    init(id: UUID = UUID(), role: Role, content: String, createdAt: Date = Date(), attachments: [ChatAttachment] = []) {
+    init(id: UUID = UUID(), role: Role, parts: [Part], createdAt: Date = Date()) {
         self.id = id
         self.role = role
-        self.content = content
+        self.parts = parts
         self.createdAt = createdAt
-        self.attachments = attachments
+    }
+
+    /// A message of text and files, as a person writes one: the text first, then the files in order.
+    init(id: UUID = UUID(), role: Role, content: String, createdAt: Date = Date(), attachments: [ChatAttachment] = []) {
+        let text: [Part] = content.isEmpty ? [] : [.text(content)]
+        self.init(id: id, role: role, parts: text + attachments.map(Part.attachment), createdAt: createdAt)
+    }
+
+    /// The message's text parts, in order. Setting it keeps one text part where the first one was, or puts it first.
+    var content: String {
+        get {
+            parts.compactMap { part -> String? in
+                if case .text(let text) = part { return text }
+                return nil
+            }.joined()
+        }
+        set {
+            let at = parts.firstIndex(where: \.isText) ?? 0
+            parts.removeAll(where: \.isText)
+            if !newValue.isEmpty { parts.insert(.text(newValue), at: at) }
+        }
+    }
+
+    /// Files and photos attached to a user message.
+    var attachments: [ChatAttachment] {
+        parts.compactMap { part -> ChatAttachment? in
+            if case .attachment(let attachment) = part { return attachment }
+            return nil
+        }
     }
 }
 

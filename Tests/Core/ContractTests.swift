@@ -26,6 +26,30 @@ struct ContractTests {
         #expect(p.systemPrompt == nil)
     }
 
+    /// Agent v2 K1b: a message is parts. Text and files keep the order a person wrote them, and editing the text (a
+    /// recall block, a photo's markers) never moves the files or the calls around it.
+    @Test func aMessageIsPartsAndItsTextCanBeEditedInPlace() throws {
+        let file = ChatAttachment(
+            id: UUID(), kind: .image, filename: "a.jpg", utType: "public.jpeg", byteCount: 1, relativePath: "a.jpg")
+        var message = ChatMessage(role: .user, content: "Hi", attachments: [file])
+        #expect(message.parts == [.text("Hi"), .attachment(file)])
+        #expect(message.content == "Hi" && message.attachments == [file])
+        message.content = "Hello"
+        #expect(message.parts == [.text("Hello"), .attachment(file)])
+        message.content = ""
+        #expect(message.parts == [.attachment(file)] && message.content.isEmpty)
+        message.content = "Back"
+        #expect(message.parts == [.text("Back"), .attachment(file)], "no text part: the text goes first")
+
+        let call = ToolCall(id: "c1", name: "web_search", argumentsJSON: "{}")
+        var asked = ChatMessage(role: .assistant, parts: [.toolCall(call), .text("Let me look. "), .text("Then answer.")])
+        #expect(asked.content == "Let me look. Then answer." && asked.attachments.isEmpty)
+        asked.content = "Looking."
+        #expect(asked.parts == [.toolCall(call), .text("Looking.")])
+        #expect(ChatMessage(role: .user, content: "").parts.isEmpty)
+        #expect(try JSONDecoder().decode(ChatMessage.self, from: JSONEncoder().encode(asked)) == asked)
+    }
+
     @Test func roleRawValuesAreStableBecauseTheyArePersisted() {
         #expect(ChatMessage.Role.allCases_rawValues == ["system", "user", "assistant"])
         #expect(ModelSource.anyrouter.rawValue == "anyrouter")
