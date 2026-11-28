@@ -503,7 +503,7 @@ enum DemoData {
     fileprivate static func descriptor(_ id: String, _ source: ModelSource, _ name: String,
                                        size: Int64? = nil, installed: Bool = true) -> ModelDescriptor {
         // A local model's family logo key, as the catalog gives one: its family's first word ("Llama 3.1 8B" is "llama").
-        let logo = source == .anyrouter ? nil : name.split(separator: " ").first.map { $0.lowercased() }
+        let logo = source == .gguf || source == .mlx ? name.split(separator: " ").first.map { $0.lowercased() } : nil
         return ModelDescriptor(id: id, source: source, displayName: name, contextLength: 8192,
                                capabilities: ["chat"], sizeBytes: size, isInstalled: installed, familyLogo: logo)
     }
