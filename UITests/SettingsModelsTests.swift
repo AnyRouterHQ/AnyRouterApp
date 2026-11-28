@@ -133,7 +133,11 @@ final class SettingsModelsTests: XCTestCase {
         let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "Confirm", "Save"])).firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 5),
                       "the sheet's confirm button; buttons: \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        let state = "enabled \(save.isEnabled), hittable \(save.isHittable)"
+        evidence(app, "instructions-1-before-done")
         save.tap()
+        sleep(1)
+        evidence(app, "instructions-2-after-done")
         let found = app.staticTexts["chat.instructions-tag"].waitForExistence(timeout: 5)
         // On failure, name what the tree holds that says Instructions (verify-ui 46166828054 saw no tag).
         let seen = found ? [] : app.descendants(matching: .any)
@@ -144,7 +148,7 @@ final class SettingsModelsTests: XCTestCase {
         let buttons = found ? [] : app.buttons.allElementsBoundByIndex.map { "'\($0.label)' \($0.frame)" }
         XCTAssertTrue(found, """
             the header says this chat has its own instructions; elements that say Instructions: \(seen); \
-            tapped '\(save.label)' at \(save.frame); buttons: \(buttons)
+            tapped '\(save.label)' (\(state)) at \(save.frame); buttons: \(buttons)
             """)
     }
 
@@ -163,5 +167,13 @@ final class SettingsModelsTests: XCTestCase {
         XCTAssertTrue(app.buttons["Cancel"].exists)
         app.buttons["Cancel"].tap()
         XCTAssertTrue(app.navigationBars["Storage"].waitForExistence(timeout: 5), "cancel keeps the screen and the models")
+    }
+
+    /// A PNG in the verify-ui evidence (SCREENSHOT_DIR/instructions): whether Done closed the sheet, as the app showed it.
+    private func evidence(_ app: XCUIApplication, _ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+        let folder = URL(fileURLWithPath: dir).appendingPathComponent("instructions")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? app.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
     }
 }
