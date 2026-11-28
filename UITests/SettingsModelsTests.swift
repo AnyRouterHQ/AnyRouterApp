@@ -129,7 +129,12 @@ final class SettingsModelsTests: XCTestCase {
         editor.tap()
         editor.typeText("Be brief")
         app.buttons["chat-instructions.save"].tap()
-        XCTAssertTrue(app.staticTexts["chat.instructions-tag"].waitForExistence(timeout: 5), "the header says this chat has its own instructions")
+        let found = app.staticTexts["chat.instructions-tag"].waitForExistence(timeout: 5)
+        // On failure, name what the tree holds that says Instructions (verify-ui 46166828054 saw no tag).
+        let seen = found ? [] : app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Instructions")).allElementsBoundByIndex
+            .map { "\($0.elementType.rawValue) '\($0.identifier)' \($0.frame)" }
+        XCTAssertTrue(found, "the header says this chat has its own instructions; elements that say Instructions: \(seen)")
     }
 
     func testDeleteAllModelsAsksFirst() {
