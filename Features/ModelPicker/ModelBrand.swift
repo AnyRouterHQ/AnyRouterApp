@@ -26,6 +26,8 @@ enum ModelBrand: Equatable {
 
     static func resolve(_ model: ModelDescriptor) -> ModelBrand {
         if let url = model.cloud?.logoURL { return .remote(url) }
+        // A catalog family's logo, so "Meta-Llama-3.1-8B" and "Llama-3.2-3B" show the same mark.
+        if let key = model.familyLogo, let mark = logo(slug(owner: key, bareName: key)) { return mark }
         return resolve(id: model.id, source: model.source)
     }
 

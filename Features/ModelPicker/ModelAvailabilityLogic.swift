@@ -10,20 +10,18 @@ enum ModelUnavailableReason: Equatable, Sendable {
     /// No upstream provider serves the model at the moment.
     case noRoute
     case disabled
-    case downloadFirst
     /// The engine cannot run it here (Apple Intelligence off, MLX in the Simulator). The note is the engine's own words.
     case unsupportedHere(String?)
 
     /// What a tap on the row can do about it.
     enum Fix: Equatable, Sendable {
-        case signIn, getCredits, addKey, browse
+        case signIn, getCredits, addKey
 
         var title: String {
             switch self {
             case .signIn: "Sign in"
             case .getCredits: "Get credits"
             case .addKey: "Add key"
-            case .browse: "Browse models"
             }
         }
     }
@@ -33,7 +31,6 @@ enum ModelUnavailableReason: Equatable, Sendable {
         case .signIn: .signIn
         case .outOfCredits: .getCredits
         case .needsKey: .addKey
-        case .downloadFirst: .browse
         case .noRoute, .disabled, .unsupportedHere: nil
         }
     }
@@ -46,7 +43,6 @@ enum ModelUnavailableReason: Equatable, Sendable {
         case .needsKey(let provider): return "Add your own key (BYOK) for \(provider)"
         case .noRoute: return "No provider is serving it right now"
         case .disabled: return "Turned off"
-        case .downloadFirst: return "Download first"
         case .unsupportedHere(let note):
             if let note { return note }
             return "Not available on this device"
@@ -59,10 +55,9 @@ enum ModelUnavailableReason: Equatable, Sendable {
         case .signIn: 0
         case .outOfCredits: 1
         case .needsKey: 2
-        case .downloadFirst: 3
-        case .noRoute: 4
-        case .disabled: 5
-        case .unsupportedHere: 6
+        case .noRoute: 3
+        case .disabled: 4
+        case .unsupportedHere: 5
         }
     }
 }
@@ -93,8 +88,9 @@ enum ModelAvailabilityLogic {
         case .apple:
             return model.isInstalled ? nil : .unsupportedHere(model.summary)
         case .gguf, .mlx:
+            // Not on the device is not a reason here: Browse models is the way to a download (operator, 2026-11-28).
             if let engineNote { return .unsupportedHere(engineNote) }
-            return model.isInstalled ? nil : .downloadFirst
+            return model.isInstalled ? nil : .unsupportedHere(nil)
         }
     }
 
@@ -112,19 +108,6 @@ enum ModelAvailabilityLogic {
             return lhs.model.displayName.localizedCaseInsensitiveCompare(rhs.model.displayName) == .orderedAscending
         }
         return result
-    }
-
-    /// Everything the Local tab considers: Apple and local models the app lists, plus catalog models that are not on
-    /// the device yet (shown as "Download first").
-    static func localCandidates(listed: [ModelDescriptor], catalog: [LocalModelEntry]) -> [ModelDescriptor] {
-        let local = listed.filter { $0.source != .anyrouter }
-        let known = Set(local.map(\.id))
-        let missing = catalog.map(\.descriptor).filter { !known.contains($0.id) }.map { model -> ModelDescriptor in
-            var copy = model
-            copy.isInstalled = false
-            return copy
-        }
-        return local + missing
     }
 
     // MARK: - Cloud

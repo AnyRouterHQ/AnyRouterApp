@@ -70,8 +70,9 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertTrue(app.alerts["Needs your provider key"].waitForExistence(timeout: 5), "tapping offers to add the key")
     }
 
-    /// The Local tab's Not available list only asks for a download: the fit estimate is never a reason there.
-    func testLocalNotAvailableOnlyAsksForADownload() {
+    /// The Local tab lists only real blockers under Not available: a model that is not downloaded is not one (Browse
+    /// models is the way to it), and the fit estimate is never one.
+    func testLocalNotAvailableHasNoDownloadReason() {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
@@ -79,13 +80,11 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         tabs.buttons["Local"].tap()
         let notAvailable = app.buttons["model-picker.not-available"]
-        XCTAssertTrue(notAvailable.waitForExistence(timeout: 5))
-        notAvailable.tap()
-        let download = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Download first")).firstMatch
-        XCTAssertTrue(download.waitForExistence(timeout: 5), "a model not on the device says Download first")
+        if notAvailable.waitForExistence(timeout: 5) { notAvailable.tap() }
+        let download = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Download first")).firstMatch
+        XCTAssertFalse(download.waitForExistence(timeout: 2), "no row asks for a download")
         let tooBig = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Qwen3 14B")).firstMatch
-        XCTAssertTrue(tooBig.exists, "a model the estimate doubts is listed")
-        XCTAssertTrue(tooBig.label.contains("Download first"), "and only needs its download: \(tooBig.label)")
+        XCTAssertFalse(tooBig.exists, "a catalog model that is not downloaded is not listed")
     }
 
     /// An installed model the estimate calls too big stays in the Local tab and can be picked (-ARDemoTooBigInstalled).

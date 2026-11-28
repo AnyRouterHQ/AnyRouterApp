@@ -85,15 +85,28 @@ def main() -> int:
         failed = True
         print(f"::error::noMark lists owners that are gone or now have a mark: {' '.join(stale)}")
 
-    local = []
+    # The app shows a catalog family's "logo" key on every variant when the table resolves it (ModelBrand.resolve,
+    # familyLogo). Otherwise each variant falls back to its repo, and then every variant must show the same mark.
+    local, mixed = [], []
     for family in json.loads(CATALOG.read_text(encoding="utf-8"))["families"]:
+        key = family.get("logo") or ""
+        if key and (owner_mark(table, key) or family_mark(table, key)):
+            continue
+        marks = set()
         for variant in family["variants"]:
             owner, _, repo = variant["repo"].partition("/")
-            if not (family_mark(table, repo) or owner_mark(table, owner) or symbol_family(table, repo)):
+            mark = family_mark(table, repo) or owner_mark(table, owner) or symbol_family(table, repo)
+            if not mark:
                 local.append(variant["repo"])
+            marks.add(mark)
+        if len(marks) > 1:
+            mixed.append(family.get("id", key))
     if local:
         failed = True
         print(f"::error::local catalog repos with no logo: {' '.join(sorted(set(local)))}")
+    if mixed:
+        failed = True
+        print(f"::error::catalog families whose variants show different logos (give the family a logo key the table knows): {' '.join(mixed)}")
     return 1 if failed else 0
 
 

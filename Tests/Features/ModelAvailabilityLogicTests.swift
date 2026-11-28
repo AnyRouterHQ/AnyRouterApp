@@ -106,16 +106,16 @@ struct ModelAvailabilityLogicTests {
         #expect(ModelAvailabilityLogic.reason(for: installed, signedIn: true) == nil)
         let result = ModelAvailabilityLogic.partition([installed, localModel("gguf/later", installed: false)], signedIn: false)
         #expect(result.available.map(\.id) == ["gguf/inkling"], "signed out does not matter for a model on the device")
-        #expect(result.unavailable.map(\.reason) == [.downloadFirst], "a model not on the device only needs its download")
+        #expect(result.unavailable.map(\.reason) == [.unsupportedHere(nil)])
     }
 
-    @Test func aModelNotOnTheDeviceNeedsADownload() {
-        let model = localModel("gguf/later", installed: false)
-        let reason = ModelAvailabilityLogic.reason(for: model, signedIn: true)
-        #expect(reason == .downloadFirst)
-        #expect(reason?.text(device: "iPad") == "Download first")
-        #expect(reason?.fix == .browse)
-        #expect(ModelUnavailableReason.Fix.browse.title == "Browse models")
+    /// "Download first" is not a reason: Browse models is the way to a download, so the Local tab never lists catalog
+    /// models that are not on the device (operator, 2026-11-28). A local model that is listed but not installed has no fix.
+    @Test func aLocalModelNotOnTheDeviceHasNoFix() {
+        let reason = ModelAvailabilityLogic.reason(for: localModel("gguf/later", installed: false), signedIn: true)
+        #expect(reason == .unsupportedHere(nil))
+        #expect(reason?.text(device: "iPad") == "Not available on this device")
+        #expect(reason?.fix == nil)
     }
 
     @Test func anEngineNoteExplainsWhyItCannotRunHere() {
@@ -169,7 +169,8 @@ struct ModelAvailabilityLogicTests {
             models, signedIn: true, engineNote: { $0.id == "mlx/x" ? "No MLX here" : nil })
         // An installed local model is available whatever the fit estimate says: "Big" is pickable.
         #expect(result.available.map(\.displayName) == ["Fine", "Big"])
-        #expect(result.unavailable.map(\.model.displayName) == ["Key", "Later", "Alpha none", "Beta none", "Zed off", "Mlx"])
+        // A local model that is not on the device has no fix, so it sorts with the other engine reasons.
+        #expect(result.unavailable.map(\.model.displayName) == ["Key", "Alpha none", "Beta none", "Zed off", "Later", "Mlx"])
         #expect(result.unavailable.first?.id == "anyrouter/a/key")
     }
 
@@ -179,19 +180,4 @@ struct ModelAvailabilityLogicTests {
         #expect(result.unavailable.isEmpty)
     }
 
-    @Test func localCandidatesAddCatalogModelsThatAreNotListed() {
-        let installed = localModel("gguf/have", installed: true)
-        let catalog = [
-            entry(localModel("gguf/have", installed: true)),
-            entry(localModel("gguf/new", installed: true)),
-        ]
-        let result = ModelAvailabilityLogic.localCandidates(listed: [installed, cloudModel("a/b")], catalog: catalog)
-        #expect(result.map(\.id) == ["gguf/have", "gguf/new"])
-        #expect(result[0].isInstalled)
-        #expect(!result[1].isInstalled, "a catalog model that the engine does not list is not on the device")
-    }
-
-    private func entry(_ model: ModelDescriptor) -> LocalModelEntry {
-        LocalModelEntry(descriptor: model, summary: "", tags: [], fit: .unknown, isUserAdded: false)
-    }
 }
