@@ -153,7 +153,7 @@ Decisions D25 and D27. `ReplyParts.make` builds the list from a message and `isS
 
 **Diagnostics and verification.** `Telemetry` boundary in Core, MetricKit store (newest 20), optional Sentry behind `SENTRY_DSN` with a Privacy opt-out, Settings > Diagnostics (memory and stall rows, main-thread watchdog, failures such as "No cloud models" with Retry). A TLA+ model of the model lifecycle (`formal/`) is checked by TLC in `verify-formal.yml`.
 
-**CI.** `ci.yml` builds and tests on the iOS Simulator and gates 100% lines on Core and on logic, stores, view models, the AnyRouter engine, the catalog and downloads (`scripts/coverage-gate.sh`). Other workflows: screenshots (iPhone and iPad, light and dark), verify-ui (accessibility audit journeys), perf, model-smoke (real GGUF through `GGUFEngine`, installer, downloads, Apple availability), ipad-ui, mac (unsigned Designed-for-iPad launch screenshot), device-ipa (unsigned IPA after CI, docs/sideload.md), testflight, llama-xcframework, gitleaks (also bans the reference names), catalog. An iOS-only change needs no local build.
+**CI.** `ci.yml` builds and tests on the iOS Simulator and gates 100% lines on Core and on logic, stores, view models, the AnyRouter engine, the catalog and downloads (`scripts/coverage-gate.sh`). Other workflows: screenshots (iPhone and iPad, light and dark), verify-ui (accessibility audit journeys), perf, model-smoke (real GGUF through `GGUFEngine`, installer, downloads, Apple availability), ipad-ui, mac (unsigned Designed-for-iPad build, a compile check only), device-ipa (unsigned IPA after CI, docs/sideload.md), testflight, llama-xcframework, gitleaks (also bans the reference names), catalog. An iOS-only change needs no local build.
 
 ## Native UX & performance
 
@@ -187,7 +187,7 @@ Ids are stable. Delete a line when the task is done.
 **Release and CI**
 - F1 Device smoke on iPhone and iPad: sign-in, Apple chat, GGUF and MLX download and chat; background downloads stay device-only.
 - E1 TestFlight upload path is untested until the secrets exist (Q1, Q2).
-- F7 Mac: XCUITest cannot drive "Designed for iPad" on a Mac; screenshots only.
+- F7 Mac: screenshots wait for a TestFlight install on a real Mac. XCUITest cannot drive "Designed for iPad", and a Mac refuses an ad-hoc signed iPad app, so CI only builds it.
 - F8b Compare screenshots with the reference mobile screenshots. F8c UX scorecard (`docs/ux-rubric.md`, `scripts/ux-score.py`, `ux-score.yml`) stays a work in progress.
 - F19 Part 2: XCUITest flows for every screen in a separate ui-tests job on iPhone and iPad.
 - F20 Adopt the first-party mobile client and universal-link sign-in callback when the server side ships.

@@ -1,7 +1,9 @@
 name: Mac
 
-# The Mac app is the iOS app "Designed for iPad" (PLAN F7, D22). This builds it for the Mac destination and captures
-# the launch screen (light and dark) into the screenshots artifact, named Mac-<light|dark>-<screen>.png.
+# The Mac app is the iOS app "Designed for iPad" (PLAN F7, D22). This builds it for the Mac destination as a compile
+# check. It takes no screenshot: XCUITest refuses this destination (run 45979452103), and a Mac refuses an ad-hoc
+# signed iPad app even with a valid signature (MobileInstallation 0xe8008014, runs 46188157331 and 46189509359), so
+# Mac screenshots wait for a TestFlight install on a real Mac.
 # Nightly or by hand. It shares the extra-macOS concurrency group with the other capture workflows.
 on:
   workflow_dispatch:
@@ -48,10 +50,8 @@ jobs:
       - name: Generate project
         run: xcodegen generate
 
-      # The Mac destination builds with the iOS SDK, which refuses ad-hoc signing at build time (run 45895599005).
-      # So: build unsigned, then ad-hoc sign the products here. A Mac needs at least that to launch an iOS app.
-      # An unsigned build also carries no entitlements, which is right: the memory entitlement means nothing on a Mac.
-      # The app scheme: the capture below needs only the app, and Xcode refuses UI test targets for this destination.
+      # The Mac destination builds with the iOS SDK, which refuses ad-hoc signing at build time (run 45895599005), so it
+      # builds unsigned. The app scheme: Xcode refuses UI test targets for this destination.
       - name: Build the app
         run: |
           set -o pipefail
@@ -66,57 +66,3 @@ jobs:
         if: failure()
         run: |
           grep -n -E "error:" build.log | sort -u -t: -k2 | cut -c1-500 | head -60 || true
-
-      # Inside out, not --deep: --deep left the widget extension unsigned, so the Mac refused the app ("No code signature
-      # found" on AnyRouterControls.appex, then "invalid signature" on the app, run 46188157331).
-      - name: Ad-hoc sign the products
-        run: |
-          app=DerivedData/Build/Products/Debug-iphoneos/AnyRouter.app
-          find "$app" -depth \( -name '*.appex' -o -name '*.framework' -o -name '*.dylib' \) -print0 |
-            while IFS= read -r -d '' item; do codesign --force --sign - --timestamp=none "$item"; done
-          codesign --force --sign - --timestamp=none "$app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-
-      # The iOS bundle opened as it is fails with "incorrect executable format" (run 46150914644). A Mac runs an iPad app
-      # from a wrapper: an outer .app holding the bundle under Wrapper/ and a WrappedBundle link to it, the layout an
-      # App Store install of an iPad app has.
-      - name: Wrap the app for the Mac
-        run: |
-          rm -rf mac && mkdir -p mac/AnyRouter.app/Wrapper
-          cp -R DerivedData/Build/Products/Debug-iphoneos/AnyRouter.app mac/AnyRouter.app/Wrapper/
-          ln -s Wrapper/AnyRouter.app mac/AnyRouter.app/WrappedBundle
-          ls -la mac/AnyRouter.app mac/AnyRouter.app/Wrapper
-
-      # XCUITest refuses this destination ("UI tests are not supported on My Mac (Designed for iPad)", run 45979452103),
-      # so the app is opened by hand with demo data and its window is captured with screencapture.
-      - name: Capture the launch screen
-        run: |
-          mkdir -p screenshots
-          for appearance in light dark; do
-            open -n mac/AnyRouter.app --args -ARDemoData YES -ARAppearance "$appearance" || echo "open failed"
-            id=""
-            for _ in $(seq 1 30); do
-              id=$(swift scripts/mac-window-id.swift AnyRouter 2>/dev/null) && break
-              sleep 2
-            done
-            if [ -z "$id" ]; then
-              echo "No AnyRouter window"
-              log show --last 2m --style compact --predicate 'eventMessage CONTAINS[c] "AnyRouter"' | tail -40 || true
-              exit 1
-            fi
-            sleep 3
-            screencapture -x -o -l"$id" "screenshots/Mac-$appearance-empty-chat.png"
-            pkill -x AnyRouter || true
-            sleep 2
-          done
-          {
-            echo "## Mac (Designed for iPad)"
-            echo "$(ls screenshots/*.png 2>/dev/null | wc -l) screenshots"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screenshots-mac
-          path: screenshots
-          retention-days: 14
