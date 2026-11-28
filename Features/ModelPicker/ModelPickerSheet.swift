@@ -115,8 +115,9 @@ struct ModelRowView: View {
         HStack(spacing: 6) {
             if row.isFree, let badge = row.details.first { freeBadge(badge) }
             let rest = row.detailsAfterBadge
-            if row.isFree && !rest.isEmpty { Text("·") }
-            if !rest.isEmpty { Text(rest).lineLimit(1) }
+            // The separator is part of the text after it: on its own, a 4 pt "·" failed the contrast audit
+            // (AccessibilityAuditTests.testModelPicker, verify-ui 46175057758).
+            if !rest.isEmpty { Text(row.isFree ? "· \(rest)" : rest).lineLimit(1) }
             capabilityIcons
             Spacer(minLength: 0)
             if let usage { Text(usage).lineLimit(1) }
