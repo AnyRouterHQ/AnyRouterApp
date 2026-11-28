@@ -56,9 +56,9 @@ enum ScrollFollow {
     }
 
     /// The least height of the last row, so that the question above it can sit at the top of the visible area with the
-    /// list's end marker still on screen. `visible` is the list's height without the bars over it; `question` is the
-    /// height of the question row, nil when the last row is the question itself; `trailing` is what follows the last row
-    /// (spacing, the end marker, the bottom padding).
+    /// list's end marker still on screen. `visible` is the list's own height (its frame sits between the bars);
+    /// `question` is the height of the question row, nil when the last row is the question itself; `trailing` is what
+    /// follows the last row (spacing, the end marker, the bottom padding).
     static func lastRowMinHeight(visible: CGFloat, question: CGFloat?, spacing: CGFloat, trailing: CGFloat) -> CGFloat {
         guard let question else { return max(0, visible - trailing) }
         return max(0, visible - question - spacing - trailing)

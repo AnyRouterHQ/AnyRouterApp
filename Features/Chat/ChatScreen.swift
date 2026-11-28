@@ -182,7 +182,7 @@ private struct ChatContent: View {
     @State private var following = true
     /// The end marker of the list is on screen.
     @State private var atBottom = true
-    /// The list's height without the bars over it, and the height of the last question (see `ScrollFollow.settle`).
+    /// The list's height (its frame, between the bars), and the height of the last question (see `ScrollFollow.settle`).
     @State private var visibleHeight: CGFloat = 0
     @State private var questionHeight: CGFloat = 0
     /// The sent question that holds the top of the view (D27) until the reader scrolls. Layout after the send (the new rows,
@@ -405,9 +405,10 @@ private struct ChatContent: View {
         // While following, rows that finish their layout late (lazy rows, photos) keep the end on screen; after a send the
         // question stays put instead (screenshots 46014514092 opened the reply-parts thread above its end without this).
         .defaultScrollAnchor(following ? .bottom : nil, for: .sizeChanges)
-        .onScrollGeometryChange(for: CGFloat.self) { geometry in
-            geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
-        } action: { _, height in
+        // The container alone: the list's frame already sits between the top bar and the composer, yet the geometry
+        // still reports their heights as insets. Taking them off made the last row about 214 pt short on iPhone, so the
+        // question stopped 340 pt down (verify-ui 46180474547: container 660, insets 116 and 98).
+        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in
             visibleHeight = height
             if let anchoredQuestion { proxy.scrollTo(anchoredQuestion, anchor: .top) }
         }
@@ -483,9 +484,8 @@ private struct AnchorProbeGeometry: Equatable {
 
     func text(visible: CGFloat, question: CGFloat, minHeight: CGFloat, lastRow: CGFloat) -> String {
         func n(_ value: CGFloat) -> Int { Int(value.rounded()) }
-        return "visible \(n(visible)) (container \(n(container)) - top \(n(top)) - bottom \(n(bottom)) = "
-            + "\(n(container - top - bottom))); question \(n(question)); min \(n(minHeight)); last row \(n(lastRow)); "
-            + "content \(n(content))"
+        return "visible \(n(visible)) (container \(n(container)), insets \(n(top)) and \(n(bottom))); "
+            + "question \(n(question)); min \(n(minHeight)); last row \(n(lastRow)); content \(n(content))"
     }
 }
 
