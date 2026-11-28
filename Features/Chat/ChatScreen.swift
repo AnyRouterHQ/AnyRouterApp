@@ -193,6 +193,7 @@ private struct ChatContent: View {
     private static let probesAnchor = UserDefaults.standard.bool(forKey: "ARAnchorProbe")
     @State private var probeGeometry = AnchorProbeGeometry()
     @State private var probeLastRow: CGFloat = 0
+    @State private var probeEvents: [String] = []
     @ScaledMetric(relativeTo: .subheadline) private var greetingLogoSize: CGFloat = 15
 
     var body: some View {
@@ -307,6 +308,7 @@ private struct ChatContent: View {
     private func settle(_ proxy: ScrollViewProxy, _ event: ScrollFollow.Event, _ lastQuestionID: UUID?) {
         switch ScrollFollow.settle(after: event, lastQuestionID: lastQuestionID) {
         case .question(let id):
+            probe("question")
             following = false
             anchoredQuestion = id
             // A send puts the keyboard down, so the question and its reply get the whole view (manager, 2026-11-28). A send
@@ -316,12 +318,19 @@ private struct ChatContent: View {
             // visible height changes that follow scroll to the anchored question again.
             proxy.scrollTo(id, anchor: .top)
         case .bottom:
+            probe("bottom")
             following = true
             anchoredQuestion = nil
             proxy.scrollTo("bottom", anchor: .bottom)
         case .stay:
-            break
+            probe("stay")
         }
+    }
+
+    /// The last few anchor events, for the `-ARAnchorProbe` text.
+    private func probe(_ event: String) {
+        guard Self.probesAnchor else { return }
+        probeEvents = Array((probeEvents + [event]).suffix(10))
     }
 
     private var messageList: some View {
@@ -410,12 +419,14 @@ private struct ChatContent: View {
         // still reports their heights as insets. Taking them off made the last row about 214 pt short on iPhone, so the
         // question stopped 340 pt down (verify-ui 46180474547: container 660, insets 116 and 98).
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in
+            probe("vh\(Int(height))\(anchoredQuestion == nil ? "" : "a")")
             visibleHeight = height
             if let anchoredQuestion { proxy.scrollTo(anchoredQuestion, anchor: .top) }
         }
         .onScrollGeometryChange(for: AnchorProbeGeometry.self) { geometry in
             AnchorProbeGeometry(container: geometry.containerSize.height, top: geometry.contentInsets.top,
-                                bottom: geometry.contentInsets.bottom, content: geometry.contentSize.height)
+                                bottom: geometry.contentInsets.bottom, content: geometry.contentSize.height,
+                                offset: geometry.contentOffset.y)
         } action: { _, geometry in
             if Self.probesAnchor { probeGeometry = geometry }
         }
@@ -430,6 +441,7 @@ private struct ChatContent: View {
             }
         }
         .onScrollPhaseChange { old, new in
+            probe("\(old)>\(new)")
             // The reader's own scroll lets go of the anchored question.
             if new == .tracking || new == .interacting { anchoredQuestion = nil }
             following = ScrollFollow.following(from: old, to: new, atBottom: atBottom, was: following)
@@ -464,7 +476,8 @@ private struct ChatContent: View {
         .overlay(alignment: .leading) {
             if Self.probesAnchor {
                 Text(probeGeometry.text(visible: visibleHeight, question: questionHeight, minHeight: lastMinHeight,
-                                        lastRow: probeLastRow))
+                                        lastRow: probeLastRow)
+                     + "; anchored \(anchoredQuestion != nil); following \(following); events \(probeEvents.joined(separator: ","))")
                     .font(.caption2.monospacedDigit())
                     .padding(4)
                     .background(.background)
@@ -482,11 +495,13 @@ private struct AnchorProbeGeometry: Equatable {
     var top: CGFloat = 0
     var bottom: CGFloat = 0
     var content: CGFloat = 0
+    var offset: CGFloat = 0
 
     func text(visible: CGFloat, question: CGFloat, minHeight: CGFloat, lastRow: CGFloat) -> String {
         func n(_ value: CGFloat) -> Int { Int(value.rounded()) }
         return "visible \(n(visible)) (container \(n(container)), insets \(n(top)) and \(n(bottom))); "
-            + "question \(n(question)); min \(n(minHeight)); last row \(n(lastRow)); content \(n(content))"
+            + "question \(n(question)); min \(n(minHeight)); last row \(n(lastRow)); content \(n(content)); "
+            + "offset \(n(offset))"
     }
 }
 
