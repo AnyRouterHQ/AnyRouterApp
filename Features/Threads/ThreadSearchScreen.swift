@@ -5,7 +5,6 @@ import SwiftUI
 /// Blank shows the latest chats; typing replaces them with matches and the text around each match.
 struct ThreadSearchScreen: View {
     @Environment(ShellModel.self) private var shell
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
 
     @State private var query = ""
@@ -40,7 +39,12 @@ struct ThreadSearchScreen: View {
             .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search chats")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(role: .close) { dismiss() }
+                    // Through the presenter, not `dismiss`: while the field is active, dismiss only ended the search and a
+                    // second tap closed the screen (verify-ui 46199284059). One tap ends editing and closes it.
+                    Button(role: .close) {
+                        isSearching = false
+                        shell.isSearchPresented = false
+                    }
                 }
             }
             .overlay {
