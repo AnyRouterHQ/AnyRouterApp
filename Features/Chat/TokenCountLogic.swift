@@ -6,7 +6,7 @@ import Foundation
 /// other character one third. It overcounts English a little, which is the safe side for a small window.
 enum TokenCountLogic {
     /// A message's tokens: its text and, for a reply sent with its run, every call and result (agent v2 U5b).
-    static func estimate(_ message: ChatMessage) -> Int {
+    static func estimate(_ message: ModelMessage) -> Int {
         message.readTexts.reduce(0) { $0 + estimate($1) }
     }
 

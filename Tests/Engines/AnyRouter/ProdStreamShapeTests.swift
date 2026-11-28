@@ -21,7 +21,7 @@ struct ProdStreamShapeTests {
         var texts: [String] = []
         var usage: [ChatDelta] = []
         for try await delta in engine.stream(model: testModel(id: "anyrouter/anyrouter/auto", source: .anyrouter),
-                                             messages: [ChatMessage(role: .user, content: "What is 2+2? Answer with one number.")],
+                                             messages: [ModelMessage(role: .user, content: "What is 2+2? Answer with one number.")],
                                              params: GenerationParams()) {
             switch delta {
             case .text(let piece): texts.append(piece)

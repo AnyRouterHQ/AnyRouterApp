@@ -82,7 +82,7 @@ final class ThreadRecord {
     }
 
     /// Messages in creation order, as a model reads them. A failed reply with no text is left out: it holds nothing to read.
-    var orderedMessages: [ChatMessage] {
+    var orderedMessages: [ModelMessage] {
         messages.filter { $0.failureData == nil || !$0.content.isEmpty }.sorted { $0.createdAt < $1.createdAt }.map(\.chatMessage)
     }
 }
@@ -127,7 +127,7 @@ final class MessageRecord {
     static let clipboardOrigin = "clipboard"
     var fromClipboard: Bool { origin == Self.clipboardOrigin }
 
-    init(id: UUID = UUID(), role: ChatMessage.Role, content: String, createdAt: Date = Date(),
+    init(id: UUID = UUID(), role: ModelMessage.Role, content: String, createdAt: Date = Date(),
          modelName: String? = nil, modelID: String? = nil) {
         self.id = id
         self.roleRaw = role.rawValue
@@ -137,13 +137,13 @@ final class MessageRecord {
         self.modelID = modelID
     }
 
-    convenience init(_ message: ChatMessage) {
+    convenience init(_ message: ModelMessage) {
         self.init(id: message.id, role: message.role, content: message.content, createdAt: message.createdAt)
         self.attachments = message.attachments
     }
 
-    var role: ChatMessage.Role {
-        get { ChatMessage.Role(rawValue: roleRaw) ?? .assistant }
+    var role: ModelMessage.Role {
+        get { ModelMessage.Role(rawValue: roleRaw) ?? .assistant }
         set { roleRaw = newValue.rawValue }
     }
 
@@ -193,8 +193,8 @@ final class MessageRecord {
         set { sentRoundsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
-    var chatMessage: ChatMessage {
-        ChatMessage(id: id, role: role, content: content, createdAt: createdAt, attachments: attachments)
+    var chatMessage: ModelMessage {
+        ModelMessage(id: id, role: role, content: content, createdAt: createdAt, attachments: attachments)
     }
 }
 

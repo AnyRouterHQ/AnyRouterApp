@@ -14,7 +14,7 @@ enum PromptBuilder {
     }
 
     /// Core messages as role/content pairs. `systemPrompt` is prepended unless the conversation already starts with a system message.
-    static func promptMessages(from messages: [ChatMessage], systemPrompt: String?) -> [PromptMessage] {
+    static func promptMessages(from messages: [ModelMessage], systemPrompt: String?) -> [PromptMessage] {
         // Local models read attached files as text; photos arrive as the text OCR found in them.
         var result = messages.map {
             PromptMessage(role: $0.role.rawValue, content: AttachmentPrompt.text(for: $0, sendsImages: false))

@@ -56,7 +56,7 @@ enum AttachmentPrompt {
 
     /// The message text plus every attachment as text. `sendsImages` is true when the engine sends images
     /// natively, so image attachments add nothing here.
-    static func text(for message: ChatMessage, sendsImages: Bool) -> String {
+    static func text(for message: ModelMessage, sendsImages: Bool) -> String {
         var parts: [String] = []
         if !message.content.isEmpty { parts.append(message.content) }
         for attachment in message.attachments where !(sendsImages && attachment.kind == .image) {

@@ -12,12 +12,12 @@ enum ApplePrompt {
         case noUserMessage
     }
 
-    static func build(messages: [ChatMessage], params: GenerationParams) throws -> Built {
+    static func build(messages: [ModelMessage], params: GenerationParams) throws -> Built {
         var instructions: [String] = []
         if let system = params.systemPrompt?.trimmingCharacters(in: .whitespacesAndNewlines), !system.isEmpty {
             instructions.append(system)
         }
-        var turns: [ChatMessage] = []
+        var turns: [ModelMessage] = []
         for message in messages {
             let text = AttachmentPrompt.text(for: message, sendsImages: false).trimmingCharacters(in: .whitespacesAndNewlines)
             if text.isEmpty { continue }

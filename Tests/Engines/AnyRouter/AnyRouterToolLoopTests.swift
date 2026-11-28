@@ -79,7 +79,7 @@ private final class ScriptedHost: ToolHost, @unchecked Sendable {
 private let model = testModel(id: "anyrouter/openai/mini", source: .anyrouter)
 
 private func collect(
-    _ api: StubbedAPI, host: (any ToolHost)?, messages: [ChatMessage] = [ChatMessage(role: .user, content: "hi")]
+    _ api: StubbedAPI, host: (any ToolHost)?, messages: [ModelMessage] = [ModelMessage(role: .user, content: "hi")]
 ) async -> (deltas: [ChatDelta], error: Error?) {
     let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
     var deltas: [ChatDelta] = []
@@ -156,7 +156,7 @@ struct AnyRouterToolLoopTests {
         let resume = AgentResume(rounds: [], pending: AgentRound(text: "", calls: [call], results: []))
         var deltas: [ChatDelta] = []
         for try await delta in engine.stream(
-            model: model, messages: [ChatMessage(role: .user, content: "hi")], params: GenerationParams(), tools: host, resuming: resume) {
+            model: model, messages: [ModelMessage(role: .user, content: "hi")], params: GenerationParams(), tools: host, resuming: resume) {
             deltas.append(delta)
         }
         #expect(host.calls == [call])

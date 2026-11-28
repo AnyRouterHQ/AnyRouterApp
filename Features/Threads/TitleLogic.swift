@@ -4,7 +4,7 @@ import Foundation
 struct TitlePlan: Equatable {
     var model: ModelDescriptor
     var system: String
-    var messages: [ChatMessage]
+    var messages: [ModelMessage]
 }
 
 enum TitleLogic {
@@ -22,14 +22,14 @@ enum TitleLogic {
     /// The request, or nil when no title should be asked now: only a title still taken from the first message is
     /// replaced, and only once there is a reply to read.
     static func plan(
-        source: TitleSource, messages: [ChatMessage], chat: ModelDescriptor, models: [ModelDescriptor], isOnline: Bool
+        source: TitleSource, messages: [ModelMessage], chat: ModelDescriptor, models: [ModelDescriptor], isOnline: Bool
     ) -> TitlePlan? {
         guard source == .firstMessage, let reply = messages.first(where: { $0.role == .assistant && !isBlank($0.content) }) else { return nil }
         guard let model = engineModel(chat: chat, models: models, isOnline: isOnline) else { return nil }
         let question = messages.first { $0.role == .user && !isBlank($0.content) }
         let parts: [String?] = [question.map { "User: " + excerpt($0.content) }, "Assistant: " + excerpt(reply.content)]
         let text = "Conversation:\n" + parts.compactMap { $0 }.joined(separator: "\n") + "\n\nTitle:"
-        return TitlePlan(model: model, system: systemPrompt, messages: [ChatMessage(role: .user, content: text)])
+        return TitlePlan(model: model, system: systemPrompt, messages: [ModelMessage(role: .user, content: text)])
     }
 
     /// The model that writes the title. Apple's on-device model when it is ready, so the text of a chat stays on the

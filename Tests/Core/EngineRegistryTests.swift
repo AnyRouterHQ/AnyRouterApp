@@ -14,7 +14,7 @@ struct FakeEngine: ChatEngine {
         return models
     }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
         -> AsyncThrowingStream<ChatDelta, Error> {
         AsyncThrowingStream { c in
             c.yield(.text("hi from \(source.rawValue)"))

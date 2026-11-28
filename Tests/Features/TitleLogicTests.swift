@@ -7,12 +7,12 @@ struct TitleLogicTests {
     private let cloud = testModel(id: "anyrouter/openai/gpt-5", source: .anyrouter)
     private let local = testModel(id: "gguf/x/y", source: .gguf)
     private let exchange = [
-        ChatMessage(role: .user, content: "Plan a week in Lisbon"),
-        ChatMessage(role: .assistant, content: "Day one: Alfama."),
+        ModelMessage(role: .user, content: "Plan a week in Lisbon"),
+        ModelMessage(role: .assistant, content: "Day one: Alfama."),
     ]
 
     private func plan(
-        source: TitleSource = .firstMessage, messages: [ChatMessage]? = nil, chat: ModelDescriptor? = nil,
+        source: TitleSource = .firstMessage, messages: [ModelMessage]? = nil, chat: ModelDescriptor? = nil,
         models: [ModelDescriptor] = [], isOnline: Bool = true
     ) -> TitlePlan? {
         TitleLogic.plan(source: source, messages: messages ?? exchange, chat: chat ?? cloud, models: models, isOnline: isOnline)
@@ -28,11 +28,11 @@ struct TitleLogicTests {
 
     @Test func nothingIsAskedBeforeThereIsAReply() {
         #expect(plan(messages: [exchange[0]]) == nil)
-        #expect(plan(messages: [exchange[0], ChatMessage(role: .assistant, content: "  \n")]) == nil)
+        #expect(plan(messages: [exchange[0], ModelMessage(role: .assistant, content: "  \n")]) == nil)
     }
 
     @Test func theRequestCarriesTheFirstExchangeAndTheRules() throws {
-        let later = exchange + [ChatMessage(role: .user, content: "second"), ChatMessage(role: .assistant, content: "later reply")]
+        let later = exchange + [ModelMessage(role: .user, content: "second"), ModelMessage(role: .assistant, content: "later reply")]
         let request = try #require(plan(messages: later))
         #expect(request.system == TitleLogic.systemPrompt)
         #expect(request.messages.count == 1)
@@ -45,7 +45,7 @@ struct TitleLogicTests {
     }
 
     @Test func aChatOfOnlyFilesIsTitledFromTheReply() throws {
-        let files = [ChatMessage(role: .user, content: ""), exchange[1]]
+        let files = [ModelMessage(role: .user, content: ""), exchange[1]]
         let request = try #require(plan(messages: files))
         let text = request.messages[0].content
         #expect(!text.contains("User:"))
@@ -54,7 +54,7 @@ struct TitleLogicTests {
 
     @Test func longTextsAreCutSoASmallWindowIsEnough() throws {
         let long = String(repeating: "a", count: 5_000)
-        let request = try #require(plan(messages: [ChatMessage(role: .user, content: long), ChatMessage(role: .assistant, content: long)]))
+        let request = try #require(plan(messages: [ModelMessage(role: .user, content: long), ModelMessage(role: .assistant, content: long)]))
         let text = request.messages[0].content
         #expect(text.count < 2 * TitleLogic.maxExcerpt + 100)
     }

@@ -6,7 +6,7 @@ import Testing
 /// One request an engine received: is it the summary request, what it carried, and the system prompt.
 private struct CompactionEngineCall: Sendable {
     let isSummary: Bool
-    let messages: [ChatMessage]
+    let messages: [ModelMessage]
     let system: String?
 }
 
@@ -26,7 +26,7 @@ private struct CompactingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
         -> AsyncThrowingStream<ChatDelta, Error> {
         let isSummary = params.systemPrompt == CompactionLogic.summarizerPrompt
         log.add(CompactionEngineCall(isSummary: isSummary, messages: messages, system: params.systemPrompt))

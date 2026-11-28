@@ -117,7 +117,7 @@ struct EvalCountingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
         counter.increment()
         return base.stream(model: model, messages: messages, params: params)
     }
@@ -302,7 +302,7 @@ enum AgentToolEvalRunner {
         let clock = ContinuousClock()
         let start = clock.now
         do {
-            let messages = [ChatMessage(role: .user, content: item.prompt)]
+            let messages = [ModelMessage(role: .user, content: item.prompt)]
             for try await delta in engine.stream(model: model, messages: messages, params: params, tools: host) {
                 switch delta {
                 case .text(let piece): raw += piece

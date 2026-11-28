@@ -5,6 +5,8 @@ Usage: scripts/k1-codemod.py <wave> [--check]
   k1a   ToolSpec.inputSchemaJSON (String) becomes schema (JSONSchema), everywhere it is declared, passed or read.
   k1a2  ChatDelta and StepEvent .usage(prompt:completion:) becomes .usage(Usage), where a usage is built. Matches
         (`case .usage(let prompt, let completion)`) mean something different at each site and are rewritten by hand.
+  k1b3  ChatMessage becomes ModelMessage everywhere (K1b's last wave). No typealias is left; the parts it holds came in
+        wave 1 and the run's rounds as parts in wave 2.
 --check only lists the files a wave would change.
 """
 import re
@@ -46,7 +48,11 @@ def k1a2(text: str) -> str:
     return re.sub(r'\.usage\(prompt: ([^,()]+), completion: ([^()]+?)\)', r'.usage(Usage(input: \1, output: \2))', text)
 
 
-WAVES = {"k1a": (k1a, K1A_BY_HAND), "k1a2": (k1a2, set())}
+def k1b3(text: str) -> str:
+    return re.sub(r'\bChatMessage\b', 'ModelMessage', text)
+
+
+WAVES = {"k1a": (k1a, K1A_BY_HAND), "k1a2": (k1a2, set()), "k1b3": (k1b3, set())}
 
 
 def main() -> int:

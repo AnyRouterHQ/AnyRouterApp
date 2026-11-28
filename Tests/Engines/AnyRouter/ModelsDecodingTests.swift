@@ -46,7 +46,7 @@ final class ModelsDecodingTests: XCTestCase {
         let model = ModelDescriptor(
             id: "anyrouter/openai/gpt-5.4-mini", source: .anyrouter, displayName: "m",
             contextLength: nil, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
-        let message = ChatMessage(id: UUID(), role: .user, content: "hi", createdAt: Date())
+        let message = ModelMessage(id: UUID(), role: .user, content: "hi", createdAt: Date())
         var params = GenerationParams()
         params.systemPrompt = "Be brief."
         let request = try engine.makeChatRequest(key: "sk-ar-v1-test", model: model, messages: [message], params: params)

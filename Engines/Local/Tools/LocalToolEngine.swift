@@ -31,24 +31,24 @@ struct LocalToolEngine: ResumableEngine {
         }
     }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
         base.stream(model: model, messages: Self.rendered(messages, for: model), params: params)
     }
 
     /// `messages` with each reply sent with its run (agent v2 U5b) written out as the run sent it, in the model's tool
     /// format. A model without a format never ran tools here, so its messages pass as they are.
-    static func rendered(_ messages: [ChatMessage], for model: ModelDescriptor) -> [ChatMessage] {
+    static func rendered(_ messages: [ModelMessage], for model: ModelDescriptor) -> [ModelMessage] {
         guard let format = LocalToolFormat.detect(for: model) else { return messages }
         return LocalToolStep.rendered(messages, format: format)
     }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
         -> AsyncThrowingStream<ChatDelta, Error> {
         stream(model: model, messages: messages, params: params, tools: tools, resuming: nil)
     }
 
     /// The same loop, going on from a run that stopped for approval when `resuming` is set (agent design 1.3).
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
         -> AsyncThrowingStream<ChatDelta, Error> {
         guard let host = tools, !host.specs.isEmpty, isEnabled(), let format = LocalToolFormat.detect(for: model) else {
             return base.stream(model: model, messages: Self.rendered(messages, for: model), params: params)
@@ -69,7 +69,7 @@ struct LocalToolStep: StepFunction {
 
     let base: any ChatEngine
     let model: ModelDescriptor
-    let messages: [ChatMessage]
+    let messages: [ModelMessage]
     let params: GenerationParams
     let specs: [ToolSpec]
     let format: LocalToolFormat
@@ -127,25 +127,25 @@ struct LocalToolStep: StepFunction {
     }
 
     /// A round as the model reads it: what it wrote, calls included, then the results as the user's next message.
-    static func rendered(_ round: AgentRound, format: LocalToolFormat) -> [ChatMessage] {
-        [ChatMessage(role: .assistant, content: round.text),
-         ChatMessage(role: .user, content: format.resultMessage(round.results.map { ($0.name, ToolRunScope.modelText(for: $0)) }))]
+    static func rendered(_ round: AgentRound, format: LocalToolFormat) -> [ModelMessage] {
+        [ModelMessage(role: .assistant, content: round.text),
+         ModelMessage(role: .user, content: format.resultMessage(round.results.map { ($0.name, ToolRunScope.modelText(for: $0)) }))]
     }
 
     /// The history with each reply sent with its run (agent v2 U5b) as its rounds, then its answer, so the turn after a
     /// tool run starts with the run's last request.
-    static func rendered(_ messages: [ChatMessage], format: LocalToolFormat) -> [ChatMessage] {
-        messages.flatMap { message -> [ChatMessage] in
+    static func rendered(_ messages: [ModelMessage], format: LocalToolFormat) -> [ModelMessage] {
+        messages.flatMap { message -> [ModelMessage] in
             guard let rounds = message.toolRounds else { return [message] }
-            return rounds.flatMap { round -> [ChatMessage] in
+            return rounds.flatMap { round -> [ModelMessage] in
                 if !round.calls.isEmpty { return rendered(round, format: format) }
-                return round.text.isEmpty ? [] : [ChatMessage(id: message.id, role: .assistant, content: round.text, createdAt: message.createdAt)]
+                return round.text.isEmpty ? [] : [ModelMessage(id: message.id, role: .assistant, content: round.text, createdAt: message.createdAt)]
             }
         }
     }
 
     /// The messages and parameters of the round after `rounds`.
-    private func request(_ rounds: [AgentRound], toolsOn: Bool) -> (messages: [ChatMessage], params: GenerationParams) {
+    private func request(_ rounds: [AgentRound], toolsOn: Bool) -> (messages: [ModelMessage], params: GenerationParams) {
         var roundParams = params
         // The turn's photos stay images in every round: a round's results arrive as a user message without them.
         roundParams.imagesFrom = params.imagesFrom ?? messages.last(where: { $0.role == .user })?.id
@@ -157,7 +157,7 @@ struct LocalToolStep: StepFunction {
             if let last = sent.indices.last, sent[last].role == .user {
                 sent[last].content += "\n\n" + Self.answerNow
             } else {
-                sent.append(ChatMessage(role: .user, content: Self.answerNow))
+                sent.append(ModelMessage(role: .user, content: Self.answerNow))
             }
         }
         return (sent, roundParams)

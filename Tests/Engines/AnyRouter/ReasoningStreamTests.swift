@@ -44,7 +44,7 @@ struct ReasoningStreamTests {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         var seen: [ChatDelta] = []
         for try await delta in engine.stream(model: testModel(id: "anyrouter/anyrouter/auto", source: .anyrouter),
-                                             messages: [ChatMessage(role: .user, content: "Hello")],
+                                             messages: [ModelMessage(role: .user, content: "Hello")],
                                              params: GenerationParams()) {
             if case .reasoning = delta { seen.append(delta) }
             if case .text = delta { seen.append(delta) }

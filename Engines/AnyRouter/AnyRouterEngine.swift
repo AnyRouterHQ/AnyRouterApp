@@ -64,7 +64,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
 
     func stream(
         model: ModelDescriptor,
-        messages: [ChatMessage],
+        messages: [ModelMessage],
         params: GenerationParams
     ) -> AsyncThrowingStream<ChatDelta, Error> {
         stream(model: model, messages: messages, params: params, tools: nil)
@@ -77,7 +77,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
     /// loop runs the calls the model asks for and sends their results back, until the model answers in plain text.
     func stream(
         model: ModelDescriptor,
-        messages: [ChatMessage],
+        messages: [ModelMessage],
         params: GenerationParams,
         tools host: (any ToolHost)?
     ) -> AsyncThrowingStream<ChatDelta, Error> {
@@ -86,14 +86,14 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
 
     /// The same loop, going on from a run that stopped for approval when `resuming` is set (agent design 1.3).
     func stream(
-        model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools host: (any ToolHost)?, resuming: AgentResume?
+        model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools host: (any ToolHost)?, resuming: AgentResume?
     ) -> AsyncThrowingStream<ChatDelta, Error> {
         let step = AnyRouterStep(engine: self, model: model, messages: messages, params: params, specs: host?.specs ?? [])
         return AgentLoop.stream(step: step, host: host, maxToolRounds: Self.maxToolSteps, resume: resuming)
     }
 
     /// A subagent's rounds: the same model with the subagent's own messages, prompt and tools.
-    func childStep(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, specs: [ToolSpec]) -> any StepFunction {
+    func childStep(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, specs: [ToolSpec]) -> any StepFunction {
         AnyRouterStep(engine: self, model: model, messages: messages, params: params, specs: specs)
     }
 
@@ -175,7 +175,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
     func makeChatRequest(
         key: String,
         model: ModelDescriptor,
-        messages: [ChatMessage],
+        messages: [ModelMessage],
         params: GenerationParams,
         tools: [ToolSpec] = [],
         toolChoiceNone: Bool = false,
@@ -214,7 +214,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
 
     /// A message as the API reads it. A reply sent with its run (agent v2 U5b) is each round exactly as the run sent it,
     /// then the answer, so the request after a tool run starts with the one before it.
-    static func wireMessages(_ message: ChatMessage, sendsImages: Bool, store: AttachmentStore) -> [[String: Any]] {
+    static func wireMessages(_ message: ModelMessage, sendsImages: Bool, store: AttachmentStore) -> [[String: Any]] {
         guard let rounds = message.toolRounds else { return [wireMessage(message, sendsImages: sendsImages, store: store)] }
         return rounds.flatMap { round -> [[String: Any]] in
             if !round.calls.isEmpty { return wireMessages(round) }
@@ -224,7 +224,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
 
     /// One chat message. A vision model gets photos as OpenAI content parts (`image_url` with a data URL);
     /// every other model gets the message and its files as plain text.
-    static func wireMessage(_ message: ChatMessage, sendsImages: Bool, store: AttachmentStore) -> [String: Any] {
+    static func wireMessage(_ message: ModelMessage, sendsImages: Bool, store: AttachmentStore) -> [String: Any] {
         let text = AttachmentPrompt.text(for: message, sendsImages: sendsImages)
         let images = sendsImages && message.role == .user ? message.attachments.filter { $0.kind == .image } : []
         guard !images.isEmpty else { return ["role": message.role.rawValue, "content": text] }
@@ -271,7 +271,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
 struct AnyRouterStep: StepFunction {
     let engine: AnyRouterEngine
     let model: ModelDescriptor
-    let messages: [ChatMessage]
+    let messages: [ModelMessage]
     let params: GenerationParams
     let specs: [ToolSpec]
 

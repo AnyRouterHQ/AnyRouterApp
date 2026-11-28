@@ -14,7 +14,7 @@ private struct TitleEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
         -> AsyncThrowingStream<ChatDelta, Error> {
         let isTitle = params.systemPrompt == TitleLogic.systemPrompt
         _ = isTitle ? titleCalls.next() : replyCalls.next()

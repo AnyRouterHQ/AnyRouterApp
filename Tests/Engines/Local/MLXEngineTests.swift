@@ -3,8 +3,8 @@ import Testing
 @testable import AnyRouter
 
 struct MLXConversationTests {
-    private func chat(_ role: ChatMessage.Role, _ text: String) -> ChatMessage {
-        ChatMessage(role: role, content: text)
+    private func chat(_ role: ModelMessage.Role, _ text: String) -> ModelMessage {
+        ModelMessage(role: role, content: text)
     }
 
     @Test func lastMessageBecomesThePromptAndEarlierTurnsBecomeHistory() throws {
@@ -31,7 +31,7 @@ struct MLXConversationTests {
             _ = try MLXConversation.split(messages: [], systemPrompt: "sys")
         }
         #expect(throws: MLXError.emptyConversation) {
-            _ = try MLXConversation.split(messages: [ChatMessage(role: .system, content: "only system")], systemPrompt: nil)
+            _ = try MLXConversation.split(messages: [ModelMessage(role: .system, content: "only system")], systemPrompt: nil)
         }
     }
 }
@@ -56,7 +56,7 @@ struct MLXEngineTests {
 
     private func drain(_ engine: MLXEngine) async throws {
         let model = entry.descriptor(isInstalled: true)
-        for try await _ in engine.stream(model: model, messages: [ChatMessage(role: .user, content: "hi")], params: GenerationParams()) {}
+        for try await _ in engine.stream(model: model, messages: [ModelMessage(role: .user, content: "hi")], params: GenerationParams()) {}
     }
 
     @Test func engineListsOnlyInstalledMLXModels() async throws {

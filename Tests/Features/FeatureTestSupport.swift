@@ -44,7 +44,7 @@ final class MessagesRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [String] = []
     var lastTexts: [String] { lock.withLock { raw } }
-    func record(_ messages: [ChatMessage]) { lock.withLock { raw.append(messages.last?.content ?? "") } }
+    func record(_ messages: [ModelMessage]) { lock.withLock { raw.append(messages.last?.content ?? "") } }
 }
 
 /// The system prompt of every call, in order (nil when none was sent).
@@ -89,12 +89,12 @@ struct ScriptedEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
         -> AsyncThrowingStream<ChatDelta, Error> {
         stream(model: model, messages: messages, params: params, tools: nil)
     }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
         -> AsyncThrowingStream<ChatDelta, Error> {
         toolsSeen.record(tools)
         messagesSeen.record(messages)

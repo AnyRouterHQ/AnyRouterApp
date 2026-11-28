@@ -68,7 +68,7 @@ struct AnyRouterStepTests {
             capabilities: ["chat", "tools"], sizeBytes: nil, isInstalled: true)
         var deltas: [ChatDelta] = []
         for try await delta in engine.stream(
-            model: model, messages: [ChatMessage(role: .user, content: "read four pages")], params: GenerationParams(), tools: Pages()) {
+            model: model, messages: [ModelMessage(role: .user, content: "read four pages")], params: GenerationParams(), tools: Pages()) {
             deltas.append(delta)
         }
         #expect(deltas.last == .done(finishReason: "stop"))
@@ -87,7 +87,7 @@ struct AnyRouterStepTests {
             capabilities: ["chat", "tools"], sizeBytes: nil, isInstalled: true)
         let specs = [ToolSpec(name: "web_search", title: nil, description: "Search", schema: "{}", isReadOnly: true)]
         let made = engine.childStep(
-            model: model, messages: [ChatMessage(role: .user, content: "Find it")], params: GenerationParams(systemPrompt: "Research."), specs: specs)
+            model: model, messages: [ModelMessage(role: .user, content: "Find it")], params: GenerationParams(systemPrompt: "Research."), specs: specs)
         let step = try #require(made as? AnyRouterStep)
         #expect(step.model.id == model.id)
         #expect(step.messages.map(\.content) == ["Find it"])

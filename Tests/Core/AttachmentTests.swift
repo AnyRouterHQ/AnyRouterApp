@@ -12,13 +12,13 @@ func sampleAttachment(
 }
 
 struct AttachmentPromptTests {
-    private func message(_ content: String, _ attachments: [ChatAttachment]) -> ChatMessage {
-        ChatMessage(role: .user, content: content, attachments: attachments)
+    private func message(_ content: String, _ attachments: [ChatAttachment]) -> ModelMessage {
+        ModelMessage(role: .user, content: content, attachments: attachments)
     }
 
     @Test func aMessageWithoutFilesIsUnchanged() {
         #expect(AttachmentPrompt.text(for: message("Hi", []), sendsImages: false) == "Hi")
-        #expect(ChatMessage(role: .user, content: "x").attachments.isEmpty)
+        #expect(ModelMessage(role: .user, content: "x").attachments.isEmpty)
     }
 
     @Test func extractedTextFollowsTheMessageInsideMarkers() {
@@ -108,7 +108,7 @@ struct MessageRecordAttachmentTests {
     }
 
     @Test func copyingAMessageKeepsItsAttachments() {
-        let message = ChatMessage(role: .user, content: "x", attachments: [sampleAttachment()])
+        let message = ModelMessage(role: .user, content: "x", attachments: [sampleAttachment()])
         #expect(MessageRecord(message).attachments == message.attachments)
     }
 }

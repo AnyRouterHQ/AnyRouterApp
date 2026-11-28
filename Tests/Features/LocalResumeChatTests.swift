@@ -31,13 +31,13 @@ private struct LocalNoteTool: BuiltInTool {
 private final class LocalReplies: @unchecked Sendable {
     private let lock = NSLock()
     private var replies: [String]
-    private var asked: [[ChatMessage]] = []
+    private var asked: [[ModelMessage]] = []
 
     init(_ replies: [String]) { self.replies = replies }
 
-    var requests: [[ChatMessage]] { lock.withLock { asked } }
+    var requests: [[ModelMessage]] { lock.withLock { asked } }
 
-    func next(_ messages: [ChatMessage]) -> String {
+    func next(_ messages: [ModelMessage]) -> String {
         lock.withLock {
             asked.append(messages)
             return replies.isEmpty ? "done" : replies.removeFirst()
@@ -56,7 +56,7 @@ private struct LocalTextEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { [resumeQwen] }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
         let text = script.next(messages)
         return AsyncThrowingStream { continuation in
             continuation.yield(.text(text))

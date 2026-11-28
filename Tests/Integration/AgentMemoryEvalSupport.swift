@@ -77,7 +77,7 @@ enum AgentMemoryScripted {
         let budget = PromptBudget.forModel(model).memoryHits
         let hits = MemoryRecallLogic.recall(item.prompt, from: pool, budget: budget)
         let recalled = hits.compactMap { hit in pool.firstIndex { $0.id == hit.candidate.id } }
-        let question = PromptAssembler.sent(ChatMessage(role: .user, content: item.prompt), context: MemoryRecallLogic.block(hits))
+        let question = PromptAssembler.sent(ModelMessage(role: .user, content: item.prompt), context: MemoryRecallLogic.block(hits))
         let prompt = PromptAssembler.assemble(instructions: nil, profile: nil, summary: nil, turns: [question])
         let request = prompt.messages.map(\.content).joined(separator: "\n")
         var script = AgentMemoryScript(
@@ -137,7 +137,7 @@ struct AgentMemorySection: Codable, Equatable, Sendable {
 }
 
 /// Writes the reply to a request, as the answer text without the thinking.
-typealias AgentMemoryGenerator = @Sendable ([ChatMessage]) async throws -> String
+typealias AgentMemoryGenerator = @Sendable ([ModelMessage]) async throws -> String
 
 enum AgentMemoryEvalRunner {
     /// Replies from `engine` as the chat would ask for them: no tools, the assembled request as the messages.

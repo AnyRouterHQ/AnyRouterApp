@@ -20,8 +20,8 @@ struct ToolDigestLogicTests {
     }
 
     @Test func onlyRepliesWithStepsGetTheDigest() {
-        let question = ChatMessage(role: .user, content: "Weather?")
-        let answer = ChatMessage(role: .assistant, content: "Sunny.")
+        let question = ModelMessage(role: .user, content: "Weather?")
+        let answer = ModelMessage(role: .assistant, content: "Sunny.")
         let turns = ToolDigestLogic.turns([question, answer], steps: [answer.id: [step("web_search", search)], question.id: []])
         #expect(turns[0] == question)
         #expect(turns[1].content == "Sunny.\n\n[Tools: Searched the web for “Da Lat weather”]")
@@ -30,7 +30,7 @@ struct ToolDigestLogicTests {
 
     /// Agent v2 U5b: a reply with the rounds its run sent goes back as those rounds, not as its text and digest.
     @Test func aReplyWithTheRoundsItsRunSentGoesBackAsThoseRounds() {
-        let answer = ChatMessage(role: .assistant, content: "Sunny.")
+        let answer = ModelMessage(role: .assistant, content: "Sunny.")
         let round = AgentRound(
             text: "", calls: [ToolCall(id: "c1", name: "web_search", argumentsJSON: search)],
             results: [ToolResult(callID: "c1", name: "web_search", text: "ok", isError: false)])

@@ -9,7 +9,7 @@ struct ThreadShareTextTests {
         let c = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         let t = ThreadRecord(title: "Trip to Lisbon")
         c.insert(t)
-        let turns: [(ChatMessage.Role, String, String?)] = [
+        let turns: [(ModelMessage.Role, String, String?)] = [
             (.assistant, "Three days is enough.", "GPT-5"), (.user, "Plan a trip", nil),
             (.system, "hidden", nil), (.assistant, "  ", "GPT-5"), (.assistant, "Second try", nil),
         ]

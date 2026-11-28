@@ -83,7 +83,7 @@ struct PrefixStabilityTests {
     }
 
     @Test func aLocalPromptReadsAsTheSystemPromptThenEachMessage() throws {
-        let request = try PrefixProbe.Request(localSystem: nil, messages: [ChatMessage(role: .user, content: "hi")])
+        let request = try PrefixProbe.Request(localSystem: nil, messages: [ModelMessage(role: .user, content: "hi")])
         #expect(request.tools.isEmpty && request.system.isEmpty)
         #expect(String(decoding: request.messages, as: UTF8.self) == #"{"content":"hi","role":"user"}"# + "\n")
         let prompted = try PrefixProbe.Request(localSystem: "Tools", messages: [])
@@ -381,7 +381,7 @@ private struct CloudPrefixRig {
 /// What a local engine was asked: the system prompt and the messages, before the chat template.
 private struct LocalPrompt: Sendable {
     let system: String?
-    let messages: [ChatMessage]
+    let messages: [ModelMessage]
 }
 
 /// A GGUF engine that writes what the script says and records every prompt it gets. The app wraps it in
@@ -395,7 +395,7 @@ private struct PromptRecordingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
         let number = prompts.record(LocalPrompt(system: params.systemPrompt, messages: messages))
         let text = script.reply(to: number).qwenText
         return AsyncThrowingStream { continuation in

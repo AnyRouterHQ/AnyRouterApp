@@ -53,7 +53,7 @@ struct HeadlessChat {
         var answer = ""
         do {
             let stream = registry.engine(for: model).stream(
-                model: model, messages: [ChatMessage(role: .user, content: prompt)], params: params())
+                model: model, messages: [ModelMessage(role: .user, content: prompt)], params: params())
             for try await delta in stream {
                 if case .text(let piece) = delta { answer += piece }
             }

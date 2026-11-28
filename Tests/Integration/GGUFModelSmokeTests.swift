@@ -115,7 +115,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         var done = 0
         var finishReason: String?
         var usageBeforeDone = false
-        let messages = [ChatMessage(role: .user, content: "What is 2+2? Answer with one number.")]
+        let messages = [ModelMessage(role: .user, content: "What is 2+2? Answer with one number.")]
         for try await delta in ctx.engine.stream(model: ctx.model, messages: messages, params: params) {
             switch delta {
             case .text(let piece):
@@ -181,10 +181,10 @@ final class GGUFModelSmokeTests: XCTestCase {
         var params = GenerationParams()
         params.temperature = 0
         params.maxTokens = 32
-        var messages: [ChatMessage] = []
+        var messages: [ModelMessage] = []
         var ratios: [String] = []
         for question in ["Name a fruit.", "Name a color.", "Name an animal."] {
-            messages.append(ChatMessage(role: .user, content: question))
+            messages.append(ModelMessage(role: .user, content: question))
             var reply = ""
             var prompt = 0
             var decoded: Int?
@@ -201,7 +201,7 @@ final class GGUFModelSmokeTests: XCTestCase {
             XCTAssertGreaterThan(prompt, 0)
             XCTAssertLessThanOrEqual(count, prompt)
             ratios.append(String(format: "%.2f", Double(count) / Double(prompt)) + " (\(count)/\(prompt))")
-            messages.append(ChatMessage(role: .assistant, content: reply))
+            messages.append(ModelMessage(role: .assistant, content: reply))
         }
         SmokeReport.record("GGUF decoded/prompt per turn", ratios.joined(separator: ", "))
     }
@@ -227,7 +227,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         let relative = try ctx.attachments.write(data, id: id, fileExtension: "jpg")
         let photo = ChatAttachment(
             id: id, kind: .image, filename: "red.jpg", utType: "public.jpeg", byteCount: Int64(data.count), relativePath: relative)
-        let message = ChatMessage(role: .user, content: "What color is this image? Answer with one word.", attachments: [photo])
+        let message = ModelMessage(role: .user, content: "What color is this image? Answer with one word.", attachments: [photo])
         var params = GenerationParams()
         params.temperature = 0
         params.maxTokens = SmokeEnv.maxTokens ?? 1024
@@ -260,7 +260,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         var long = GenerationParams()
         long.temperature = 0.8
         long.maxTokens = 2000
-        let messages = [ChatMessage(role: .user, content: "Write a very long story about a dragon.")]
+        let messages = [ModelMessage(role: .user, content: "Write a very long story about a dragon.")]
 
         // Baseline: how long a one-token chat takes on a warm engine. Cancel latency is whatever comes on top.
         var short = GenerationParams()
@@ -269,7 +269,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         func oneTokenChat() async throws -> Bool {
             var sawDone = false
             for try await delta in ctx.engine.stream(
-                model: ctx.model, messages: [ChatMessage(role: .user, content: "Hi")], params: short) {
+                model: ctx.model, messages: [ModelMessage(role: .user, content: "Hi")], params: short) {
                 if case .done = delta { sawDone = true }
             }
             return sawDone

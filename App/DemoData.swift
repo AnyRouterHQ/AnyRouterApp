@@ -164,7 +164,7 @@ enum DemoData {
         // A kept store already holds the chats of the last launch.
         if try context.fetchCount(FetchDescriptor<ThreadRecord>()) > 0 { return container }
         let now = Date()
-        let threads: [(String, Bool, String, [(ChatMessage.Role, String)])] = [
+        let threads: [(String, Bool, String, [(ModelMessage.Role, String)])] = [
             ("Explain Swift actors", false, "anyrouter/anthropic/claude-sonnet-4-6", [
                 (.user, "Explain Swift actors in a few lines, with a small example."),
                 (.assistant, markdownAnswer),
@@ -236,7 +236,7 @@ enum DemoData {
         let created = now.addingTimeInterval(-60)
         let thread = ThreadRecord(title: switchThreadTitle, createdAt: created, modelID: "anyrouter/openai/gpt-5")
         context.insert(thread)
-        func add(_ role: ChatMessage.Role, _ text: String, at offset: Double, name: String? = nil, id: String? = nil,
+        func add(_ role: ModelMessage.Role, _ text: String, at offset: Double, name: String? = nil, id: String? = nil,
                  metadata: ResponseMetadata? = nil) {
             let record = MessageRecord(role: role, content: text, createdAt: created.addingTimeInterval(offset),
                                        modelName: name, modelID: id)
@@ -321,7 +321,7 @@ enum DemoData {
         // Four older messages, folded into a summary: the divider sits between them and the question below.
         var older: [MessageRecord] = []
         for (offset, line) in [
-            (ChatMessage.Role.user, "What is structured concurrency?"),
+            (ModelMessage.Role.user, "What is structured concurrency?"),
             (.assistant, "Tasks that start and end inside one scope, so no work is left running by accident."),
             (.user, "And what is an actor?"),
             (.assistant, "A type that protects its own mutable state: one task runs inside it at a time."),
@@ -545,7 +545,7 @@ enum DemoData {
                                   modelID: "apple/foundation")
         context.insert(thread)
         for index in 0..<longThreadMessages {
-            let role: ChatMessage.Role = index.isMultiple(of: 2) ? .user : .assistant
+            let role: ModelMessage.Role = index.isMultiple(of: 2) ? .user : .assistant
             let text = role == .user ? "Question \(index / 2 + 1): how does this part work?" : longAnswer(number: index / 2 + 1)
             // In the past, so a message sent now comes after them; the thread itself stays newest in the sidebar.
             let record = MessageRecord(role: role, content: text, createdAt: now.addingTimeInterval(Double(index - longThreadMessages)))
@@ -735,7 +735,7 @@ struct DemoEngine: ChatEngine {
         return models
     }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
         -> AsyncThrowingStream<ChatDelta, Error> {
         AsyncThrowingStream { continuation in
             if let error = DemoData.replyError {
@@ -772,17 +772,17 @@ struct DemoApprovalEngine: ResumableEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
         -> AsyncThrowingStream<ChatDelta, Error> {
         base.stream(model: model, messages: messages, params: params)
     }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
         -> AsyncThrowingStream<ChatDelta, Error> {
         stream(model: model, messages: messages, params: params, tools: tools, resuming: nil)
     }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
         -> AsyncThrowingStream<ChatDelta, Error> {
         guard let host = tools, host.specs.contains(where: { $0.name == DemoSendNoteTool.toolName }) else {
             return base.stream(model: model, messages: messages, params: params)

@@ -957,7 +957,7 @@ final class ChatViewModel {
     /// The reply's stream: a new run, or one that goes on from where it stopped (agent design 1.3). The app's loop goes on
     /// from its saved rounds; Apple's framework loop cannot be entered again, so it goes on as a new turn.
     private static func opening(
-        _ engine: any ChatEngine, model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams,
+        _ engine: any ChatEngine, model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams,
         tools: (any ToolHost)?, resuming run: AgentRunRecord?, reply: MessageRecord
     ) -> AsyncThrowingStream<ChatDelta, Error> {
         guard let run else { return engine.stream(model: model, messages: messages, params: params, tools: tools) }
@@ -1060,7 +1060,7 @@ final class ChatViewModel {
     /// The chat as `model` reads it: each question starts with the context it was sent with (agent v2 U6). A reply whose
     /// tool run this model made goes back as the rounds that run sent (agent v2 U5b); any other reply that used tools ends
     /// with its tool digest (agent design 3.4).
-    static func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ChatMessage] {
+    static func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ModelMessage] {
         var steps: [UUID: [ToolStep]] = [:]
         var sent: [UUID: [AgentRound]] = [:]
         for message in thread.messages {

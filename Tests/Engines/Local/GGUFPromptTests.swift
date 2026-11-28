@@ -3,8 +3,8 @@ import Testing
 @testable import AnyRouter
 
 struct PromptBuilderTests {
-    private func chat(_ role: ChatMessage.Role, _ text: String) -> ChatMessage {
-        ChatMessage(role: role, content: text)
+    private func chat(_ role: ModelMessage.Role, _ text: String) -> ModelMessage {
+        ModelMessage(role: role, content: text)
     }
 
     @Test func systemPromptComesFirstWhenTheChatHasNone() {

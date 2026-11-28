@@ -64,7 +64,7 @@ struct MainActorResponsivenessTests {
             // First call loads the weights and creates the context; the second reuses them.
             for _ in 0..<2 {
                 for try await _ in engine.stream(
-                    model: model, messages: [ChatMessage(role: .user, content: "Once upon a time")], params: params) {}
+                    model: model, messages: [ModelMessage(role: .user, content: "Once upon a time")], params: params) {}
             }
         }
         #expect(gap < Self.allowedGap, "the main actor was blocked for \(gap) while a model loaded")

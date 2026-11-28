@@ -13,8 +13,8 @@ struct VisionInputTests {
             id: UUID(), kind: .image, filename: name, utType: "public.jpeg", byteCount: 1, relativePath: "t/\(name)")
     }
 
-    private func message(_ role: ChatMessage.Role, _ text: String, images: [ChatAttachment] = []) -> ChatMessage {
-        ChatMessage(role: role, content: text, attachments: images)
+    private func message(_ role: ModelMessage.Role, _ text: String, images: [ChatAttachment] = []) -> ModelMessage {
+        ModelMessage(role: role, content: text, attachments: images)
     }
 
     // MARK: Prompt

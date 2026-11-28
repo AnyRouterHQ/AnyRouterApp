@@ -7,7 +7,7 @@ final class ToolsTests: XCTestCase {
     private struct PlainEngine: ChatEngine {
         var source: ModelSource { .gguf }
         func availableModels() async throws -> [ModelDescriptor] { [] }
-        func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+        func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
             -> AsyncThrowingStream<ChatDelta, Error> {
             AsyncThrowingStream { continuation in
                 continuation.yield(.text("plain"))
