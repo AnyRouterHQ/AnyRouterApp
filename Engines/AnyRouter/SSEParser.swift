@@ -52,7 +52,7 @@ struct SSEParser {
     }
 }
 
-/// Maps OpenAI-style streaming payloads to `ChatDelta`s.
+/// Maps OpenAI-style streaming payloads to `ModelPart`s.
 struct ChatChunkDecoder {
     private(set) var finishReason: String?
     private(set) var isDone = false
@@ -82,11 +82,11 @@ struct ChatChunkDecoder {
         }
     }
 
-    mutating func decode(_ payload: String) throws -> [ChatDelta] {
+    mutating func decode(_ payload: String) throws -> [ModelPart] {
         let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed == "[DONE]" {
             isDone = true
-            return [.done(finishReason: finishReason)]
+            return [.finish(reason: finishReason)]
         }
         guard let data = trimmed.data(using: .utf8),
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -99,7 +99,7 @@ struct ChatChunkDecoder {
             throw AnyRouterError.stream((error as? String) ?? "The model stopped with an error.")
         }
 
-        var deltas: [ChatDelta] = []
+        var deltas: [ModelPart] = []
         if let choices = json["choices"] as? [[String: Any]] {
             for choice in choices {
                 if let delta = choice["delta"] as? [String: Any], let thought = Self.reasoning(in: delta) {

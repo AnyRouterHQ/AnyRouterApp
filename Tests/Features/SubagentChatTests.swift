@@ -44,12 +44,12 @@ private final class DelegatingEngine: SubagentEngine, @unchecked Sendable {
 
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
         stream(model: model, messages: messages, params: params, tools: nil)
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         lock.withLock { offered.append(tools?.specs.map(\.name) ?? []) }
         return AgentLoop.stream(step: parent, host: tools, maxToolRounds: 8)
     }

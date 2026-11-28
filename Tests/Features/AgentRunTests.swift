@@ -41,7 +41,7 @@ struct AgentRunLogicTests {
 struct AgentRunChatTests {
     private let call = ToolCall(id: "c1", name: "web_search", argumentsJSON: #"{"query":"swift"}"#)
 
-    private func start(_ deltas: [ChatDelta]) async throws -> (vm: ChatViewModel, context: ModelContext, task: Task<Void, Never>) {
+    private func start(_ deltas: [ModelPart]) async throws -> (vm: ChatViewModel, context: ModelContext, task: Task<Void, Never>) {
         let registry = EngineRegistry()
         registry.register(ScriptedEngine(chunks: [], hangs: true, deltas: deltas))
         let models = ModelStore(registry: registry, defaults: testDefaults())

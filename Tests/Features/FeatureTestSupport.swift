@@ -82,7 +82,7 @@ struct ScriptedEngine: ChatEngine {
     /// When set, every call replies "reply N".
     var numberedReplies = false
     /// Played after the text chunks, for example tool calls and results.
-    var deltas: [ChatDelta] = []
+    var deltas: [ModelPart] = []
     var toolsSeen = ToolsRecorder()
     var messagesSeen = MessagesRecorder()
     var systemPromptsSeen = SystemPromptRecorder()
@@ -90,12 +90,12 @@ struct ScriptedEngine: ChatEngine {
     func availableModels() async throws -> [ModelDescriptor] { models }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         stream(model: model, messages: messages, params: params, tools: nil)
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         toolsSeen.record(tools)
         messagesSeen.record(messages)
         systemPromptsSeen.record(params)
@@ -113,7 +113,7 @@ struct ScriptedEngine: ChatEngine {
                 if let failure {
                     continuation.finish(throwing: TestFailure(message: failure))
                 } else if !hangs {
-                    continuation.yield(.done(finishReason: "stop"))
+                    continuation.yield(.finish(reason: "stop"))
                     continuation.finish()
                 }
             }

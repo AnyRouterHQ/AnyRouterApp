@@ -30,7 +30,7 @@ struct ScriptedListingEngine: ChatEngine {
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { $0.finish() }
     }
 }

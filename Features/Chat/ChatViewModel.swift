@@ -828,7 +828,7 @@ final class ChatViewModel {
         let earlyStream = groundingPlan == nil && autoPlan == nil
             ? Self.opening(engine, model: model, messages: history, params: params, tools: tools, resuming: resuming?.run, reply: assistant) : nil
         let task = Task { [weak self] in
-            let stream: AsyncThrowingStream<ChatDelta, Error>
+            let stream: AsyncThrowingStream<ModelPart, Error>
             if let earlyStream {
                 stream = earlyStream
             } else {
@@ -911,7 +911,7 @@ final class ChatViewModel {
                         if let start = toolStarts.removeValue(forKey: result.callID) { toolMs += Self.milliseconds(clock() - start) }
                     case .usage(let usage): tokens = usage
                     case .metadata(let metadata): reported = metadata
-                    case .done: break
+                    case .finish: break
                     }
                     // A tool call and its result are step boundaries: the run is saved there, never per token.
                     if let next = AgentRunLogic.checkpoint(after: delta, from: checkpoint) {
@@ -959,7 +959,7 @@ final class ChatViewModel {
     private static func opening(
         _ engine: any ChatEngine, model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams,
         tools: (any ToolHost)?, resuming run: AgentRunRecord?, reply: MessageRecord
-    ) -> AsyncThrowingStream<ChatDelta, Error> {
+    ) -> AsyncThrowingStream<ModelPart, Error> {
         guard let run else { return engine.stream(model: model, messages: messages, params: params, tools: tools) }
         let steps = reply.toolSteps
         if let resumable = engine as? any ResumableEngine, let resume = AgentRunLogic.resume(run.state, steps: steps) {

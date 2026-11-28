@@ -24,7 +24,7 @@ final class AppleFoundationSmokeTests: XCTestCase {
             for try await delta in engine.stream(model: model, messages: messages, params: GenerationParams()) {
                 switch delta {
                 case .text(let piece): text += piece
-                case .done: done = true
+                case .finish: done = true
                 case .usage, .toolCall, .toolResult, .metadata, .reasoning: break
                 }
             }

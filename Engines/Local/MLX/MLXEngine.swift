@@ -47,7 +47,7 @@ final class MLXEngine: ChatEngine {
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             let task = Task.detached(priority: .userInitiated) { [storage, residency] in
                 await residency.gate.acquire()
@@ -79,7 +79,7 @@ final class MLXEngine: ChatEngine {
 
     private static func generate(
         _ container: ModelContainer, conversation: MLXConversation, params: GenerationParams, kvSize: Int,
-        into continuation: AsyncThrowingStream<ChatDelta, Error>.Continuation
+        into continuation: AsyncThrowingStream<ModelPart, Error>.Continuation
     ) async throws {
         let parameters = GenerateParameters(
             // The rolling KV cache is the chat's window (agent v2 U4): older tokens never rotate out before a compaction.
@@ -110,6 +110,6 @@ final class MLXEngine: ChatEngine {
             // A new ChatSession per reply runs the whole prompt, so all of it is decoded (agent v2 U1; U14 keeps one).
             continuation.yield(.usage(Usage(input: usage.prompt, output: usage.completion, decoded: usage.prompt)))
         }
-        continuation.yield(.done(finishReason: finishReason))
+        continuation.yield(.finish(reason: finishReason))
     }
 }

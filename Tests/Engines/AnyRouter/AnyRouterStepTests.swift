@@ -66,12 +66,12 @@ struct AnyRouterStepTests {
         let model = ModelDescriptor(
             id: "anyrouter/test/long", source: .anyrouter, displayName: "Long", contextLength: 20_000,
             capabilities: [.chat, .tools], sizeBytes: nil, isInstalled: true)
-        var deltas: [ChatDelta] = []
+        var deltas: [ModelPart] = []
         for try await delta in engine.stream(
             model: model, messages: [ModelMessage(role: .user, content: "read four pages")], params: GenerationParams(), tools: Pages()) {
             deltas.append(delta)
         }
-        #expect(deltas.last == .done(finishReason: "stop"))
+        #expect(deltas.last == .finish(reason: "stop"))
         #expect(bodies.list.count == 5)
         #expect(bodies.toolMessages(3).allSatisfy { $0.count == 30_000 }, "three pages over the window: one stub would free too little")
         let last = bodies.toolMessages(4)

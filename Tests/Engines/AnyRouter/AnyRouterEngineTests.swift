@@ -24,8 +24,8 @@ private func sse(_ payloads: [String], status: Int = 200) -> StubRegistry.Reply 
 
 private func chunk(_ text: String) -> String { #"{"choices":[{"delta":{"content":"\#(text)"}}]}"# }
 
-private func collect(_ stream: AsyncThrowingStream<ChatDelta, Error>) async -> (deltas: [ChatDelta], error: Error?) {
-    var deltas: [ChatDelta] = []
+private func collect(_ stream: AsyncThrowingStream<ModelPart, Error>) async -> (deltas: [ModelPart], error: Error?) {
+    var deltas: [ModelPart] = []
     do {
         for try await delta in stream { deltas.append(delta) }
         return (deltas, nil)
@@ -108,7 +108,7 @@ struct AnyRouterEngineStreamTests {
         AnyRouterEngine(tokens: tokens, config: api.config, session: api.session, onUnauthorized: onUnauthorized)
     }
 
-    private func run(_ engine: AnyRouterEngine) async -> (deltas: [ChatDelta], error: Error?) {
+    private func run(_ engine: AnyRouterEngine) async -> (deltas: [ModelPart], error: Error?) {
         await collect(engine.stream(model: model, messages: [ModelMessage(role: .user, content: "hi")], params: GenerationParams()))
     }
 
@@ -119,7 +119,7 @@ struct AnyRouterEngineStreamTests {
         }
         let result = await run(engine(api))
         #expect(result.error == nil)
-        #expect(result.deltas == [.text("Hel"), .text("lo"), .usage(Usage(input: 4, output: 2)), .done(finishReason: "stop")])
+        #expect(result.deltas == [.text("Hel"), .text("lo"), .usage(Usage(input: 4, output: 2)), .finish(reason: "stop")])
     }
 
     @Test func connectionEndingWithoutDoneStillFinishesTheAnswer() async {
@@ -129,7 +129,7 @@ struct AnyRouterEngineStreamTests {
         }
         let result = await run(engine(api))
         #expect(result.error == nil)
-        #expect(result.deltas == [.text("a"), .text("b"), .done(finishReason: nil)])
+        #expect(result.deltas == [.text("a"), .text("b"), .finish(reason: nil)])
     }
 
     @Test func requestCarriesModelAndKey() async {

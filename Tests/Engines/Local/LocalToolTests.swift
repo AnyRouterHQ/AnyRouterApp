@@ -244,7 +244,7 @@ private struct RoundsEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
         let text = rounds.next(messages, params)
         let size = max(1, text.count / pieces)
         return AsyncThrowingStream { continuation in
@@ -254,7 +254,7 @@ private struct RoundsEngine: ChatEngine {
                 rest = rest.dropFirst(size)
             }
             continuation.yield(.usage(Usage(input: 10, output: 5)))
-            continuation.yield(.done(finishReason: "stop"))
+            continuation.yield(.finish(reason: "stop"))
             continuation.finish()
         }
     }
@@ -291,13 +291,13 @@ struct LocalToolEngineTests {
         return (LocalToolEngine(wrapping: base, isEnabled: { enabled }, makeID: { "id\(ids.next())" }), rounds)
     }
 
-    private func collect(_ stream: AsyncThrowingStream<ChatDelta, Error>) async throws -> [ChatDelta] {
-        var all: [ChatDelta] = []
+    private func collect(_ stream: AsyncThrowingStream<ModelPart, Error>) async throws -> [ModelPart] {
+        var all: [ModelPart] = []
         for try await delta in stream { all.append(delta) }
         return all
     }
 
-    private func text(_ deltas: [ChatDelta]) -> String {
+    private func text(_ deltas: [ModelPart]) -> String {
         deltas.compactMap { if case .text(let piece) = $0 { piece } else { nil } }.joined()
     }
 
@@ -354,7 +354,7 @@ struct LocalToolEngineTests {
         #expect(calls.map(\.id) == ["id1"])
         #expect(calls.first?.name == "web_search_exa")
         #expect(results.first?.text == #"found: {"query":"swift"}"#)
-        #expect(deltas.last == .done(finishReason: "stop"))
+        #expect(deltas.last == .finish(reason: "stop"))
         #expect(deltas.contains(.usage(Usage(input: 20, output: 10))), "usage adds up over the rounds")
 
         let prompts = rounds.systemPrompts

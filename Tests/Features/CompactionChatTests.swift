@@ -27,14 +27,14 @@ private struct CompactingEngine: ChatEngine {
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         let isSummary = params.systemPrompt == CompactionLogic.summarizerPrompt
         log.add(CompactionEngineCall(isSummary: isSummary, messages: messages, system: params.systemPrompt))
         let answer = isSummary ? summary : "Reply."
         return AsyncThrowingStream { continuation in
             if let answer {
                 continuation.yield(.text(answer))
-                continuation.yield(.done(finishReason: "stop"))
+                continuation.yield(.finish(reason: "stop"))
                 continuation.finish()
             } else {
                 continuation.finish(throwing: TestFailure(message: "no summary"))

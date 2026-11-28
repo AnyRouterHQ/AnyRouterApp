@@ -117,7 +117,7 @@ struct EvalCountingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
         counter.increment()
         return base.stream(model: model, messages: messages, params: params)
     }

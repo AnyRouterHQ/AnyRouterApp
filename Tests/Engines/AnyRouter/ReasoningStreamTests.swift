@@ -4,7 +4,7 @@ import Testing
 
 /// Servers send what a model thinks as `reasoning_content` or `reasoning` next to `content`.
 struct ReasoningStreamTests {
-    private func decode(_ payloads: [String]) throws -> [ChatDelta] {
+    private func decode(_ payloads: [String]) throws -> [ModelPart] {
         var decoder = ChatChunkDecoder()
         return try payloads.flatMap { try decoder.decode($0) }
     }
@@ -42,7 +42,7 @@ struct ReasoningStreamTests {
             """
         let api = StubbedAPI { _ in StubRegistry.Reply(body: Data(body.utf8)) }
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
-        var seen: [ChatDelta] = []
+        var seen: [ModelPart] = []
         for try await delta in engine.stream(model: testModel(id: "anyrouter/anyrouter/auto", source: .anyrouter),
                                              messages: [ModelMessage(role: .user, content: "Hello")],
                                              params: GenerationParams()) {

@@ -26,7 +26,7 @@ private struct WindowEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
         let isSummary = params.systemPrompt == CompactionLogic.summarizerPrompt
         if isSummary { limit.summarized() }
         let fails = !isSummary && messages.count > limit.limit
@@ -36,7 +36,7 @@ private struct WindowEngine: ChatEngine {
                 return
             }
             continuation.yield(.text(isSummary ? "They talked about actors." : "Reply."))
-            continuation.yield(.done(finishReason: "stop"))
+            continuation.yield(.finish(reason: "stop"))
             continuation.finish()
         }
     }
