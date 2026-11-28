@@ -21,5 +21,7 @@ struct ToolSnapshotLogicTests {
         let ordered = ToolSnapshotLogic.ordered(specs, by: ["calculator", "web_search", "read_attachment"])
         #expect(ordered.map(\.name) == ["calculator", "web_search", "read_attachment", "new"])
         #expect(ToolSnapshotLogic.ordered(specs, by: []).map(\.name) == specs.map(\.name))
+        #expect(ToolSnapshotLogic.ordered(specs, by: ["web_search", "calculator", "web_search"]).map(\.name)
+                == ["web_search", "calculator", "read_attachment", "new"], "a name listed twice keeps its first place")
     }
 }
