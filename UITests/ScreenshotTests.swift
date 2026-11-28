@@ -704,6 +704,18 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(local.isSelected, "the Local segment is selected before the capture")
     }
 
+    /// The largest accessibility text size: does the home greeting, the chat header's model name and the picker's section
+    /// header grow? The audit calls their Dynamic Type "partially unsupported" though they use text styles (verify-ui
+    /// 46175057758), so the PNGs settle what a reader sees.
+    func testLargestTextSize() {
+        forEachAppearance(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]) { app, appearance in
+            XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
+            capture("largest-text-home", appearance)
+            openPickerOnLocal(app)
+            capture("largest-text-picker", appearance)
+        }
+    }
+
     /// Apple Intelligence on Private Cloud Compute, ready: a row of the Local tab with its 32K context.
     func testModelPickerPCC() {
         forEachAppearance(extra: ["-ARDemoPCC", "available"]) { app, appearance in
