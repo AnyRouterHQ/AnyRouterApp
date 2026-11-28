@@ -89,23 +89,11 @@ struct ComposerMentionTests {
         #expect(ComposerMention.forcedSourceIDs(of: []).isEmpty)
     }
 
-    @Test func theRequestTellsTheModelWhatWasAskedForAndTheSavedChatIsUntouched() {
+    @Test func theHintTellsTheModelWhatWasAskedFor() {
         let report = MentionItem(kind: .file(attachmentID: UUID(), filename: "report.txt"), title: "report.txt", trailing: "File", icon: .symbol("doc.text"))
-        let history = [
-            ChatMessage(role: .user, content: "first"),
-            ChatMessage(role: .assistant, content: "answer"),
-            ChatMessage(role: .user, content: "what is swift"),
-        ]
-        let sent = ComposerMention.applying([exa, deepWiki, report], to: history)
-        #expect(sent[0].content == "first")
-        #expect(sent[1].content == "answer")
-        #expect(sent[2].content == """
-            what is swift
-
+        #expect(ComposerMention.hint(for: [exa, deepWiki, report]) == """
             Use the tools of Exa and DeepWiki to answer this message. Read "report.txt" with the read_attachment tool first.
             """)
-        #expect(history[2].content == "what is swift")
-        #expect(ComposerMention.applying([], to: history) == history)
-        #expect(ComposerMention.applying([exa], to: []).isEmpty)
+        #expect(ComposerMention.hint(for: []) == nil)
     }
 }

@@ -239,10 +239,10 @@ final class ChatViewModel {
             contextFraction = nil
             return
         }
-        let live = CompactionLogic.context(messages: Self.turns(of: thread), compaction: thread.compactions.last)
+        let live = CompactionLogic.context(messages: Self.turns(of: thread, for: model), compaction: thread.compactions.last)
         let prompt = PromptAssembler.assemble(
             instructions: InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt),
-            profile: memoryProfile(for: thread, model: model), summary: live.summary, turns: live.messages, context: nil)
+            profile: memoryProfile(for: thread, model: model), summary: live.summary, turns: live.messages)
         contextFraction = CompactionLogic.contextFraction(used: prompt.total, window: CompactionLogic.window(for: model))
     }
 
@@ -723,11 +723,8 @@ final class ChatViewModel {
         // Read before the reply can be deleted with its chat: a deleted record must not be read.
         let replyID = assistant.id
         LiveReplies.shared.begin(replyID)
-        // What goes out is the summary of the folded part of the chat and the messages after it; a resumed reply is not
-        // part of its own request.
-        let live = CompactionLogic.context(messages: Self.turns(of: thread).filter { $0.id != replyID }, compaction: thread.compactions.last)
-        // The plugins and files the user named with @, and the memories that match the question, are in this request only;
-        // the saved message stays as typed.
+        // The plugins and files the user named with @, and the memories that match the question, go in front of the question
+        // and are stored with it (agent v2 U6); the message stays as typed.
         let recalled = memoryRecall(for: thread, model: model)
         let instructions = InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt)
         let profile = memoryProfile(for: thread, model: model)
@@ -739,11 +736,16 @@ final class ChatViewModel {
         let skills = offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil
         // A device engine has no `read_skill`: one matching skill's steps go in front of this question instead (unit K1).
         let deviceSkill = model.source != .anyrouter && toolsEnabled && mentions.isEmpty ? deviceSkillSteps(for: thread, model: model) : nil
-        let contextParts = [recallBlock, deviceSkill].compactMap { $0 }
-        let turnContext = contextParts.isEmpty ? nil : contextParts.joined(separator: "\n\n")
+        // Written once per send and sent again as it is on every later turn. A resumed run keeps what its question was sent with.
+        let question = thread.messages.filter { $0.role == .user }.max { $0.createdAt < $1.createdAt }
+        if resuming == nil {
+            question?.injectedContext = PromptAssembler.injectedContext(recallBlock, deviceSkill, ComposerMention.hint(for: mentions))
+        }
+        // What goes out is the summary of the folded part of the chat and the messages after it; a resumed reply is not
+        // part of its own request.
+        let live = CompactionLogic.context(messages: Self.turns(of: thread, for: model).filter { $0.id != replyID }, compaction: thread.compactions.last)
         let prompt = PromptAssembler.assemble(
-            instructions: instructions, profile: profile, skills: skills, summary: live.summary,
-            turns: ComposerMention.applying(mentions, to: live.messages), context: turnContext)
+            instructions: instructions, profile: profile, skills: skills, summary: live.summary, turns: live.messages)
         let history = prompt.messages
         context.insert(assistant)
         assistant.thread = thread
@@ -823,22 +825,20 @@ final class ChatViewModel {
             if let earlyStream {
                 stream = earlyStream
             } else {
-                var sent = history
-                if let plan = autoPlan, let self {
-                    if await self.fold(plan, model: model, thread: thread) {
-                        let rebuilt = CompactionLogic.context(
-                            messages: Self.turns(of: thread).filter { $0.id != assistant.id }, compaction: thread.compactions.last)
-                        // The system message stays as it was: the summary goes with the first kept question.
-                        sent = PromptAssembler.assemble(
-                            instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary,
-                            turns: ComposerMention.applying(mentions, to: rebuilt.messages), context: turnContext).messages
-                    } else {
-                        self.compactionNote = String(localized: "Could not shorten the conversation. It was sent as it is.")
-                    }
+                if let plan = autoPlan, let self, !(await self.fold(plan, model: model, thread: thread)) {
+                    self.compactionNote = String(localized: "Could not shorten the conversation. It was sent as it is.")
                 }
-                if let plan = groundingPlan, let self {
-                    sent = await self.ground(sent, query: plan.query, context: plan.context, assistant: assistant)
+                if let plan = groundingPlan, let self,
+                    let results = await self.ground(query: plan.query, context: plan.context, assistant: assistant) {
+                    question?.injectedContext = PromptAssembler.injectedContext(results, question?.injectedContext)
+                    try? self.save(self.context)
                 }
+                // The request as the chat is saved now. The system message stays as it was: a summary goes with the first
+                // kept question.
+                let rebuilt = CompactionLogic.context(
+                    messages: Self.turns(of: thread, for: model).filter { $0.id != assistant.id }, compaction: thread.compactions.last)
+                let sent = PromptAssembler.assemble(
+                    instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary, turns: rebuilt.messages).messages
                 stream = engine.stream(model: model, messages: sent, params: params, tools: tools)
             }
             var failure: ReplyFailure?
@@ -1040,11 +1040,13 @@ final class ChatViewModel {
         try? save(context)
     }
 
-    /// The chat as a model reads it: each reply that used tools ends with its tool digest (agent design 3.4).
-    static func turns(of thread: ThreadRecord) -> [ChatMessage] {
+    /// The chat as `model` reads it: each question starts with the context it was sent with (agent v2 U6), and each reply
+    /// that used tools ends with its tool digest (agent design 3.4).
+    static func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ChatMessage] {
         var steps: [UUID: [ToolStep]] = [:]
         for message in thread.messages { steps[message.id] = message.toolSteps }
-        return ToolDigestLogic.turns(thread.orderedMessages, steps: steps)
+        let contexts = PromptAssembler.replayed(thread.messages.sorted { $0.createdAt < $1.createdAt }, for: model.id)
+        return ToolDigestLogic.turns(thread.orderedMessages, steps: steps).map { PromptAssembler.sent($0, context: contexts[$0.id]) }
     }
 
     /// A deleted record (or one whose context is gone) must not be read or written: SwiftData traps on it.
@@ -1103,20 +1105,19 @@ final class ChatViewModel {
         return SubagentLogic.adding(toolTokens, to: metadata)
     }
 
-    /// Runs the search with a row in the reply ("Searching the web for …") and returns the history with the results in
-    /// front of the question. Without results the history is returned as it was and the row is removed.
-    private func ground(_ history: [ChatMessage], query: String, context: ToolContext, assistant: MessageRecord) async -> [ChatMessage] {
+    /// Runs the search with a row in the reply ("Searching the web for …") and returns the results to put in front of the
+    /// question. Without results it returns nil, and without an answer the row is removed.
+    private func ground(query: String, context: ToolContext, assistant: MessageRecord) async -> String? {
         let call = ToolCall(
             id: UUID().uuidString, name: WebSearchBinding.name,
             argumentsJSON: JSONValue.object(["query": .string(query)]).jsonString())
         assistant.toolSteps.append(ToolStep(call: call, result: nil, sourceID: ToolSourceCatalog.anyRouter.id))
         guard let answer = await webSearch.search(query, context) else {
             assistant.toolSteps.removeAll { $0.call.id == call.id }
-            return history
+            return nil
         }
         Self.fill(ToolResult(callID: call.id, name: call.name, text: answer.text, isError: answer.isError), in: assistant)
-        guard !answer.isError, let text = WebGrounding.context(for: WebGrounding.parse(answer.text)) else { return history }
-        return WebGrounding.applying(text, to: history)
+        return answer.isError ? nil : WebGrounding.context(for: WebGrounding.parse(answer.text))
     }
 
     private static func fill(_ result: ToolResult, in assistant: MessageRecord) {

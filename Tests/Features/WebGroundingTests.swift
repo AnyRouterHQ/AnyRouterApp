@@ -123,18 +123,4 @@ struct WebGroundingTests {
         let sources = WebGrounding.parse((1...3).map { "Title: T\($0)\nURL: https://e.example/\($0)\nHighlights:\n" + long }.joined(separator: "\n"))
         let context = try #require(WebGrounding.context(for: sources))
         #expect(context.count < 2_200)
-    }
-
-    @Test func theResultsGoInFrontOfTheLastQuestionOnly() {
-        let history = [
-            ChatMessage(role: .user, content: "first"),
-            ChatMessage(role: .assistant, content: "answer"),
-            ChatMessage(role: .user, content: "latest news?"),
-        ]
-        let sent = WebGrounding.applying("CONTEXT", to: history)
-        #expect(sent[0].content == "first")
-        #expect(sent[2].content == "CONTEXT\n\nQuestion: latest news?")
-        #expect(history[2].content == "latest news?")
-        #expect(WebGrounding.applying("CONTEXT", to: []).isEmpty)
-    }
-}
+    }}

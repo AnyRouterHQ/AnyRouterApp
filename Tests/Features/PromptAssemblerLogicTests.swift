@@ -9,34 +9,65 @@ struct PromptAssemblerLogicTests {
     ]
 
     @Test func theSystemMessageHoldsInstructionsThenProfileAndNothingThatChanges() {
-        let plain = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", summary: nil, turns: turns, context: nil)
-        let later = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", summary: "S", turns: turns, context: "C")
+        let plain = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", summary: nil, turns: turns)
+        let later = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", summary: "S", turns: turns)
         #expect(plain.systemPrompt == "Be brief.\n\nP")
         #expect(later.systemPrompt == plain.systemPrompt, "a summary or a recall never changes the start of the request")
-        #expect(PromptAssembler.assemble(instructions: nil, profile: "P", summary: nil, turns: turns, context: nil).systemPrompt == "P")
-        #expect(PromptAssembler.assemble(instructions: nil, profile: nil, summary: nil, turns: turns, context: nil).systemPrompt == nil)
-        let withSkills = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", skills: "S", summary: nil, turns: turns, context: nil)
+        #expect(PromptAssembler.assemble(instructions: nil, profile: "P", summary: nil, turns: turns).systemPrompt == "P")
+        #expect(PromptAssembler.assemble(instructions: nil, profile: nil, summary: nil, turns: turns).systemPrompt == nil)
+        let withSkills = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", skills: "S", summary: nil, turns: turns)
         #expect(withSkills.systemPrompt == "Be brief.\n\nP\n\nS")
         #expect(withSkills.used[.skills] == TokenCountLogic.estimate("S"))
     }
 
-    @Test func theSummaryGoesWithTheFirstQuestionAndTheContextWithTheLastSoRolesStillAlternate() {
-        let prompt = PromptAssembler.assemble(instructions: nil, profile: nil, summary: "They talked about actors.", turns: turns, context: "Things the user told you before:\n- X")
+    @Test func theSummaryGoesWithTheFirstQuestionSoRolesStillAlternate() {
+        let prompt = PromptAssembler.assemble(instructions: nil, profile: nil, summary: "They talked about actors.", turns: turns)
         #expect(prompt.messages.map(\.role) == [.user, .assistant, .user])
         #expect(prompt.messages[0].content == PromptAssembler.summaryHeading + "\nThey talked about actors.\n\nQuestion 4")
         #expect(prompt.messages[1].content == "Reply.")
-        #expect(prompt.messages[2].content == "Things the user told you before:\n- X\n\nQuestion 5")
+        #expect(prompt.messages[2].content == "Question 5")
         let answerOnly = [ChatMessage(role: .assistant, content: "Hello")]
-        #expect(PromptAssembler.assemble(instructions: nil, profile: nil, summary: "S", turns: answerOnly, context: "C").messages == answerOnly)
+        #expect(PromptAssembler.assemble(instructions: nil, profile: nil, summary: "S", turns: answerOnly).messages == answerOnly)
+    }
+
+    /// Web results, memories, a device skill and the @mention hint go in front of the question in one order, and the
+    /// question is sent with them the same way on every later turn (agent v2 U6).
+    @Test func aQuestionsContextGoesInFrontOfItInOneOrder() {
+        let context = PromptAssembler.injectedContext("Web", nil, "Memories", "Use the tools of Exa to answer this message.")
+        #expect(context == "Web\n\nMemories\n\nUse the tools of Exa to answer this message.")
+        #expect(PromptAssembler.injectedContext(nil, nil) == nil)
+        #expect(PromptAssembler.injectedContext("Web", PromptAssembler.injectedContext("Memories")) == PromptAssembler.injectedContext("Web", "Memories"),
+                "results added later land where they would have been")
+        let question = ChatMessage(role: .user, content: "Question 5")
+        #expect(PromptAssembler.sent(question, context: "Memories").content == "Memories\n\nQuestion 5")
+        #expect(PromptAssembler.sent(question, context: nil) == question)
+    }
+
+    /// A question's context goes only to the model that answered it: a device-only memory a local model was given must
+    /// not reach a cloud model the chat switches to (agent design E8).
+    @Test func aQuestionsContextIsSentAgainOnlyToTheModelThatAnsweredIt() {
+        let start = Date(timeIntervalSince1970: 1)
+        func record(_ role: ChatMessage.Role, _ seconds: TimeInterval, context: String? = nil, model: String? = nil) -> MessageRecord {
+            let made = MessageRecord(role: role, content: "", createdAt: start.addingTimeInterval(seconds), modelID: model)
+            made.injectedContext = context
+            return made
+        }
+        let local = record(.user, 0, context: "Device memories")
+        let plain = record(.user, 2)
+        let cloud = record(.user, 4, context: "Cloud memories")
+        let asked = record(.user, 6, context: "Newest")
+        let records = [local, record(.assistant, 1, model: "gguf/a"), plain, record(.assistant, 3, model: "gguf/a"),
+                       cloud, record(.assistant, 5, model: "anyrouter/b"), asked]
+        #expect(PromptAssembler.replayed(records, for: "anyrouter/b") == [cloud.id: "Cloud memories", asked.id: "Newest"])
+        #expect(PromptAssembler.replayed(records, for: "gguf/a") == [local.id: "Device memories", asked.id: "Newest"])
     }
 
     @Test func theReportCountsEverySectionAndTheirSum() {
-        let prompt = PromptAssembler.assemble(instructions: "Be brief.", profile: nil, summary: "S", turns: turns, context: nil)
+        let prompt = PromptAssembler.assemble(instructions: "Be brief.", profile: nil, summary: "S", turns: turns)
         #expect(prompt.used[.instructions] == TokenCountLogic.estimate("Be brief."))
         #expect(prompt.used[.profile] == 0)
         #expect(prompt.used[.summary] == TokenCountLogic.estimate(PromptAssembler.summaryHeading + "\nS"))
         #expect(prompt.used[.turns] == turns.reduce(0) { $0 + TokenCountLogic.estimate($1.content) + PromptAssembler.perMessageTokens })
-        #expect(prompt.used[.context] == 0)
         #expect(prompt.total == PromptSection.allCases.reduce(0) { $0 + (prompt.used[$1] ?? 0) })
     }
 

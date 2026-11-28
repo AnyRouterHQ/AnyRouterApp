@@ -57,7 +57,7 @@ struct PreSearchChatTests {
         await send("What is the latest Swift release?", on: r)
         #expect(r.log.queries == ["What is the latest Swift release?"])
         let expected = try #require(WebGrounding.context(for: WebGrounding.parse(answer.text)))
-        #expect(r.engine.messagesSeen.lastTexts == [expected + "\n\nQuestion: What is the latest Swift release?"])
+        #expect(r.engine.messagesSeen.lastTexts == [expected + "\n\nWhat is the latest Swift release?"])
         #expect(expected.contains("https://swift.example/6-3"))
         // The chat keeps the question as typed.
         #expect(r.vm.messages.first?.content == "What is the latest Swift release?")

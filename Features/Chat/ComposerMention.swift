@@ -145,13 +145,4 @@ enum ComposerMention {
         let quoted = files.map { "\"" + $0 + "\"" }.joined(separator: " and ")
         if !files.isEmpty { sentences.append("Read " + quoted + " with the read_attachment tool first.") }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
-    }
-
-    /// The history for one request, with the hint after the last message of the user. The saved chat is not changed.
-    static func applying(_ mentions: [MentionItem], to messages: [ChatMessage]) -> [ChatMessage] {
-        guard let hint = hint(for: mentions), let index = messages.lastIndex(where: { $0.role == .user }) else { return messages }
-        var copy = messages
-        copy[index].content += "\n\n" + hint
-        return copy
-    }
-}
+    }}

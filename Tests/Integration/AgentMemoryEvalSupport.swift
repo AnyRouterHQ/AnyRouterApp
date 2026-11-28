@@ -77,9 +77,8 @@ enum AgentMemoryScripted {
         let budget = PromptBudget.forModel(model).memoryHits
         let hits = MemoryRecallLogic.recall(item.prompt, from: pool, budget: budget)
         let recalled = hits.compactMap { hit in pool.firstIndex { $0.id == hit.candidate.id } }
-        let prompt = PromptAssembler.assemble(
-            instructions: nil, profile: nil, summary: nil, turns: [ChatMessage(role: .user, content: item.prompt)],
-            context: MemoryRecallLogic.block(hits))
+        let question = PromptAssembler.sent(ChatMessage(role: .user, content: item.prompt), context: MemoryRecallLogic.block(hits))
+        let prompt = PromptAssembler.assemble(instructions: nil, profile: nil, summary: nil, turns: [question])
         let request = prompt.messages.map(\.content).joined(separator: "\n")
         var script = AgentMemoryScript(
             id: item.id, kind: item.kind, recalled: recalled, found: 0, wanted: 0, rightInRequest: nil, wrongRecalls: 0, saved: nil)

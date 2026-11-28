@@ -73,7 +73,7 @@ struct MentionChatTests {
         r.vm.input = "what is swift @ex"
         r.vm.addMention(exa)
         await r.vm.send()?.value
-        #expect(r.engine.messagesSeen.lastTexts == ["what is swift\n\nUse the tools of Exa to answer this message."])
+        #expect(r.engine.messagesSeen.lastTexts == ["Use the tools of Exa to answer this message.\n\nwhat is swift"])
         #expect(r.vm.messages.first?.content == "what is swift")
     }
 

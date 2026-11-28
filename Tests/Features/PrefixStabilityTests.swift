@@ -9,8 +9,8 @@ import Testing
 /// repeats the one before it. A break is paid again on every turn, in seconds on a phone and in full-price input tokens
 /// in the cloud.
 ///
-/// Today's known breakers sit in `withKnownIssue` entries that name the unit that removes them (U6 to U8; U9 has
-/// landed). When a unit lands, its entry records no issue, the test fails, and the unit deletes the entry.
+/// Today's known breakers sit in `withKnownIssue` entries that name the unit that removes them (U7 and U8; U6 and U9
+/// have landed). When a unit lands, its entry records no issue, the test fails, and the unit deletes the entry.
 ///
 /// Two U10 breakers are out of the probe's sight. JSON key order: the probe writes each object again with sorted keys,
 /// since Swift orders a dictionary's keys by a seed taken from its storage address. The tool digest's localized words: the
@@ -101,20 +101,30 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// A recalled memory rides in front of its own question only, so the next turn sends that question without it and
-    /// every cache stops at the previous question.
-    @Test func aRecallHitIsSentOnlyWithItsOwnQuestion() async throws {
+    /// A recalled memory is stored with its question and sent with it again on every later turn (U6).
+    @Test func aRecallHitStaysWithItsQuestion() async throws {
         let rig = try await CloudPrefixRig.make()
         try rig.store.add("My dog is called Mochi", kind: .fact)
         await rig.send("What treats can Mochi eat?")
         await rig.send("Thanks")
         let requests = try rig.requests()
         #expect(requests.count == 2)
-        let breaks = PrefixProbe.breaks(requests)
-        withKnownIssue("U6: recall hits go in front of the last question only, and the next request drops them") {
-            #expect(breaks.filter { $0.part == .messages }.isEmpty)
-        }
-        #expect(breaks.filter { $0.part != .messages }.isEmpty)
+        #expect(PrefixProbe.breaks(requests).isEmpty)
+    }
+
+    /// Forget takes the item out of the question that recalled it too (agent design E10). That chat's next request starts
+    /// over at that question.
+    @Test func aForgottenMemoryLeavesEveryLaterRequest() async throws {
+        let rig = try await CloudPrefixRig.make()
+        try rig.store.add("My dog is called Mochi", kind: .fact)
+        await rig.send("What treats can Mochi eat?")
+        let hit = try #require(rig.vm.messages.last?.memoryHits.first)
+        try rig.store.forget(hit.memoryID)
+        await rig.send("Thanks")
+        let bodies = rig.bodies.entries.map { String(decoding: $0, as: UTF8.self) }
+        #expect(bodies.count == 2)
+        #expect(bodies.first?.contains("My dog is called Mochi") == true)
+        #expect(bodies.last?.contains("My dog is called Mochi") == false)
     }
 
     /// A photo adds the attachment tools, and the tools come before everything else a provider caches.
@@ -148,10 +158,7 @@ struct PrefixStabilityTests {
         withKnownIssue("U7: an @mention keeps only the named plugin's tools and drops the skills index") {
             #expect(breaks.filter { $0.part != .messages }.isEmpty)
         }
-        // No unit names this one yet. It is context on the last user message, like U6's, so U6 should store it too.
-        withKnownIssue("U6: the @mention hint goes on the last question only, and the next request drops it") {
-            #expect(breaks.filter { $0.part == .messages }.isEmpty)
-        }
+        #expect(breaks.filter { $0.part == .messages }.isEmpty, "the hint is stored with its question (U6)")
     }
 
     /// The profile sits in the system message, the start of every request.
@@ -179,15 +186,11 @@ struct PrefixStabilityTests {
         await rig.send("Tính giúp tôi 2 + 2")
         await rig.send("Cảm ơn bạn")
         await rig.send("Còn 3 + 3 thì sao?")
-        let requests = try rig.requests()
+        var requests = try rig.requests()
         #expect(requests.count == 4)
-        let breaks = PrefixProbe.breaks(requests)
-        // No unit owns this break. History replays a tool reply as its text and tool digest (agent design 3.4), not as the
-        // calls and results the last round sent, so the turn after any tool run starts over after its question.
-        withKnownIssue("No unit yet: the turn after a tool run replaces the run's rounds with the reply and its digest") {
-            #expect(breaks.filter { $0.request == 2 }.isEmpty)
-        }
-        #expect(breaks.filter { $0.request != 2 }.isEmpty)
+        // The turn after the tool run starts over after its question until U5b (lane C, K1b) sends the run's rounds.
+        if requests.count == 4 { requests[2].planned = .afterToolRun }
+        #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
     // MARK: Local chats
@@ -225,7 +228,7 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// Web results for a model without tools ride in front of their own question only.
+    /// Web results for a model without tools are stored with their question and sent with it again (U6).
     @Test func webResultsAreSentOnlyWithTheirOwnQuestion() async throws {
         let answer = ToolResult(
             callID: "search", name: "web_search_exa",
@@ -236,11 +239,7 @@ struct PrefixStabilityTests {
         await rig.send("Thanks, that helps")
         let requests = try rig.requests()
         #expect(requests.count == 2)
-        let breaks = PrefixProbe.breaks(requests)
-        withKnownIssue("U6: web results go in front of the last question only, and the next request drops them") {
-            #expect(breaks.filter { $0.part == .messages }.isEmpty)
-        }
-        #expect(breaks.filter { $0.part != .messages }.isEmpty)
+        #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 }
 

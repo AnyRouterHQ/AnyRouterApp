@@ -18,6 +18,9 @@ enum PrefixProbe {
         case compaction
         /// Old photos dropped at a compaction (U17).
         case droppedPhotos
+        /// The turn after a tool run: history replays the run as its reply and tool digest (agent design 3.4), not as the
+        /// rounds it sent (U5b, which sends them as message parts).
+        case afterToolRun
     }
 
     struct Request: Equatable, Sendable {

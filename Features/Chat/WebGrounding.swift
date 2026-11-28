@@ -116,16 +116,7 @@ enum WebGrounding {
             lines += ["", "[\(index + 1)] \(source.title)", source.url, source.snippet]
         }
         return lines.joined(separator: "\n")
-    }
-
-    /// The history for one request, with the results in front of the last question of the user. The saved chat is not changed.
-    static func applying(_ context: String, to messages: [ChatMessage]) -> [ChatMessage] {
-        guard let index = messages.lastIndex(where: { $0.role == .user }) else { return messages }
-        var copy = messages
-        copy[index].content = context + "\n\nQuestion: " + copy[index].content
-        return copy
-    }
-}
+    }}
 
 /// What the chat needs to search for a model without tools: is web search on for this kind of model, and run one.
 struct PreSearcher: Sendable {

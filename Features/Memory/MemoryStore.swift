@@ -129,13 +129,26 @@ struct MemoryStore {
     }
 
     func delete(_ record: MemoryRecord) throws {
+        try dropContexts(recalling: [record.id])
         context.delete(record)
         try context.save()
     }
 
     func deleteAll() throws {
-        for record in try all() { context.delete(record) }
+        let records = try all()
+        try dropContexts(recalling: Set(records.map(\.id)))
+        for record in records { context.delete(record) }
         try context.save()
+    }
+
+    /// A question's stored context (agent v2 U6) is sent again on every later turn, so an item that leaves memory leaves
+    /// the questions that recalled it too (agent design E10). Their chat's next request starts over at that question.
+    private func dropContexts(recalling ids: Set<UUID>) throws {
+        let replies = try context.fetch(FetchDescriptor<MessageRecord>(predicate: #Predicate { $0.memoryHitsData != nil }))
+        for reply in replies where reply.memoryHits.contains(where: { ids.contains($0.memoryID) }) {
+            let asked = reply.thread?.messages.filter { $0.role == .user && $0.createdAt < reply.createdAt }
+            asked?.max(by: { $0.createdAt < $1.createdAt })?.injectedContext = nil
+        }
     }
 
     func all() throws -> [MemoryRecord] {

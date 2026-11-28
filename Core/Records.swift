@@ -114,6 +114,9 @@ final class MessageRecord {
     var memoryHitsData: Data?
     /// Skills the model proposed in this reply, as JSON (`SkillProposal`). Optional so existing stores migrate.
     var skillProposalsData: Data?
+    /// What was put in front of this question when it was sent (agent v2 U6): web results, recalled memories, a device
+    /// skill's steps and the @mention hint. Every later request sends it again byte for byte. Nil keeps old stores working.
+    var injectedContext: String? = nil
 
     static let clipboardOrigin = "clipboard"
     var fromClipboard: Bool { origin == Self.clipboardOrigin }
