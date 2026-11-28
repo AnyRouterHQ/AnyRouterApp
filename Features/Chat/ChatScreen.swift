@@ -371,8 +371,14 @@ private struct ChatContent: View {
                     // The last turn is at least one view tall, so a new question can settle at the top (decision D27).
                     if message.id == lastID {
                         row.frame(minHeight: lastMinHeight, alignment: .top)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
-                                if Self.probesAnchor { probeLastRow = $0 }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                if Self.probesAnchor { probeLastRow = height }
+                                // Once the row has its new height, not before: the scroll on the visible height change
+                                // ran on the old layout and stayed 284 pt short of the top (verify-ui 46194240418).
+                                if let anchoredQuestion {
+                                    probe("lr\(Int(height))")
+                                    proxy.scrollTo(anchoredQuestion, anchor: .top)
+                                }
                             }
                     } else if message.id == lastQuestionID {
                         row.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
@@ -435,6 +441,7 @@ private struct ChatContent: View {
         // following, any growth of the content keeps the end on screen.
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { old, new in
             if let anchoredQuestion {
+                probe("cs\(Int(new - old))")
                 proxy.scrollTo(anchoredQuestion, anchor: .top)
             } else if following, new > old {
                 proxy.scrollTo("bottom", anchor: .bottom)
