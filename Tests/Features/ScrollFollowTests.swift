@@ -59,6 +59,19 @@ struct ScrollFollowTests {
         #expect(ScrollFollow.lastRowMinHeight(visible: -10, question: nil, spacing: 20, trailing: 33) == 0)
     }
 
+    /// D27: the last row is measured against the list without the keyboard, so it is already long enough when the keyboard
+    /// goes down and the scroll view has nothing to clamp (verify-ui 46196494107 dropped the question 284 pt).
+    @Test func theLastRowIsMeasuredWithoutTheKeyboard() {
+        let phone = CGSize(width: 402, height: 660)
+        let keyboardUp = CGSize(width: 402, height: 359)
+        #expect(ScrollFollow.keyboardFreeHeight(current: 0, old: .zero, new: phone) == 660, "the first height is taken")
+        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: phone, new: keyboardUp) == 660, "the keyboard takes none")
+        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: keyboardUp, new: phone) == 660, "nor gives any back")
+        #expect(ScrollFollow.keyboardFreeHeight(current: 359, old: keyboardUp, new: phone) == 660, "first seen with it up")
+        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: phone, new: CGSize(width: 874, height: 300)) == 300,
+                "a new width (rotation) starts over")
+    }
+
     @Test func theJumpButtonShowsOnlyWhenTheEndIsOffScreenAndNothingFollows() {
         #expect(ScrollFollow.showsJumpButton(following: false, atBottom: false))
         #expect(!ScrollFollow.showsJumpButton(following: false, atBottom: true), "at the bottom it never shows")

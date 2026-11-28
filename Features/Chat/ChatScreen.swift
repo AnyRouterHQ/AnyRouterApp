@@ -182,7 +182,7 @@ private struct ChatContent: View {
     @State private var following = true
     /// The end marker of the list is on screen.
     @State private var atBottom = true
-    /// The list's height (its frame, between the bars), and the height of the last question (see `ScrollFollow.settle`).
+    /// The list's height without the keyboard (`ScrollFollow.keyboardFreeHeight`), and the height of the last question.
     @State private var visibleHeight: CGFloat = 0
     @State private var questionHeight: CGFloat = 0
     /// The sent question that holds the top of the view (D27) until the reader scrolls. Layout after the send (the new rows,
@@ -371,14 +371,8 @@ private struct ChatContent: View {
                     // The last turn is at least one view tall, so a new question can settle at the top (decision D27).
                     if message.id == lastID {
                         row.frame(minHeight: lastMinHeight, alignment: .top)
-                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                                if Self.probesAnchor { probeLastRow = height }
-                                // Once the row has its new height, not before: the scroll on the visible height change
-                                // ran on the old layout and stayed 284 pt short of the top (verify-ui 46194240418).
-                                if let anchoredQuestion {
-                                    probe("lr\(Int(height))")
-                                    proxy.scrollTo(anchoredQuestion, anchor: .top)
-                                }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                                if Self.probesAnchor { probeLastRow = $0 }
                             }
                     } else if message.id == lastQuestionID {
                         row.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
@@ -422,12 +416,11 @@ private struct ChatContent: View {
         // While following, rows that finish their layout late (lazy rows, photos) keep the end on screen; after a send the
         // question stays put instead (screenshots 46014514092 opened the reply-parts thread above its end without this).
         .defaultScrollAnchor(following ? .bottom : nil, for: .sizeChanges)
-        // The container alone: the list's frame already sits between the top bar and the composer, yet the geometry
-        // still reports their heights as insets. Taking them off made the last row about 214 pt short on iPhone, so the
-        // question stopped 340 pt down (verify-ui 46180474547: container 660, insets 116 and 98).
-        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in
-            probe("vh\(Int(height))\(anchoredQuestion == nil ? "" : "a")")
-            visibleHeight = height
+        // The container is already the height between the bars (container plus insets is the window, verify-ui
+        // 46188122456); without the keyboard, so the last row is long enough before the keyboard goes down.
+        .onScrollGeometryChange(for: CGSize.self) { $0.containerSize } action: { old, size in
+            probe("vh\(Int(size.height))\(anchoredQuestion == nil ? "" : "a")")
+            visibleHeight = ScrollFollow.keyboardFreeHeight(current: visibleHeight, old: old, new: size)
             if let anchoredQuestion { proxy.scrollTo(anchoredQuestion, anchor: .top) }
         }
         .onScrollGeometryChange(for: AnchorProbeGeometry.self) { geometry in

@@ -55,8 +55,17 @@ enum ScrollFollow {
         }
     }
 
+    /// The height the last row's minimum is measured against: the list's height without the keyboard. The keyboard only
+    /// takes height away, so at one width the tallest container seen is the keyboard-free one; a new width (a rotation, a
+    /// resized window) starts over. Measured with the keyboard up, the row was too short once it went down: the scroll
+    /// view clamped the offset to the shorter content before the row grew, and no later scroll moved it (verify-ui
+    /// 46196494107).
+    static func keyboardFreeHeight(current: CGFloat, old: CGSize, new: CGSize) -> CGFloat {
+        old.width == new.width && current > 0 ? max(current, new.height) : new.height
+    }
+
     /// The least height of the last row, so that the question above it can sit at the top of the visible area with the
-    /// list's end marker still on screen. `visible` is the list's own height (its frame sits between the bars);
+    /// list's end marker still on screen. `visible` is the list's height without the keyboard (`keyboardFreeHeight`);
     /// `question` is the height of the question row, nil when the last row is the question itself; `trailing` is what
     /// follows the last row (spacing, the end marker, the bottom padding).
     static func lastRowMinHeight(visible: CGFloat, question: CGFloat?, spacing: CGFloat, trailing: CGFloat) -> CGFloat {
