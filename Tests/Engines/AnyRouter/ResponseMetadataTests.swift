@@ -243,6 +243,26 @@ struct ResponseTimingTests {
         #expect(m.servedModelName == "GPT-5 mini")
     }
 
+    /// The provider cache's counts and the cost reach the reply from the usage when the metadata left them out, and the
+    /// details sheet shows them (agent v2 U1). The server's own metadata wins.
+    @Test func theUsageCacheCountsAndCostReachTheReplyDetails() {
+        let model = cloudModel("anthropic/claude-haiku-4.5", name: "Claude Haiku 4.5")
+        let usage = Usage(input: 1200, output: 30, cacheRead: 1024, cacheWrite: 150, costUSD: Decimal(string: "0.0021"))
+        let m = ChatViewModel.finalMetadata(nil, tokens: usage, model: model, ttftMs: nil, totalMs: 10, nameOf: { _ in nil })
+        #expect(m.cachedTokens == 1024)
+        #expect(m.cacheWriteTokens == 150)
+        #expect(m.costUSD == Decimal(string: "0.0021"))
+        let details = ReplyDetails.make(requestedName: "Claude Haiku 4.5", requestedID: model.id, metadata: m, steps: [], reasoningMs: nil)
+        let rows = details.sections.first { $0.title == "Tokens and cost" }?.rows.map { "\($0.label): \($0.value)" }
+        #expect(rows == ["Input: 1200", "Output: 30", "Cached: 1024", "Cache write: 150", "Cost: $0.0021"])
+
+        let reported = ResponseMetadata(costUSD: Decimal(string: "0.0030"), cachedTokens: 900)
+        let kept = ChatViewModel.finalMetadata(reported, tokens: usage, model: model, ttftMs: nil, totalMs: 10, nameOf: { _ in nil })
+        #expect(kept.cachedTokens == 900 && kept.costUSD == Decimal(string: "0.0030"))
+        let bare = ChatViewModel.finalMetadata(nil, tokens: Usage(input: 3, output: 4), model: model, ttftMs: nil, totalMs: 10, nameOf: { _ in nil })
+        #expect(bare.cachedTokens == nil && bare.cacheWriteTokens == nil && bare.costUSD == nil, "no cache, no rows")
+    }
+
     @Test func aServerWithoutMetadataStillGetsTimingsAndTheRequestedModel() {
         let model = cloudModel("openai/gpt-5", name: "GPT-5")
         let m = ChatViewModel.finalMetadata(nil, tokens: Usage(input: 3, output: 4), model: model, ttftMs: 200, totalMs: 900, nameOf: { _ in nil })

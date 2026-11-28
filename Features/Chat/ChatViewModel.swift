@@ -1118,6 +1118,10 @@ final class ChatViewModel {
         if metadata.promptTokens == nil { metadata.promptTokens = tokens?.input }
         if metadata.completionTokens == nil { metadata.completionTokens = tokens?.output }
         if metadata.decodedTokens == nil { metadata.decodedTokens = tokens?.decoded }
+        // What the provider cache served and stored, and the cost, from the usage when the server's metadata left them out.
+        if metadata.cachedTokens == nil, let read = tokens?.cacheRead, read > 0 { metadata.cachedTokens = read }
+        if metadata.cacheWriteTokens == nil, let written = tokens?.cacheWrite, written > 0 { metadata.cacheWriteTokens = written }
+        if metadata.costUSD == nil { metadata.costUSD = tokens?.costUSD }
         metadata.ttftMs = ttftMs
         metadata.totalMs = totalMs
         if toolMs > 0 { metadata.toolMs = toolMs }

@@ -118,7 +118,7 @@ struct ChatChunkDecoder {
         if let usage = json["usage"] as? [String: Any],
             let prompt = (usage["prompt_tokens"] as? NSNumber)?.intValue,
             let completion = (usage["completion_tokens"] as? NSNumber)?.intValue {
-            deltas.append(.usage(Usage(input: prompt, output: completion)))
+            deltas.append(.usage(Self.usage(usage, input: prompt, output: completion)))
             usageSeen = true
         }
         if let raw = json["anyrouter_metadata"] as? [String: Any], let parsed = Self.metadata(from: raw) {
@@ -139,6 +139,18 @@ struct ChatChunkDecoder {
             if let text = delta[key] as? String, !text.isEmpty { return text }
         }
         return nil
+    }
+
+    /// The OpenAI usage object with what AnyRouter passes on (agent v2 U1): the prompt tokens a provider cache served
+    /// (`prompt_tokens_details.cached_tokens`) and stored (`cache_creation_input_tokens`), each 0 when absent, and the
+    /// cost when the server reports one.
+    static func usage(_ usage: [String: Any], input: Int, output: Int) -> Usage {
+        let details = usage["prompt_tokens_details"] as? [String: Any]
+        return Usage(
+            input: input, output: output,
+            cacheRead: (details?["cached_tokens"] as? NSNumber)?.intValue ?? 0,
+            cacheWrite: (usage["cache_creation_input_tokens"] as? NSNumber)?.intValue ?? 0,
+            costUSD: (usage["cost"] as? NSNumber).flatMap { Decimal(string: $0.stringValue) })
     }
 
     /// `anyrouter_metadata`: requestId, model, upstream {provider, backend, latencyMs}, usage, cost {amount, currency}.

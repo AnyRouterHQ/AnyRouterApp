@@ -51,6 +51,25 @@ final class SSEParserTests: XCTestCase {
         XCTAssertTrue(result.decoder.isDone)
     }
 
+    /// The cache counts and the cost ride on the usage when the server sends them, and read 0 and nil when it does not
+    /// (agent v2 U1).
+    func testUsageCarriesTheCacheCountsAndTheCostWhenTheServerSendsThem() throws {
+        var parser = SSEParser()
+        let full = try parser.decode(
+            #"{"choices":[],"usage":{"prompt_tokens":1200,"completion_tokens":30,"prompt_tokens_details":{"cached_tokens":1024},"#
+                + #""cache_creation_input_tokens":150,"cost":0.0021}}"#)
+        guard case .usage(let usage)? = full.first else { return XCTFail("no usage in \(full)") }
+        XCTAssertEqual(usage, Usage(input: 1200, output: 30, cacheRead: 1024, cacheWrite: 150, costUSD: Decimal(string: "0.0021")))
+
+        var bare = SSEParser()
+        let plain = try bare.decode(#"{"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3}}"#)
+        guard case .usage(let counts)? = plain.first else { return XCTFail("no usage in \(plain)") }
+        XCTAssertEqual(counts, Usage(input: 12, output: 3))
+        XCTAssertEqual(counts.cacheRead, 0)
+        XCTAssertEqual(counts.cacheWrite, 0)
+        XCTAssertNil(counts.costUSD)
+    }
+
     func testEventsSplitAcrossReadsAndCRLF() throws {
         let crlf = stream.replacingOccurrences(of: "\n", with: "\r\n")
         // Odd split sizes cut through lines, JSON and the CRLF pairs.

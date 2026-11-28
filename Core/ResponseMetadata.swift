@@ -12,7 +12,10 @@ struct ResponseMetadata: Hashable, Codable, Sendable {
     var costUSD: Decimal?
     var promptTokens: Int?
     var completionTokens: Int?
+    /// Prompt tokens the provider's cache served.
     var cachedTokens: Int?
+    /// Prompt tokens the provider wrote to its cache (agent v2 U1).
+    var cacheWriteTokens: Int?
     var upstreamLatencyMs: Int?
     /// Send to first text, measured by the chat.
     var ttftMs: Int?
@@ -55,6 +58,7 @@ struct ResponseMetadata: Hashable, Codable, Sendable {
         result.promptTokens = add(result.promptTokens, next.promptTokens)
         result.completionTokens = add(result.completionTokens, next.completionTokens)
         result.cachedTokens = add(result.cachedTokens, next.cachedTokens)
+        result.cacheWriteTokens = add(result.cacheWriteTokens, next.cacheWriteTokens)
         result.decodedTokens = add(result.decodedTokens, next.decodedTokens)
         result.upstreamLatencyMs = add(result.upstreamLatencyMs, next.upstreamLatencyMs)
         result.requestID = next.requestID ?? result.requestID
