@@ -204,7 +204,7 @@ struct LocalToolFormatTests {
         #expect(text.contains("\"\"\"Search the web.\"\"\""))
         let bare = ToolSpec(name: "t", title: nil, description: "d", schema: "not json", isReadOnly: true)
         #expect(LocalToolFormat.gemma.instructions(for: [bare]).contains("def t() -> str:"))
-        #expect(LocalToolFormat.qwen.instructions(for: [bare]).contains(#""parameters":{"type":"object"}"#))
+        #expect(LocalToolFormat.qwen.instructions(for: [bare]).contains(#""parameters":{"properties":{},"type":"object"}"#), "no arguments, as the cloud gets it")
     }
 
     @Test func resultsGoBackInTheFormOfTheFamily() {
