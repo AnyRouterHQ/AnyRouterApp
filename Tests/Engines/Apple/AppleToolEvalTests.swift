@@ -80,7 +80,7 @@ final class AppleToolEvalTests: XCTestCase {
             var text = ""
             var called: [String] = []
             do {
-                for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: item.prompt)]), tools: host)) {
+                for try await delta in Agent(model: engine.model(for: model), prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: item.prompt)]), host: host).run() {
                     switch delta {
                     case .text(let piece): text += piece
                     case .toolCall(let call): called.append(call.name)

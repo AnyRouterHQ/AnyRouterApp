@@ -787,31 +787,26 @@ struct DemoApprovalEngine: ModelProvider {
     }
 }
 
-/// The demo approval model: with the note tool it runs the two rounds on the app's loop, without it the canned reply.
-struct DemoApprovalModel: ResumableModel {
+/// The demo approval model, on the app's loop for two tool rounds. With the note tool, round 1 proposes the call and round
+/// 2 says what it returned; without it, the canned reply.
+struct DemoApprovalModel: ChatModel {
     let base: DemoModel
 
     var descriptor: ModelDescriptor { base.descriptor }
 
+    var traits: ModelTraits { ModelTraits(maxToolRounds: 2) }
+
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
-        guard let host = request.tools, host.specs.contains(where: { $0.name == DemoSendNoteTool.toolName }) else {
-            return base.stream(request)
+        guard request.tools.contains(where: { $0.name == DemoSendNoteTool.toolName }) else { return base.stream(request) }
+        // The question is the last message until the run's first round comes back after it.
+        let parts: [ModelPart]
+        if let round = request.prompt.messages.last?.toolRounds?.last {
+            parts = [.text("Result: " + (round.results.last?.text ?? "none")), .finish(reason: "stop")]
+        } else {
+            parts = [.toolCall(ToolCall(id: "demo-note", name: DemoSendNoteTool.toolName, argumentsJSON: "{}")), .finish(reason: "tool_calls")]
         }
-        return AgentLoop.stream(step: DemoApprovalStep(), host: host, maxToolRounds: 2, resume: request.resume)
-    }
-}
-
-private struct DemoApprovalStep: StepFunction {
-    let budget: RunBudgetLogic.Budget? = nil
-
-    func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int { 0 }
-
-    func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<StepEvent, Error> {
-        let events: [StepEvent] = rounds.isEmpty
-            ? [.proposed(ToolCall(id: "demo-note", name: DemoSendNoteTool.toolName, argumentsJSON: "{}")), .end(finishReason: "tool_calls")]
-            : [.text("Result: " + (rounds.last?.results.last?.text ?? "none")), .end(finishReason: "stop")]
         return AsyncThrowingStream { continuation in
-            for event in events { continuation.yield(event) }
+            for part in parts { continuation.yield(part) }
             continuation.finish()
         }
     }

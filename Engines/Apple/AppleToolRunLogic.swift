@@ -27,12 +27,16 @@ final class ToolRunScope: @unchecked Sendable {
         emit: @Sendable (ModelPart) -> Void,
         makeID: @Sendable () -> String = { UUID().uuidString }
     ) async -> String {
-        let call = ToolCall(id: makeID(), name: name, argumentsJSON: argumentsJSON)
+        Self.modelText(for: await run(ToolCall(id: makeID(), name: name, argumentsJSON: argumentsJSON), host: host, emit: emit))
+    }
+
+    /// Emits `.toolCall`, runs the host, emits `.toolResult`, and returns the result.
+    func run(_ call: ToolCall, host: any ToolHost, emit: @Sendable (ModelPart) -> Void) async -> ToolResult {
         emit(.toolCall(call))
         let result = await execute(call, on: host)
         emit(.toolResult(result))
         lock.withLock { finished += 1 }
-        return Self.modelText(for: result)
+        return result
     }
 
     private func execute(_ call: ToolCall, on host: any ToolHost) async -> ToolResult {

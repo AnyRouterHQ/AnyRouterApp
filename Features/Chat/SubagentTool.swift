@@ -1,12 +1,5 @@
 import Foundation
 
-/// A cloud model that can run a subagent: the same model in a loop of its own, with its own prompt and tools (PLAN D28
-/// S1). Device models never do: one resident local model would queue behind its parent, and a cloud subagent would send a
-/// device chat's text off the device.
-protocol SubagentModel: ChatModel {
-    func childStep(_ prompt: ModelPrompt, settings: GenerationParams, specs: [ToolSpec]) -> any StepFunction
-}
-
 /// The chat's tools plus `delegate_task`, which hands one research task to a subagent and answers with its summary.
 struct SubagentHost: ToolHost {
     let base: any ToolHost
@@ -44,27 +37,34 @@ struct SubagentToolHost: ToolHost {
     func sourceID(forTool name: String) -> String? { base.sourceID(forTool: name) }
 }
 
-/// Runs one subagent on `AgentLoop`: the task is its only message, it has the read tools, at most
-/// `SubagentLogic.maxRounds` requests and `SubagentLogic.tokenBudget` tokens. Its calls go to `onSteps` as they
-/// happen, for the row of the call that started it; its cost and tokens come back on the result. Stopping the parent
-/// cancels the call, which ends the subagent's stream and with it the subagent.
+/// Runs one subagent: the same cloud model on an `Agent` of its own (PLAN D28 S1). The task is its only message, it has
+/// the read tools, at most `SubagentLogic.maxRounds` requests and `SubagentLogic.tokenBudget` tokens. Its calls go to
+/// `onSteps` as they happen, for the row of the call that started it; its cost and tokens come back on the result.
+/// Stopping the parent cancels the call, which ends the subagent's stream and with it the subagent. Device models never
+/// run one: one resident local model would queue behind its parent (`ModelTraits.runsSubagents`).
 struct SubagentRunner: Sendable {
-    let makeStep: @Sendable (_ messages: [ModelMessage], _ specs: [ToolSpec]) -> any StepFunction
+    let model: any ChatModel
+    let settings: GenerationParams
     let tools: SubagentToolHost?
     let onSteps: @MainActor @Sendable (ToolCall, [ToolStep]) -> Void
+
+    /// The subagent for one task: its own prompt, tools and limits.
+    func agent(_ message: String) -> Agent {
+        Agent(
+            model: model, prompt: ModelPrompt(system: SubagentLogic.instructions, messages: [ModelMessage(role: .user, content: message)]),
+            host: tools, settings: settings,
+            stops: [.steps(SubagentLogic.maxRounds - 1), .tokenBudget(SubagentLogic.tokenBudget), .repeatedCall])
+    }
 
     func run(_ call: ToolCall) async -> ToolResult {
         func failure(_ text: String) -> ToolResult { ToolResult(callID: call.id, name: call.name, text: text, isError: true) }
         guard let message = SubagentLogic.message(from: call.argumentsJSON) else { return failure(SubagentLogic.missingTaskText) }
-        let step = makeStep([ModelMessage(role: .user, content: message)], tools?.specs ?? [])
         var steps: [ToolStep] = []
         var summary = ""
         var metadata: ResponseMetadata?
         var usage: Usage?
         do {
-            let stream = AgentLoop.stream(
-                step: step, host: tools, maxToolRounds: SubagentLogic.maxRounds - 1, tokenBudget: SubagentLogic.tokenBudget)
-            for try await delta in stream {
+            for try await delta in agent(message).run() {
                 switch delta {
                 case .text(let piece): summary += piece
                 case .toolCall(let next):
@@ -77,7 +77,7 @@ struct SubagentRunner: Sendable {
                     await onSteps(call, steps)
                 case .usage(let next): usage = next
                 case .metadata(let next): metadata = next
-                case .reasoning, .finish: break
+                case .reasoning, .finish, .wrote: break
                 }
             }
         } catch {

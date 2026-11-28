@@ -114,4 +114,7 @@ enum ModelPart: Sendable, Equatable {
     case toolResult(ToolResult)
     /// Who served the reply, its cost and token counts. Sent once, before `.finish`.
     case metadata(ResponseMetadata)
+    /// A round's whole text as the model wrote it, calls included, when it is not the text shown (a local model writes its
+    /// calls inline). The `Agent` sends it back in the next round and never passes it on.
+    case wrote(String)
 }

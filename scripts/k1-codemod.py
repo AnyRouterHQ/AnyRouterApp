@@ -20,6 +20,12 @@ Usage: scripts/k1-codemod.py <wave> [--check]
   k1c3b ChatEngine becomes ModelProvider and EngineRegistry becomes ModelRegistry, no typealias. The files are moved
         by hand: Core/ModelRegistry.swift, Tests/Core/ModelRegistryTests.swift, and the protocol into
         Core/Agent/ModelContract.swift.
+  k2a   Agent v2 K2a: one Agent runs every model's rounds. A StepFunction script becomes a one-round ChatModel
+        (StepEvent is ModelPart, .proposed is .toolCall, .end(finishReason:) is .finish(reason:), step(rounds, toolsOn)
+        is stream(request) reading request.runRounds and request.toolsOn). AgentLoop.stream(step:host:maxToolRounds:)
+        becomes Agent(model:prompt:host:stops:).run(resuming:), and a model's stream(ModelRequest(... tools: host)) an
+        Agent run. The engines, the app and the loop models that read request.tools are rewritten by hand; the wave
+        lists what it leaves and exits 1.
 --check only lists the files a wave would change.
 """
 import re
@@ -397,9 +403,103 @@ K1C3A_BY_HAND = {
     "Tests/Features/AgentResumeChatTests.swift", "Tests/Features/SubagentChatTests.swift",
 }
 
+K2A_PROBLEMS = []
+
+
+def _receiver_start(text: str, end: int) -> int:
+    """Start of the expression that ends at end: names, dots and calls, as in engine.model(for: model)."""
+    i = end
+    while i > 0:
+        c = text[i - 1]
+        if c == ")":
+            depth, j = 0, i - 1
+            while j >= 0:
+                depth += {")": 1, "(": -1}.get(text[j], 0)
+                if depth == 0:
+                    break
+                j -= 1
+            i = j
+        elif c.isalnum() or c in "_.":
+            i -= 1
+        else:
+            break
+    return i
+
+
+def _k2a_loops(text: str, rewrite) -> str:
+    """Rewrites each AgentLoop.stream(...) call; rewrite gets its args and line and returns the new text or None."""
+    out, pos = [], 0
+    for m in re.finditer(r"\bAgentLoop\.stream\(", text):
+        close = _match(text, m.end() - 1)
+        new = rewrite(dict(_args(text[m.end():close])), _line(text, m.start()))
+        if new is not None:
+            out.append(text[pos:m.start()] + new)
+            pos = close + 1
+    return "".join(out) + text[pos:]
+
+
+def k2a(text: str, path: str = "") -> str:
+    text = re.sub(r"\bStepEvent\b", "ModelPart", text)
+    text = re.sub(r"\bStepFunction\b", "ChatModel", text)
+    text = re.sub(r"\.end\(finishReason: ", ".finish(reason: ", text)
+    text = re.sub(r"\.proposed\(", ".toolCall(", text)
+    text = re.sub(r"\bAgentLoop\.(repeatedFailureText|continuationText)\b", r"Agent.\1", text)
+    text = re.sub(r"\bAgentLoop\.recitesFromRound\b", "ChatStepPreparer.recitesFromRound", text)
+    text = re.sub(r"\bLocalToolStep\.", "LocalToolModel.", text)
+    text = re.sub(r"\n[ \t]*func tokens\(_ rounds: \[AgentRound\], toolsOn: Bool\) -> Int \{ 0 \}\n(\s*\n)?", "\n", text)
+    text = re.sub(r"\blet budget: RunBudgetLogic\.Budget\? = nil\b", "let descriptor = testModel()", text)
+
+    # A script's round reads its rounds and tool choice from the request.
+    decl = "func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<ModelPart, Error> {"
+    while decl in text:
+        at = text.index(decl)
+        brace = at + len(decl) - 1
+        body = text[brace + 1:_match(text, brace)]
+        indent = re.search(r"[ \t]*$", text[:at]).group(0) + "    "
+        reads = [f"{indent}let rounds = request.runRounds\n"] if re.search(r"\brounds\b", body) else []
+        reads += [f"{indent}let toolsOn = request.toolsOn\n"] if re.search(r"\btoolsOn\b", body) else []
+        new = "func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {\n" + "".join(reads)
+        text = text[:at] + new + text[brace + 2:]
+
+    def loop(args, line):
+        if args.get("host") == "request.tools":
+            K2A_PROBLEMS.append(f"{path}:{line}: a loop model's own AgentLoop")
+            return None
+        stops = [f".steps({args['maxToolRounds']})", ".repeatedCall"]
+        if "tokenBudget" in args:
+            stops.append(f".tokenBudget({args['tokenBudget']})")
+        agent = f"Agent(model: {args['step']}, prompt: ModelPrompt(messages: []), host: {args['host']}, stops: [{', '.join(stops)}])"
+        return agent + (f".run(resuming: {args['resume']})" if "resume" in args else ".run()")
+
+    def run(receiver, args, line):
+        if not receiver or "tools" not in args:
+            return None
+        if args["tools"] == "request.tools":
+            K2A_PROBLEMS.append(f"{path}:{line}: a loop model passes its request on")
+            return None
+        settings = f", settings: {args['settings']}" if "settings" in args else ""
+        agent = f"Agent(model: {receiver}, prompt: {args['prompt']}, host: {args['tools']}{settings})"
+        return agent + (f".run(resuming: {args['resume']})" if "resume" in args else ".run()")
+
+    text = _k2a_loops(text, loop)
+    # A model's whole reply with tools is an Agent run. Last first, so earlier offsets hold.
+    for m in reversed(list(re.finditer(r"\.stream\(ModelRequest\(", text))):
+        inner_open = m.end() - 1
+        close = _match(text, m.start() + len(".stream"))
+        if _match(text, inner_open) != close - 1:
+            continue
+        start = _receiver_start(text, m.start())
+        new = run(text[start:m.start()], dict(_args(text[inner_open + 1:close - 1])), _line(text, m.start()))
+        if new is not None:
+            text = text[:start] + new + text[close + 1:]
+    for m in re.finditer(r"\bAgentLoop\b|\bResumableModel\b|\bSubagentModel\b|\bAnyRouterStep\b|\bchildStep\(|request\.resume\b", text):
+        K2A_PROBLEMS.append(f"{path}:{_line(text, m.start())}: {m.group(0)}")
+    return text
+
+
 WAVES = {"k1a": (k1a, K1A_BY_HAND), "k1a2": (k1a2, set()), "k1b3": (k1b3, set()), "k1c1": (k1c1, K1C1_BY_HAND),
          "k1c2": (k1c2, K1C2_BY_HAND), "k1c3a": (k1c3a, K1C3A_BY_HAND),
-         "k1c3b": (k1c3b, set())}
+         "k1c3b": (k1c3b, set()), "k2a": (k2a, set())}
 
 
 def main() -> int:
@@ -415,16 +515,16 @@ def main() -> int:
             if rel in by_hand:
                 continue
             old = path.read_text(encoding="utf-8")
-            new = transform(old, rel) if transform is k1c3a else transform(old)
+            new = transform(old, rel) if transform in (k1c3a, k2a) else transform(old)
             if new != old:
                 changed.append(rel)
                 if not check:
                     path.write_text(new, encoding="utf-8")
     print("\n".join(changed))
     print(f"{len(changed)} files {'would change' if check else 'changed'}", file=sys.stderr)
-    for problem in K1C3A_PROBLEMS:
+    for problem in K1C3A_PROBLEMS + K2A_PROBLEMS:
         print("by hand: " + problem, file=sys.stderr)
-    return 1 if K1C3A_PROBLEMS else 0
+    return 1 if K1C3A_PROBLEMS or K2A_PROBLEMS else 0
 
 
 if __name__ == "__main__":

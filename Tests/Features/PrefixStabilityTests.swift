@@ -226,7 +226,7 @@ struct PrefixStabilityTests {
         let requests = try rig.requests()
         #expect(requests.count == 3)
         let last = try #require(rig.prompts.entries.last)
-        #expect(last.messages.last?.content.hasSuffix(LocalToolStep.answerNow) == true, "the third round is the forced one")
+        #expect(last.messages.last?.content.hasSuffix(LocalToolModel.answerNow) == true, "the third round is the forced one")
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 

@@ -6,7 +6,7 @@ The agent runs on three engine classes: Apple Foundation Models (about 4k tokens
 
 ## Principles
 
-Device engines have no memory tools: the app recalls before the send and saves after the reply, as `WebGrounding` does for search, because extra tools would push the clock, calculator, search and page reader out of the 4-tool window (Apple advises 3 to 5, Verified). Cloud models get `memory` and `search_chats`. One `PromptAssembler` builds every request, stable part first. One app loop (`AgentLoop`) serves cloud and local engines, and Apple keeps its framework loop because the framework runs the tools. Skills, notes and subagents are cloud only. Escalation to a cloud model is a button, never automatic.
+Device engines have no memory tools: the app recalls before the send and saves after the reply, as `WebGrounding` does for search, because extra tools would push the clock, calculator, search and page reader out of the 4-tool window (Apple advises 3 to 5, Verified). Cloud models get `memory` and `search_chats`. One `PromptAssembler` builds every request, stable part first. One app loop (`Agent`) serves cloud and local engines, and Apple keeps its framework loop because the framework runs the tools. Skills, notes and subagents are cloud only. Escalation to a cloud model is a button, never automatic.
 
 ## 1. Runs
 

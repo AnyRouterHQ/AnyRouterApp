@@ -318,7 +318,7 @@ struct LocalToolEngineTests {
         let rounds = Rounds([call, call, call, "Done."])
         let engine = LocalToolEngine(wrapping: RoundsEngine(rounds: rounds, models: [model]), isEnabled: { true })
         let question = [ModelMessage(role: .user, content: "news?")]
-        _ = try await collect(engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(system: "Be brief.", messages: question), tools: LongPageHost())))
+        _ = try await collect(Agent(model: engine.model(for: model), prompt: ModelPrompt(system: "Be brief.", messages: question), host: LongPageHost()).run())
         #expect(rounds.messages.count == 4)
         let window = try #require(CompactionLogic.window(for: model))
         for (sent, system) in zip(rounds.messages, rounds.systemPrompts) {
@@ -335,7 +335,7 @@ struct LocalToolEngineTests {
         let photo = ChatAttachment(
             id: UUID(), kind: .image, filename: "bike.jpg", utType: "public.jpeg", byteCount: 1, relativePath: "t/bike.jpg")
         let question = ModelMessage(role: .user, content: "what is this?", attachments: [photo])
-        _ = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: [question]), tools: AnswerHost())))
+        _ = try await collect(Agent(model: engine.model(for: qwen), prompt: ModelPrompt(messages: [question]), host: AnswerHost()).run())
         #expect(rounds.messages.count == 2)
         for (index, sent) in rounds.messages.enumerated() {
             let params = rounds.params[index]
@@ -350,7 +350,7 @@ struct LocalToolEngineTests {
 
     @Test func aCallIsRunThroughTheHostAndTheAnswerComesAfterIt() async throws {
         let (engine, rounds) = engine(["Looking. " + call, "It is Swift 7."])
-        let deltas = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(system: "Be brief.", messages: [ModelMessage(role: .user, content: "news?")]), tools: AnswerHost())))
+        let deltas = try await collect(Agent(model: engine.model(for: qwen), prompt: ModelPrompt(system: "Be brief.", messages: [ModelMessage(role: .user, content: "news?")]), host: AnswerHost()).run())
         #expect(text(deltas) == "Looking. It is Swift 7.")
         let calls = deltas.compactMap { if case .toolCall(let call) = $0 { call } else { nil } }
         let results = deltas.compactMap { if case .toolResult(let result) = $0 { result } else { nil } }
@@ -372,20 +372,20 @@ struct LocalToolEngineTests {
 
     @Test func aReplyWithoutACallEndsAfterOneRound() async throws {
         let (engine, rounds) = engine(["Just words."])
-        let deltas = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: AnswerHost())))
+        let deltas = try await collect(Agent(model: engine.model(for: qwen), prompt: ModelPrompt(messages: []), host: AnswerHost()).run())
         #expect(text(deltas) == "Just words.")
         #expect(rounds.messages.count == 1)
     }
 
     @Test func aModelThatKeepsCallingIsAskedToAnswerOnTheLastRound() async throws {
         let (engine, rounds) = engine(Array(repeating: call, count: 10))
-        let deltas = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: AnswerHost())))
+        let deltas = try await collect(Agent(model: engine.model(for: qwen), prompt: ModelPrompt(messages: []), host: AnswerHost()).run())
         #expect(rounds.messages.count == LocalToolEngine.maxRounds)
         // Agent v2 U9: the tool text stays on the last round too, so the prompt's start is the same in every round.
         #expect(Set(rounds.systemPrompts).count == 1, "one system prompt for the whole run")
         #expect(rounds.systemPrompts.last.flatMap { $0 }?.contains("<tools>") == true)
-        #expect(rounds.messages.last?.last?.content.hasSuffix(LocalToolStep.answerNow) == true, "the last round is told to answer")
-        #expect(rounds.messages.dropLast().allSatisfy { $0.last?.content.hasSuffix(LocalToolStep.answerNow) != true })
+        #expect(rounds.messages.last?.last?.content.hasSuffix(LocalToolModel.answerNow) == true, "the last round is told to answer")
+        #expect(rounds.messages.dropLast().allSatisfy { $0.last?.content.hasSuffix(LocalToolModel.answerNow) != true })
         #expect(deltas.compactMap { if case .toolCall(let call) = $0 { call } else { nil } }.count == LocalToolEngine.maxRounds - 1)
         #expect(text(deltas).contains("<tool_call>"), "a call on the last round is shown, not run")
     }
@@ -393,7 +393,7 @@ struct LocalToolEngineTests {
     @Test func aFailedToolIsReportedAndTheModelStillAnswers() async throws {
         let boom = #"<tool_call>{"name": "boom", "arguments": {}}</tool_call>"#
         let (engine, rounds) = engine([boom, "Sorry, that failed."])
-        let deltas = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: AnswerHost())))
+        let deltas = try await collect(Agent(model: engine.model(for: qwen), prompt: ModelPrompt(messages: []), host: AnswerHost()).run())
         #expect(rounds.messages[1].last?.content.contains("Error: found:") == true)
         #expect(text(deltas) == "Sorry, that failed.")
     }
@@ -406,7 +406,7 @@ struct LocalToolEngineTests {
             (engine([call]), other, AnswerHost()),
         ]
         for (pair, model, host) in cases {
-            let deltas = try await collect(pair.0.model(for: model).stream(ModelRequest(prompt: ModelPrompt(system: "x", messages: []), tools: host)))
+            let deltas = try await collect(Agent(model: pair.0.model(for: model), prompt: ModelPrompt(system: "x", messages: []), host: host).run())
             #expect(text(deltas) == call)
             #expect(pair.1.systemPrompts == ["x"])
         }
@@ -427,13 +427,13 @@ struct LocalReplayTests {
     @Test func aReplySentWithItsRunIsRenderedAsTheRunSentIt() {
         let question = ModelMessage(role: .user, content: "What is 2 + 2?")
         let reply = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
-        let rendered = LocalToolStep.rendered([question, reply], format: .qwen)
-        let run = LocalToolStep.rendered(round, format: .qwen)
+        let rendered = LocalToolModel.rendered([question, reply], format: .qwen)
+        let run = LocalToolModel.rendered(round, format: .qwen)
         #expect(rendered.map(\.role) == [.user, .assistant, .user, .assistant])
         #expect(rendered.map(\.content) == [question.content] + run.map(\.content) + ["It is 4."])
         #expect(rendered.last?.id == reply.id)
         let silent = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "", calls: [], results: [])], createdAt: Date())
-        #expect(LocalToolStep.rendered([silent], format: .qwen).count == 2, "no answer text, no answer message")
+        #expect(LocalToolModel.rendered([silent], format: .qwen).count == 2, "no answer text, no answer message")
     }
 
     @Test func aModelWithoutAToolFormatGetsTheMessagesAsTheyAre() {

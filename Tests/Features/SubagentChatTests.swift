@@ -4,17 +4,15 @@ import Testing
 @testable import AnyRouter
 
 /// One scripted model round per request.
-private final class ScriptedRounds: StepFunction, @unchecked Sendable {
-    let budget: RunBudgetLogic.Budget? = nil
+private final class ScriptedRounds: ChatModel, @unchecked Sendable {
+    let descriptor = testModel()
     private let lock = NSLock()
-    private var scripts: [[StepEvent]]
+    private var scripts: [[ModelPart]]
 
-    init(_ scripts: [[StepEvent]]) { self.scripts = scripts }
+    init(_ scripts: [[ModelPart]]) { self.scripts = scripts }
 
-    func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int { 0 }
-
-    func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<StepEvent, Error> {
-        let events = lock.withLock { scripts.isEmpty ? [StepEvent.end(finishReason: "stop")] : scripts.removeFirst() }
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        let events = lock.withLock { scripts.isEmpty ? [ModelPart.finish(reason: "stop")] : scripts.removeFirst() }
         return AsyncThrowingStream { continuation in
             for event in events { continuation.yield(event) }
             continuation.finish()
@@ -22,9 +20,10 @@ private final class ScriptedRounds: StepFunction, @unchecked Sendable {
     }
 }
 
-/// An engine on the app's loop whose one model can run subagents, and keeps what the chat and its subagent were offered.
-/// It is its own model.
-private final class DelegatingEngine: ModelProvider, SubagentModel, @unchecked Sendable {
+/// An engine on the app's loop whose one model can run subagents, and keeps what the chat and its subagent were offered
+/// on the first round of each run. It is its own model. A request that starts with a task the chat delegated is the
+/// subagent's, so the system text the subagent got is read from what it was sent, not used to find it.
+private final class DelegatingEngine: ModelProvider, ChatModel, @unchecked Sendable {
     let source: ModelSource
     let model: ModelDescriptor
     let parent: ScriptedRounds
@@ -32,6 +31,7 @@ private final class DelegatingEngine: ModelProvider, SubagentModel, @unchecked S
     private let lock = NSLock()
     private var offered: [[String]] = []
     private var children: [(messages: [String], prompt: String?, tools: [String])] = []
+    private var delegated: Set<String> = []
 
     init(model: ModelDescriptor, parent: ScriptedRounds, child: ScriptedRounds = ScriptedRounds([])) {
         source = model.source
@@ -45,18 +45,39 @@ private final class DelegatingEngine: ModelProvider, SubagentModel, @unchecked S
 
     var descriptor: ModelDescriptor { model }
 
+    var traits: ModelTraits { ModelTraits(maxToolRounds: 8, runsSubagents: true) }
+
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
     func model(for descriptor: ModelDescriptor) -> any ChatModel { self }
 
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
-        lock.withLock { offered.append(request.tools?.specs.map(\.name) ?? []) }
-        return AgentLoop.stream(step: parent, host: request.tools, maxToolRounds: 8)
-    }
-
-    func childStep(_ prompt: ModelPrompt, settings: GenerationParams, specs: [ToolSpec]) -> any StepFunction {
-        lock.withLock { children.append((prompt.messages.map(\.content), prompt.system, specs.map(\.name))) }
-        return child
+        let first = request.runRounds.isEmpty
+        if let task = request.prompt.messages.first?.content, lock.withLock({ delegated.contains(task) }) {
+            if first {
+                lock.withLock { children.append((request.prompt.messages.map(\.content), request.prompt.system, request.tools.map(\.name))) }
+            }
+            return child.stream(request)
+        }
+        if first { lock.withLock { offered.append(request.tools.map(\.name)) } }
+        let parts = parent.stream(request)
+        return AsyncThrowingStream { continuation in
+            let feed = Task {
+                do {
+                    for try await part in parts {
+                        if case .toolCall(let call) = part, call.name == SubagentLogic.toolName,
+                            let task = SubagentLogic.message(from: call.argumentsJSON) {
+                            _ = lock.withLock { delegated.insert(task) }
+                        }
+                        continuation.yield(part)
+                    }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in feed.cancel() }
+        }
     }
 }
 
@@ -104,17 +125,17 @@ struct SubagentChatTests {
     @Test func aCloudReplyShowsTheSubagentsStepsAsOneRowAndCountsWhatItSpent() async throws {
         let model = toolModel("anyrouter/test", .anyrouter)
         let child = ScriptedRounds([
-            [.proposed(ToolCall(id: "s1", name: WebSearchBinding.name, argumentsJSON: #"{"query":"actors"}"#)),
-             .usage(Usage(input: 100, output: 10)), .end(finishReason: "tool_calls")],
-            [.proposed(ToolCall(id: "s2", name: WebSearchBinding.name, argumentsJSON: #"{"query":"actor isolation"}"#)),
-             .usage(Usage(input: 200, output: 20)), .end(finishReason: "tool_calls")],
+            [.toolCall(ToolCall(id: "s1", name: WebSearchBinding.name, argumentsJSON: #"{"query":"actors"}"#)),
+             .usage(Usage(input: 100, output: 10)), .finish(reason: "tool_calls")],
+            [.toolCall(ToolCall(id: "s2", name: WebSearchBinding.name, argumentsJSON: #"{"query":"actor isolation"}"#)),
+             .usage(Usage(input: 200, output: 20)), .finish(reason: "tool_calls")],
             [.text("Actors run one call at a time."), .usage(Usage(input: 300, output: 30)),
-             .metadata(ResponseMetadata(costUSD: Decimal(string: "0.002"))), .end(finishReason: "stop")],
+             .metadata(ResponseMetadata(costUSD: Decimal(string: "0.002"))), .finish(reason: "stop")],
         ])
         let parent = ScriptedRounds([
-            [.proposed(delegation), .usage(Usage(input: 1_000, output: 50)), .end(finishReason: "tool_calls")],
+            [.toolCall(delegation), .usage(Usage(input: 1_000, output: 50)), .finish(reason: "tool_calls")],
             [.text("They take one call at a time."), .usage(Usage(input: 1_200, output: 40)),
-             .metadata(ResponseMetadata(costUSD: Decimal(string: "0.010"))), .end(finishReason: "stop")],
+             .metadata(ResponseMetadata(costUSD: Decimal(string: "0.010"))), .finish(reason: "stop")],
         ])
         let engine = DelegatingEngine(model: model, parent: parent, child: child)
         let vm = try await chat(engine)
@@ -147,7 +168,7 @@ struct SubagentChatTests {
 
     /// Device engines never spawn subagents, even one that could.
     @Test func aDeviceChatIsNeverOfferedTheSubagent() async throws {
-        let engine = DelegatingEngine(model: toolModel("gguf/test/model.gguf", .gguf), parent: ScriptedRounds([[.text("Hi."), .end(finishReason: "stop")]]))
+        let engine = DelegatingEngine(model: toolModel("gguf/test/model.gguf", .gguf), parent: ScriptedRounds([[.text("Hi."), .finish(reason: "stop")]]))
         _ = try await chat(engine)
         let offered = try #require(engine.parentTools.first)
         #expect(offered.contains(WebSearchBinding.name))
@@ -157,7 +178,7 @@ struct SubagentChatTests {
 
     /// The Subagents switch off in Settings: the cloud model works alone, with its web tools still there.
     @Test func theSettingsSwitchOffKeepsTheSubagentAway() async throws {
-        let engine = DelegatingEngine(model: toolModel("anyrouter/test", .anyrouter), parent: ScriptedRounds([[.text("Hi."), .end(finishReason: "stop")]]))
+        let engine = DelegatingEngine(model: toolModel("anyrouter/test", .anyrouter), parent: ScriptedRounds([[.text("Hi."), .finish(reason: "stop")]]))
         _ = try await chat(engine, subagents: false)
         let offered = try #require(engine.parentTools.first)
         #expect(offered.contains(WebSearchBinding.name))
@@ -166,7 +187,7 @@ struct SubagentChatTests {
 
     /// Without web search or the page reader (off, or offline) a subagent could not research, so it is not offered.
     @Test func aCloudChatWithoutAWebToolIsNotOfferedTheSubagent() async throws {
-        let engine = DelegatingEngine(model: toolModel("anyrouter/test", .anyrouter), parent: ScriptedRounds([[.text("Hi."), .end(finishReason: "stop")]]))
+        let engine = DelegatingEngine(model: toolModel("anyrouter/test", .anyrouter), parent: ScriptedRounds([[.text("Hi."), .finish(reason: "stop")]]))
         _ = try await chat(engine, search: false)
         let offered = try #require(engine.parentTools.first)
         #expect(offered.contains(NotesLogic.name))

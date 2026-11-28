@@ -826,7 +826,7 @@ final class ChatViewModel {
         // A chat that is filling the window is shortened first, so the engine is asked once the summary is in.
         let earlyStream = groundingPlan == nil && autoPlan == nil
             ? Self.opening(
-                chatModel, request: ModelRequest(prompt: ModelPrompt(system: system, messages: history), tools: tools, settings: params),
+                Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: history), host: tools, settings: params),
                 resuming: resuming?.run, reply: assistant)
             : nil
         let task = Task { [weak self] in
@@ -851,7 +851,7 @@ final class ChatViewModel {
                     sent = PromptAssembler.assemble(
                         instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary, turns: rebuilt.messages).messages
                 }
-                stream = chatModel.stream(ModelRequest(prompt: ModelPrompt(system: system, messages: sent), tools: tools, settings: params))
+                stream = Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: sent), host: tools, settings: params).run()
             }
             var failure: ReplyFailure?
             var firstTokenSeen = false
@@ -916,7 +916,7 @@ final class ChatViewModel {
                         if let start = toolStarts.removeValue(forKey: result.callID) { toolMs += Self.milliseconds(clock() - start) }
                     case .usage(let usage): tokens = usage
                     case .metadata(let metadata): reported = metadata
-                    case .finish: break
+                    case .finish, .wrote: break
                     }
                     // A tool call and its result are step boundaries: the run is saved there, never per token.
                     if let next = AgentRunLogic.checkpoint(after: delta, from: checkpoint) {
@@ -962,18 +962,15 @@ final class ChatViewModel {
     /// The reply's stream: a new run, or one that goes on from where it stopped (agent design 1.3). The app's loop goes on
     /// from its saved rounds; Apple's framework loop cannot be entered again, so it goes on as a new turn.
     private static func opening(
-        _ model: any ChatModel, request: ModelRequest, resuming run: AgentRunRecord?, reply: MessageRecord
+        _ agent: Agent, resuming run: AgentRunRecord?, reply: MessageRecord
     ) -> AsyncThrowingStream<ModelPart, Error> {
-        guard let run else { return model.stream(request) }
+        guard let run else { return agent.run() }
         let steps = reply.toolSteps
-        if model is any ResumableModel, let resume = AgentRunLogic.resume(run.state, steps: steps) {
-            var resumed = request
-            resumed.resume = resume
-            return model.stream(resumed)
+        if !agent.traits.runsTools, let resume = AgentRunLogic.resume(run.state, steps: steps) {
+            return agent.run(resuming: resume)
         }
-        return AgentLoop.continuing(
-            model, request: request, text: reply.content,
-            done: steps.compactMap(\.result), calls: steps.filter { $0.result == nil }.map(\.call))
+        return agent.continuing(
+            text: reply.content, done: steps.compactMap(\.result), calls: steps.filter { $0.result == nil }.map(\.call))
     }
 
     /// A run that waited for the user when the app closed goes on (agent design 1.3). The loop asks again for the waiting
@@ -1009,17 +1006,14 @@ final class ChatViewModel {
     /// The subagent a cloud model may start, or nil when the model cannot run one or it would have no web tool. Its tools
     /// come from a host of their own: no memory or notes, and the plain approver, so its calls are not saved with the run.
     private func subagentRunner(_ model: any ChatModel, thread: ThreadRecord, runID: UUID) -> SubagentRunner? {
-        guard let subagents = model as? any SubagentModel else { return nil }
+        guard model.traits.runsSubagents else { return nil }
         var toolContext = Self.toolContext(for: thread, modelSource: model.descriptor.source)
         toolContext.isOffline = !isOnline()
         toolContext.approver = approver
         guard let tools = toolHost(toolContext).map({ SubagentToolHost(base: $0) }), SubagentLogic.canResearch(tools.specs) else { return nil }
         let params = settings.generationParams
         return SubagentRunner(
-            makeStep: { messages, specs in
-                subagents.childStep(ModelPrompt(system: SubagentLogic.instructions, messages: messages), settings: params, specs: specs)
-            },
-            tools: tools,
+            model: model, settings: params, tools: tools,
             onSteps: { [weak self] call, steps in self?.noteSubagent(steps, of: call, runID: runID) })
     }
 

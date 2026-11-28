@@ -43,7 +43,7 @@ Milestone 1 is a TestFlight internal build on the operator's own iPhone and iPad
 | D25 | An assistant turn is a list of `ReplyPart`s (reasoning, tool steps, subagent, text, file, image, compaction marker), one view per kind. See Reply parts. |
 | D26 | Markdown renderer bakeoff. **Proposed: keep MarkdownUI. Waiting for the operator; nothing merged.** The control wins on stream CPU, ties on scroll, and Textual only saves 13 MB, so the numbers make no case to switch. Same base main f42ce94, VStack list, Simulator Release, 3 runs each, mean (spread). Control MarkdownUI + in-place selection (perf 46150718328): stream CPU 24.9 s (13%), long-thread scroll 42.0 s, short 3.7 s, long minus short 38.3 s, peak 147 MB. Textual, bake/textual c9cf7c6 (46138181499): stream CPU 32.3 s (39%, too noisy to rank), long minus short 39.7 s, 134 MB. SwiftStreamingMarkdown, bake/renderer c841ce8 (46145383179): stream CPU 32.7 s (6%), long minus short 47.3 s, 167 MB. If the operator switches for other reasons, pick Textual. It scrolls like the control and uses 13 MB less memory. SwiftStreamingMarkdown is worse on all three: +31% stream CPU, +23% scroll, +20 MB. Neither beats the control on CPU. Before any merge, rerun Textual's stream CPU until its spread is under 15%. Keep MarkdownUI if Textual's stream CPU is more than 15% above the control. Check both branches' screenshots, which are still running. | One renderer for every reply, picked on numbers from one base. |
 | D27 | The conversation uses one `TraceRow` (symbol, one line, status, chevron) for reasoning, the tool chain, subagents and compaction. Failed and denied calls stay visible, approvals wait inline with Allow and Deny, a sent question settles at the top and the reply grows below it. See Reply parts. |
-| D28 | One app agent for every model source (design in `docs/research/agent-design.md`): memory, one `PromptAssembler` with a token budget per engine, a resumable run state machine, one app loop (`AgentLoop`, Apple keeps its framework loop), bundled and user skills, subagents (unit S1, built), and the live eval set (unit L1, open). Defaults until the operator says otherwise: on-device memories do not reach cloud models unless the user turns that on; the agent saves memories without asking, with a "Memory updated" row and Undo; recall is lexical first, with on-device embeddings only for strong meaning-only hits. |
+| D28 | One app agent for every model source (design in `docs/research/agent-design.md`): memory, one `PromptAssembler` with a token budget per engine, a resumable run state machine, one app loop (`Agent`, Apple keeps its framework loop), bundled and user skills, subagents (unit S1, built), and the live eval set (unit L1, open). Defaults until the operator says otherwise: on-device memories do not reach cloud models unless the user turns that on; the agent saves memories without asking, with a "Memory updated" row and Undo; recall is lexical first, with on-device embeddings only for strong meaning-only hits. |
 | D29 | Decisions, Paste and Extract are native apps. Each app and its agent tool share one service. See Apps. |
 | D30 | Chat titles: the first reply asks for a 2 to 6 word title, on Apple on-device when ready, else the chat's own model, never a cloud model for a device chat. A user-set title is never replaced. |
 | D31 | A failed reply stays in the chat with its failure stored on it (`MessageRecord.failureData`, one of twelve `ReplyFailure` kinds plus the raw text). It shows one plain sentence on a failed `TraceRow`, the raw text with Copy, and one action (Retry, Sign in, Choose another model, Shorten chat, Open Local Models). `ReplyFailureLogic` classifies engine errors once. The composer banner is only for what happens before a send. |
@@ -92,15 +92,33 @@ enum ModelPart: Sendable {
   case usage(Usage)
   case finish(reason: String?)
   case toolCall(ToolCall), toolResult(ToolResult), metadata(ResponseMetadata)
+  case wrote(String)                        // a round's whole text when it is not the text shown; the Agent keeps it
 }
 
 // Core/Agent/ModelContract.swift (with ModelProvider below)
 struct ModelPrompt { var system: String?; var messages: [ModelMessage] }
-struct ModelRequest { var prompt: ModelPrompt; var tools: (any ToolHost)?; var settings: GenerationParams; var resume: AgentResume? }
+enum ToolChoice { case auto, none }
+struct ModelRequest {                       // one round; the run's earlier rounds are replies at the end of the prompt
+  var prompt: ModelPrompt; var tools: [ToolSpec]; var toolChoice: ToolChoice; var settings: GenerationParams
+  var executor: (any ToolHost)?             // only for a model with runsTools
+}
+struct ModelTraits { var budget: RunBudgetLogic.Budget?; var maxToolRounds: Int; var runsTools: Bool; var runsSubagents: Bool }
 
 protocol ChatModel: Sendable {
   var descriptor: ModelDescriptor { get }
-  func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error>
+  var traits: ModelTraits { get }                       // default: no budget, no tool rounds
+  func countTokens(_ request: ModelRequest) -> Int      // default 0; asked only with a budget
+  func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error>   // exactly one round
+}
+
+// Core/Agent/Agent.swift and StepPreparing.swift
+struct StopCondition { static func steps(_:), tokenBudget(_:); static let repeatedCall }
+protocol StepPreparing { mutating func prepare(after:toolsOn:) async -> (ModelRequest, [AgentRound]); func finished(_:sent:) -> AgentRound }
+struct Agent {
+  init(model: any ChatModel, prompt: ModelPrompt, host: (any ToolHost)?, settings: GenerationParams = .init(),
+       stops: [StopCondition]? = nil, preparer: (any StepPreparing)? = nil)   // defaults: model's limit, repeatedCall, ChatStepPreparer
+  func run(resuming: AgentResume? = nil) -> AsyncThrowingStream<ModelPart, Error>
+  func continuing(text: String, done: [ToolResult], calls: [ToolCall]) -> AsyncThrowingStream<ModelPart, Error>
 }
 
 protocol ModelProvider: Sendable {
@@ -117,7 +135,7 @@ protocol ModelProvider: Sendable {
 }
 ```
 
-The tool types are `ToolSpec`, `ToolCall`, `ToolResult`, `ToolStep` and `ToolHost` (T3). Until agent v2 K2, a model with tools runs the app's tool loop inside its `stream`; Apple's models run their framework's. New Core fields are `Codable` with defaults so stored data still decodes.
+The tool types are `ToolSpec`, `ToolCall`, `ToolResult`, `ToolStep` and `ToolHost` (T3). A model streams one round and proposes calls; the `Agent` runs them through the `ToolHost` and asks again (agent v2 K2a). Apple's models declare `runsTools`: the Agent hands them the host as the executor, asks once, and a stopped run of theirs goes on as a new turn (`continuing`). New Core fields are `Codable` with defaults so stored data still decodes.
 
 ## Repo layout
 
@@ -145,7 +163,7 @@ Decisions D25 and D27. `ReplyParts.make` builds the list from a message and `isS
 
 ### Tools, apps and the rest
 
-**Tools and agent (D24, D28).** Built-in tools carry a side-effect class (`read`, `sensitiveRead`, `write`, `external`) that decides approval; writes and external calls ask every time, with no "always allow" (LA1). Tools: clock, calculator, `web_search` (Exa without an account, AnyRouter search when signed in), `fetch_url`, `read_attachment`, `ocr_image` (LA3), `memory` and `search_chats` (cloud), `decide`, `delegate_task` (cloud), `propose_skill`, `read_skill`, `notes`. Data-out rules: an address leaves without asking only when its host is in the user's own messages of this chat. Local models without a tool loop get `WebGrounding` (a search before the send, T15). `AgentLoop` saves a run at each step (`AgentRunRecord`); a killed app shows an interrupted reply with Retry, and a pending approval comes back after a relaunch. Memory: `MemoryRecord`, Settings > Memory, a capped profile frozen per thread, lexical recall with a relevance floor (share above 0.27 of the question's content words) plus on-device NaturalLanguage embeddings for strong meaning-only hits, "Used N memories" in the footer. Skills: bundled, the user's AnyRouter hub skills (`GET /api/v1/hubs/sync`) and SKILL.md URL imports (https, 64 KB); skill text is untrusted and grants no tools. Subagents run on cloud models only: read tools, at most 4 requests and 30,000 tokens, one summary back.
+**Tools and agent (D24, D28).** Built-in tools carry a side-effect class (`read`, `sensitiveRead`, `write`, `external`) that decides approval; writes and external calls ask every time, with no "always allow" (LA1). Tools: clock, calculator, `web_search` (Exa without an account, AnyRouter search when signed in), `fetch_url`, `read_attachment`, `ocr_image` (LA3), `memory` and `search_chats` (cloud), `decide`, `delegate_task` (cloud), `propose_skill`, `read_skill`, `notes`. Data-out rules: an address leaves without asking only when its host is in the user's own messages of this chat. Local models without a tool loop get `WebGrounding` (a search before the send, T15). The `Agent` saves a run at each step (`AgentRunRecord`); a killed app shows an interrupted reply with Retry, and a pending approval comes back after a relaunch. Memory: `MemoryRecord`, Settings > Memory, a capped profile frozen per thread, lexical recall with a relevance floor (share above 0.27 of the question's content words) plus on-device NaturalLanguage embeddings for strong meaning-only hits, "Used N memories" in the footer. Skills: bundled, the user's AnyRouter hub skills (`GET /api/v1/hubs/sync`) and SKILL.md URL imports (https, 64 KB); skill text is untrusted and grants no tools. Subagents run on cloud models only: read tools, at most 4 requests and 30,000 tokens, one summary back.
 
 **Welcome.** First launch shows the logo, one line, a primary "Log in to AnyRouter" button (web sheet) and a plain "Use local models only" button. Skip goes to chat on Apple Intelligence, else to the one-model local download step.
 

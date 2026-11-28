@@ -91,10 +91,13 @@ struct AppleFoundationEngine: ModelProvider {
     }
 }
 
-/// One Apple model: the on-device one, or Private Cloud Compute's. The framework runs its own tool loop.
+/// One Apple model: the on-device one, or Private Cloud Compute's. The framework runs its own tool loop, with the
+/// request's executor.
 struct AppleChatModel: ChatModel {
     let descriptor: ModelDescriptor
     let pcc: any ApplePCCProbing
+
+    var traits: ModelTraits { ModelTraits(runsTools: true) }
 
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
@@ -117,9 +120,9 @@ struct AppleChatModel: ChatModel {
                         throw AppleFoundationEngine.Failure.emptyPrompt
                     }
                     var offered: [any Tool] = []
-                    if let host = request.tools {
+                    if let host = request.executor {
                         offered = AppleDynamicTool.make(
-                            specs: host.specs, host: host, scope: scope,
+                            specs: request.tools, host: host, scope: scope,
                             emit: { delta in _ = continuation.yield(delta) })
                     }
                     let instructions = AppleToolGuidance.instructions(base: built.instructions, offeringTools: !offered.isEmpty)

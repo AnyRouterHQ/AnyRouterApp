@@ -1,7 +1,7 @@
 import Foundation
 
 /// The cloud model's working notes for a chat (agent design 4, "Todo recitation", unit G5): a list of at most 10 short
-/// items that each `notes` call replaces. From round `AgentLoop.recitesFromRound` on, each request repeats the list after
+/// items that each `notes` call replaces. From round `ChatStepPreparer.recitesFromRound` on, each request repeats the list after
 /// its last tool result, so the plan stays in view however many results come in between.
 enum NotesLogic {
     static let name = "notes"

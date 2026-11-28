@@ -3,10 +3,10 @@ import XCTest
 
 @testable import AnyRouter
 
-/// The agent loop end to end with real tools: a scripted model (a stubbed HTTP endpoint that reads the conversation it is
+/// The Agent end to end with real tools: a scripted model (a stubbed HTTP endpoint that reads the conversation it is
 /// sent and answers from the tool messages in it) drives `AnyRouterEngine` and `AgentToolHost`. Nothing here needs a network
 /// or a language model, but a tool result that never reached the model, or a reply that ignores it, fails these tests.
-final class AgentLoopScenarioTests: XCTestCase {
+final class AgentScenarioTests: XCTestCase {
     // MARK: Scripted model
 
     enum Step: Sendable {
@@ -71,7 +71,7 @@ final class AgentLoopScenarioTests: XCTestCase {
     ) async -> Run {
         let recorder = Recorder()
         let api = StubbedAPI { request in
-            let body = AgentLoopScenarioTests.body(of: request)
+            let body = AgentScenarioTests.body(of: request)
             let number = recorder.add(body)
             let messages = (body["messages"] as? [[String: Any]]) ?? []
             let toolMessages = messages.filter { $0["role"] as? String == "tool" }.compactMap { $0["content"] as? String }
@@ -83,11 +83,11 @@ final class AgentLoopScenarioTests: XCTestCase {
                         "function": ["name": call.name, "arguments": call.arguments],
                     ]
                 }
-                let chunk = AgentLoopScenarioTests.json(["choices": [["delta": ["tool_calls": wire]]]])
-                return AgentLoopScenarioTests.sse([chunk, #"{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#, "[DONE]"])
+                let chunk = AgentScenarioTests.json(["choices": [["delta": ["tool_calls": wire]]]])
+                return AgentScenarioTests.sse([chunk, #"{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#, "[DONE]"])
             case .answer(let make):
-                let chunk = AgentLoopScenarioTests.json(["choices": [["delta": ["content": make(toolMessages)]]]])
-                return AgentLoopScenarioTests.sse([chunk, #"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#, "[DONE]"])
+                let chunk = AgentScenarioTests.json(["choices": [["delta": ["content": make(toolMessages)]]]])
+                return AgentScenarioTests.sse([chunk, #"{"choices":[{"delta":{},"finish_reason":"stop"}]}"#, "[DONE]"])
             }
         }
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
@@ -95,7 +95,7 @@ final class AgentLoopScenarioTests: XCTestCase {
         var deltas: [ModelPart] = []
         var failure: Error?
         do {
-            for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: user)]), tools: host)) {
+            for try await delta in Agent(model: engine.model(for: model), prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: user)]), host: host).run() {
                 deltas.append(delta)
             }
         } catch {
@@ -253,16 +253,16 @@ final class AgentLoopScenarioTests: XCTestCase {
         }
         let recorder = Recorder()
         let api = StubbedAPI { request in
-            _ = recorder.add(AgentLoopScenarioTests.body(of: request))
+            _ = recorder.add(AgentScenarioTests.body(of: request))
             let wire: [[String: Any]] = [["index": 0, "id": "c", "type": "function", "function": ["name": "slow", "arguments": "{}"]]]
-            return AgentLoopScenarioTests.sse([AgentLoopScenarioTests.json(["choices": [["delta": ["tool_calls": wire]]]]), #"{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#, "[DONE]"])
+            return AgentScenarioTests.sse([AgentScenarioTests.json(["choices": [["delta": ["tool_calls": wire]]]]), #"{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}"#, "[DONE]"])
         }
         let started = Flag()
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         let model = testModel(id: "anyrouter/test/model", source: .anyrouter)
         let toolHost = host([Slow(started: started)])
         let consumer = Task {
-            for try await _ in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: toolHost)) {}
+            for try await _ in Agent(model: engine.model(for: model), prompt: ModelPrompt(messages: []), host: toolHost).run() {}
         }
         for _ in 0..<500 where !started.value { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(started.value)

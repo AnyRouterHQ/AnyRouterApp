@@ -31,7 +31,7 @@ final class ToolsTests: XCTestCase {
             capabilities: [.chat], sizeBytes: nil, isInstalled: true
         )
         var deltas: [ModelPart] = []
-        let stream = PlainEngine().model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: NoTools()))
+        let stream = Agent(model: PlainEngine().model(for: model), prompt: ModelPrompt(messages: []), host: NoTools()).run()
         for try await delta in stream { deltas.append(delta) }
         XCTAssertEqual(deltas, [.text("plain"), .finish(reason: "stop")])
     }

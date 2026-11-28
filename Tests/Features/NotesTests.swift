@@ -59,22 +59,21 @@ private struct LookTool: BuiltInTool {
 }
 
 /// One scripted model round per request, keeping the rounds each request carried.
-private final class NotesScript: StepFunction, @unchecked Sendable {
-    let budget: RunBudgetLogic.Budget? = nil
+private final class NotesScript: ChatModel, @unchecked Sendable {
+    let descriptor = testModel()
     private let lock = NSLock()
-    private var scripts: [[StepEvent]]
+    private var scripts: [[ModelPart]]
     private var asked: [[AgentRound]] = []
 
-    init(_ scripts: [[StepEvent]]) { self.scripts = scripts }
+    init(_ scripts: [[ModelPart]]) { self.scripts = scripts }
 
     var requests: [[AgentRound]] { lock.withLock { asked } }
 
-    func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int { 0 }
-
-    func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<StepEvent, Error> {
-        let events = lock.withLock { () -> [StepEvent] in
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        let rounds = request.runRounds
+        let events = lock.withLock { () -> [ModelPart] in
             asked.append(rounds)
-            return scripts.isEmpty ? [.end(finishReason: "stop")] : scripts.removeFirst()
+            return scripts.isEmpty ? [.finish(reason: "stop")] : scripts.removeFirst()
         }
         return AsyncThrowingStream { continuation in
             for event in events { continuation.yield(event) }
@@ -92,8 +91,8 @@ private struct CloudLoopEngine: ModelProvider {
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
     func model(for model: ModelDescriptor) -> any ChatModel {
-        ScriptedModel(model) { request in
-            AgentLoop.stream(step: script, host: request.tools, maxToolRounds: 8)
+        ScriptedModel(model, traits: ModelTraits(maxToolRounds: 8)) { request in
+            script.stream(request)
         }
     }
 }
@@ -106,11 +105,11 @@ struct NotesRecitationChatTests {
         model.capabilities.insert(.tools)
         let notesCall = ToolCall(id: "n1", name: "notes", argumentsJSON: #"{"items":["Find the price","Write the answer"]}"#)
         let script = NotesScript([
-            [.text("Plan first. "), .proposed(notesCall), .end(finishReason: "tool_calls")],
-            [.proposed(ToolCall(id: "l1", name: "look", argumentsJSON: "{}")), .end(finishReason: "tool_calls")],
-            [.proposed(ToolCall(id: "l2", name: "look", argumentsJSON: "{}")), .end(finishReason: "tool_calls")],
-            [.proposed(ToolCall(id: "l3", name: "look", argumentsJSON: "{}")), .end(finishReason: "tool_calls")],
-            [.text("Done."), .end(finishReason: "stop")],
+            [.text("Plan first. "), .toolCall(notesCall), .finish(reason: "tool_calls")],
+            [.toolCall(ToolCall(id: "l1", name: "look", argumentsJSON: "{}")), .finish(reason: "tool_calls")],
+            [.toolCall(ToolCall(id: "l2", name: "look", argumentsJSON: "{}")), .finish(reason: "tool_calls")],
+            [.toolCall(ToolCall(id: "l3", name: "look", argumentsJSON: "{}")), .finish(reason: "tool_calls")],
+            [.text("Done."), .finish(reason: "stop")],
         ])
         let registry = ModelRegistry()
         registry.register(CloudLoopEngine(model: model, script: script))

@@ -268,6 +268,20 @@ struct ChatViewModelTests {
         #expect(r.vm.messages.last?.toolSteps.count == 1)
     }
 
+    /// `.wrote` is a local model's raw round text with its inline calls, for the Agent's next request only. The chat never
+    /// shows it or saves it with the reply.
+    @Test func aRoundsRawTextIsNeitherShownNorSaved() async throws {
+        let raw = #"Looking. <tool_call>{"name": "web_search", "arguments": {}}</tool_call>"#
+        let r = try await rig(ScriptedEngine(chunks: ["Looking."], deltas: [.wrote(raw)]))
+        r.vm.input = "hi"
+        await r.vm.send()?.value
+        let reply = try #require(r.vm.messages.last)
+        #expect(reply.content == "Looking.")
+        #expect(reply.reasoning == nil)
+        #expect(reply.toolSteps.isEmpty)
+        #expect(!reply.chatMessage.content.contains("tool_call"))
+    }
+
     @Test func aLocalModelShowsLoadingUntilItsFirstTokenArrives() async throws {
         let local = testModel(id: "gguf/org/m/m.gguf", source: .gguf)
         let r = try await rig(ScriptedEngine(source: .gguf, models: [local], hangs: true))

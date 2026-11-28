@@ -28,22 +28,21 @@ private struct SendNote: BuiltInTool {
 }
 
 /// One scripted model round per request, keeping the rounds each request carried.
-private final class RoundScript: StepFunction, @unchecked Sendable {
-    let budget: RunBudgetLogic.Budget? = nil
+private final class RoundScript: ChatModel, @unchecked Sendable {
+    let descriptor = testModel()
     private let lock = NSLock()
-    private var scripts: [[StepEvent]]
+    private var scripts: [[ModelPart]]
     private var asked: [[AgentRound]] = []
 
-    init(_ scripts: [[StepEvent]]) { self.scripts = scripts }
+    init(_ scripts: [[ModelPart]]) { self.scripts = scripts }
 
     var requests: [[AgentRound]] { lock.withLock { asked } }
 
-    func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int { 0 }
-
-    func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<StepEvent, Error> {
-        let events = lock.withLock { () -> [StepEvent] in
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        let rounds = request.runRounds
+        let events = lock.withLock { () -> [ModelPart] in
             asked.append(rounds)
-            return scripts.isEmpty ? [.end(finishReason: "stop")] : scripts.removeFirst()
+            return scripts.isEmpty ? [.finish(reason: "stop")] : scripts.removeFirst()
         }
         return AsyncThrowingStream { continuation in
             for event in events { continuation.yield(event) }
@@ -63,12 +62,13 @@ private struct LoopEngine: ModelProvider {
 }
 
 /// A model on the app's loop, which goes on from a saved run.
-private struct LoopModel: ResumableModel {
+private struct LoopModel: ChatModel {
     let descriptor: ModelDescriptor
     let script: RoundScript
+    let traits = ModelTraits(maxToolRounds: 4)
 
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
-        AgentLoop.stream(step: script, host: request.tools, maxToolRounds: 4, resume: request.resume)
+        script.stream(request)
     }
 }
 
@@ -141,7 +141,7 @@ struct AgentResumeChatTests {
         let runs = RunCount()
         let alive = Flag()
         alive.value = true
-        let first = RoundScript([[.text("Sending. "), .proposed(call), .end(finishReason: "tool_calls")]])
+        let first = RoundScript([[.text("Sending. "), .toolCall(call), .finish(reason: "tool_calls")]])
         let firstCenter = ToolApprovalCenter()
         let before = try await launch(
             LoopEngine(script: first), url: url, thread: nil, runs: runs, approver: firstCenter,
@@ -159,7 +159,7 @@ struct AgentResumeChatTests {
         alive.value = false
         LiveReplies.shared.end(replyID)
 
-        let second = RoundScript([[.text("It is sent."), .end(finishReason: "stop")]])
+        let second = RoundScript([[.text("It is sent."), .finish(reason: "stop")]])
         let center = ToolApprovalCenter()
         let after = try await launch(LoopEngine(script: second), url: url, thread: threadID, runs: runs, approver: center)
         #expect(await waitUntil { center.pending?.request.call.id == "c1" }, "the card is back")
@@ -209,7 +209,7 @@ struct AgentResumeChatTests {
         let reply = try #require(after.vm.messages.last)
         #expect(reply.content == "Sending. It is sent.")
         #expect(reply.toolSteps.count == 1 && reply.toolSteps.first?.result == sent && reply.toolSteps.first?.approval == .allowOnce)
-        #expect(engine.messagesSeen.lastTexts == [AgentLoop.continuationText([sent])])
+        #expect(engine.messagesSeen.lastTexts == [Agent.continuationText([sent])])
     }
 
     /// A chat restored at launch opens before the device models are listed: the run goes on once they are, and only once.

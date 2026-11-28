@@ -3,7 +3,7 @@ import XCTest
 @testable import AnyRouter
 
 /// LA11 on a real GGUF model (PLAN D28 unit L1): the tool-calling set through the real `GGUFEngine`, the app's
-/// `LocalToolEngine` and the app's tool loop (`AgentLoop`). The clock and the calculator are the real tools; web search and
+/// `LocalToolEngine` and the app's tool loop (`Agent`). The clock and the calculator are the real tools; web search and
 /// the page reader answer fixed text (see `agent-tool-evals.json`). It reports numbers and never fails on the model's
 /// skill: a small model that picks the wrong tool is a finding, not a broken harness. Runs in model-smoke.yml only.
 final class AgentToolEvalSmokeTests: XCTestCase {

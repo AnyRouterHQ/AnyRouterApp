@@ -71,7 +71,7 @@ struct AnyRouterEngine: ModelProvider {
 
     /// One request: text and reasoning go out as they arrive; the proposed calls, usage, metadata and finish reason
     /// at the end.
-    fileprivate func streamRound(_ request: URLRequest, emit: (StepEvent) -> Void) async throws {
+    fileprivate func streamRound(_ request: URLRequest, emit: (ModelPart) -> Void) async throws {
         let (bytes, response) = try await session.bytes(for: request)
         let status = AnyRouterError.status(of: response)
         guard (200..<300).contains(status) else {
@@ -104,7 +104,7 @@ struct AnyRouterEngine: ModelProvider {
                         usage = next
                     case .metadata(let next):
                         metadata = next
-                    case .finish, .toolCall, .toolResult:
+                    case .finish, .toolCall, .toolResult, .wrote:
                         break
                     }
                 }
@@ -115,10 +115,10 @@ struct AnyRouterEngine: ModelProvider {
             return true
         }
         try handle(parser.finish())
-        for call in decoder.toolCalls { emit(.proposed(call)) }
+        for call in decoder.toolCalls { emit(.toolCall(call)) }
         if let usage { emit(.usage(usage)) }
         if let metadata { emit(.metadata(metadata)) }
-        emit(.end(finishReason: decoder.finishReason))
+        emit(.finish(reason: decoder.finishReason))
     }
 
     /// A finished round as the API wants it back: the assistant's turn with its calls, then one `tool` message per result.
@@ -150,8 +150,7 @@ struct AnyRouterEngine: ModelProvider {
         prompt: ModelPrompt,
         params: GenerationParams,
         tools: [ToolSpec] = [],
-        toolChoiceNone: Bool = false,
-        extraMessages: [[String: Any]] = []
+        toolChoice: ToolChoice = .auto
     ) throws -> URLRequest {
         var wire: [[String: Any]] = []
         if let system = prompt.system, !system.isEmpty {
@@ -159,7 +158,6 @@ struct AnyRouterEngine: ModelProvider {
         }
         let sendsImages = model.supportsVision
         wire += prompt.messages.flatMap { Self.wireMessages($0, sendsImages: sendsImages, store: attachments) }
-        wire += extraMessages
 
         var body: [String: Any] = [
             "model": Self.wireModelID(model.id),
@@ -172,7 +170,7 @@ struct AnyRouterEngine: ModelProvider {
         if let max = params.maxTokens { body["max_tokens"] = max }
         if !tools.isEmpty {
             body["tools"] = tools.map(Self.wireTool)
-            body["tool_choice"] = toolChoiceNone ? "none" : "auto"
+            body["tool_choice"] = toolChoice == .auto ? "auto" : "none"
         }
 
         var request = URLRequest(url: config.baseURL.appending(path: "chat/completions"))
@@ -239,37 +237,34 @@ struct AnyRouterEngine: ModelProvider {
     }
 }
 
-/// One AnyRouter request as a round of the app's tool loop (agent design 1.4). Earlier rounds go back as the assistant's
+/// One AnyRouter model: one request a round (agent v2 K2a). Earlier rounds of the run go back as the assistant's
 /// `tool_calls` and their `tool` messages. With tools off the request still lists the tools (the history mentions them)
 /// but sets `tool_choice` to `none`.
-struct AnyRouterStep: StepFunction {
+struct AnyRouterModel: ChatModel {
     let engine: AnyRouterEngine
-    let model: ModelDescriptor
-    let prompt: ModelPrompt
-    let params: GenerationParams
-    let specs: [ToolSpec]
+    let descriptor: ModelDescriptor
 
     /// Cloud results are sent whole; old ones are cleared only in large steps, and only when the window is known.
-    var budget: RunBudgetLogic.Budget? {
-        CompactionLogic.window(for: model).map { RunBudgetLogic.Budget(window: $0, onDevice: false) }
+    var traits: ModelTraits {
+        ModelTraits(
+            budget: CompactionLogic.window(for: descriptor).map { RunBudgetLogic.Budget(window: $0, onDevice: false) },
+            maxToolRounds: AnyRouterEngine.maxToolSteps, runsSubagents: true)
     }
 
-    func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int {
-        let sent = [prompt.system].compactMap { $0 } + prompt.messages.flatMap(\.readTexts)
-            + rounds.flatMap { [$0.text] + $0.calls.map(\.argumentsJSON) + $0.results.map(\.text) }
+    func countTokens(_ request: ModelRequest) -> Int {
+        let sent = [request.prompt.system].compactMap { $0 } + request.prompt.messages.flatMap(\.readTexts)
         return sent.reduce(0) { $0 + TokenCountLogic.estimate($1) + PromptAssembler.perMessageTokens }
     }
 
-    func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<StepEvent, Error> {
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
                     guard let key = engine.tokens.token() else { throw AnyRouterError.signedOut }
-                    let request = try engine.makeChatRequest(
-                        key: key, model: model, prompt: prompt, params: params,
-                        tools: specs, toolChoiceNone: !toolsOn, extraMessages: rounds.flatMap(AnyRouterEngine.wireMessages)
-                    )
-                    try await engine.streamRound(request) { _ = continuation.yield($0) }
+                    let urlRequest = try engine.makeChatRequest(
+                        key: key, model: descriptor, prompt: request.prompt, params: request.settings, tools: request.tools,
+                        toolChoice: request.toolChoice)
+                    try await engine.streamRound(urlRequest) { _ = continuation.yield($0) }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
@@ -277,23 +272,5 @@ struct AnyRouterStep: StepFunction {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
-    }
-}
-
-/// One AnyRouter model. Each reply goes through the app's tool loop (`AgentLoop`), one request per round: with tools the
-/// loop runs the calls the model asks for and sends their results back, until the model answers in plain text.
-struct AnyRouterModel: ResumableModel, SubagentModel {
-    let engine: AnyRouterEngine
-    let descriptor: ModelDescriptor
-
-    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
-        let step = AnyRouterStep(
-            engine: engine, model: descriptor, prompt: request.prompt, params: request.settings, specs: request.tools?.specs ?? [])
-        return AgentLoop.stream(step: step, host: request.tools, maxToolRounds: AnyRouterEngine.maxToolSteps, resume: request.resume)
-    }
-
-    /// A subagent's rounds: the same model with the subagent's own prompt and tools.
-    func childStep(_ prompt: ModelPrompt, settings: GenerationParams, specs: [ToolSpec]) -> any StepFunction {
-        AnyRouterStep(engine: engine, model: descriptor, prompt: prompt, params: settings, specs: specs)
     }
 }

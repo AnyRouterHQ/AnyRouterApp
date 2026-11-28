@@ -3,20 +3,19 @@ import Testing
 @testable import AnyRouter
 
 /// Plays one scripted round per request (the last one again when it runs out) and keeps whether tools were on.
-private final class ChildScript: StepFunction, @unchecked Sendable {
-    let budget: RunBudgetLogic.Budget? = nil
+private final class ChildScript: ChatModel, @unchecked Sendable {
+    let descriptor = testModel()
     private let lock = NSLock()
-    private var scripts: [[StepEvent]]
+    private var scripts: [[ModelPart]]
     private var asked: [Bool] = []
 
-    init(_ scripts: [[StepEvent]]) { self.scripts = scripts }
+    init(_ scripts: [[ModelPart]]) { self.scripts = scripts }
 
     var toolsOn: [Bool] { lock.withLock { asked } }
 
-    func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int { 0 }
-
-    func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<StepEvent, Error> {
-        let events = lock.withLock { () -> [StepEvent] in
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        let toolsOn = request.toolsOn
+        let events = lock.withLock { () -> [ModelPart] in
             asked.append(toolsOn)
             return scripts.count > 1 ? scripts.removeFirst() : scripts.first ?? []
         }
@@ -28,14 +27,12 @@ private final class ChildScript: StepFunction, @unchecked Sendable {
 }
 
 /// A request that never answers until it is stopped.
-private final class HangingStep: StepFunction, @unchecked Sendable {
-    let budget: RunBudgetLogic.Budget? = nil
+private final class HangingStep: ChatModel, @unchecked Sendable {
+    let descriptor = testModel()
     let started = Flag()
     let stopped = Flag()
 
-    func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int { 0 }
-
-    func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<StepEvent, Error> {
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             self.started.value = true
             continuation.onTermination = { _ in self.stopped.value = true }
@@ -48,10 +45,9 @@ private struct BusyServer: LocalizedError {
 }
 
 /// A request that fails.
-private struct FailingStep: StepFunction {
-    let budget: RunBudgetLogic.Budget? = nil
-    func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int { 0 }
-    func step(_ rounds: [AgentRound], toolsOn: Bool) -> AsyncThrowingStream<StepEvent, Error> {
+private struct FailingStep: ChatModel {
+    let descriptor = testModel()
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { $0.finish(throwing: BusyServer()) }
     }
 }
@@ -101,21 +97,31 @@ private final class ShownSteps {
     var updates = 0
 }
 
-private func search(_ id: String) -> StepEvent {
-    .proposed(ToolCall(id: id, name: WebSearchBinding.name, argumentsJSON: #"{"query":"\#(id)"}"#))
+private func search(_ id: String) -> ModelPart {
+    .toolCall(ToolCall(id: id, name: WebSearchBinding.name, argumentsJSON: #"{"query":"\#(id)"}"#))
 }
 
 private func delegate(_ id: String = "d1", _ arguments: String = #"{"task":"How do Swift actors work?","title":"Actors","hints":"Swift docs"}"#) -> ToolCall {
     ToolCall(id: id, name: SubagentLogic.toolName, argumentsJSON: arguments)
 }
 
+/// Keeps the first request of each subagent run, then plays `base`.
+private struct Asking: ChatModel {
+    let base: any ChatModel
+    let asked: ChildRequests
+
+    var descriptor: ModelDescriptor { base.descriptor }
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        if request.runRounds.isEmpty { asked.add(request.prompt.messages, request.tools) }
+        return base.stream(request)
+    }
+}
+
 @MainActor
-private func runner(_ step: any StepFunction, tools: ChatTools = ChatTools(), asked: ChildRequests = ChildRequests(), shown: ShownSteps = ShownSteps()) -> SubagentRunner {
+private func runner(_ step: any ChatModel, tools: ChatTools = ChatTools(), asked: ChildRequests = ChildRequests(), shown: ShownSteps = ShownSteps()) -> SubagentRunner {
     SubagentRunner(
-        makeStep: { messages, specs in
-            asked.add(messages, specs)
-            return step
-        },
+        model: Asking(base: step, asked: asked), settings: GenerationParams(),
         tools: SubagentToolHost(base: tools),
         onSteps: { call, children in
             shown.steps = SubagentLogic.nesting(children, under: call, in: shown.steps)
@@ -139,17 +145,17 @@ struct SubagentRunTests {
     /// what the subagent spent.
     @Test func aSubagentSearchesTwiceAndTheParentGetsItsSummaryAndSpend() async throws {
         let child = ChildScript([
-            [.text("Let me search. "), search("s1"), .usage(Usage(input: 100, output: 10)), .end(finishReason: "tool_calls")],
-            [search("s2"), .usage(Usage(input: 200, output: 20)), .end(finishReason: "tool_calls")],
+            [.text("Let me search. "), search("s1"), .usage(Usage(input: 100, output: 10)), .finish(reason: "tool_calls")],
+            [search("s2"), .usage(Usage(input: 200, output: 20)), .finish(reason: "tool_calls")],
             [.text("Actors run one call at a time.\nSources: https://docs.example.com/actors"), .usage(Usage(input: 300, output: 30)),
-             .metadata(ResponseMetadata(costUSD: Decimal(string: "0.002"))), .end(finishReason: "stop")],
+             .metadata(ResponseMetadata(costUSD: Decimal(string: "0.002"))), .finish(reason: "stop")],
         ])
         let tools = ChatTools()
         let asked = ChildRequests()
         let shown = ShownSteps()
-        let parent = ChildScript([[.proposed(delegate()), .end(finishReason: "tool_calls")], [.text("Here it is."), .end(finishReason: "stop")]])
+        let parent = ChildScript([[.toolCall(delegate()), .finish(reason: "tool_calls")], [.text("Here it is."), .finish(reason: "stop")]])
         let host = SubagentHost(base: tools, runner: runner(child, tools: tools, asked: asked, shown: shown))
-        let deltas = await collect(AgentLoop.stream(step: parent, host: host, maxToolRounds: 8))
+        let deltas = await collect(Agent(model: parent, prompt: ModelPrompt(messages: []), host: host, stops: [.steps(8), .repeatedCall]).run())
 
         let results = deltas.compactMap { delta -> ToolResult? in
             if case .toolResult(let result) = delta { return result }
@@ -177,8 +183,8 @@ struct SubagentRunTests {
     /// The subagent never gets a write, a sensitive read, an external tool or another subagent, and a call to one is refused.
     @Test func theSubagentGetsOnlyTheFourReadToolsAndCannotCallAnother() async {
         let child = ChildScript([
-            [.proposed(ToolCall(id: "n", name: NotesLogic.name, argumentsJSON: "{}")), .end(finishReason: "tool_calls")],
-            [.text("Done."), .end(finishReason: "stop")],
+            [.toolCall(ToolCall(id: "n", name: NotesLogic.name, argumentsJSON: "{}")), .finish(reason: "tool_calls")],
+            [.text("Done."), .finish(reason: "stop")],
         ])
         let tools = ChatTools()
         let asked = ChildRequests()
@@ -195,10 +201,10 @@ struct SubagentRunTests {
     /// At most four requests: three may call tools, the fourth must answer, and its calls do not run.
     @Test func theRoundLimitStopsTheSubagent() async {
         let child = ChildScript([
-            [search("s1"), .end(finishReason: "tool_calls")],
-            [search("s2"), .end(finishReason: "tool_calls")],
-            [search("s3"), .end(finishReason: "tool_calls")],
-            [.text("Best guess."), search("s4"), .end(finishReason: "tool_calls")],
+            [search("s1"), .finish(reason: "tool_calls")],
+            [search("s2"), .finish(reason: "tool_calls")],
+            [search("s3"), .finish(reason: "tool_calls")],
+            [.text("Best guess."), search("s4"), .finish(reason: "tool_calls")],
         ])
         let tools = ChatTools()
         let result = await runner(child, tools: tools).run(delegate())
@@ -210,9 +216,9 @@ struct SubagentRunTests {
     /// The round that reaches the token budget is the last with tools: its calls run, then the next request answers.
     @Test func theTokenBudgetStopsTheSubagent() async {
         let child = ChildScript([
-            [search("s1"), .usage(Usage(input: 20_000, output: 500)), .end(finishReason: "tool_calls")],
-            [search("s2"), .usage(Usage(input: 9_000, output: 500)), .end(finishReason: "tool_calls")],
-            [.text("Short answer."), .usage(Usage(input: 1_000, output: 50)), .end(finishReason: "stop")],
+            [search("s1"), .usage(Usage(input: 20_000, output: 500)), .finish(reason: "tool_calls")],
+            [search("s2"), .usage(Usage(input: 9_000, output: 500)), .finish(reason: "tool_calls")],
+            [.text("Short answer."), .usage(Usage(input: 1_000, output: 50)), .finish(reason: "stop")],
         ])
         let tools = ChatTools()
         let result = await runner(child, tools: tools).run(delegate())
@@ -228,7 +234,7 @@ struct SubagentRunTests {
         #expect(missing.isError && missing.text == SubagentLogic.missingTaskText)
         #expect(asked.requests.isEmpty, "no request without a task")
 
-        let silent = await runner(ChildScript([[.end(finishReason: "stop")]])).run(delegate())
+        let silent = await runner(ChildScript([[.finish(reason: "stop")]])).run(delegate())
         #expect(silent.isError && silent.text == SubagentLogic.noSummaryText)
         #expect(silent.costUSD == nil && silent.promptTokens == nil)
 
@@ -239,9 +245,9 @@ struct SubagentRunTests {
     /// Stop on the parent cancels the subagent's request too.
     @Test func stoppingTheParentStopsTheSubagent() async throws {
         let child = HangingStep()
-        let parent = ChildScript([[.proposed(delegate()), .end(finishReason: "tool_calls")]])
+        let parent = ChildScript([[.toolCall(delegate()), .finish(reason: "tool_calls")]])
         let host = SubagentHost(base: ChatTools(), runner: runner(child))
-        let consumer = Task { await collect(AgentLoop.stream(step: parent, host: host, maxToolRounds: 8)) }
+        let consumer = Task { await collect(Agent(model: parent, prompt: ModelPrompt(messages: []), host: host, stops: [.steps(8), .repeatedCall]).run()) }
         for _ in 0..<500 where !child.started.value { try await Task.sleep(for: .milliseconds(10)) }
         #expect(child.started.value)
         consumer.cancel()

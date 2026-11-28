@@ -127,7 +127,7 @@ final class GGUFModelSmokeTests: XCTestCase {
             case .finish(let reason):
                 done += 1
                 finishReason = reason
-            case .toolCall, .toolResult, .metadata, .reasoning:
+            case .toolCall, .toolResult, .metadata, .reasoning, .wrote:
                 break
             }
         }
@@ -240,7 +240,7 @@ final class GGUFModelSmokeTests: XCTestCase {
             switch delta {
             case .text(let piece): text += piece
             case .usage(let next): usage = (next.input, next.output)
-            case .finish, .toolCall, .toolResult, .metadata, .reasoning: break
+            case .finish, .toolCall, .toolResult, .metadata, .reasoning, .wrote: break
             }
         }
         let elapsed = clock.now - start

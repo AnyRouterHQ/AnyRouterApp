@@ -305,7 +305,7 @@ enum AgentToolEvalRunner {
         let start = clock.now
         do {
             let messages = [ModelMessage(role: .user, content: item.prompt)]
-            for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), tools: host, settings: params)) {
+            for try await delta in Agent(model: engine.model(for: model), prompt: ModelPrompt(messages: messages), host: host, settings: params).run() {
                 switch delta {
                 case .text(let piece): raw += piece
                 case .toolCall(let call): outcome.calls.append(call)

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// AnyRouter as a step of the app's tool loop, on a model whose window is known.
-struct AnyRouterStepTests {
+/// AnyRouter as a round of the Agent, on a model whose window is known.
+struct AnyRouterRoundTests {
     private final class Bodies: @unchecked Sendable {
         private let lock = NSLock()
         private var all: [[String: Any]] = []
@@ -39,6 +39,13 @@ struct AnyRouterStepTests {
         }
     }
 
+    private struct Search: ToolHost {
+        let specs: [ToolSpec]
+        func execute(_ call: ToolCall) async -> ToolResult {
+            ToolResult(callID: call.id, name: call.name, text: "", isError: false)
+        }
+    }
+
     private static func sse(_ payloads: [String]) -> StubRegistry.Reply {
         StubRegistry.Reply(body: Data(payloads.map { "data: \($0)\n\n" }.joined().utf8))
     }
@@ -67,7 +74,7 @@ struct AnyRouterStepTests {
             id: "anyrouter/test/long", source: .anyrouter, displayName: "Long", contextLength: 20_000,
             capabilities: [.chat, .tools], sizeBytes: nil, isInstalled: true)
         var deltas: [ModelPart] = []
-        for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "read four pages")]), tools: Pages())) {
+        for try await delta in Agent(model: engine.model(for: model), prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "read four pages")]), host: Pages()).run() {
             deltas.append(delta)
         }
         #expect(deltas.last == .finish(reason: "stop"))
@@ -79,18 +86,20 @@ struct AnyRouterStepTests {
     }
 
     /// A subagent runs on the same model and key, with only its own messages, prompt and tools (PLAN D28 S1).
-    @Test func aSubagentStepUsesTheSameModelWithItsOwnMessagesAndTools() throws {
+    @Test func aSubagentUsesTheSameModelWithItsOwnMessagesAndTools() {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"))
         let model = ModelDescriptor(
             id: "anyrouter/test/sub", source: .anyrouter, displayName: "Sub", contextLength: 20_000,
             capabilities: [.chat, .tools], sizeBytes: nil, isInstalled: true)
-        let specs = [ToolSpec(name: "web_search", title: nil, description: "Search", schema: "{}", isReadOnly: true)]
-        let made = AnyRouterModel(engine: engine, descriptor: model).childStep(
-            ModelPrompt(system: "Research.", messages: [ModelMessage(role: .user, content: "Find it")]), settings: GenerationParams(), specs: specs)
-        let step = try #require(made as? AnyRouterStep)
-        #expect(step.model.id == model.id)
-        #expect(step.prompt.messages.map(\.content) == ["Find it"])
-        #expect(step.prompt.system == "Research.")
-        #expect(step.specs == specs)
+        let specs = [ToolSpec(name: WebSearchBinding.name, title: nil, description: "Search", schema: "{}", isReadOnly: true)]
+        let runner = SubagentRunner(
+            model: AnyRouterModel(engine: engine, descriptor: model), settings: GenerationParams(),
+            tools: SubagentToolHost(base: Search(specs: specs)), onSteps: { _, _ in })
+        let agent = runner.agent("Find it")
+        #expect(agent.model.descriptor.id == model.id)
+        #expect(agent.model.traits.runsSubagents)
+        #expect(agent.request.prompt.messages.map(\.content) == ["Find it"])
+        #expect(agent.request.prompt.system == SubagentLogic.instructions)
+        #expect(agent.request.tools == specs)
     }
 }

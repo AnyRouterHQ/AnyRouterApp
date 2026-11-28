@@ -31,7 +31,7 @@ struct TestFailure: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// Records the `tools` argument of each stream call: nil, or the tool names.
+/// Records the executor of each stream call: nil, or the tool names.
 final class ToolsRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [[String]?] = []
@@ -91,7 +91,7 @@ struct ScriptedEngine: ModelProvider {
 
     func model(for model: ModelDescriptor) -> any ChatModel {
         ScriptedModel(model) { request in
-            toolsSeen.record(request.tools)
+            toolsSeen.record(request.executor)
             messagesSeen.record(request.prompt.messages)
             systemPromptsSeen.record(request.prompt.system)
             let n = calls.next()

@@ -26,6 +26,7 @@ final class SSEParserTests: XCTestCase {
         case .toolCall(let call): return "toolCall:\(call.name)"
         case .toolResult(let result): return "toolResult:\(result.name)"
         case .metadata(let metadata): return "metadata:\(metadata.servedModelID ?? "nil")"
+        case .wrote(let text): return "wrote:\(text)"
         }
     }
 
