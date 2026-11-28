@@ -205,7 +205,9 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
 
         var request = URLRequest(url: config.baseURL.appending(path: "chat/completions"))
         request.httpMethod = "POST"
-        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        // Sorted keys: Swift orders a dictionary's keys by a seed taken from its storage, so without them the same request
+        // could be written with another key order and miss the provider's prompt cache (agent v2 U10).
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes])
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         applyHeaders(&request, key: key)

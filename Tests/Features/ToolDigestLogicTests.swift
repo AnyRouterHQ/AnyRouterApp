@@ -19,6 +19,20 @@ struct ToolDigestLogicTests {
         #expect(ToolDigestLogic.digest(many) == "[Tools: Read example.com/page; Read example.com/page; Read example.com/page; and 2 more]")
     }
 
+    /// The digest is part of every later request, so its bytes are fixed: English words, no cost, whatever the app's
+    /// language or the chat's (agent v2 U10). The app ships no translations and a test process cannot change its
+    /// language, so the golden text is the check: nothing in it goes through String(localized:) or a price format.
+    @Test func theDigestIsFixedEnglishWithoutCostForAnEnglishAndAVietnameseChat() {
+        var decide = step("decide", #"{"question":"Which one?"}"#)
+        decide.result?.costUSD = Decimal(string: "0.0004")
+        #expect(ToolRowLogic.title(for: decide).hasSuffix(" \u{00B7} $0.0004"), "the row in the chat shows the cost")
+        let english = [step("web_search", search), decide, step("calculator", #"{"expression":"2 + 2"}"#), step("fetch_url", page)]
+        #expect(ToolDigestLogic.digest(english) == "[Tools: Searched the web for “Da Lat weather”; Used decide; Calculated 2 + 2; and 1 more]")
+        let vietnamese = [step("web_search", #"{"query":"thời tiết Đà Lạt"}"#), step("web_search", #"{"query":"giá vé xe"}"#)]
+        #expect(Data((ToolDigestLogic.digest(vietnamese) ?? "").utf8)
+                == Data("[Tools: Searched the web for “thời tiết Đà Lạt”; Searched the web for “giá vé xe”]".utf8))
+    }
+
     @Test func onlyRepliesWithStepsGetTheDigest() {
         let question = ModelMessage(role: .user, content: "Weather?")
         let answer = ModelMessage(role: .assistant, content: "Sunny.")

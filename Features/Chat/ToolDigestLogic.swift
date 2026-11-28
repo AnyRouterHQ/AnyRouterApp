@@ -2,14 +2,15 @@ import Foundation
 
 /// One line for a reply that used tools, sent with that reply's text on every later request (agent design 3.4), so
 /// "read the second page again" works without replaying results. Derived from the stored steps the same way each time,
-/// so a turn's text never changes after it was first sent.
+/// in fixed English without cost, whatever the app's language, so a turn's text never changes after it was first sent
+/// (agent v2 U10).
 enum ToolDigestLogic {
     static let maxCalls = 3
 
     static func digest(_ steps: [ToolStep]) -> String? {
         guard !steps.isEmpty else { return nil }
-        var parts = steps.prefix(maxCalls).map(ToolRowLogic.title(for:))
-        if steps.count > maxCalls { parts.append(String(localized: "and \(steps.count - maxCalls) more")) }
+        var parts = steps.prefix(maxCalls).map { ToolRowLogic.title(for: $0, showsCost: false) }
+        if steps.count > maxCalls { parts.append("and \(steps.count - maxCalls) more") }
         return "[Tools: " + parts.joined(separator: "; ") + "]"
     }
 

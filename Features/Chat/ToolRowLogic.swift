@@ -20,10 +20,11 @@ enum ToolRowLogic {
     static let maxTitleArgument = 60
 
     /// What the row says, for example "Searched the web for “swift 7”". Failed and cancelled calls say so at the end.
-    static func title(for step: ToolStep) -> String {
+    /// `showsCost` adds what a call cost; the tool digest a model reads leaves it out.
+    static func title(for step: ToolStep, showsCost: Bool = true) -> String {
         let state = status(of: step)
         let running = state == .running
-        let phrase = phrase(for: step.call, running: running) + cost(of: step)
+        let phrase = phrase(for: step.call, running: running) + (showsCost ? cost(of: step) : "")
         switch state {
         case .running, .awaitingApproval, .done: return phrase
         case .failed: return phrase + (step.result?.text == unfinishedText ? " may not have finished" : " failed")

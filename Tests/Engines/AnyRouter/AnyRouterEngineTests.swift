@@ -208,6 +208,8 @@ struct AnyRouterEngineStreamTests {
     }
 }
 
+private final class GoldenBodyAnchor {}
+
 struct AnyRouterRequestTests {
     @Test func maxTokensAndSystemPromptReachTheWire() throws {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"))
@@ -230,6 +232,28 @@ struct AnyRouterRequestTests {
         let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect((body["messages"] as? [[String: String]])?.map { $0["role"] } == ["user"])
         #expect(body["max_tokens"] == nil)
+    }
+
+    /// The body is written with sorted keys, its tool schemas included, so the same request is the same bytes in every
+    /// process and the provider's prompt cache can reuse it (agent v2 U10). Swift orders a dictionary's keys by a seed
+    /// taken from its storage, so without them the order can differ even inside one process.
+    @Test func theBodyBytesEqualTheGoldenFileWithSortedKeys() throws {
+        let engine = AnyRouterEngine(tokens: FakeTokens("k"))
+        var params = GenerationParams()
+        params.temperature = 0.5
+        params.topP = 0.5
+        params.maxTokens = 64
+        params.systemPrompt = "Be brief."
+        let schema: JSONSchema = #"{"type":"object","properties":{"b":{"type":"string"},"a":{"type":"number"}},"required":["b"]}"#
+        let tool = ToolSpec(name: "calc", title: nil, description: "Add two numbers", schema: schema, isReadOnly: true)
+        let url = try #require(Bundle(for: GoldenBodyAnchor.self).url(forResource: "chat-request-sorted-keys", withExtension: "json"))
+        let golden = try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .newlines)
+        for _ in 0..<20 {
+            let request = try engine.makeChatRequest(
+                key: "k", model: model, messages: [ModelMessage(role: .user, content: "Xin chào")], params: params, tools: [tool])
+            let body = try #require(request.httpBody)
+            #expect(String(decoding: body, as: UTF8.self) == golden)
+        }
     }
 
     @Test func modelIDWithoutOurPrefixPassesThrough() {

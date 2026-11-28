@@ -136,7 +136,7 @@ Order follows the evidence. Measure first. Fix bugs and prefix breakers next, be
 - Check: U5 tool-run scenario passes on the local path. LocalToolTests green.
 
 **U10 Fixed bytes: digest text and JSON key order.** Lane B.
-- Shape: ToolDigestLogic renders a fixed English template, independent of locale and cost display. The request body and each tool schema serialize with sorted keys. Today the body is written without .sortedKeys (AnyRouterEngine.swift:208) and each schema is parsed into [String: Any] first (:236). Swift dictionary order follows a per-process hash seed, so the bytes can change after a relaunch, and U5 inside one test process cannot see it [code; the relaunch effect is a guess].
+- Shape: ToolDigestLogic renders a fixed English template, independent of locale and cost display. The request body and each tool schema serialize with sorted keys. Today the body is written without .sortedKeys (AnyRouterEngine.swift:208) and each schema is parsed into [String: Any] first (:236). Swift seeds each dictionary's hash from its storage, so key order can differ between two requests inside one process, not only after a relaunch. U5's probe writes each object again with sorted keys, so it cannot see this; U10's golden test can [code].
 - Files: ToolDigestLogic.swift:9-14, ToolRowLogic.swift:26,36, AnyRouterEngine.swift:208,236.
 - Check: CI tests. The digest bytes match under en and vi locales. The body bytes equal a golden file whose keys are sorted.
 
