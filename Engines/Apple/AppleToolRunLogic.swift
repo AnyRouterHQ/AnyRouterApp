@@ -24,7 +24,7 @@ final class ToolRunScope: @unchecked Sendable {
         name: String,
         argumentsJSON: String,
         host: any ToolHost,
-        emit: @Sendable (ChatDelta) -> Void,
+        emit: @Sendable (ModelPart) -> Void,
         makeID: @Sendable () -> String = { UUID().uuidString }
     ) async -> String {
         let call = ToolCall(id: makeID(), name: name, argumentsJSON: argumentsJSON)

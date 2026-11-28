@@ -102,7 +102,7 @@ final class AppleToolRunTests: XCTestCase {
     }
 
     func testCallIsEmittedBeforeResultAndTextGoesBackToTheModel() async {
-        let seen = LockedBox<[ChatDelta]>([])
+        let seen = LockedBox<[ModelPart]>([])
         let host = FakeHost { call in
             ToolResult(callID: call.id, name: call.name, text: "sunny", isError: false)
         }
@@ -193,7 +193,7 @@ final class AppleToolRunTests: XCTestCase {
         let host = FakeHost(specs: specs) { call in
             ToolResult(callID: call.id, name: call.name, text: "ok:" + call.argumentsJSON, isError: false)
         }
-        let seen = LockedBox<[ChatDelta]>([])
+        let seen = LockedBox<[ModelPart]>([])
         XCTAssertEqual(AppleDynamicTool.make(specs: specs, host: host, scope: ToolRunScope(), emit: { _ in }).count, 12)
         let shaped = ToolProfile.apple.shaped(specs)
         let tools = AppleDynamicTool.make(

@@ -110,7 +110,7 @@ private struct MissingEngine: ChatEngine {
     func availableModels() async throws -> [ModelDescriptor] { [] }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { $0.finish(throwing: EngineNotRegisteredError(source: source)) }
     }
 }

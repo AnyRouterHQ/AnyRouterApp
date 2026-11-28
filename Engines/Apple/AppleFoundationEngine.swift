@@ -71,7 +71,7 @@ struct AppleFoundationEngine: ChatEngine {
         model: ModelDescriptor,
         messages: [ModelMessage],
         params: GenerationParams
-    ) -> AsyncThrowingStream<ChatDelta, Error> {
+    ) -> AsyncThrowingStream<ModelPart, Error> {
         stream(model: model, messages: messages, params: params, tools: nil)
     }
 
@@ -80,7 +80,7 @@ struct AppleFoundationEngine: ChatEngine {
         messages: [ModelMessage],
         params: GenerationParams,
         tools: (any ToolHost)?
-    ) -> AsyncThrowingStream<ChatDelta, Error> {
+    ) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             let scope = ToolRunScope()
             let pcc = pcc
@@ -130,7 +130,7 @@ struct AppleFoundationEngine: ChatEngine {
                             continuation.yield(.text(delta))
                         }
                     }
-                    continuation.yield(.done(finishReason: "stop"))
+                    continuation.yield(.finish(reason: "stop"))
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish()

@@ -66,7 +66,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
         model: ModelDescriptor,
         messages: [ModelMessage],
         params: GenerationParams
-    ) -> AsyncThrowingStream<ChatDelta, Error> {
+    ) -> AsyncThrowingStream<ModelPart, Error> {
         stream(model: model, messages: messages, params: params, tools: nil)
     }
 
@@ -80,14 +80,14 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
         messages: [ModelMessage],
         params: GenerationParams,
         tools host: (any ToolHost)?
-    ) -> AsyncThrowingStream<ChatDelta, Error> {
+    ) -> AsyncThrowingStream<ModelPart, Error> {
         stream(model: model, messages: messages, params: params, tools: host, resuming: nil)
     }
 
     /// The same loop, going on from a run that stopped for approval when `resuming` is set (agent design 1.3).
     func stream(
         model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools host: (any ToolHost)?, resuming: AgentResume?
-    ) -> AsyncThrowingStream<ChatDelta, Error> {
+    ) -> AsyncThrowingStream<ModelPart, Error> {
         let step = AnyRouterStep(engine: self, model: model, messages: messages, params: params, specs: host?.specs ?? [])
         return AgentLoop.stream(step: step, host: host, maxToolRounds: Self.maxToolSteps, resume: resuming)
     }
@@ -132,7 +132,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
                         usage = next
                     case .metadata(let next):
                         metadata = next
-                    case .done, .toolCall, .toolResult:
+                    case .finish, .toolCall, .toolResult:
                         break
                     }
                 }

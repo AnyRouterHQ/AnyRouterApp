@@ -31,7 +31,7 @@ struct LocalToolEngine: ResumableEngine {
         }
     }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
         base.stream(model: model, messages: Self.rendered(messages, for: model), params: params)
     }
 
@@ -43,13 +43,13 @@ struct LocalToolEngine: ResumableEngine {
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         stream(model: model, messages: messages, params: params, tools: tools, resuming: nil)
     }
 
     /// The same loop, going on from a run that stopped for approval when `resuming` is set (agent design 1.3).
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         guard let host = tools, !host.specs.isEmpty, isEnabled(), let format = LocalToolFormat.detect(for: model) else {
             return base.stream(model: model, messages: Self.rendered(messages, for: model), params: params)
         }
@@ -106,7 +106,7 @@ struct LocalToolStep: StepFunction {
                         case .reasoning(let piece): continuation.yield(.reasoning(piece))
                         case .usage(let usage): continuation.yield(.usage(usage))
                         case .metadata(let metadata): continuation.yield(.metadata(metadata))
-                        case .done(let reason): finishReason = reason
+                        case .finish(let reason): finishReason = reason
                         case .toolCall, .toolResult: break
                         }
                     }

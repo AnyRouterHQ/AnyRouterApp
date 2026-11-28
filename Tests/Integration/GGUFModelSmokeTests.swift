@@ -124,7 +124,7 @@ final class GGUFModelSmokeTests: XCTestCase {
             case .usage(let next):
                 usage = (next.input, next.output)
                 usageBeforeDone = done == 0
-            case .done(let reason):
+            case .finish(let reason):
                 done += 1
                 finishReason = reason
             case .toolCall, .toolResult, .metadata, .reasoning:
@@ -137,8 +137,8 @@ final class GGUFModelSmokeTests: XCTestCase {
         let answer = Self.answer(from: text)
         // finish "length" means the token budget ran out, often inside the thinking block: rerun with a larger max_tokens.
         XCTAssertTrue(answer.contains("4"), "final answer after the thinking block must contain 4 (finish \(finishReason ?? "nil")), got: \(SmokeEnv.external ? "(not printed for a model given at run time)" : answer)")
-        XCTAssertEqual(done, 1, "exactly one .done")
-        XCTAssertTrue(usageBeforeDone, ".usage arrives before .done")
+        XCTAssertEqual(done, 1, "exactly one .finish")
+        XCTAssertTrue(usageBeforeDone, ".usage arrives before .finish")
         let reported = try XCTUnwrap(usage, "no .usage delta")
         XCTAssertGreaterThan(reported.prompt, 0)
         XCTAssertGreaterThan(reported.completion, 0)
@@ -240,7 +240,7 @@ final class GGUFModelSmokeTests: XCTestCase {
             switch delta {
             case .text(let piece): text += piece
             case .usage(let next): usage = (next.input, next.output)
-            case .done, .toolCall, .toolResult, .metadata, .reasoning: break
+            case .finish, .toolCall, .toolResult, .metadata, .reasoning: break
             }
         }
         let elapsed = clock.now - start
@@ -270,7 +270,7 @@ final class GGUFModelSmokeTests: XCTestCase {
             var sawDone = false
             for try await delta in ctx.engine.stream(
                 model: ctx.model, messages: [ModelMessage(role: .user, content: "Hi")], params: short) {
-                if case .done = delta { sawDone = true }
+                if case .finish = delta { sawDone = true }
             }
             return sawDone
         }

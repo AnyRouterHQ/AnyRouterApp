@@ -58,7 +58,7 @@ struct AgentResume: Equatable, Sendable {
 protocol ResumableEngine: ChatEngine {
     /// Same as `stream(model:messages:params:tools:)`, from `resuming` when it is set.
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
-        -> AsyncThrowingStream<ChatDelta, Error>
+        -> AsyncThrowingStream<ModelPart, Error>
 }
 
 /// What one model round streams (agent design 1.4).
@@ -101,7 +101,7 @@ enum AgentLoop {
     /// round whose usage reaches it is the last with tools: its calls still run, and the next round answers.
     static func stream(
         step: some StepFunction, host: (any ToolHost)?, maxToolRounds: Int, resume: AgentResume? = nil, tokenBudget: Int? = nil
-    ) -> AsyncThrowingStream<ChatDelta, Error> {
+    ) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             let scope = ToolRunScope()
             let task = Task {
@@ -127,7 +127,7 @@ enum AgentLoop {
 
     private static func run(
         step: some StepFunction, host: (any ToolHost)?, maxToolRounds: Int, resume: AgentResume?, tokenBudget: Int?, scope: ToolRunScope,
-        emit: @escaping @Sendable (ChatDelta) -> Void
+        emit: @escaping @Sendable (ModelPart) -> Void
     ) async throws {
         var rounds: [AgentRound] = resume?.rounds ?? []
         var sent = rounds
@@ -223,7 +223,7 @@ enum AgentLoop {
         if !rounds.isEmpty { await host?.runEnded(sending: sent + [AgentRound(text: proposed.text, calls: [], results: [])]) }
         if let metadata { emit(.metadata(metadata)) }
         if let usage { emit(.usage(usage)) }
-        emit(.done(finishReason: finishReason))
+        emit(.finish(reason: finishReason))
     }
 
     /// `rounds` with `recitation` after the last tool result. Only the request carries it; the stored result stays as it was.
@@ -240,7 +240,7 @@ enum AgentLoop {
     static func continuing(
         engine: any ChatEngine, model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams,
         host: (any ToolHost)?, text: String, done: [ToolResult], calls: [ToolCall]
-    ) -> AsyncThrowingStream<ChatDelta, Error> {
+    ) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 var results = done
@@ -305,7 +305,7 @@ private final class Outcome: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: ToolResult?
 
-    func keep(_ delta: ChatDelta) {
+    func keep(_ delta: ModelPart) {
         if case .toolResult(let result) = delta { lock.withLock { stored = result } }
     }
 

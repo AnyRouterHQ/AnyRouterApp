@@ -80,9 +80,9 @@ private let model = testModel(id: "anyrouter/openai/mini", source: .anyrouter)
 
 private func collect(
     _ api: StubbedAPI, host: (any ToolHost)?, messages: [ModelMessage] = [ModelMessage(role: .user, content: "hi")]
-) async -> (deltas: [ChatDelta], error: Error?) {
+) async -> (deltas: [ModelPart], error: Error?) {
     let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
-    var deltas: [ChatDelta] = []
+    var deltas: [ModelPart] = []
     do {
         for try await delta in engine.stream(model: model, messages: messages, params: GenerationParams(), tools: host) {
             deltas.append(delta)
@@ -120,7 +120,7 @@ struct AnyRouterToolLoopTests {
             .toolResult(ToolResult(callID: "call_a", name: "web_search", text: "result of web_search", isError: false)),
             .text("Swift "), .text("is great"),
             .usage(Usage(input: 30, output: 7)),
-            .done(finishReason: "stop"),
+            .finish(reason: "stop"),
         ])
 
         let bodies = seen.bodies
@@ -154,7 +154,7 @@ struct AnyRouterToolLoopTests {
         let call = ToolCall(id: "call_a", name: "web_search", argumentsJSON: #"{"q":"swift"}"#)
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         let resume = AgentResume(rounds: [], pending: AgentRound(text: "", calls: [call], results: []))
-        var deltas: [ChatDelta] = []
+        var deltas: [ModelPart] = []
         for try await delta in engine.stream(
             model: model, messages: [ModelMessage(role: .user, content: "hi")], params: GenerationParams(), tools: host, resuming: resume) {
             deltas.append(delta)
@@ -222,7 +222,7 @@ struct AnyRouterToolLoopTests {
         #expect(seen.bodies.count == 1)
         #expect(seen.bodies[0]["tools"] == nil)
         #expect(seen.bodies[0]["tool_choice"] == nil)
-        #expect(result.deltas == [.done(finishReason: "tool_calls")])
+        #expect(result.deltas == [.finish(reason: "tool_calls")])
     }
 
     @Test func aHostWithNoToolsSendsNoToolsField() async {
@@ -251,7 +251,7 @@ struct AnyRouterToolLoopTests {
         // The last request still lists the tools (the history mentions them) but forbids calling one.
         #expect(seen.bodies[8]["tool_choice"] as? String == "none")
         #expect(seen.bodies[7]["tool_choice"] as? String == "auto")
-        #expect(result.deltas.last == .done(finishReason: "stop"))
+        #expect(result.deltas.last == .finish(reason: "stop"))
         #expect(result.deltas.contains(.text("Final answer.")))
     }
 

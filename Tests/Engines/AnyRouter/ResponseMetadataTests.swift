@@ -28,17 +28,17 @@ enum MetadataFixture {
 
         """
 
-    static func decode(_ text: String) throws -> [ChatDelta] {
+    static func decode(_ text: String) throws -> [ModelPart] {
         var parser = SSEParser()
         var decoder = ChatChunkDecoder()
-        var out: [ChatDelta] = []
+        var out: [ModelPart] = []
         for payload in parser.feed(Data(text.utf8)) + parser.finish() { out += try decoder.decode(payload) }
         return out
     }
 }
 
 struct ResponseMetadataTests {
-    private func metadata(_ deltas: [ChatDelta]) -> ResponseMetadata? {
+    private func metadata(_ deltas: [ModelPart]) -> ResponseMetadata? {
         deltas.compactMap { if case .metadata(let m) = $0 { m } else { nil } }.first
     }
 

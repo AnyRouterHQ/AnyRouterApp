@@ -87,8 +87,8 @@ private func call(_ id: String, _ name: String = "look", _ arguments: String = "
     ToolCall(id: id, name: name, argumentsJSON: arguments)
 }
 
-private func collect(_ stream: AsyncThrowingStream<ChatDelta, Error>) async -> (deltas: [ChatDelta], error: Error?) {
-    var deltas: [ChatDelta] = []
+private func collect(_ stream: AsyncThrowingStream<ModelPart, Error>) async -> (deltas: [ModelPart], error: Error?) {
+    var deltas: [ModelPart] = []
     do {
         for try await delta in stream { deltas.append(delta) }
         return (deltas, nil)
@@ -112,7 +112,7 @@ struct AgentLoopTests {
         let result = ToolResult(callID: "c1", name: "look", text: "saw {}", isError: false)
         #expect(run.deltas == [
             .reasoning("hmm"), .text("Let me look. "), .toolCall(call("c1")), .toolResult(result), .text("Done."),
-            .metadata(ResponseMetadata.combining(first, second)!), .usage(Usage(input: 15, output: 3)), .done(finishReason: "stop"),
+            .metadata(ResponseMetadata.combining(first, second)!), .usage(Usage(input: 15, output: 3)), .finish(reason: "stop"),
         ])
         #expect(step.requests.map(\.toolsOn) == [true, true])
         #expect(step.requests[1].rounds == [AgentRound(text: "Let me look. ", calls: [call("c1")], results: [result])])
@@ -155,13 +155,13 @@ struct AgentLoopTests {
         let run = await collect(AgentLoop.stream(step: step, host: host, maxToolRounds: 2))
         #expect(step.requests.map(\.toolsOn) == [true, true, false])
         #expect(host.calls.count == 2)
-        #expect(run.deltas.last == .done(finishReason: "tool_calls"))
+        #expect(run.deltas.last == .finish(reason: "tool_calls"))
     }
 
     @Test func withoutAHostNothingRunsAndToolsAreOff() async {
         let step = ScriptedStep([[.text("hi"), .proposed(call("c")), .end(finishReason: nil)]])
         let run = await collect(AgentLoop.stream(step: step, host: nil, maxToolRounds: 8))
-        #expect(run.deltas == [.text("hi"), .done(finishReason: nil)])
+        #expect(run.deltas == [.text("hi"), .finish(reason: nil)])
         #expect(step.requests.map(\.toolsOn) == [false])
     }
 
@@ -191,7 +191,7 @@ struct AgentLoopTests {
         #expect(last[0].results.first?.text == "boom failed", "the error text is in the next request")
         #expect(last[2].results == [ToolResult(callID: "c", name: "boom", text: AgentLoop.repeatedFailureText, isError: true)])
         #expect(run.deltas.filter { if case .toolCall = $0 { true } else { false } }.count == 2, "the repeat is not shown as run")
-        #expect(run.deltas.last == .done(finishReason: "stop"))
+        #expect(run.deltas.last == .finish(reason: "stop"))
     }
 
     @Test func aFailedRequestEndsTheStreamWithItsError() async {
@@ -283,7 +283,7 @@ struct AgentLoopResumeTests {
         #expect(host.calls == ["c3"], "c2 ran before the app closed")
         #expect(host.rounds.isEmpty, "the stopped round was saved before the app closed")
         let three = ToolResult(callID: "c3", name: "look", text: "saw c3", isError: false)
-        #expect(run.deltas == [.toolCall(call("c3")), .toolResult(three), .text("All done."), .done(finishReason: "stop")])
+        #expect(run.deltas == [.toolCall(call("c3")), .toolResult(three), .text("All done."), .finish(reason: "stop")])
         #expect(step.requests.count == 1, "no model round before the waiting call runs")
         #expect(step.requests.first?.rounds == [first, AgentRound(text: pending.text, calls: pending.calls, results: [two, three])])
     }
@@ -295,7 +295,7 @@ struct AgentLoopResumeTests {
             engine: engine, model: testModel(), messages: [ModelMessage(role: .user, content: "send it")], params: GenerationParams(),
             host: RoundHost(), text: "Sending.", done: [earlier], calls: [call("c1")]))
         let result = ToolResult(callID: "c1", name: "look", text: "saw c1", isError: false)
-        #expect(run.deltas == [.toolCall(call("c1")), .toolResult(result), .text("Sent."), .done(finishReason: "stop")])
+        #expect(run.deltas == [.toolCall(call("c1")), .toolResult(result), .text("Sent."), .finish(reason: "stop")])
         #expect(engine.messagesSeen.lastTexts == ["Your tool calls answered:\nlook: zero\nlook: saw c1\nGo on with your answer."])
     }
 }

@@ -24,12 +24,12 @@ final class AgentLoopScenarioTests: XCTestCase {
     }
 
     private struct Run {
-        var deltas: [ChatDelta]
+        var deltas: [ModelPart]
         var error: Error?
         var requests: [[String: Any]]
 
         var text: String { deltas.compactMap { if case .text(let piece) = $0 { return piece } else { return nil } }.joined() }
-        var toolEvents: [ChatDelta] { deltas.filter { if case .toolCall = $0 { return true }; if case .toolResult = $0 { return true }; return false } }
+        var toolEvents: [ModelPart] { deltas.filter { if case .toolCall = $0 { return true }; if case .toolResult = $0 { return true }; return false } }
         var results: [ToolResult] { deltas.compactMap { if case .toolResult(let result) = $0 { return result } else { return nil } } }
 
         /// The `tool` messages of request `index`, in order.
@@ -92,7 +92,7 @@ final class AgentLoopScenarioTests: XCTestCase {
         }
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         let model = testModel(id: "anyrouter/test/model", source: .anyrouter)
-        var deltas: [ChatDelta] = []
+        var deltas: [ModelPart] = []
         var failure: Error?
         do {
             for try await delta in engine.stream(
@@ -135,7 +135,7 @@ final class AgentLoopScenarioTests: XCTestCase {
         XCTAssertEqual(run.toolMessages(1), ["391"], "the tool result reached the model")
         XCTAssertEqual(run.text, "Result: 391")
         XCTAssertEqual(run.results, [ToolResult(callID: "call_1_0", name: "calculator", text: "391", isError: false)])
-        XCTAssertEqual(run.deltas.last, .done(finishReason: "stop"))
+        XCTAssertEqual(run.deltas.last, .finish(reason: "stop"))
     }
 
     func testAChainOfThreeToolsKeepsEveryResultInTheConversation() async {
@@ -218,7 +218,7 @@ final class AgentLoopScenarioTests: XCTestCase {
         XCTAssertEqual(run.requests.last?["tool_choice"] as? String, "none")
         XCTAssertEqual(run.results.count, AnyRouterEngine.maxToolSteps)
         XCTAssertTrue(run.text.hasPrefix("Result: tick 1 | tick 2"))
-        XCTAssertEqual(run.deltas.last, .done(finishReason: "stop"))
+        XCTAssertEqual(run.deltas.last, .finish(reason: "stop"))
     }
 
     func testAHugeResultIsCutBeforeItGoesBackToTheModel() async {

@@ -9,7 +9,7 @@ enum AgentRunLogic {
     }
 
     /// The checkpoint after `delta`, or nil when it is no step boundary (text, reasoning, usage).
-    static func checkpoint(after delta: ChatDelta, from current: Checkpoint) -> Checkpoint? {
+    static func checkpoint(after delta: ModelPart, from current: Checkpoint) -> Checkpoint? {
         switch delta {
         case .toolCall: current.node == .act ? nil : Checkpoint(node: .act, round: current.round)
         case .toolResult: current.node == .act ? Checkpoint(node: .generate, round: current.round + 1) : nil

@@ -56,11 +56,11 @@ private struct LocalTextEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { [resumeQwen] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
         let text = script.next(messages)
         return AsyncThrowingStream { continuation in
             continuation.yield(.text(text))
-            continuation.yield(.done(finishReason: "stop"))
+            continuation.yield(.finish(reason: "stop"))
             continuation.finish()
         }
     }

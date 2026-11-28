@@ -15,10 +15,10 @@ struct FakeEngine: ChatEngine {
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { c in
             c.yield(.text("hi from \(source.rawValue)"))
-            c.yield(.done(finishReason: "stop"))
+            c.yield(.finish(reason: "stop"))
             c.finish()
         }
     }
@@ -111,10 +111,10 @@ struct EngineRegistryTests {
 
     @Test func streamDeliversDeltasInOrder() async throws {
         let model = descriptor("apple/foundation", .apple)
-        var out: [ChatDelta] = []
+        var out: [ModelPart] = []
         for try await d in FakeEngine(source: .apple).stream(model: model, messages: [], params: GenerationParams()) {
             out.append(d)
         }
-        #expect(out == [.text("hi from apple"), .done(finishReason: "stop")])
+        #expect(out == [.text("hi from apple"), .finish(reason: "stop")])
     }
 }
