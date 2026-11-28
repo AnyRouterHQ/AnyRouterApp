@@ -2,7 +2,7 @@ import Foundation
 
 extension ModelDescriptor {
     /// The model can emit reasoning, so the "Enable thinking" switch applies.
-    var supportsThinking: Bool { capabilities.contains("reasoning") }
+    var supportsThinking: Bool { capabilities.contains(.reasoning) }
 }
 
 /// Text on the empty chat screen.

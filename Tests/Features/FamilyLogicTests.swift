@@ -8,7 +8,7 @@ struct FamilyLogicTests {
     private func entry(
         _ id: String, family: String? = "fam", name: String = "Fam", source: ModelSource = .gguf, params: String = "1B",
         size: Int64 = 1_000_000_000, fit: ModelFit = .fits, deprecated: Bool = false, released: String? = nil,
-        capabilities: Set<String> = ["chat"], badges: [ModelBadge] = [], unavailable: String? = nil
+        capabilities: ModelCapabilities = [.chat], badges: [ModelBadge] = [], unavailable: String? = nil
     ) -> LocalModelEntry {
         var descriptor = testModel(id: id, source: source)
         descriptor.sizeBytes = size
@@ -52,7 +52,7 @@ struct FamilyLogicTests {
 
     @Test func entriesAreGroupedByFamilyInCatalogOrderAndDeprecatedOnesAreLeftOut() {
         let entries = [
-            entry("a1", family: "a", name: "Alpha", capabilities: ["chat", "reasoning", "vision"], badges: [ModelBadge(label: "New")]),
+            entry("a1", family: "a", name: "Alpha", capabilities: [.chat, .reasoning, .vision], badges: [ModelBadge(label: "New")]),
             entry("b1", family: "b", name: "Beta"),
             entry("a2", family: "a", name: "Alpha"),
             entry("old", family: "c", name: "Old", deprecated: true),

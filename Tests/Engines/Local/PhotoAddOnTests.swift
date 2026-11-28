@@ -74,8 +74,8 @@ struct PhotoAddOnTests {
            "vision":{"mmprojFile":"mmproj.gguf","mmprojSize":9,"optional":true}}]}
         """.utf8))
         let entries = family.entries(familyIndex: 0)
-        #expect(entries[0].capabilities.contains("vision"))
-        #expect(!entries[1].capabilities.contains("vision"))
+        #expect(entries[0].capabilities.contains(.vision))
+        #expect(!entries[1].capabilities.contains(.vision))
         #expect(entries[1].vision?.isOptional == true)
     }
 
@@ -145,15 +145,15 @@ struct PhotoAddOnTests {
             LocalModelDescriptors.installed(format: .gguf, storage: storage, catalog: [entry], memory: memory(gigabytes))
         }
         #expect(listed(8).map(\.id) == [entry.id])
-        #expect(listed(8).first?.capabilities.contains("vision") == false, "absent: the model alone reads no photos")
+        #expect(listed(8).first?.capabilities.contains(.vision) == false, "absent: the model alone reads no photos")
 
         let addOn = try #require(entry.photoAddOn)
         try install(addOn, files: [Self.projector], in: storage)
         #expect(listed(8).map(\.id) == [entry.id], "the add-on is part of its model, not a model in the list")
-        #expect(listed(8).first?.capabilities.contains("vision") == true, "present")
-        #expect(listed(1.5).first?.capabilities.contains("vision") == false, "present, but no room for it on this device")
+        #expect(listed(8).first?.capabilities.contains(.vision) == true, "present")
+        #expect(listed(1.5).first?.capabilities.contains(.vision) == false, "present, but no room for it on this device")
 
         try storage.delete(entryID: addOn.id)
-        #expect(listed(8).first?.capabilities.contains("vision") == false, "removed")
+        #expect(listed(8).first?.capabilities.contains(.vision) == false, "removed")
     }
 }

@@ -8,8 +8,8 @@ extension CatalogEntry {
     func descriptor(isInstalled: Bool, sizeBytes: Int64? = nil, imageInput: Bool? = nil) -> ModelDescriptor {
         let name = (format == .gguf && quantization != nil) ? "\(title) (\(quantization ?? ""))" : title
         var capabilities = self.capabilities
-        if imageInput == true { capabilities.insert("vision") }
-        if imageInput == false { capabilities.remove("vision") }
+        if imageInput == true { capabilities.insert(.vision) }
+        if imageInput == false { capabilities.remove(.vision) }
         return ModelDescriptor(
             id: id, source: format == .gguf ? .gguf : .mlx, displayName: name,
             contextLength: contextLength, capabilities: capabilities,
@@ -44,7 +44,7 @@ enum LocalModelDescriptors {
             let name = manifest.repo.split(separator: "/").last.map(String.init) ?? manifest.repo
             return ModelDescriptor(
                 id: manifest.entryID, source: format == .gguf ? .gguf : .mlx, displayName: name,
-                contextLength: nil, capabilities: ["chat"], sizeBytes: onDisk, isInstalled: true)
+                contextLength: nil, capabilities: [.chat], sizeBytes: onDisk, isInstalled: true)
         }
     }
 }

@@ -7,7 +7,7 @@ enum RealisticModels {
     static func apple(installed: Bool = true) -> ModelDescriptor {
         ModelDescriptor(
             id: AppleFoundationEngine.modelID, source: .apple, displayName: "Apple Intelligence", contextLength: 4096,
-            capabilities: ["chat"], sizeBytes: nil, isInstalled: installed)
+            capabilities: [.chat], sizeBytes: nil, isInstalled: installed)
     }
 
     /// AnyRouter's own router, whose short name is "AnyRouter".

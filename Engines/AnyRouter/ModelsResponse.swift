@@ -126,9 +126,9 @@ struct ModelsResponse: Decodable {
                     source: .anyrouter,
                     displayName: item.name ?? item.id,
                     contextLength: item.contextLength,
-                    capabilities: Self.normalized(
+                    capabilities: ModelCapabilities(Self.normalized(
                         item.capabilities ?? ["chat"], supportedParameters: item.supportedParameters ?? [],
-                        inputModalities: item.architecture?.inputModalities ?? []),
+                        inputModalities: item.architecture?.inputModalities ?? [])),
                     sizeBytes: nil,
                     isInstalled: usable && info.availability == .usable,
                     summary: item.description,
@@ -144,8 +144,8 @@ struct ModelsResponse: Decodable {
             .filter { $0.kind == .decision }
             .map { item in
                 let info = item.cloudInfo(signedIn: usable)
-                var capabilities: Set<String> = ["decision"]
-                if item.architecture?.inputModalities?.contains("image") == true { capabilities.insert("vision") }
+                var capabilities = ModelCapabilities(["decision"])
+                if item.architecture?.inputModalities?.contains("image") == true { capabilities.insert(.vision) }
                 return ModelDescriptor(
                     id: "anyrouter/\(item.id)",
                     source: .anyrouter,

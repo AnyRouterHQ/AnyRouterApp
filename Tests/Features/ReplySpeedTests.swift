@@ -19,7 +19,7 @@ struct ReplySpeedTests {
     }
 
     @Test func aSubagentsTokensShowUnderItsOwnRowsAndNotInTheSpeed() {
-        let cloud = ModelDescriptor(id: "anyrouter/auto", source: .anyrouter, displayName: "Auto", contextLength: nil, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+        let cloud = ModelDescriptor(id: "anyrouter/auto", source: .anyrouter, displayName: "Auto", contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
         let metadata = SubagentLogic.adding((600, 60), to: ResponseMetadata(promptTokens: 2_200, completionTokens: 90))
         var timed = metadata
         timed.ttftMs = 500

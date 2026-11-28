@@ -149,7 +149,7 @@ struct AttachmentChatTests {
 
     @Test func aTextOnlyModelGetsANoteAndAVisionModelIsOffered() async throws {
         let sees = ModelDescriptor(id: "apple/eyes", source: .apple, displayName: "Eyes", contextLength: nil,
-                                   capabilities: ["chat", "vision"], sizeBytes: nil, isInstalled: true)
+                                   capabilities: [.chat, .vision], sizeBytes: nil, isInstalled: true)
         let r = try await rig(models: [testModel(id: "apple/foundation"), sees])
         defer { r.temp.cleanup() }
         r.vm.choose(testModel(id: "apple/foundation"))
@@ -179,7 +179,7 @@ struct AttachmentChatTests {
     @Test func aVisionModelShowsAnEyeInThePicker() {
         let plain = testModel(id: "apple/foundation")
         var sees = plain
-        sees.capabilities.insert("vision")
+        sees.capabilities.insert(.vision)
         #expect(!PickerRow.make(plain).supportsVision)
         #expect(PickerRow.make(sees).supportsVision)
         var cloud = sees

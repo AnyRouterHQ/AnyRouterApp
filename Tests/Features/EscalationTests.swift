@@ -5,7 +5,7 @@ import Testing
 
 struct EscalationLogicTests {
     private func model(_ id: String, _ source: ModelSource, installed: Bool = true) -> ModelDescriptor {
-        ModelDescriptor(id: id, source: source, displayName: id, contextLength: nil, capabilities: ["chat"], sizeBytes: nil, isInstalled: installed)
+        ModelDescriptor(id: id, source: source, displayName: id, contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: installed)
     }
 
     @Test func theRouterIsPickedWhenTheAccountHasItElseTheFirstCloudModel() {

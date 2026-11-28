@@ -114,7 +114,7 @@ struct CatalogFamily: Decodable, Hashable, Sendable {
         return variants.enumerated().map { index, variant in
             // An optional projector does not make a size see photos: the projector being installed does.
             let takesPhotos = variant.vision != nil && variant.vision?.isOptional != true
-            let capabilities = takesPhotos ? familyCapabilities.union(["vision"]) : familyCapabilities
+            let capabilities = ModelCapabilities(takesPhotos ? familyCapabilities.union(["vision"]) : familyCapabilities)
             return CatalogEntry(
                 repo: variant.repo, format: variant.engine, file: variant.file,
                 title: "\(name) \(variant.params)" + (variant.engine == .mlx ? " (MLX)" : ""),

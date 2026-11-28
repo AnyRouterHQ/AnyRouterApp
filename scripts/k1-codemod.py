@@ -7,6 +7,9 @@ Usage: scripts/k1-codemod.py <wave> [--check]
         (`case .usage(let prompt, let completion)`) mean something different at each site and are rewritten by hand.
   k1b3  ChatMessage becomes ModelMessage everywhere (K1b's last wave). No typealias is left; the parts it holds came in
         wave 1 and the run's rounds as parts in wave 2.
+  k1c1  ModelDescriptor and CatalogEntry capabilities become ModelCapabilities: string literal lists after
+        `capabilities:` or `capabilities ==`, and contains/insert/remove of a string. Declarations, the catalog's
+        decoding and the tag helpers are rewritten by hand. ModelKind.classify keeps its [String].
 --check only lists the files a wave would change.
 """
 import re
@@ -52,7 +55,41 @@ def k1b3(text: str) -> str:
     return re.sub(r'\bChatMessage\b', 'ModelMessage', text)
 
 
-WAVES = {"k1a": (k1a, K1A_BY_HAND), "k1a2": (k1a2, set()), "k1b3": (k1b3, set())}
+KNOWN = {"chat", "vision", "tools", "reasoning"}
+# Not a list already wrapped, nor a Set<String> union.
+LITERALS = re.compile(r'(?<!ModelCapabilities\()(?<!union\()\[\s*("[a-z_-]+"(?:\s*,\s*"[a-z_-]+")*)\s*\]')
+
+
+def capability_list(match: re.Match) -> str:
+    names = re.findall(r'"([a-z_-]+)"', match.group(1))
+    if all(name in KNOWN for name in names):
+        return "[" + ", ".join("." + name for name in names) + "]"
+    return "ModelCapabilities([" + ", ".join(f'"{name}"' for name in names) + "])"
+
+
+def k1c1(text: str) -> str:
+    out = []
+    for line in text.split("\n"):
+        if "classify(" not in line:
+            # Every string list after the label (both arms of a ternary too), and a comparison with one.
+            # A label, a comparison, an assignment, the second argument of XCTAssertEqual, and the arguments of a
+            # capabilities(...) helper.
+            for anchor in ("capabilities: ", "capabilities == ", "capabilities = ", "capabilities, ", "capabilities(", "caps: "):
+                start = line.find(anchor)
+                if start >= 0 and "Set<String>" not in line and "[String]" not in line and "func " not in line:
+                    head, tail = line[: start + len(anchor)], line[start + len(anchor):]
+                    line = head + LITERALS.sub(capability_list, tail)
+            line = re.sub(r'capabilities\.(contains|insert|remove)\("([a-z_-]+)"\)',
+                          lambda m: f'capabilities.{m.group(1)}(.{m.group(2)})' if m.group(2) in KNOWN
+                          else f'capabilities.{m.group(1)}(tag: "{m.group(2)}")', line)
+        out.append(line)
+    return "\n".join(out)
+
+
+# ModelKind.classify reads the API's own [String] of tags.
+K1C1_BY_HAND = {"Engines/AnyRouter/ModelKind.swift"}
+
+WAVES = {"k1a": (k1a, K1A_BY_HAND), "k1a2": (k1a2, set()), "k1b3": (k1b3, set()), "k1c1": (k1c1, K1C1_BY_HAND)}
 
 
 def main() -> int:

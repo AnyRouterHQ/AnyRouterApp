@@ -46,7 +46,7 @@ struct StreamedFitTests {
 
     @Test func theStreamedContextIsTheWindowTheChatCompactsAgainst() {
         let model = ModelDescriptor(
-            id: "inkling", source: .gguf, displayName: "Inkling", contextLength: 1_048_576, capabilities: ["chat"],
+            id: "inkling", source: .gguf, displayName: "Inkling", contextLength: 1_048_576, capabilities: [.chat],
             sizeBytes: nil, isInstalled: true)
         let planned = FitPlanner.pickContext(inkling, memory: DeviceClass.gb12.memory(.standard))
         #expect(planned == CompactionLogic.window(for: model), "a smaller loaded context would trim the prompt before compaction runs")

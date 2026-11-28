@@ -5,7 +5,7 @@ import Testing
 struct ModelPickerLogicTests {
     private func cloud(_ wire: String, name: String? = nil, summary: String? = nil, usable: Bool = true) -> ModelDescriptor {
         ModelDescriptor(id: "anyrouter/\(wire)", source: .anyrouter, displayName: name ?? wire, contextLength: nil,
-                        capabilities: ["chat"], sizeBytes: nil, isInstalled: usable, summary: summary)
+                        capabilities: [.chat], sizeBytes: nil, isInstalled: usable, summary: summary)
     }
 
     private func router(_ slug: String, summary: String? = nil) -> ModelDescriptor {

@@ -59,7 +59,9 @@ struct ModelKindTests {
         #expect(decisions.map(\.wireID) == ["anyrouter/decision", "google/gemini-decision-1", "x/unnamed-decision"])
         #expect(decisions.map(\.displayName) == ["AnyRouter Decision", "Gemini Decision 1", "x/unnamed-decision"])
         // Only the model whose input takes images is offered when a photo is attached.
-        #expect(decisions.map(\.capabilities) == [["decision"], ["decision", "vision"], ["decision"]])
+        #expect(decisions.map(\.capabilities) == [
+            ModelCapabilities(["decision"]), ModelCapabilities(["decision", "vision"]), ModelCapabilities(["decision"]),
+        ])
         #expect(decisions.allSatisfy { $0.source == .anyrouter && $0.cloud != nil && $0.isInstalled })
     }
 

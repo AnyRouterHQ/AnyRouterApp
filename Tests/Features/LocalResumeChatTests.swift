@@ -47,7 +47,7 @@ private final class LocalReplies: @unchecked Sendable {
 
 private let resumeQwen = ModelDescriptor(
     id: "gguf/unsloth/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen 3.5 4B", contextLength: nil,
-    capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+    capabilities: [.chat], sizeBytes: nil, isInstalled: true)
 
 /// A llama.cpp engine that only writes text. `LocalToolEngine` around it gives it the app's tool loop.
 private struct LocalTextEngine: ChatEngine {

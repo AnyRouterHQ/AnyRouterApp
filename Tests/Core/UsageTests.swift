@@ -24,7 +24,7 @@ struct UsageTests {
 
     /// Agent v2 U1: what a local engine decoded reaches the stored reply, the numerator of decoded/prompt.
     @MainActor @Test func theStoredReplyKeepsWhatTheEngineDecoded() {
-        let model = ModelDescriptor(id: "gguf/a/b.gguf", source: .gguf, displayName: "B", capabilities: ["chat"], isInstalled: true)
+        let model = ModelDescriptor(id: "gguf/a/b.gguf", source: .gguf, displayName: "B", capabilities: [.chat], isInstalled: true)
         let m = ChatViewModel.finalMetadata(
             nil, tokens: Usage(input: 1_200, output: 30, decoded: 300), model: model, ttftMs: nil, totalMs: 1, nameOf: { _ in nil })
         #expect(m.promptTokens == 1_200 && m.completionTokens == 30 && m.decodedTokens == 300)

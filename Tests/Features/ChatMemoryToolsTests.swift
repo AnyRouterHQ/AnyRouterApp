@@ -128,7 +128,7 @@ struct ChatMemoryToolsTests {
             let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
             let id = source == .anyrouter ? "anyrouter/test" : "apple/foundation"
             var model = testModel(id: id, source: source)
-            model.capabilities.insert("tools")
+            model.capabilities.insert(.tools)
             let engine = ScriptedEngine(source: source, models: [model], chunks: ["ok"])
             let registry = EngineRegistry()
             registry.register(engine)

@@ -36,7 +36,7 @@ struct CompactionLogicTests {
     }
 
     private func model(_ source: ModelSource, context: Int?) -> ModelDescriptor {
-        ModelDescriptor(id: "m", source: source, displayName: "M", contextLength: context, capabilities: ["chat"],
+        ModelDescriptor(id: "m", source: source, displayName: "M", contextLength: context, capabilities: [.chat],
                         sizeBytes: nil, isInstalled: true)
     }
 

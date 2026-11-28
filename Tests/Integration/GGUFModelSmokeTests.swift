@@ -217,11 +217,11 @@ final class GGUFModelSmokeTests: XCTestCase {
         let roomy = DeviceMemory(budgetBytes: 64_000_000_000, physicalBytes: 64_000_000_000)
         let withRoom = LocalModelDescriptors.installed(format: .gguf, storage: ctx.storage, catalog: [ctx.entry], memory: roomy)
         XCTAssertEqual(
-            withRoom.first { $0.id == ctx.entry.id }?.capabilities.contains("vision"), true,
+            withRoom.first { $0.id == ctx.entry.id }?.capabilities.contains(.vision), true,
             "an installed model with its projector on disk must list the vision capability")
         SmokeReport.record(
             "Vision capability on this runner",
-            ctx.model.capabilities.contains("vision") ? "listed" : "not listed (no room for the projector on this runner)")
+            ctx.model.capabilities.contains(.vision) ? "listed" : "not listed (no room for the projector on this runner)")
         let data = Self.redPhoto()
         let id = UUID()
         let relative = try ctx.attachments.write(data, id: id, fileExtension: "jpg")

@@ -34,7 +34,7 @@ struct InklingCatalogTests {
         #expect(entry.title == "Inkling 2 Mini 26B")
         #expect(entry.descriptor(isInstalled: false).displayName == "Inkling 2 Mini 26B (1-bit)")
         #expect(entry.supportsThinking)
-        #expect(!entry.capabilities.contains("vision"), "text only until the person adds the projector")
+        #expect(!entry.capabilities.contains(.vision), "text only until the person adds the projector")
     }
 
     @Test func thePhotoProjectorIsAnOptionalAddOnOfTheRealSize() throws {

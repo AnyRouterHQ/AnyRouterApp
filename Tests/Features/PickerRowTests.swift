@@ -25,7 +25,7 @@ struct PickerRowTests {
 
     @Test func aReasoningTagFromTheCatalogShowsTheBrainEvenWithoutAParameter() {
         var model = cloudModel("a/b")
-        model.capabilities.insert("reasoning")
+        model.capabilities.insert(.reasoning)
         #expect(PickerRow.make(model).capabilities == [.reasoning])
     }
 

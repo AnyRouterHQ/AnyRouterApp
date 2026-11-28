@@ -70,9 +70,9 @@ enum PhotoSupportLogic {
     }
 
     /// The model's capabilities with "vision" set to what it reads now.
-    static func capabilities(_ base: Set<String>, readsPhotos: Bool) -> Set<String> {
+    static func capabilities(_ base: ModelCapabilities, readsPhotos: Bool) -> ModelCapabilities {
         var capabilities = base
-        if readsPhotos { capabilities.insert("vision") } else { capabilities.remove("vision") }
+        if readsPhotos { capabilities.insert(.vision) } else { capabilities.remove(.vision) }
         return capabilities
     }
 }

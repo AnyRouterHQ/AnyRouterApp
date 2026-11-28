@@ -241,7 +241,7 @@ final class AppleToolStreamTests: XCTestCase {
     }
 
     func testCapabilitiesAdvertiseToolsOnlyWhenTheModelIsReady() {
-        XCTAssertEqual(AppleFoundationEngine.capabilities(available: true), ["chat", "tools"])
-        XCTAssertEqual(AppleFoundationEngine.capabilities(available: false), ["chat"])
+        XCTAssertEqual(AppleFoundationEngine.capabilities(available: true), [.chat, .tools])
+        XCTAssertEqual(AppleFoundationEngine.capabilities(available: false), [.chat])
     }
 }

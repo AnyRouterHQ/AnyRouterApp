@@ -21,7 +21,7 @@ private final class MessageLimit: @unchecked Sendable {
 private struct WindowEngine: ChatEngine {
     let source: ModelSource = .apple
     let model = ModelDescriptor(
-        id: "apple/foundation", source: .apple, displayName: "Apple", contextLength: 4096, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+        id: "apple/foundation", source: .apple, displayName: "Apple", contextLength: 4096, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
     let limit: MessageLimit
 
     func availableModels() async throws -> [ModelDescriptor] { [model] }

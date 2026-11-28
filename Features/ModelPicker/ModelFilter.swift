@@ -50,7 +50,7 @@ struct ModelFilter: Equatable, Codable, Sendable {
     func matches(_ model: ModelDescriptor) -> Bool {
         if freeOnly && model.cloud?.pricing.isFree != true { return false }
         if vision && model.cloud?.supportsVision != true { return false }
-        if tools && !model.capabilities.contains("tools") { return false }
+        if tools && !model.capabilities.contains(.tools) { return false }
         if reasoning && model.cloud?.supportsReasoning != true { return false }
         if longContext && (model.contextLength ?? 0) < Self.longContextTokens { return false }
         if let limit = maxInputPrice.limit {

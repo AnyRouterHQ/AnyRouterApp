@@ -204,7 +204,7 @@ struct VisionInputTests {
     private func visionEntry(_ file: String = "m-Q4.gguf") -> CatalogEntry {
         CatalogEntry(
             repo: "org/m-GGUF", format: .gguf, file: file, title: "M", sizeBytes: 1_000_000_000,
-            capabilities: ["chat", "vision"], vision: CatalogVision(mmprojFile: "mmproj-m.gguf", mmprojSize: 200_000_000, imageSide: 768))
+            capabilities: [.chat, .vision], vision: CatalogVision(mmprojFile: "mmproj-m.gguf", mmprojSize: 200_000_000, imageSide: 768))
     }
 
     @Test func anInstalledSizeShowsVisionOnlyWithItsProjectorOnDiskAndRoomForIt() throws {
@@ -212,25 +212,25 @@ struct VisionInputTests {
         let withProjector = LocalModelStorage(root: makeTempDirectory())
         try install(entry, files: ["m-Q4.gguf", "mmproj-m.gguf"], in: withProjector)
         let roomy = LocalModelDescriptors.installed(format: .gguf, storage: withProjector, catalog: [entry], memory: memory(8))
-        #expect(roomy.first?.capabilities.contains("vision") == true)
+        #expect(roomy.first?.capabilities.contains(.vision) == true)
 
         let crowded = LocalModelDescriptors.installed(format: .gguf, storage: withProjector, catalog: [entry], memory: memory(1.5))
-        #expect(crowded.first?.capabilities.contains("vision") == false, "no room for the projector on this device")
+        #expect(crowded.first?.capabilities.contains(.vision) == false, "no room for the projector on this device")
 
         let withoutProjector = LocalModelStorage(root: makeTempDirectory())
         try install(entry, files: ["m-Q4.gguf"], in: withoutProjector)
         let textOnly = LocalModelDescriptors.installed(format: .gguf, storage: withoutProjector, catalog: [entry], memory: memory(8))
-        #expect(textOnly.first?.capabilities.contains("vision") == false, "installed before photos shipped: download again")
+        #expect(textOnly.first?.capabilities.contains(.vision) == false, "installed before photos shipped: download again")
     }
 
     @Test func anEntryWithoutTheCapabilityStillShowsVisionOnceItsProjectorIsInstalled() throws {
         var entry = visionEntry()
-        entry.capabilities = ["chat"]
+        entry.capabilities = [.chat]
         let storage = LocalModelStorage(root: makeTempDirectory())
         try install(entry, files: ["m-Q4.gguf", "mmproj-m.gguf"], in: storage)
         let installed = LocalModelDescriptors.installed(format: .gguf, storage: storage, catalog: [entry], memory: memory(8))
-        #expect(installed.first?.capabilities.contains("vision") == true)
-        #expect(entry.descriptor(isInstalled: false).capabilities == ["chat"], "not installed: the catalog's capabilities as they are")
+        #expect(installed.first?.capabilities.contains(.vision) == true)
+        #expect(entry.descriptor(isInstalled: false).capabilities == [.chat], "not installed: the catalog's capabilities as they are")
     }
 
     @Test func aFamilyHasTheVisionTagOnlyWhenASizeTakesPhotos() throws {
@@ -241,9 +241,9 @@ struct VisionInputTests {
           {"repo":"o/b","engine":"mlx","params":"1B","sizeBytes":1}]}
         """.utf8))
         let entries = family.entries(familyIndex: 0)
-        #expect(entries[0].capabilities.contains("vision"))
-        #expect(!entries[1].capabilities.contains("vision"), "the MLX size has no projector")
-        #expect(entries[1].capabilities.contains("mobile"))
+        #expect(entries[0].capabilities.contains(.vision))
+        #expect(!entries[1].capabilities.contains(.vision), "the MLX size has no projector")
+        #expect(entries[1].capabilities.contains(tag: "mobile"))
     }
 
     // MARK: Routing
@@ -251,7 +251,7 @@ struct VisionInputTests {
     private func model(_ id: String, vision: Bool, installed: Bool = true) -> ModelDescriptor {
         ModelDescriptor(
             id: id, source: .gguf, displayName: id, contextLength: nil,
-            capabilities: vision ? ["chat", "vision"] : ["chat"], sizeBytes: nil, isInstalled: installed)
+            capabilities: vision ? [.chat, .vision] : [.chat], sizeBytes: nil, isInstalled: installed)
     }
 
     @Test func aPhotoForATextOnlyModelSuggestsAVisionModelYouHave() {

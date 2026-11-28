@@ -65,7 +65,7 @@ struct AnyRouterStepTests {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         let model = ModelDescriptor(
             id: "anyrouter/test/long", source: .anyrouter, displayName: "Long", contextLength: 20_000,
-            capabilities: ["chat", "tools"], sizeBytes: nil, isInstalled: true)
+            capabilities: [.chat, .tools], sizeBytes: nil, isInstalled: true)
         var deltas: [ChatDelta] = []
         for try await delta in engine.stream(
             model: model, messages: [ModelMessage(role: .user, content: "read four pages")], params: GenerationParams(), tools: Pages()) {
@@ -84,7 +84,7 @@ struct AnyRouterStepTests {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"))
         let model = ModelDescriptor(
             id: "anyrouter/test/sub", source: .anyrouter, displayName: "Sub", contextLength: 20_000,
-            capabilities: ["chat", "tools"], sizeBytes: nil, isInstalled: true)
+            capabilities: [.chat, .tools], sizeBytes: nil, isInstalled: true)
         let specs = [ToolSpec(name: "web_search", title: nil, description: "Search", schema: "{}", isReadOnly: true)]
         let made = engine.childStep(
             model: model, messages: [ModelMessage(role: .user, content: "Find it")], params: GenerationParams(systemPrompt: "Research."), specs: specs)

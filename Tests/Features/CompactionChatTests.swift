@@ -52,7 +52,7 @@ struct CompactionChatTests {
 
     private func rig(window: Int, summary: String? = "They talked about actors.") async throws -> Rig {
         let model = ModelDescriptor(
-            id: "apple/foundation", source: .apple, displayName: "Apple", contextLength: window, capabilities: ["chat"],
+            id: "apple/foundation", source: .apple, displayName: "Apple", contextLength: window, capabilities: [.chat],
             sizeBytes: nil, isInstalled: true)
         let engine = CompactingEngine(model: model, summary: summary)
         let registry = EngineRegistry()

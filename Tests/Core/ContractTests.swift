@@ -5,7 +5,7 @@ import Testing
 struct ContractTests {
     @Test func modelDescriptorRoundTripsThroughJSON() throws {
         let m = ModelDescriptor(id: "mlx/org/repo", source: .mlx, displayName: "Repo", contextLength: 4096,
-                                capabilities: ["chat", "tools"], sizeBytes: 123, isInstalled: false, summary: "Tiny")
+                                capabilities: [.chat, .tools], sizeBytes: 123, isInstalled: false, summary: "Tiny")
         let back = try JSONDecoder().decode(ModelDescriptor.self, from: JSONEncoder().encode(m))
         #expect(back == m)
     }

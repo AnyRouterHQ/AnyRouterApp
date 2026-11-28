@@ -94,7 +94,7 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
     var license: String?
     /// Commit sha or branch to download from. `main` when nil.
     var revision: String?
-    var capabilities: Set<String>
+    var capabilities: ModelCapabilities
     /// Smaller sorts first. Entries without one sort last.
     var order: Int?
     var origin: CatalogOrigin
@@ -141,7 +141,7 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
         repo: String, format: LocalModelFormat, file: String? = nil, title: String,
         summary: String? = nil, parameters: String? = nil, quantization: String? = nil,
         sizeBytes: Int64? = nil, contextLength: Int? = nil, license: String? = nil,
-        revision: String? = nil, capabilities: Set<String> = ["chat"], order: Int? = nil,
+        revision: String? = nil, capabilities: ModelCapabilities = [.chat], order: Int? = nil,
         origin: CatalogOrigin = .bundled, sha256: String? = nil, iconKey: String? = nil,
         badges: [CatalogBadge] = [], supportsThinking: Bool = false, vision: CatalogVision? = nil,
         isOnboarding: Bool = false, platforms: [String]? = nil, recommended: Bool = false,
@@ -213,7 +213,7 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
             contextLength: try c.decodeIfPresent(Int.self, forKey: .contextLength),
             license: try c.decodeIfPresent(String.self, forKey: .license),
             revision: try c.decodeIfPresent(String.self, forKey: .revision),
-            capabilities: try c.decodeIfPresent(Set<String>.self, forKey: .capabilities) ?? ["chat"],
+            capabilities: try c.decodeIfPresent(ModelCapabilities.self, forKey: .capabilities) ?? [.chat],
             order: try c.decodeIfPresent(Int.self, forKey: .order),
             sha256: try c.decodeIfPresent(String.self, forKey: .sha256)?.lowercased(),
             iconKey: try c.decodeIfPresent(String.self, forKey: .iconKey),
@@ -250,7 +250,7 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
         try c.encodeIfPresent(contextLength, forKey: .contextLength)
         try c.encodeIfPresent(license, forKey: .license)
         try c.encodeIfPresent(revision, forKey: .revision)
-        try c.encode(capabilities.sorted(), forKey: .capabilities)
+        try c.encode(capabilities, forKey: .capabilities)
         try c.encodeIfPresent(order, forKey: .order)
         try c.encodeIfPresent(sha256, forKey: .sha256)
         try c.encodeIfPresent(iconKey, forKey: .iconKey)

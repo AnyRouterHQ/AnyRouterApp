@@ -26,7 +26,7 @@ struct LocalToolEngine: ResumableEngine {
         return models.map { model in
             guard LocalToolFormat.detect(for: model) != nil else { return model }
             var withTools = model
-            withTools.capabilities.insert("tools")
+            withTools.capabilities.insert(.tools)
             return withTools
         }
     }
