@@ -19,7 +19,7 @@ struct ProdStreamShapeTests {
         let api = StubbedAPI { _ in StubRegistry.Reply(body: Data(body.utf8)) }
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         var texts: [String] = []
-        var usage: [ChatDelta] = []
+        var usage: [ModelPart] = []
         for try await delta in engine.stream(model: testModel(id: "anyrouter/anyrouter/auto", source: .anyrouter),
                                              messages: [ModelMessage(role: .user, content: "What is 2+2? Answer with one number.")],
                                              params: GenerationParams()) {

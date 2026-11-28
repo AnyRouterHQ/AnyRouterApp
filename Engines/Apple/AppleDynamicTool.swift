@@ -20,7 +20,7 @@ struct AppleDynamicTool: Tool {
         specs: [ToolSpec],
         host: any ToolHost,
         scope: ToolRunScope,
-        emit: @escaping @Sendable (ChatDelta) -> Void
+        emit: @escaping @Sendable (ModelPart) -> Void
     ) -> [AppleDynamicTool] {
         // How many tools the model gets is decided once, by `ToolProfile`, before the host hands over its specs.
         specs.compactMap { spec -> AppleDynamicTool? in

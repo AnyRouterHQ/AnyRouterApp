@@ -738,7 +738,7 @@ struct DemoEngine: ChatEngine {
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             if let error = DemoData.replyError {
                 continuation.finish(throwing: error)
@@ -746,7 +746,7 @@ struct DemoEngine: ChatEngine {
             }
             guard let plan = DemoData.stream else {
                 continuation.yield(.text("This is a demo reply."))
-                continuation.yield(.done(finishReason: "stop"))
+                continuation.yield(.finish(reason: "stop"))
                 continuation.finish()
                 return
             }
@@ -757,7 +757,7 @@ struct DemoEngine: ChatEngine {
                     continuation.yield(.text(Self.token(index)))
                     try? await Task.sleep(for: interval)
                 }
-                continuation.yield(.done(finishReason: "stop"))
+                continuation.yield(.finish(reason: "stop"))
                 continuation.finish()
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -775,17 +775,17 @@ struct DemoApprovalEngine: ResumableEngine {
     func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         base.stream(model: model, messages: messages, params: params)
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         stream(model: model, messages: messages, params: params, tools: tools, resuming: nil)
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         guard let host = tools, host.specs.contains(where: { $0.name == DemoSendNoteTool.toolName }) else {
             return base.stream(model: model, messages: messages, params: params)
         }

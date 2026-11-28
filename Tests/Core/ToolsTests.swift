@@ -8,10 +8,10 @@ final class ToolsTests: XCTestCase {
         var source: ModelSource { .gguf }
         func availableModels() async throws -> [ModelDescriptor] { [] }
         func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-            -> AsyncThrowingStream<ChatDelta, Error> {
+            -> AsyncThrowingStream<ModelPart, Error> {
             AsyncThrowingStream { continuation in
                 continuation.yield(.text("plain"))
-                continuation.yield(.done(finishReason: "stop"))
+                continuation.yield(.finish(reason: "stop"))
                 continuation.finish()
             }
         }
@@ -29,10 +29,10 @@ final class ToolsTests: XCTestCase {
             id: "gguf/x", source: .gguf, displayName: "x", contextLength: nil,
             capabilities: [.chat], sizeBytes: nil, isInstalled: true
         )
-        var deltas: [ChatDelta] = []
+        var deltas: [ModelPart] = []
         let stream = PlainEngine().stream(model: model, messages: [], params: GenerationParams(), tools: NoTools())
         for try await delta in stream { deltas.append(delta) }
-        XCTAssertEqual(deltas, [.text("plain"), .done(finishReason: "stop")])
+        XCTAssertEqual(deltas, [.text("plain"), .finish(reason: "stop")])
     }
 
     func testToolStepRoundTripsAndIsIdentifiedByItsCall() throws {

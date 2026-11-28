@@ -90,7 +90,7 @@ final class GGUFEngine: ChatEngine {
     }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             let task = Task.detached(priority: .userInitiated) { [self, storage, residency, attachments] in
                 await residency.gate.acquire()
@@ -121,7 +121,7 @@ final class GGUFEngine: ChatEngine {
                     }
                     continuation.yield(
                         .usage(Usage(input: result.promptTokens, output: result.completionTokens, decoded: result.decodedTokens)))
-                    continuation.yield(.done(finishReason: result.finishReason))
+                    continuation.yield(.finish(reason: result.finishReason))
                     continuation.finish()
                 } catch is CancellationError {
                     steps?.mark(.stopped)

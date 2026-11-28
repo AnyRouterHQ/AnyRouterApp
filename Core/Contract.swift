@@ -102,18 +102,18 @@ struct GenerationParams: Codable, Sendable {
     var imagesFrom: UUID? = nil
 }
 
-enum ChatDelta: Sendable, Equatable {
+enum ModelPart: Sendable, Equatable {
     /// Append-only suffix.
     case text(String)
     /// Append-only suffix of what the model thinks before it answers. Shown apart from the answer and never sent back.
     case reasoning(String)
     case usage(Usage)
-    case done(finishReason: String?)
+    case finish(reason: String?)
     /// The model asked for a tool. Emitted once per call, before it runs.
     case toolCall(ToolCall)
     /// Outcome of a call the engine ran through its `ToolHost`.
     case toolResult(ToolResult)
-    /// Who served the reply, its cost and token counts. Sent once, before `.done`.
+    /// Who served the reply, its cost and token counts. Sent once, before `.finish`.
     case metadata(ResponseMetadata)
 }
 
@@ -122,16 +122,16 @@ protocol ChatEngine: Sendable {
     var source: ModelSource { get }
     func availableModels() async throws -> [ModelDescriptor]
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error>
+        -> AsyncThrowingStream<ModelPart, Error>
     /// Same, with tools the model may call. Engines that cannot call tools keep the default, which
     /// ignores `tools` and streams plain text.
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ChatDelta, Error>
+        -> AsyncThrowingStream<ModelPart, Error>
 }
 
 extension ChatEngine {
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         stream(model: model, messages: messages, params: params)
     }
 }

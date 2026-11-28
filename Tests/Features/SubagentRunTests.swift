@@ -123,8 +123,8 @@ private func runner(_ step: any StepFunction, tools: ChatTools = ChatTools(), as
         })
 }
 
-private func collect(_ stream: AsyncThrowingStream<ChatDelta, Error>) async -> [ChatDelta] {
-    var deltas: [ChatDelta] = []
+private func collect(_ stream: AsyncThrowingStream<ModelPart, Error>) async -> [ModelPart] {
+    var deltas: [ModelPart] = []
     do {
         for try await delta in stream { deltas.append(delta) }
     } catch {}

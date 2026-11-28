@@ -90,16 +90,16 @@ struct GGUFEngineTests {
         return GGUFEngine(storage: storage, catalog: catalog, loadLog: loadLog)
     }
 
-    private func collect(_ engine: GGUFEngine, prompt: String, params: GenerationParams) async throws -> [ChatDelta] {
+    private func collect(_ engine: GGUFEngine, prompt: String, params: GenerationParams) async throws -> [ModelPart] {
         let model = entry.descriptor(isInstalled: true)
-        var deltas: [ChatDelta] = []
+        var deltas: [ModelPart] = []
         for try await delta in engine.stream(model: model, messages: [ModelMessage(role: .user, content: prompt)], params: params) {
             deltas.append(delta)
         }
         return deltas
     }
 
-    private func text(_ deltas: [ChatDelta]) -> String {
+    private func text(_ deltas: [ModelPart]) -> String {
         deltas.compactMap { delta -> String? in
             if case .text(let piece) = delta { return piece }
             return nil
@@ -162,8 +162,8 @@ struct GGUFEngineTests {
         params.maxTokens = 12
         let deltas = try await collect(engine, prompt: "Once upon a time", params: params)
 
-        guard case .done(let reason)? = deltas.last else {
-            Issue.record("stream must end with .done, got \(deltas)")
+        guard case .finish(let reason)? = deltas.last else {
+            Issue.record("stream must end with .finish, got \(deltas)")
             return
         }
         #expect(reason == "length" || reason == "stop")
@@ -202,7 +202,7 @@ struct GGUFEngineTests {
         short.temperature = 0
         short.maxTokens = 4
         let deltas = try await collect(engine, prompt: "Hi", params: short)
-        guard case .done? = deltas.last else {
+        guard case .finish? = deltas.last else {
             Issue.record("the second chat must complete after the first was dropped")
             return
         }

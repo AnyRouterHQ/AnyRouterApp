@@ -19,7 +19,7 @@ private struct RecordingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
         calls.record(model: model.id, prompt: messages.last?.content ?? "")
         let reply = reply, failure = failure
         return AsyncThrowingStream { continuation in
@@ -27,7 +27,7 @@ private struct RecordingEngine: ChatEngine {
             if let failure {
                 continuation.finish(throwing: TestFailure(message: failure))
             } else {
-                continuation.yield(.done(finishReason: "stop"))
+                continuation.yield(.finish(reason: "stop"))
                 continuation.finish()
             }
         }

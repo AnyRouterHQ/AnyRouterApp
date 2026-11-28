@@ -77,7 +77,7 @@ struct SubagentRunner: Sendable {
                     await onSteps(call, steps)
                 case .usage(let next): usage = next
                 case .metadata(let next): metadata = next
-                case .reasoning, .done: break
+                case .reasoning, .finish: break
                 }
             }
         } catch {

@@ -10,6 +10,8 @@ Usage: scripts/k1-codemod.py <wave> [--check]
   k1c1  ModelDescriptor and CatalogEntry capabilities become ModelCapabilities: string literal lists after
         `capabilities:` or `capabilities ==`, and contains/insert/remove of a string. Declarations, the catalog's
         decoding and the tag helpers are rewritten by hand. ModelKind.classify keeps its [String].
+  k1c2  ChatDelta becomes ModelPart, and .done(finishReason:) becomes .finish(reason:). A bare .done in a case
+        pattern becomes .finish, except in the files of TraceStatus, whose .done is its own.
 --check only lists the files a wave would change.
 """
 import re
@@ -86,10 +88,25 @@ def k1c1(text: str) -> str:
     return "\n".join(out)
 
 
+def k1c2(text: str) -> str:
+    text = re.sub(r'\bChatDelta\b', 'ModelPart', text)
+    text = text.replace("case done(finishReason: String?)", "case finish(reason: String?)")
+    text = re.sub(r'\.done\(finishReason:', '.finish(reason:', text)
+    return re.sub(r'((?:\bcase|,)\s*)\.done\b', r'\1.finish', text)
+
+
+# TraceStatus has a .done of its own.
+K1C2_BY_HAND = {
+    "Features/Memory/MemoryUpdateRow.swift", "Features/Chat/TraceRow.swift", "Features/Chat/SubagentLogic.swift",
+    "Features/Chat/ToolChainView.swift", "Features/Skills/SkillProposalRow.swift", "Features/Chat/TraceStatus.swift",
+    "Features/Chat/ToolRowLogic.swift", "Features/Chat/ToolChain.swift", "Tests/Features/ToolChainTests.swift",
+}
+
 # ModelKind.classify reads the API's own [String] of tags.
 K1C1_BY_HAND = {"Engines/AnyRouter/ModelKind.swift"}
 
-WAVES = {"k1a": (k1a, K1A_BY_HAND), "k1a2": (k1a2, set()), "k1b3": (k1b3, set()), "k1c1": (k1c1, K1C1_BY_HAND)}
+WAVES = {"k1a": (k1a, K1A_BY_HAND), "k1a2": (k1a2, set()), "k1b3": (k1b3, set()), "k1c1": (k1c1, K1C1_BY_HAND),
+         "k1c2": (k1c2, K1C2_BY_HAND)}
 
 
 def main() -> int:

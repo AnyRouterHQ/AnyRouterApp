@@ -15,7 +15,7 @@ private struct TitleEngine: ChatEngine {
     func availableModels() async throws -> [ModelDescriptor] { models }
 
     func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ChatDelta, Error> {
+        -> AsyncThrowingStream<ModelPart, Error> {
         let isTitle = params.systemPrompt == TitleLogic.systemPrompt
         _ = isTitle ? titleCalls.next() : replyCalls.next()
         let answer = isTitle ? title : "Reply."
@@ -26,7 +26,7 @@ private struct TitleEngine: ChatEngine {
                 while let gate, !gate.value { try? await Task.sleep(for: .milliseconds(5)) }
                 if let answer, !isTitle || maxTokens == TitleLogic.maxTokens {
                     continuation.yield(.text(answer))
-                    continuation.yield(.done(finishReason: "stop"))
+                    continuation.yield(.finish(reason: "stop"))
                     continuation.finish()
                 } else {
                     continuation.finish(throwing: TestFailure(message: "no title"))

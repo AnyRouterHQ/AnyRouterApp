@@ -17,12 +17,12 @@ final class SSEParserTests: XCTestCase {
         return (out, decoder)
     }
 
-    static func describe(_ delta: ChatDelta) -> String {
+    static func describe(_ delta: ModelPart) -> String {
         switch delta {
         case .text(let text): return "text:\(text)"
         case .reasoning(let text): return "reasoning:\(text)"
         case .usage(let usage): return "usage:\(usage.input)/\(usage.output)"
-        case .done(let reason): return "done:\(reason ?? "nil")"
+        case .finish(let reason): return "done:\(reason ?? "nil")"
         case .toolCall(let call): return "toolCall:\(call.name)"
         case .toolResult(let result): return "toolResult:\(result.name)"
         case .metadata(let metadata): return "metadata:\(metadata.servedModelID ?? "nil")"
