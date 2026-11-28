@@ -13,7 +13,7 @@ extension CatalogEntry {
         return ModelDescriptor(
             id: id, source: format == .gguf ? .gguf : .mlx, displayName: name,
             contextLength: contextLength, capabilities: capabilities,
-            sizeBytes: sizeBytes ?? self.sizeBytes, isInstalled: isInstalled)
+            sizeBytes: sizeBytes ?? self.sizeBytes, isInstalled: isInstalled, familyLogo: iconKey)
     }
 }
 

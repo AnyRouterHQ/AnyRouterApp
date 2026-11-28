@@ -674,7 +674,11 @@ final class ScreenshotTests: XCTestCase {
                     sleep(1)
                 }
                 let row = app.buttons["model-picker.not-available"]
-                XCTAssertTrue(row.waitForExistence(timeout: 10), "\(tab) has a Not available row")
+                // The Local tab lists only real blockers (PCC not entitled, MLX in the Simulator), often none.
+                guard row.waitForExistence(timeout: 10) else {
+                    XCTAssertEqual(tab, "Local", "\(tab) has a Not available row")
+                    continue
+                }
                 // Under the AnyRouter tab's list it sits below the fold (screenshots 46180471127).
                 scrollTo(row, in: app)
                 row.tap()

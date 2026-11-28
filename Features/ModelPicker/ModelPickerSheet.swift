@@ -43,6 +43,7 @@ struct ModelRowView: View {
                     detailLine(usage: row.usage?.summary)
                     detailLine(usage: nil)
                 }
+                if let note = row.note { Text(note).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             }
             if isCurrent { currentMark }
         }
@@ -63,6 +64,7 @@ struct ModelRowView: View {
                     if !row.detailsAfterBadge.isEmpty { Text(row.detailsAfterBadge).lineLimit(layout.detailLineLimit) }
                     capabilityIcons
                     if let usage = row.usage?.weeklySummary { Text(usage).lineLimit(layout.detailLineLimit) }
+                    if let note = row.note { Text(note).lineLimit(layout.detailLineLimit) }
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -316,12 +318,13 @@ struct ModelPickerSheet: View {
         requirement.kind == .chat ? models.loadFailures[.anyrouter] : models.decisionLoadFailure
     }
 
-    /// Apple, downloaded and catalog models split by what this device can use now.
+    /// Apple and downloaded models split by what this device can use now. A catalog model that is not downloaded is not
+    /// listed: Browse models is the way to it.
     private var localAvailability: ModelAvailability {
         let catalog = requirement.allowsLocal ? app.hub.catalog : []
         let entries = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ModelAvailabilityLogic.partition(
-            ModelAvailabilityLogic.localCandidates(listed: listed, catalog: catalog),
+            listed.filter { $0.source != .anyrouter },
             signedIn: signedIn, summary: app.account.summary, engineNote: { entries[$0.id]?.unavailableReason })
     }
 
@@ -394,9 +397,6 @@ struct ModelPickerSheet: View {
             openURL(Self.creditsURL)
         case .addKey:
             keyExplainer = item.model
-        case .browse:
-            dismiss()
-            shell.open(.hub, closeSidebar: true)
         }
     }
 

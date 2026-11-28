@@ -14,6 +14,18 @@ struct ModelBrandTests {
         #expect(brand("cohere/command-r") == .asset("Logo-cohere"))
     }
 
+    /// Every variant of a catalog family shows the family's mark, whatever its repo is called (the picker showed an "M"
+    /// for Llama 3.1 8B and the Meta mark for Llama 3.2).
+    @Test func aCatalogModelShowsItsFamilysLogo() {
+        var model = localModel("gguf/someone/Meta-Llama-3.1-8B-Instruct-GGUF/f-Q4_K_M.gguf")
+        model.familyLogo = "llama"
+        #expect(ModelBrand.resolve(model) == .asset("Logo-meta"))
+        model.familyLogo = "gemma"
+        #expect(ModelBrand.resolve(model) == .asset("Logo-google"))
+        model.familyLogo = "a-key-the-table-does-not-know"
+        #expect(ModelBrand.resolve(model) == ModelBrand.resolve(id: model.id), "an unknown key falls back to the id")
+    }
+
     @Test func aliasesMatchTheWebApp() {
         #expect(brand("meta-llama/llama-4") == .asset("Logo-meta"))
         #expect(brand("mistralai/mistral-large") == .asset("Logo-mistral"))

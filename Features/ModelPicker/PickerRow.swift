@@ -1,6 +1,6 @@
 import Foundation
 
-/// What one picker row shows. Two text lines, so the list keeps a fixed row height.
+/// What one picker row shows: the name and one detail line, plus a note line for a local model the fit estimate doubts.
 struct ModelRowModel: Equatable, Identifiable {
     var id: String
     /// Line 1: the model's short name. Ids and file names are on the detail screen, not the row.
@@ -17,6 +17,8 @@ struct ModelRowModel: Equatable, Identifiable {
     var isFree = false
     /// The model's last 7 days, when this list is ranked by them.
     var usage: ModelUsage? = nil
+    /// A line of its own under the details, so a long detail line never cuts it: the fit warning of a local model.
+    var note: String? = nil
 
     var supportsVision: Bool { capabilities.contains(.vision) }
 
@@ -82,23 +84,23 @@ enum PickerRow {
             // The same Apple logo for both; the cloud one says where it runs and how much it reads.
             var details = model.id == ApplePCCLogic.modelID
                 ? [ApplePCCLogic.detail] + [ApplePCCLogic.contextText(model.contextLength)].compactMap { $0 }
-                : ["On device · Free"]
+                : []
+            // The Local tab already says on device and free.
             if !model.isInstalled { details.append(model.summary ?? "Not available on this device") }
             return ModelRowModel(
                 id: model.id, title: model.shortName, details: details,
                 brand: ModelBrand.resolve(model), isDimmed: !model.isInstalled, needsKey: false,
                 capabilities: RowCapability.of(model))
         case .gguf, .mlx:
-            // "Q4_0 QAT · 3.35 GB · On device · Free": the variant first, the name already says the family and size.
+            // "Q4_0 QAT · 3.35 GB": the variant first, the name already says the family and size. The Local tab already
+            // says on device and free; the fit warning gets its own line.
             var details: [String] = []
             if let variant = ModelShortLabel.variant(of: model) { details.append(variant) }
             if let size = model.sizeBytes { details.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) }
-            details.append("On device · Free")
-            if let fitBadge { details.append(fitBadge) }
             return ModelRowModel(
                 id: model.id, title: model.shortName, details: details,
                 brand: ModelBrand.resolve(model), isDimmed: false, needsKey: false,
-                capabilities: RowCapability.of(model))
+                capabilities: RowCapability.of(model), note: fitBadge)
         case .anyrouter:
             return cloud(model, usage: usage)
         }

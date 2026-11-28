@@ -84,15 +84,17 @@ struct PickerRowTests {
         #expect(ModelUsage(id: "a", rank: 9, tokens: 1, requests: 1).summary == "1 token")
     }
 
-    @Test func localRowShowsOnDeviceSizeFormatAndFit() {
+    /// The fit warning gets a line of its own, so a long detail line never cuts it; the Local tab already says on device.
+    @Test func localRowShowsSizeFormatAndFitOnItsOwnLine() {
         let row = PickerRow.make(
             localModel("gguf/unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_K_M.gguf", name: "Gemma 3 1B", size: 1_050_000_000),
             fitBadge: "Fits")
         #expect(row.title == "Gemma 3 1B")
         #expect(row.details.first == "GGUF Q4_K_M", "the variant leads the second line")
         #expect(row.details.contains { $0.contains("GB") })
-        #expect(row.details.contains("On device · Free"))
-        #expect(row.details.last == "Fits")
+        #expect(!row.detailLine.contains("On device"))
+        #expect(row.note == "Fits" && !row.detailLine.contains("Fits"))
+        #expect(PickerRow.make(localModel("gguf/o/r/f-Q4_K_M.gguf")).note == nil)
         #expect(!row.detailLine.contains("unsloth"), "the repo and file are on the detail screen, not the row")
     }
 
@@ -101,13 +103,13 @@ struct PickerRowTests {
         #expect(row.details.contains("MLX 4-bit"))
     }
 
-    @Test func appleRowIsOnDeviceAndExplainsWhenUnavailable() {
+    @Test func appleRowExplainsWhenUnavailable() {
         let ready = PickerRow.make(testModel(id: "apple/foundation", source: .apple))
-        #expect(ready.details == ["On device · Free"])
+        #expect(ready.details.isEmpty, "the Local tab already says on device and free")
         var off = testModel(id: "apple/foundation", source: .apple, installed: false)
         off.summary = "Turn on Apple Intelligence in Settings."
         let row = PickerRow.make(off)
-        #expect(row.details == ["On device · Free", "Turn on Apple Intelligence in Settings."])
+        #expect(row.details == ["Turn on Apple Intelligence in Settings."])
         #expect(row.isDimmed)
     }
 
@@ -128,7 +130,7 @@ struct PickerRowTests {
             size: 3_350_000_000))
         #expect(row.title == "Gemma 4 E2B")
         #expect(row.details.first == "Q4_0 QAT")
-        #expect(row.details[2] == "On device · Free")
+        #expect(row.details.count == 2, "variant and size")
     }
 
     @Test func eachRowHasExactlyTwoLinesOfText() {

@@ -18,6 +18,9 @@ struct ModelDescriptor: Identifiable, Hashable, Codable, Sendable {
     var summary: String? = nil
     /// Cloud models only: price, availability and size of the routing pool.
     var cloud: CloudInfo? = nil
+    /// Local catalog models: their family's logo key from the catalog ("llama"), so every variant shows the same mark
+    /// whatever its repo is called. Nil for the rest, whose logo comes from the id.
+    var familyLogo: String? = nil
 }
 
 struct ModelMessage: Identifiable, Hashable, Codable, Sendable {
