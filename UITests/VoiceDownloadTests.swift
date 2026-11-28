@@ -30,13 +30,13 @@ final class VoiceDownloadTests: XCTestCase {
         app.launchArguments = ["-ARDemoData", "YES"]
         app.launch()
         let voice = app.buttons["Voice input"]
-        XCTAssertTrue(voice.waitForExistence(timeout: 15))
+        XCTAssertTrue(voice.waitForExistence(timeout: 15), "the composer's voice button")
         voice.tap()
         guard element(app, "voice-gate.title").waitForExistence(timeout: 5) else {
             throw XCTSkip("No speech model fits this simulator, so the voice button dictates at once")
         }
         let download = app.buttons["voice-gate.download"]
-        XCTAssertTrue(download.waitForExistence(timeout: 5))
+        XCTAssertTrue(download.waitForExistence(timeout: 5), "the gate offers the download")
         download.tap()
 
         XCTAssertTrue(element(app, "voice-gate.title").waitForNonExistence(timeout: 5), "the cover closes at once")
@@ -49,20 +49,20 @@ final class VoiceDownloadTests: XCTestCase {
         XCTAssertTrue(element(app, "voice-gate.progress").waitForExistence(timeout: 5), "the gate shows the running download")
         XCTAssertFalse(app.buttons["voice-gate.download"].exists, "no second download is offered")
         let background = app.buttons["voice-gate.background"]
-        XCTAssertTrue(background.exists)
+        XCTAssertTrue(background.exists, "the gate offers to keep downloading in the background")
         background.tap()
-        XCTAssertTrue(element(app, "voice-gate.title").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(element(app, "voice-gate.title").waitForNonExistence(timeout: 5), "the cover closes again")
 
         app.revealSidebar(whenVisible: button(app, "Settings"))
         button(app, "Settings").tap()
         let models = button(app, "Local Models")
-        XCTAssertTrue(models.waitForExistence(timeout: 10))
+        XCTAssertTrue(models.waitForExistence(timeout: 10), "Settings shows Local Models")
         models.tap()
         let link = app.buttons["local.voice"]
-        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "Local Models links to Voice")
         scrollUntilHittable(link, under: app.navigationBars["Local Models"])
         link.tap()
-        XCTAssertTrue(app.navigationBars["Voice"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Voice"].waitForExistence(timeout: 10), "the Voice page opens")
         let progress = app.progressIndicators.matching(NSPredicate(format: "label BEGINSWITH %@", "Downloading")).firstMatch
         XCTAssertTrue(progress.waitForExistence(timeout: 10), "the speech model's row shows the progress")
         let cancel = app.buttons["Cancel"]
