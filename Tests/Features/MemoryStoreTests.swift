@@ -95,6 +95,30 @@ struct MemoryStoreTests {
         #expect(try store.all().isEmpty)
     }
 
+    /// Forgetting an item clears the stored context of the question that recalled it: the newest question before the
+    /// reply. An earlier question in the same chat keeps its own context (agent v2 U6, agent design E10).
+    @Test func deletingARecalledItemClearsOnlyTheNewestQuestionsContext() throws {
+        let store = try makeStore()
+        let record = try store.add("My dog is called Mochi", kind: .fact)
+        let thread = ThreadRecord()
+        store.context.insert(thread)
+        let first = MessageRecord(role: .user, content: "Hi", createdAt: Date(timeIntervalSince1970: 1))
+        first.injectedContext = "Web: earlier results"
+        let firstReply = MessageRecord(role: .assistant, content: "Hello", createdAt: Date(timeIntervalSince1970: 2))
+        let second = MessageRecord(role: .user, content: "What is my dog called?", createdAt: Date(timeIntervalSince1970: 3))
+        second.injectedContext = "Memories: My dog is called Mochi"
+        let reply = MessageRecord(role: .assistant, content: "Mochi", createdAt: Date(timeIntervalSince1970: 4))
+        reply.memoryHits = [MemoryHit(memoryID: record.id, text: record.text)]
+        for message in [first, firstReply, second, reply] {
+            store.context.insert(message)
+            message.thread = thread
+        }
+        try store.context.save()
+        try store.delete(record)
+        #expect(second.injectedContext == nil, "the question that recalled it no longer sends it")
+        #expect(first.injectedContext == "Web: earlier results", "an earlier question keeps its own context")
+    }
+
     @Test func listGroupsInPageOrderHidesEmptyGroupsAndShowsNewestEditFirst() throws {
         let store = try makeStore()
         _ = try store.add("old fact", kind: .fact, now: Date(timeIntervalSince1970: 1))
