@@ -63,7 +63,7 @@ final class ModelPickerTests: XCTestCase {
         tabs.buttons["AnyRouter"].tap()
         XCTAssertFalse(app.buttons["model-row.anyrouter/x-ai/grok-4"].exists, "a model that needs a key is not in the list")
         app.buttons["model-picker.not-available"].tap()
-        let key = app.buttons["unavailable-row.anyrouter/x-ai/grok-4"]
+        let key = app.element("unavailable-row.anyrouter/x-ai/grok-4")
         XCTAssertTrue(key.waitForExistence(timeout: 5))
         XCTAssertTrue(key.label.contains("Add your own key (BYOK) for xAI"), "reason: \(key.label)")
         key.tap()

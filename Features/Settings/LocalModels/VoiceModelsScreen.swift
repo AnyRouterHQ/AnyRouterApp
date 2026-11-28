@@ -145,7 +145,8 @@ private struct VoiceModelRow: View {
             Button("Delete", role: .destructive) { remove() }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("voice.row.\(model.id)")
+        // Both sections have a System row, so the kind keeps each id unique.
+        .accessibilityIdentifier("voice.row.\(model.kind.rawValue).\(model.id)")
     }
 
     private func secondary(_ row: VoiceModelsRules.Row, failed: Bool) -> Text {

@@ -54,9 +54,9 @@ final class SettingsModelsTests: XCTestCase {
         scrollUntilHittable(link, in: app)
         link.tap()
         XCTAssertTrue(app.navigationBars["Voice"].waitForExistence(timeout: 10))
-        let system = app.descendants(matching: .any)["voice.row.system"]
+        let system = app.element("voice.row.stt.system")
         XCTAssertTrue(system.waitForExistence(timeout: 10), "the System row is always there")
-        let whisper = app.descendants(matching: .any)["voice.row.whisper-small"]
+        let whisper = app.element("voice.row.stt.whisper-small")
         var tries = 0
         while !whisper.exists && tries < 6 {
             app.swipeUp()
@@ -110,7 +110,7 @@ final class SettingsModelsTests: XCTestCase {
         }
         XCTAssertTrue(preview.exists)
         XCTAssertTrue(preview.label.contains("model, cost and speed"), "details are on by default")
-        toggle.tap()
+        XCTAssertTrue(app.flipSwitch(toggle), "the switch flipped")
         let off = NSPredicate(format: "label CONTAINS %@", "nothing under it")
         expectation(for: off, evaluatedWith: preview)
         waitForExpectations(timeout: 5)
@@ -144,7 +144,7 @@ final class SettingsModelsTests: XCTestCase {
         XCTAssertTrue(storage.waitForExistence(timeout: 10))
         storage.tap()
         XCTAssertTrue(app.navigationBars["Storage"].waitForExistence(timeout: 10))
-        let deleteAll = app.buttons["local.deleteAll"]
+        let deleteAll = app.element("local.deleteAll")
         XCTAssertTrue(deleteAll.waitForExistence(timeout: 10))
         scrollUntilHittable(deleteAll, in: app)
         deleteAll.tap()

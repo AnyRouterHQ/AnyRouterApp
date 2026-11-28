@@ -70,6 +70,7 @@ struct ModelStorageScreen: View {
         }
         .confirmationDialog("Delete all models?", isPresented: $confirmsDeleteAll, titleVisibility: .visible) {
             Button("Delete All Models", role: .destructive) { Task { await hub.deleteAllModels() } }
+            Button("Cancel", role: .cancel) {}
         } message: {
             Text(LocalModelsLogic.deleteAllMessage(storage, device: device))
         }
