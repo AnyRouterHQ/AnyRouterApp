@@ -36,7 +36,7 @@ final class ScrollJumpTests: XCTestCase {
     /// where the end of the list would otherwise be far below it.
     func testASentQuestionSettlesAtTheTopAndStaysWhenTheReplyEnds() {
         let app = XCUIApplication()
-        app.launchArguments = ["-ARDemoData", "YES", "-ARDemoLongThread", "200"]
+        app.launchArguments = ["-ARDemoData", "YES", "-ARDemoLongThread", "200", "-ARAnchorProbe", "YES"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["chat.content"].waitForExistence(timeout: 20))
         let input = app.element(UITestIDs.composerInput)
@@ -46,9 +46,11 @@ final class ScrollJumpTests: XCTestCase {
         app.buttons["Send"].tap()
         sleep(1)
         evidence(app, "anchor-1-after-send")
+        let afterSend = probe(app)
         XCTAssertTrue(app.buttons["Voice input"].waitForExistence(timeout: 30), "the reply finished")
         sleep(1)
         evidence(app, "anchor-2-reply-ended")
+        let afterReply = probe(app)
 
         // The bubble is not a plain static text (verify-ui 46031167020): match any element that carries the words.
         // A selectable text view carries its words as the value, not the label.
@@ -58,7 +60,10 @@ final class ScrollJumpTests: XCTestCase {
         let tree = app.debugDescription.split(separator: "\n").filter { $0.contains("anchor") || $0.contains("Question 100") }
         XCTAssertTrue(question.exists, "the sent question is on screen; tree lines: \(tree.prefix(4).joined(separator: " | "))")
         let window = app.windows.firstMatch.frame
-        XCTAssertLessThan(question.frame.minY, window.height * 0.35, "the question sits near the top after the reply ended")
+        XCTAssertLessThan(question.frame.minY, window.height * 0.35, """
+            the question sits near the top after the reply ended: question \(question.frame), window \(window); \
+            after send: \(afterSend); after the reply: \(afterReply)
+            """)
         XCTAssertGreaterThan(question.frame.minY, 0, "and is on screen, not scrolled past")
     }
 
@@ -78,6 +83,13 @@ final class ScrollJumpTests: XCTestCase {
 
         for _ in 0..<8 { swipe(app, towardsTheTop: false) }
         XCTAssertTrue(jump.waitForNonExistence(timeout: 5), "at the bottom again the button must go away without a tap")
+    }
+
+    /// The app's D27 numbers (`-ARAnchorProbe`) and what the test sees around them, for the failure text.
+    private func probe(_ app: XCUIApplication) -> String {
+        let numbers = app.staticTexts["chat.anchor-probe"]
+        let text = numbers.exists ? numbers.label : "no probe"
+        return "\(text); keyboards \(app.keyboards.count); composer \(app.element(UITestIDs.composerInput).frame)"
     }
 
     /// A PNG in the verify-ui evidence (SCREENSHOT_DIR/scrolljump), so a failing anchor run shows where the question was.

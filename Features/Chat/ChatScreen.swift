@@ -188,6 +188,11 @@ private struct ChatContent: View {
     /// The sent question that holds the top of the view (D27) until the reader scrolls. Layout after the send (the new rows,
     /// the keyboard going down, the reply growing) moves the content under it, so the list scrolls back to it each time.
     @State private var anchoredQuestion: UUID?
+    /// Decision D27's numbers, shown on the chat for ScrollJumpTests with `-ARAnchorProbe YES` only. Three anchor fixes
+    /// were guesses without them (verify-ui 46154947700, 46160490847, 46166828054).
+    private static let probesAnchor = UserDefaults.standard.bool(forKey: "ARAnchorProbe")
+    @State private var probeGeometry = AnchorProbeGeometry()
+    @State private var probeLastRow: CGFloat = 0
     @ScaledMetric(relativeTo: .subheadline) private var greetingLogoSize: CGFloat = 15
 
     var body: some View {
@@ -328,6 +333,9 @@ private struct ChatContent: View {
         let rowSpacing: CGFloat = 20
         let listPadding: CGFloat = 12
         let lastIsQuestion = messages.last?.role == .user
+        let lastMinHeight = ScrollFollow.lastRowMinHeight(
+            visible: visibleHeight, question: lastID == lastQuestionID ? nil : questionHeight,
+            spacing: rowSpacing, trailing: rowSpacing + 1 + listPadding)
         // ScrollViewReader, not a ScrollPosition binding: the binding is written on every scroll frame, which
         // re-evaluates the whole list (the perf baseline showed the scroll CPU more than doubling).
         return ScrollViewReader { proxy in
@@ -353,11 +361,10 @@ private struct ChatContent: View {
                     )
                     // The last turn is at least one view tall, so a new question can settle at the top (decision D27).
                     if message.id == lastID {
-                        row.frame(
-                            minHeight: ScrollFollow.lastRowMinHeight(
-                                visible: visibleHeight, question: message.id == lastQuestionID ? nil : questionHeight,
-                                spacing: rowSpacing, trailing: rowSpacing + 1 + listPadding),
-                            alignment: .top)
+                        row.frame(minHeight: lastMinHeight, alignment: .top)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                                if Self.probesAnchor { probeLastRow = $0 }
+                            }
                     } else if message.id == lastQuestionID {
                         row.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
                     } else {
@@ -404,6 +411,12 @@ private struct ChatContent: View {
             visibleHeight = height
             if let anchoredQuestion { proxy.scrollTo(anchoredQuestion, anchor: .top) }
         }
+        .onScrollGeometryChange(for: AnchorProbeGeometry.self) { geometry in
+            AnchorProbeGeometry(container: geometry.containerSize.height, top: geometry.contentInsets.top,
+                                bottom: geometry.contentInsets.bottom, content: geometry.contentSize.height)
+        } action: { _, geometry in
+            if Self.probesAnchor { probeGeometry = geometry }
+        }
         // Rows that finish their layout late (photo and file cards, text views) grew the end of the chat after it opened,
         // so the "Reply parts" thread opened about 250 pt short of its end (lane B, screenshots 46075429647). While
         // following, any growth of the content keeps the end on screen.
@@ -446,7 +459,33 @@ private struct ChatContent: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: ScrollFollow.showsJumpButton(following: following, atBottom: atBottom))
+        .overlay(alignment: .leading) {
+            if Self.probesAnchor {
+                Text(probeGeometry.text(visible: visibleHeight, question: questionHeight, minHeight: lastMinHeight,
+                                        lastRow: probeLastRow))
+                    .font(.caption2.monospacedDigit())
+                    .padding(4)
+                    .background(.background)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("chat.anchor-probe")
+            }
         }
+        }
+    }
+}
+
+/// The list's geometry behind decision D27's minimum height, for the `-ARAnchorProbe` text.
+private struct AnchorProbeGeometry: Equatable {
+    var container: CGFloat = 0
+    var top: CGFloat = 0
+    var bottom: CGFloat = 0
+    var content: CGFloat = 0
+
+    func text(visible: CGFloat, question: CGFloat, minHeight: CGFloat, lastRow: CGFloat) -> String {
+        func n(_ value: CGFloat) -> Int { Int(value.rounded()) }
+        return "visible \(n(visible)) (container \(n(container)) - top \(n(top)) - bottom \(n(bottom)) = "
+            + "\(n(container - top - bottom))); question \(n(question)); min \(n(minHeight)); last row \(n(lastRow)); "
+            + "content \(n(content))"
     }
 }
 
