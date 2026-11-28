@@ -34,20 +34,20 @@ struct ComposerSuggestionsRow: View {
                 }
             }
         }
-        // From the screen's leading edge, with the first chip on the page margin (the edge of the + button). At the
-        // trailing end the cards pass under the floating More instead of being cut hard against it, and the last card
-        // can scroll fully clear of it.
+        // From the screen's leading edge, with the first chip on the page margin (the edge of the + button).
         .contentMargins(.leading, ARTheme.pagePadding, for: .scrollContent)
-        .contentMargins(.trailing, hasMore ? moreSide + 8 : 0, for: .scrollContent)
         .padding(.leading, -ARTheme.pagePadding)
-        // The row's own scroll edge effects drew a grey box the size of the row behind the cards (design review P1,
-        // screenshots 46140428971 on iPad); the chat list's edge effect is the one this bar needs.
-        .scrollEdgeEffectHidden(true, for: .all)
+        // The row's top, bottom and leading edge effects drew a grey box the size of the row behind the cards (design
+        // review P1, screenshots 46140428971 on iPad). Only the trailing one stays: a card going under More fades
+        // there instead of sitting under its glass, where its text failed the contrast audit (verify-ui 46175057758,
+        // "a fact you did not know" and "in plain words" under the floating More).
+        .scrollEdgeEffectHidden(true, for: [.vertical, .leading])
+        .scrollEdgeEffectStyle(.soft, for: .trailing)
         // On the scroll view, not the HStack: an HStack would hand this id down to every chip.
         .accessibilityIdentifier("composer.suggestions")
-        // Floating over the scroll, so More (and its Edit Presets…) is reachable without scrolling past every card.
-        // The one trailing control: typing or a new chat clears a clipboard or paste offer, so it needs no Hide.
-        .overlay(alignment: .trailing) {
+        // A bar at the trailing edge, so More (and its Edit Presets…) stays in view and the cards scroll to its edge
+        // under the system's edge effect. The one trailing control: typing or a new chat clears an offer, so no Hide.
+        .safeAreaBar(edge: .trailing, spacing: 8) {
             if hasMore { moreMenu }
         }
     }
