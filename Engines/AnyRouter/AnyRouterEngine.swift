@@ -234,15 +234,10 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
     /// OpenAI `tools` entry. The schema goes as the tool gave it, whole; one that is not a JSON object degrades to "no
     /// arguments".
     static func wireTool(_ spec: ToolSpec) -> [String: Any] {
-        let schema = (try? JSONSerialization.jsonObject(with: Data(spec.schema.wireObject.jsonString().utf8))) as? [String: Any]
-        return [
-            "type": "function",
-            "function": [
-                "name": spec.name,
-                "description": spec.description,
-                "parameters": schema ?? ["type": "object", "properties": [String: Any]()],
-            ] as [String: Any],
-        ]
+        var function: [String: Any] = ["name": spec.name, "description": spec.description]
+        // `wireObject` is always a JSON object (no arguments when the schema is not one), so it always parses.
+        function["parameters"] = try? JSONSerialization.jsonObject(with: Data(spec.schema.wireObject.jsonString().utf8))
+        return ["type": "function", "function": function]
     }
 
     /// `anyrouter/<provider/model>` is our id; the API wants `<provider/model>`.

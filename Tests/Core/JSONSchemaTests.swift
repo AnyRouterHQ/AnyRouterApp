@@ -35,6 +35,7 @@ struct JSONSchemaTests {
         #expect(schema.properties.first?.schema.shape() == .string, "anyOf reads as a string, and stays whole in value")
         #expect(schema.properties.last?.schema.shape() == .integer)
         #expect(JSONSchema(parsing: #"{"properties":{"a":{}}}"#).typeName == "object")
+        #expect(JSONSchema(parsing: #"{"type":"object"}"#).properties.isEmpty, "no properties object, no properties")
         #expect(JSONSchema(parsing: #"{"type":["null","boolean"]}"#).shape() == .boolean)
         #expect(JSONSchema(parsing: #"{"type":["null"]}"#).typeName == nil)
         #expect(JSONSchema(parsing: #"{"description":""}"#).description == nil)
