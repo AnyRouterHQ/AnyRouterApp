@@ -61,6 +61,9 @@ enum DemoData {
     /// the Simulator has no camera.
     static var addsDecisionPhoto: Bool { isEnabled && UserDefaults.standard.bool(forKey: "ARDemoDecisionPhoto") }
 
+    /// `-ARProbeLabelClip <variant>`: the app shows only the label clipping probe (App/LabelClipProbe.swift). Temporary.
+    static var labelClipProbe: String? { isEnabled ? UserDefaults.standard.string(forKey: "ARProbeLabelClip") : nil }
+
     static func decisionPhoto(for appID: String?) -> Data {
         appID == "traffic-sign" ? stopSignPhoto() : receiptPhoto()
     }

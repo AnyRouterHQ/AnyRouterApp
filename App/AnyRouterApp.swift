@@ -27,9 +27,13 @@ struct AnyRouterApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(appState)
-                .environment(appState.registry)
+            if let variant = DemoData.labelClipProbe {
+                LabelClipProbe(variant: variant)
+            } else {
+                RootView()
+                    .environment(appState)
+                    .environment(appState.registry)
+            }
         }
         .modelContainer(container)
         .commands { ShellCommands() }
