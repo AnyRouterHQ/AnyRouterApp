@@ -32,7 +32,8 @@ final class ThreadRecord {
     var queueData: Data?
     /// `TitleSource` raw value. Optional so existing stores migrate; a chat stored before titles had a source counts as the user's.
     var titleSourceRaw: String?
-    /// Ids of the memory items this chat puts in its prompt, as JSON, frozen at its first send (agent design 2.4).
+    /// The memory items this chat puts in its prompt, with their text, as JSON, frozen at its first send (agent design 2.4,
+    /// agent v2 U8).
     /// Optional so existing stores migrate.
     var profileSnapshotData: Data?
     /// "Don't use memory in this chat".
@@ -71,8 +72,8 @@ final class ThreadRecord {
         set { notesData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
-    var profileSnapshot: [UUID]? {
-        get { profileSnapshotData.flatMap { try? JSONDecoder().decode([UUID].self, from: $0) } }
+    var profileSnapshot: [MemoryProfileLogic.Frozen]? {
+        get { profileSnapshotData.flatMap { try? JSONDecoder().decode([MemoryProfileLogic.Frozen].self, from: $0) } }
         set { profileSnapshotData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 

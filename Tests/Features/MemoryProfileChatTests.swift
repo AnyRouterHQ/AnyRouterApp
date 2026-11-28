@@ -89,6 +89,20 @@ struct MemoryProfileChatTests {
         #expect(r.prompts[1]?.contains("insulin") == true)
     }
 
+    /// The chat that was open keeps the text it started with; a chat started after the edit gets the new text (agent v2 U8).
+    @Test func anEditedMemoryAppliesFromTheNextChat() async throws {
+        let r = try await rig()
+        let record = try r.store.add("Answer in short sentences.", kind: .preference)
+        let vm = r.chat()
+        await send(vm, "hi")
+        try r.store.edit(record, text: "Answer in long sentences.")
+        await send(vm, "again")
+        await send(r.chat(), "a new chat")
+        #expect(r.prompts.count == 3)
+        #expect(r.prompts[1]?.contains("short sentences") == true)
+        #expect(r.prompts[2]?.contains("long sentences") == true)
+    }
+
     @Test func aDeletedMemoryLeavesTheNextRequest() async throws {
         let r = try await rig()
         let record = try r.store.add("Answer in Vietnamese.", kind: .preference)

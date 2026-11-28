@@ -9,8 +9,8 @@ import Testing
 /// repeats the one before it. A break is paid again on every turn, in seconds on a phone and in full-price input tokens
 /// in the cloud.
 ///
-/// Today's known breakers sit in `withKnownIssue` entries that name the unit that removes them (U8; U6, U7 and U9
-/// have landed). When a unit lands, its entry records no issue, the test fails, and the unit deletes the entry.
+/// The breakers this probe found are fixed by U6 to U9, so no scenario is a known issue now. A new breaker goes in a
+/// `withKnownIssue` entry that names the unit that removes it.
 ///
 /// Two U10 breakers are out of the probe's sight. JSON key order: the probe writes each object again with sorted keys,
 /// since Swift orders a dictionary's keys by a seed taken from its storage address. The tool digest's localized words: the
@@ -154,8 +154,9 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// The profile sits in the system message, the start of every request.
-    @Test func editingAProfileItemChangesTheSystemMessage() async throws {
+    /// The profile sits in the system message, the start of every request. The chat keeps the text it started with, so
+    /// an edit applies from the next chat (U8).
+    @Test func editingAProfileItemKeepsTheSystemMessage() async throws {
         let rig = try await CloudPrefixRig.make()
         let item = try rig.store.add("Answer in short sentences.", kind: .preference)
         await rig.send("Hello")
@@ -163,11 +164,7 @@ struct PrefixStabilityTests {
         await rig.send("Tell me more")
         let requests = try rig.requests()
         #expect(requests.count == 2)
-        let breaks = PrefixProbe.breaks(requests)
-        withKnownIssue("U8: the profile snapshot holds ids, so an edited item changes the system message at once") {
-            #expect(breaks.filter { $0.part == .system }.isEmpty)
-        }
-        #expect(breaks.filter { $0.part != .system }.isEmpty)
+        #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
     /// Vietnamese text in the profile, the questions and a tool run keeps its bytes from turn to turn. The rounds of a

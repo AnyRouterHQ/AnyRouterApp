@@ -1218,7 +1218,7 @@ final class ChatViewModel {
         let items = MemoryStore(context: context).items.map {
             MemoryProfileLogic.Item(id: $0.id, kind: $0.kind, text: $0.text, scope: $0.scope, createdAt: $0.createdAt)
         }
-        if thread.profileSnapshot == nil { thread.profileSnapshot = MemoryProfileLogic.frozenIDs(items) }
+        if thread.profileSnapshot == nil { thread.profileSnapshot = MemoryProfileLogic.frozen(items) }
         guard settings.useMemory, !thread.memoryOff, let frozen = thread.profileSnapshot else { return nil }
         return MemoryProfileLogic.render(
             items, frozen: frozen, toCloud: MemoryProfileLogic.isCloud(model),
