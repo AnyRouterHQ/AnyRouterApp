@@ -18,7 +18,7 @@ enum FamilyLogic {
             return LocalModelFamily(
                 id: id, name: first.familyName ?? id, publisher: first.publisher ?? "", logo: first.logo ?? "",
                 summary: first.summary, website: first.website,
-                tags: tags(from: variants.reduce(into: Set<String>()) { $0.formUnion($1.descriptor.capabilities) }),
+                tags: tags(from: variants.reduce(into: Set<String>()) { $0.formUnion($1.descriptor.capabilities.strings) }),
                 badges: first.badges.map { $0.label.lowercased() },
                 variants: variants)
         }

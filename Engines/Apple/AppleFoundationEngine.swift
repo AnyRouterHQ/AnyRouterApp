@@ -44,8 +44,8 @@ struct AppleFoundationEngine: ChatEngine {
     }
 
     /// Tool calling needs the model itself, so it is advertised only while the model is ready.
-    static func capabilities(available: Bool) -> Set<String> {
-        available ? ["chat", "tools"] : ["chat"]
+    static func capabilities(available: Bool) -> ModelCapabilities {
+        available ? [.chat, .tools] : [.chat]
     }
 
     func availableModels() async throws -> [ModelDescriptor] {

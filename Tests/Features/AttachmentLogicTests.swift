@@ -62,7 +62,7 @@ struct AttachmentLogicTests {
 
     private func model(_ id: String, vision: Bool, installed: Bool = true) -> ModelDescriptor {
         ModelDescriptor(id: id, source: .anyrouter, displayName: id, contextLength: nil,
-                        capabilities: vision ? ["chat", "vision"] : ["chat"], sizeBytes: nil, isInstalled: installed)
+                        capabilities: vision ? [.chat, .vision] : [.chat], sizeBytes: nil, isInstalled: installed)
     }
 
     @Test func theVisionNoteAppearsOnlyForPhotosAndATextOnlyModel() {

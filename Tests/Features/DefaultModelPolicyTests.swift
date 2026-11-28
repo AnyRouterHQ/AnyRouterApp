@@ -7,7 +7,7 @@ import Testing
 struct DefaultModelPolicyTests {
     private func cloud(_ wire: String, usable: Bool) -> ModelDescriptor {
         ModelDescriptor(id: "anyrouter/\(wire)", source: .anyrouter, displayName: wire, contextLength: nil,
-                        capabilities: ["chat"], sizeBytes: nil, isInstalled: usable)
+                        capabilities: [.chat], sizeBytes: nil, isInstalled: usable)
     }
 
     /// The model list as the registry returns it for one combination.

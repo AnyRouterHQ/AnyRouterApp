@@ -66,7 +66,7 @@ struct AttachmentWireTests {
         defer { temp.cleanup() }
         let engine = AnyRouterEngine(tokens: FakeTokens("sk-ar-1"), attachments: temp.store)
         let message = ModelMessage(role: .user, content: "Hi", attachments: [try photo(temp)])
-        func content(_ capabilities: Set<String>) throws -> Any? {
+        func content(_ capabilities: ModelCapabilities) throws -> Any? {
             let model = ModelDescriptor(id: "anyrouter/x/y", source: .anyrouter, displayName: "y", contextLength: nil,
                                         capabilities: capabilities, sizeBytes: nil, isInstalled: true)
             let request = try engine.makeChatRequest(key: "k", model: model, messages: [message], params: GenerationParams())
@@ -75,14 +75,14 @@ struct AttachmentWireTests {
             let messages = try #require(body["messages"] as? [[String: Any]])
             return messages.last?["content"]
         }
-        #expect(try content(["chat", "vision"]) is [Any])
-        #expect(try content(["chat"]) is String)
+        #expect(try content([.chat, .vision]) is [Any])
+        #expect(try content([.chat]) is String)
     }
 
     @Test func aCatalogEntryThatTakesImagesIsTaggedVision() throws {
         let json = #"{"data":[{"id":"a/b","category":"multimodal","capabilities":["chat"],"architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}},{"id":"a/c","category":"text","capabilities":["chat"],"architecture":{"input_modalities":["text"],"output_modalities":["text"]}}]}"#
         let models = try JSONDecoder().decode(ModelsResponse.self, from: Data(json.utf8)).descriptors(usable: true)
-        #expect(models[0].capabilities.contains("vision") && models[0].supportsVision)
+        #expect(models[0].capabilities.contains(.vision) && models[0].supportsVision)
         #expect(!models[1].supportsVision)
     }
 }

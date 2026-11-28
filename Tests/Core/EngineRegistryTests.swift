@@ -26,7 +26,7 @@ struct FakeEngine: ChatEngine {
 
 func descriptor(_ id: String, _ source: ModelSource) -> ModelDescriptor {
     ModelDescriptor(id: id, source: source, displayName: id, contextLength: nil,
-                    capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+                    capabilities: [.chat], sizeBytes: nil, isInstalled: true)
 }
 
 @MainActor

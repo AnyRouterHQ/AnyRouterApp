@@ -131,7 +131,7 @@ enum StorageInventoryLogic {
         items.compactMap { item in
             guard item.kind == .offCatalog, let source = item.source else { return nil }
             let descriptor = ModelDescriptor(
-                id: item.id, source: source, displayName: item.name, contextLength: nil, capabilities: ["chat"],
+                id: item.id, source: source, displayName: item.name, contextLength: nil, capabilities: [.chat],
                 sizeBytes: item.bytes, isInstalled: true)
             return LocalModelEntry(
                 descriptor: descriptor, summary: offCatalogNote, tags: [source == .mlx ? "mlx" : "gguf"], fit: .unknown,

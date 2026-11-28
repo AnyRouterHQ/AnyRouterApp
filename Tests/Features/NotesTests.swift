@@ -106,7 +106,7 @@ private struct CloudLoopEngine: ChatEngine {
 struct NotesRecitationChatTests {
     @Test func aFiveRoundCloudRunRecitesTheNotesAfterTheLastResultFromRoundThree() async throws {
         var model = testModel(id: "anyrouter/test", source: .anyrouter)
-        model.capabilities.insert("tools")
+        model.capabilities.insert(.tools)
         let notesCall = ToolCall(id: "n1", name: "notes", argumentsJSON: #"{"items":["Find the price","Write the answer"]}"#)
         let script = NotesScript([
             [.text("Plan first. "), .proposed(notesCall), .end(finishReason: "tool_calls")],

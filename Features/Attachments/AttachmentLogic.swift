@@ -111,5 +111,5 @@ enum AttachmentLogic {
 
 extension ModelDescriptor {
     /// The model takes images as input.
-    var supportsVision: Bool { capabilities.contains("vision") || cloud?.supportsVision == true }
+    var supportsVision: Bool { capabilities.contains(.vision) || cloud?.supportsVision == true }
 }

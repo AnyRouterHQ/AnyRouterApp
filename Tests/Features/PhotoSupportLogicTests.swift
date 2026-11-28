@@ -49,8 +49,8 @@ struct PhotoSupportLogicTests {
     }
 
     @Test func theVisionCapabilityIsSetOrDroppedAndTheRestStays() {
-        #expect(PhotoSupportLogic.capabilities(["chat", "reasoning"], readsPhotos: true) == ["chat", "reasoning", "vision"])
-        #expect(PhotoSupportLogic.capabilities(["chat", "vision"], readsPhotos: false) == ["chat"])
-        #expect(PhotoSupportLogic.capabilities(["chat"], readsPhotos: false) == ["chat"])
+        #expect(PhotoSupportLogic.capabilities([.chat, .reasoning], readsPhotos: true) == [.chat, .reasoning, .vision])
+        #expect(PhotoSupportLogic.capabilities([.chat, .vision], readsPhotos: false) == [.chat])
+        #expect(PhotoSupportLogic.capabilities([.chat], readsPhotos: false) == [.chat])
     }
 }

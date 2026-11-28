@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct HomeTests {
-    private func model(_ id: String, _ source: ModelSource, name: String? = nil, caps: Set<String> = ["chat"]) -> ModelDescriptor {
+    private func model(_ id: String, _ source: ModelSource, name: String? = nil, caps: ModelCapabilities = [.chat]) -> ModelDescriptor {
         ModelDescriptor(id: id, source: source, displayName: name ?? id, contextLength: nil,
                         capabilities: caps, sizeBytes: nil, isInstalled: true)
     }
@@ -21,8 +21,8 @@ struct HomeTests {
     }
 
     @Test func thinkingOnlyForReasoningModels() {
-        #expect(model("a", .gguf, caps: ["chat", "reasoning"]).supportsThinking)
-        #expect(!model("b", .anyrouter, caps: ["chat", "tools"]).supportsThinking)
+        #expect(model("a", .gguf, caps: [.chat, .reasoning]).supportsThinking)
+        #expect(!model("b", .anyrouter, caps: [.chat, .tools]).supportsThinking)
         #expect(!model("c", .apple).supportsThinking)
     }
 
@@ -37,7 +37,7 @@ struct HomeTests {
 
     @Test func viewModelExposesThinkingSupportPerSelectedModel() async throws {
         let container = try ModelContainer.anyRouter(inMemory: true)
-        let reasoning = await makeVM(engineModel: model("apple/r", .apple, caps: ["chat", "reasoning"]), container: container)
+        let reasoning = await makeVM(engineModel: model("apple/r", .apple, caps: [.chat, .reasoning]), container: container)
         let plain = await makeVM(engineModel: model("apple/p", .apple), container: container)
         #expect(reasoning.supportsThinking)
         #expect(!plain.supportsThinking)
@@ -45,7 +45,7 @@ struct HomeTests {
 
     @Test func thinkingFlagPersistsWithTheThread() async throws {
         let container = try ModelContainer.anyRouter(inMemory: true)
-        let r = model("apple/r", .apple, caps: ["chat", "reasoning"])
+        let r = model("apple/r", .apple, caps: [.chat, .reasoning])
         let context = ModelContext(container)
         let vm = await makeVM(engineModel: r, container: container, context: context)
         vm.setThinkingEnabled(true)

@@ -65,7 +65,7 @@ struct StubToolHost: ToolHost {
 
 func testModelWithTools() -> ModelDescriptor {
     ModelDescriptor(id: "apple/foundation", source: .apple, displayName: "tools", contextLength: nil,
-                    capabilities: ["chat", "tools"], sizeBytes: nil, isInstalled: true)
+                    capabilities: [.chat, .tools], sizeBytes: nil, isInstalled: true)
 }
 
 /// Engine that plays a script. `hangs` keeps the stream open after the chunks until it is cancelled.
@@ -127,7 +127,7 @@ struct ScriptedEngine: ChatEngine {
 
 func testModel(id: String = "apple/foundation", source: ModelSource = .apple, installed: Bool = true) -> ModelDescriptor {
     ModelDescriptor(id: id, source: source, displayName: id, contextLength: nil,
-                    capabilities: ["chat"], sizeBytes: nil, isInstalled: installed)
+                    capabilities: [.chat], sizeBytes: nil, isInstalled: installed)
 }
 
 func testDefaults() -> UserDefaults {

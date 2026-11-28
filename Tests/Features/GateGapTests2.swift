@@ -124,7 +124,7 @@ struct ChatViewModelEdgeTests {
 
     @Test func aModelWithToolsRunsWithoutAToolHostToo() async throws {
         var withTools = testModel()
-        withTools.capabilities = ["chat", "tools"]
+        withTools.capabilities = [.chat, .tools]
         let vm = try await make(models: [withTools])
         vm.input = "hi"
         await vm.send()?.value

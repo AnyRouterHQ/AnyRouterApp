@@ -133,7 +133,7 @@ enum DecisionAppsLogic {
     /// The photo input shows for an app that takes photos (every custom decision does) and a model that reads them. With
     /// no model chosen yet it shows too, so the photo can be added first.
     static func showsImageInput(app: DecisionApp?, model: ModelDescriptor?) -> Bool {
-        (app?.acceptsImages ?? true) && model?.capabilities.contains("vision") != false
+        (app?.acceptsImages ?? true) && model?.capabilities.contains(.vision) != false
     }
 
     // MARK: Result text

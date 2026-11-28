@@ -19,10 +19,10 @@ final class ModelsDecodingTests: XCTestCase {
         XCTAssertEqual(models.map(\.id), ["anyrouter/openai/gpt-5.4-mini", "anyrouter/anyrouter/auto"])
         XCTAssertEqual(models[0].contextLength, 128000)
         // `function-calling` also reads as `tools`, which is what the chat screen asks for.
-        XCTAssertEqual(models[0].capabilities, ["chat", "function-calling", "vision", "tools"])
+        XCTAssertEqual(models[0].capabilities, ModelCapabilities(["chat", "function-calling", "vision", "tools"]))
         XCTAssertEqual(models[0].displayName, "openai/gpt-5.4-mini")
         XCTAssertEqual(models[1].displayName, "Auto")
-        XCTAssertEqual(models[1].capabilities, ["chat"])
+        XCTAssertEqual(models[1].capabilities, [.chat])
         XCTAssertTrue(models.allSatisfy { $0.source == .anyrouter })
     }
 
@@ -45,7 +45,7 @@ final class ModelsDecodingTests: XCTestCase {
         let engine = AnyRouterEngine(tokens: KeychainStore(service: "test.unused"))
         let model = ModelDescriptor(
             id: "anyrouter/openai/gpt-5.4-mini", source: .anyrouter, displayName: "m",
-            contextLength: nil, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+            contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
         let message = ModelMessage(id: UUID(), role: .user, content: "hi", createdAt: Date())
         var params = GenerationParams()
         params.systemPrompt = "Be brief."

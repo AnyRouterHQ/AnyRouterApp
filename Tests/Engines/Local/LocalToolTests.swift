@@ -169,7 +169,7 @@ struct LocalToolParserTests {
 
 struct LocalToolFormatTests {
     private func local(_ id: String, name: String? = nil, source: ModelSource = .gguf) -> ModelDescriptor {
-        ModelDescriptor(id: id, source: source, displayName: name ?? id, contextLength: nil, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+        ModelDescriptor(id: id, source: source, displayName: name ?? id, contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
     }
 
     private let search = ToolSpec(
@@ -278,10 +278,10 @@ private struct LongPageHost: ToolHost {
 struct LocalToolEngineTests {
     private let qwen = ModelDescriptor(
         id: "gguf/unsloth/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen 3.5 4B", contextLength: nil,
-        capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+        capabilities: [.chat], sizeBytes: nil, isInstalled: true)
     private let other = ModelDescriptor(
         id: "gguf/x/Phi-4/q4.gguf", source: .gguf, displayName: "Phi 4", contextLength: nil,
-        capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+        capabilities: [.chat], sizeBytes: nil, isInstalled: true)
     private let call = #"<tool_call>{"name": "web_search_exa", "arguments": {"query": "swift"}}</tool_call>"#
 
     private func engine(_ replies: [String], enabled: Bool = true) -> (LocalToolEngine, Rounds) {
@@ -303,16 +303,16 @@ struct LocalToolEngineTests {
 
     @Test func onlyFamiliesWithAFormatGetTheToolsCapabilityAndOnlyWhenSwitchedOn() async throws {
         let on = try await engine([]).0.availableModels()
-        #expect(on.map { $0.capabilities.contains("tools") } == [true, false])
+        #expect(on.map { $0.capabilities.contains(.tools) } == [true, false])
         let off = try await engine([], enabled: false).0.availableModels()
-        #expect(off.allSatisfy { !$0.capabilities.contains("tools") })
+        #expect(off.allSatisfy { !$0.capabilities.contains(.tools) })
         #expect(engine([]).0.source == .gguf)
     }
 
     /// Agent design E4: four rounds of long results at 8,192 tokens. Every request fits the window less the answer's room.
     @Test func fourRoundsOfLongPagesEachFitTheWindow() async throws {
         let model = ModelDescriptor(
-            id: qwen.id, source: .gguf, displayName: "Qwen", contextLength: 8192, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+            id: qwen.id, source: .gguf, displayName: "Qwen", contextLength: 8192, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
         let rounds = Rounds([call, call, call, "Done."])
         let engine = LocalToolEngine(wrapping: RoundsEngine(rounds: rounds, models: [model]), isEnabled: { true })
         let question = [ModelMessage(role: .user, content: "news?")]
@@ -435,9 +435,9 @@ struct LocalReplayTests {
 
     @Test func aModelWithoutAToolFormatGetsTheMessagesAsTheyAre() {
         let reply = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
-        let phi = ModelDescriptor(id: "gguf/x/phi/q4.gguf", source: .gguf, displayName: "Phi", capabilities: ["chat"], isInstalled: true)
+        let phi = ModelDescriptor(id: "gguf/x/phi/q4.gguf", source: .gguf, displayName: "Phi", capabilities: [.chat], isInstalled: true)
         #expect(LocalToolEngine.rendered([reply], for: phi) == [reply])
-        let qwen = ModelDescriptor(id: "gguf/x/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen", capabilities: ["chat"], isInstalled: true)
+        let qwen = ModelDescriptor(id: "gguf/x/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen", capabilities: [.chat], isInstalled: true)
         #expect(LocalToolEngine.rendered([reply], for: qwen).count == 3)
     }
 }

@@ -153,9 +153,9 @@ struct DecisionAppsLogicTests {
     /// photo be added first.
     @Test func photosShowForPhotoAppsAndModelsThatReadThem() {
         var see = testModel(id: "anyrouter/x/see", source: .anyrouter)
-        see.capabilities = ["decision", "vision"]
+        see.capabilities = ModelCapabilities(["decision", "vision"])
         var text = testModel(id: "anyrouter/x/text", source: .anyrouter)
-        text.capabilities = ["decision"]
+        text.capabilities = ModelCapabilities(["decision"])
         var photoApp = app([yesNo()])
         #expect(DecisionAppsLogic.showsImageInput(app: photoApp, model: see))
         #expect(DecisionAppsLogic.showsImageInput(app: photoApp, model: nil))

@@ -45,7 +45,7 @@ struct LocalModelDescriptorsTests {
             #expect(CompactionLogic.window(for: model) == CompactionLogic.mlxKVSize(for: model))
             #expect(CompactionLogic.mlxKVSize(for: model) == planned)
         }
-        let unknown = ModelDescriptor(id: "mlx/x", source: .mlx, displayName: "x", contextLength: nil, capabilities: ["chat"],
+        let unknown = ModelDescriptor(id: "mlx/x", source: .mlx, displayName: "x", contextLength: nil, capabilities: [.chat],
                                       sizeBytes: nil, isInstalled: true)
         #expect(CompactionLogic.mlxKVSize(for: unknown) == 4096)
     }

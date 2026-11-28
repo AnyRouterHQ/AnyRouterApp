@@ -125,7 +125,7 @@ final class ChatViewModel {
     var supportsThinking: Bool { model?.supportsThinking ?? false }
 
     /// The selected model can call tools, so the composer shows the Tools switch.
-    var supportsTools: Bool { model?.capabilities.contains("tools") ?? false }
+    var supportsTools: Bool { model?.capabilities.contains(.tools) ?? false }
 
     /// Agent mode for this thread. On by default; a new chat keeps the choice until the first send creates the thread.
     var toolsEnabled: Bool { !toolsDisabled }
@@ -732,7 +732,7 @@ final class ChatViewModel {
         // Cloud models with tools get the skills index and `read_skill` (agent design 4, units K1 and K2): the bundled skills
         // and the ones the user owns and switched on.
         // An @mention keeps them, so the system message stays the same from message to message (agent v2 U7).
-        let offersSkills = model.source == .anyrouter && toolsEnabled && model.capabilities.contains("tools")
+        let offersSkills = model.source == .anyrouter && toolsEnabled && model.capabilities.contains(.tools)
         let offered = offersSkills ? SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills()) : []
         let skills = offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil
         // A device engine has no `read_skill`: one matching skill's steps go in front of this question instead (unit K1).
@@ -769,7 +769,7 @@ final class ChatViewModel {
         var host: (any ToolHost)?
         offlineToolNote = nil
         let engine = registry.engine(for: model)
-        if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains("tools") {
+        if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains(.tools) {
             var toolContext = Self.toolContext(for: thread, modelSource: model.source)
             toolContext.forcedSourceIDs = ComposerMention.forcedSourceIDs(of: mentions)
             toolContext.onlyForced = !toolsEnabled

@@ -44,7 +44,7 @@ struct ModelFilterTests {
 
     @Test func toolsFollowTheCapabilityTag() {
         var withTools = cloudModel("x/tooly", name: "Tooly")
-        withTools.capabilities.insert("tools")
+        withTools.capabilities.insert(.tools)
         let list = CloudListLogic.arrange(
             models: models + [withTools], query: "", sort: .name, usageRank: [:], showUnusable: true,
             filter: ModelFilter(tools: true)).rest.map(\.displayName)

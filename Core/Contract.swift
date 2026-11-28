@@ -9,7 +9,7 @@ struct ModelDescriptor: Identifiable, Hashable, Codable, Sendable {
     var displayName: String
     var contextLength: Int?
     /// "chat", "vision", "tools", ...
-    var capabilities: Set<String>
+    var capabilities: ModelCapabilities
     /// Local models only.
     var sizeBytes: Int64?
     /// Remote and Apple models: true when usable.

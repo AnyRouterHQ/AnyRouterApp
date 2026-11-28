@@ -13,7 +13,7 @@ struct SkillChatTests {
     private func send(source: ModelSource, in context: ModelContext) async throws -> (prompt: String?, tools: [any BuiltInTool]) {
         let id = source == .anyrouter ? "anyrouter/test" : "apple/foundation"
         var model = testModel(id: id, source: source)
-        model.capabilities.insert("tools")
+        model.capabilities.insert(.tools)
         let engine = ScriptedEngine(source: source, models: [model], chunks: ["ok"])
         let registry = EngineRegistry()
         registry.register(engine)

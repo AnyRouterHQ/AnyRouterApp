@@ -61,14 +61,14 @@ struct CatalogDecodingTests {
         let entry = CatalogEntry(
             repo: "org/m", format: .gguf, file: "m-Q4_K_M.gguf", title: "M", summary: "s", parameters: "1B",
             quantization: "Q4_K_M", sizeBytes: 10, contextLength: 4096, license: "apache-2.0", revision: "abc",
-            capabilities: ["chat", "tools"], order: 3)
+            capabilities: [.chat, .tools], order: 3)
         let back = try JSONDecoder().decode(CatalogEntry.self, from: JSONEncoder().encode(entry))
         #expect(back == entry)
     }
 
     @Test func entryWithoutCapabilitiesDefaultsToChat() throws {
         let json = #"{"repo":"org/m","format":"mlx","title":"x"}"#
-        #expect(try JSONDecoder().decode(CatalogEntry.self, from: Data(json.utf8)).capabilities == ["chat"])
+        #expect(try JSONDecoder().decode(CatalogEntry.self, from: Data(json.utf8)).capabilities == [.chat])
     }
 
     @Test func newerSchemaReportsItsVersion() {

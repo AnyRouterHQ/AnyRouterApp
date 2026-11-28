@@ -4,7 +4,7 @@ import Testing
 
 struct ChatSummaryLogicTests {
     private func model(_ id: String, _ source: ModelSource) -> ModelDescriptor {
-        ModelDescriptor(id: id, source: source, displayName: id, contextLength: nil, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+        ModelDescriptor(id: id, source: source, displayName: id, contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
     }
 
     private var apple: ModelDescriptor { model("apple/foundation", .apple) }

@@ -54,7 +54,7 @@ enum ApplePCCLogic {
         let ready = reason(status) == nil
         return ModelDescriptor(
             id: modelID, source: .apple, displayName: displayName, contextLength: contextSize,
-            capabilities: ready ? ["chat", "tools"] : ["chat"], sizeBytes: nil, isInstalled: ready, summary: reason(status))
+            capabilities: ready ? [.chat, .tools] : [.chat], sizeBytes: nil, isInstalled: ready, summary: reason(status))
     }
 
     /// "32K context" for the picker row, nil while the size is unknown.

@@ -275,7 +275,7 @@ final class LocalModelHub: ModelHubService {
         var tags = [entry.format == .mlx ? "mlx" : "gguf"]
         if let parameters = entry.parameters { tags.append(parameters) }
         if let quantization = entry.quantization { tags.append(quantization) }
-        tags += capabilities.subtracting(["chat"]).sorted()
+        tags += capabilities.strings.filter { $0 != "chat" }
         var verdict = ModelFit.unknown
         var detail: FitDetail?
         if let profile = entry.memoryProfile {

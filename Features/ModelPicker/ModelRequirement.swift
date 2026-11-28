@@ -20,7 +20,7 @@ struct ModelRequirement: Equatable, Sendable {
     func models(chat: [ModelDescriptor], decision: [ModelDescriptor]) -> [ModelDescriptor] {
         let listed = kind == .chat ? chat : decision
         guard needsVision else { return listed }
-        return listed.filter { $0.capabilities.contains("vision") }
+        return listed.filter { $0.capabilities.contains(.vision) }
     }
 }
 

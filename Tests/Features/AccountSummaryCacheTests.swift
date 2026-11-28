@@ -89,7 +89,7 @@ struct AccountSummaryCacheTests {
 @MainActor
 struct CloudListCacheTests {
     private func cloud(_ id: String) -> ModelDescriptor {
-        ModelDescriptor(id: id, source: .anyrouter, displayName: id, contextLength: nil, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+        ModelDescriptor(id: id, source: .anyrouter, displayName: id, contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
     }
 
     private func store(_ defaults: UserDefaults, cloud models: [ModelDescriptor], fails: Bool = false) -> ModelStore {

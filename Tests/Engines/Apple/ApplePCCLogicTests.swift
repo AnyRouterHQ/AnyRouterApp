@@ -24,9 +24,9 @@ struct ApplePCCLogicTests {
         let ready = ApplePCCLogic.descriptor(.available(contextSize: 32_768))
         #expect(ready.id == "apple/pcc" && ready.source == .apple && ready.displayName == "Apple Intelligence (Cloud)")
         #expect(ready.contextLength == 32_768 && ready.isInstalled && ready.summary == nil)
-        #expect(ready.capabilities == ["chat", "tools"])
+        #expect(ready.capabilities == [.chat, .tools])
         let off = ApplePCCLogic.descriptor(.deviceNotEligible)
-        #expect(!off.isInstalled && off.contextLength == nil && off.capabilities == ["chat"])
+        #expect(!off.isInstalled && off.contextLength == nil && off.capabilities == [.chat])
         #expect(off.summary == "This device does not support Apple Intelligence")
     }
 

@@ -73,7 +73,7 @@ struct PromptAssemblerLogicTests {
 
     @Test func theBudgetFollowsTheEngineWindow() {
         func model(_ source: ModelSource, _ context: Int?) -> ModelDescriptor {
-            ModelDescriptor(id: "m", source: source, displayName: "m", contextLength: context, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
+            ModelDescriptor(id: "m", source: source, displayName: "m", contextLength: context, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
         }
         #expect(PromptBudget.forModel(model(.apple, 4096)) == PromptBudget(profile: 120, memoryHits: 150, skillSteps: 250))
         #expect(PromptBudget.forModel(model(.apple, 32_768)) == PromptBudget(profile: 200, memoryHits: 300, skillSteps: 400),

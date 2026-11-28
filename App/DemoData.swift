@@ -505,7 +505,7 @@ enum DemoData {
         // A local model's family logo key, as the catalog gives one: its family's first word ("Llama 3.1 8B" is "llama").
         let logo = source == .gguf || source == .mlx ? name.split(separator: " ").first.map { $0.lowercased() } : nil
         return ModelDescriptor(id: id, source: source, displayName: name, contextLength: 8192,
-                               capabilities: ["chat"], sizeBytes: size, isInstalled: installed, familyLogo: logo)
+                               capabilities: [.chat], sizeBytes: size, isInstalled: installed, familyLogo: logo)
     }
 
     private static func cloudDescriptor(
@@ -514,7 +514,7 @@ enum DemoData {
     ) -> ModelDescriptor {
         var model = descriptor("anyrouter/\(id)", .anyrouter, name)
         // Real AnyRouter models take tool calls, so the @ list offers plugins like Exa in demo data too.
-        model.capabilities.insert("tools")
+        model.capabilities.insert(.tools)
         model.contextLength = context
         model.cloud = CloudInfo(
             pricing: CloudPricing(
@@ -690,7 +690,7 @@ struct DemoDecisionsService: DecisionsService {
     private static func model(_ id: String, _ name: String, vision: Bool, input: Decimal, output: Decimal) -> ModelDescriptor {
         ModelDescriptor(
             id: "anyrouter/\(id)", source: .anyrouter, displayName: name, contextLength: 131_072,
-            capabilities: vision ? ["decision", "vision"] : ["decision"], sizeBytes: nil, isInstalled: true,
+            capabilities: vision ? ModelCapabilities(["decision", "vision"]) : ModelCapabilities(["decision"]), sizeBytes: nil, isInstalled: true,
             cloud: CloudInfo(
                 pricing: CloudPricing(input: input, output: output, cacheRead: nil, billing: input == 0 ? .free : .credits),
                 availability: .usable, upstreamCount: 1, memberCount: nil, supportsVision: vision, supportsReasoning: false,

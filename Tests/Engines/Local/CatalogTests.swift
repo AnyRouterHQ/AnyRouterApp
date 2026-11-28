@@ -73,7 +73,7 @@ struct CatalogTests {
     @Test func minimalVariantGetsChatCapabilityAndRoundTrips() throws {
         let json = catalogJSON(#"{"repo":"org/m","engine":"mlx","params":"1B","sizeBytes":1}"#)
         let entry = try #require(try CatalogDocument.decode(Data(json.utf8)).models.first)
-        #expect(entry.capabilities == ["chat"])
+        #expect(entry.capabilities == [.chat])
         let back = try JSONDecoder().decode(CatalogEntry.self, from: JSONEncoder().encode(entry))
         #expect(back == entry)
     }
@@ -406,7 +406,7 @@ struct SharedCatalogTests {
         #expect(m.title == "Fam 4B" && m.parameters == "4B" && m.quantization == "Q4_K_M")
         #expect(m.familyID == "fam" && m.familyName == "Fam" && m.publisher == "Pub" && m.website == "https://example.org")
         #expect(m.iconKey == "liquid" && m.summary == "S")
-        #expect(m.capabilities == ["chat", "reasoning", "vision"], "the thinking tag is the reasoning capability")
+        #expect(m.capabilities == [.chat, .reasoning, .vision], "the thinking tag is the reasoning capability")
         #expect(m.supportsThinking && m.recommended && m.isOnboarding)
         #expect(m.badges == [CatalogBadge(label: "New", tone: "success"), CatalogBadge(label: "Recommended", tone: "info")])
         #expect(m.sha256 == String(repeating: "a", count: 64), "sha256 is stored lowercase")

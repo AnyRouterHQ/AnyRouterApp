@@ -27,7 +27,7 @@ final class ToolsTests: XCTestCase {
     func testEngineWithoutToolSupportStreamsPlainTextWhenGivenAHost() async throws {
         let model = ModelDescriptor(
             id: "gguf/x", source: .gguf, displayName: "x", contextLength: nil,
-            capabilities: ["chat"], sizeBytes: nil, isInstalled: true
+            capabilities: [.chat], sizeBytes: nil, isInstalled: true
         )
         var deltas: [ChatDelta] = []
         let stream = PlainEngine().stream(model: model, messages: [], params: GenerationParams(), tools: NoTools())

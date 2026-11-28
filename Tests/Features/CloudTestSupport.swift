@@ -10,7 +10,7 @@ func cloudModel(
 ) -> ModelDescriptor {
     ModelDescriptor(
         id: "anyrouter/\(wire)", source: .anyrouter, displayName: name ?? wire, contextLength: context,
-        capabilities: tools ? ["chat", "tools"] : ["chat"], sizeBytes: nil, isInstalled: usable && availability == .usable,
+        capabilities: tools ? [.chat, .tools] : [.chat], sizeBytes: nil, isInstalled: usable && availability == .usable,
         summary: summary,
         cloud: CloudInfo(
             pricing: CloudPricing(input: input, output: output, cacheRead: nil, billing: billing),
@@ -23,6 +23,6 @@ func localModel(
     _ id: String, name: String? = nil, source: ModelSource = .gguf, size: Int64? = 1_050_000_000, installed: Bool = true
 ) -> ModelDescriptor {
     ModelDescriptor(
-        id: id, source: source, displayName: name ?? id, contextLength: nil, capabilities: ["chat"],
+        id: id, source: source, displayName: name ?? id, contextLength: nil, capabilities: [.chat],
         sizeBytes: size, isInstalled: installed)
 }

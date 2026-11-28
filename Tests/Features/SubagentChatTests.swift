@@ -73,7 +73,7 @@ private struct FakeSearch: BuiltInTool {
 
 private func toolModel(_ id: String, _ source: ModelSource) -> ModelDescriptor {
     var model = testModel(id: id, source: source)
-    model.capabilities.insert("tools")
+    model.capabilities.insert(.tools)
     return model
 }
 

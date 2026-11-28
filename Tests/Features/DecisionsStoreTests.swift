@@ -49,7 +49,7 @@ final class FakeDecisionsService: DecisionsService, @unchecked Sendable {
 /// A decision model as the catalog lists it: `wire` is the id the request sends.
 func testDecision(_ wire: String, vision: Bool = false, installed: Bool = true) -> ModelDescriptor {
     var model = testModel(id: "anyrouter/\(wire)", source: .anyrouter, installed: installed)
-    model.capabilities = vision ? ["decision", "vision"] : ["decision"]
+    model.capabilities = vision ? ModelCapabilities(["decision", "vision"]) : ModelCapabilities(["decision"])
     return model
 }
 
