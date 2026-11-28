@@ -69,6 +69,17 @@ struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
         }
     }
 
+    /// What a model reads of this message, for counting tokens: its text, then each call's arguments and each result.
+    var readTexts: [String] {
+        [content] + parts.compactMap { part -> String? in
+            switch part {
+            case .toolCall(let call): return call.argumentsJSON
+            case .toolResult(let result): return result.text
+            case .text, .attachment: return nil
+            }
+        }
+    }
+
     /// Files and photos attached to a user message.
     var attachments: [ChatAttachment] {
         parts.compactMap { part -> ChatAttachment? in

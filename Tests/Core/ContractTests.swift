@@ -50,6 +50,16 @@ struct ContractTests {
         #expect(try JSONDecoder().decode(ChatMessage.self, from: JSONEncoder().encode(asked)) == asked)
     }
 
+    /// Agent v2 U5b: a reply sent with its run costs its calls and results too, so token counts include them.
+    @Test func aModelReadsEveryCallAndResultOfAMessage() {
+        #expect(ChatMessage(role: .user, content: "Hi").readTexts == ["Hi"])
+        let call = ToolCall(id: "c1", name: "web_search", argumentsJSON: #"{"q":"x"}"#)
+        let result = ToolResult(callID: "c1", name: "web_search", text: "found", isError: false)
+        let reply = ChatMessage(
+            role: .assistant, parts: [.text("Looking. "), .toolCall(call), .toolResult(result), .attachment(sampleAttachment()), .text("Done.")])
+        #expect(reply.readTexts == ["Looking. Done.", #"{"q":"x"}"#, "found"])
+    }
+
     @Test func roleRawValuesAreStableBecauseTheyArePersisted() {
         #expect(ChatMessage.Role.allCases_rawValues == ["system", "user", "assistant"])
         #expect(ModelSource.anyrouter.rawValue == "anyrouter")

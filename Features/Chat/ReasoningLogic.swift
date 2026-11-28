@@ -68,6 +68,13 @@ struct ReasoningSplitter: Equatable {
         return output
     }
 
+    /// The answer in `text` without a reasoning block at its start. A reply's run is sent again with its answer this
+    /// way (agent v2 U5b), since reasoning is never sent back.
+    static func answer(_ text: String) -> String {
+        var splitter = ReasoningSplitter()
+        return splitter.feed(text).text + splitter.finish().text
+    }
+
     /// The stream ended: whatever was held back is what it was, text before a tag started, reasoning after one did.
     mutating func finish() -> Output {
         defer { held = "" }

@@ -58,7 +58,7 @@ enum PromptAssembler {
             .profile: tokens(profile),
             .skills: tokens(skills),
             .summary: tokens(summaryText),
-            .turns: turns.reduce(0) { $0 + TokenCountLogic.estimate($1.content) + perMessageTokens },
+            .turns: turns.reduce(0) { $0 + TokenCountLogic.estimate($1) + perMessageTokens },
         ]
         return AssembledPrompt(systemPrompt: system.isEmpty ? nil : system, messages: messages, used: used)
     }

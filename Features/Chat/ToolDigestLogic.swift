@@ -13,9 +13,13 @@ enum ToolDigestLogic {
         return "[Tools: " + parts.joined(separator: "; ") + "]"
     }
 
-    /// The chat as a model reads it: each reply that used tools ends with its digest.
-    static func turns(_ messages: [ChatMessage], steps: [UUID: [ToolStep]]) -> [ChatMessage] {
+    /// The chat as a model reads it. A reply with the rounds its run sent goes back as those rounds (agent v2 U5b); any
+    /// other reply that used tools ends with its digest.
+    static func turns(_ messages: [ChatMessage], steps: [UUID: [ToolStep]], sent: [UUID: [AgentRound]] = [:]) -> [ChatMessage] {
         messages.map { message in
+            if let rounds = sent[message.id], !rounds.isEmpty {
+                return ChatMessage(id: message.id, replaying: rounds, attachments: message.attachments, createdAt: message.createdAt)
+            }
             guard let line = steps[message.id].flatMap(digest) else { return message }
             var copy = message
             copy.content += "\n\n" + line

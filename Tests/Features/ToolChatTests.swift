@@ -88,7 +88,8 @@ struct ToolTraceTests {
         #expect(record.toolTraceData == nil)
     }
 
-    @Test func toolStepsDoNotReachTheModelHistory() {
+    /// The steps are for the screen; what a model reads of a run is its sent rounds (agent v2 U5b), not these.
+    @Test func toolStepsAreNotTheRecordsText() {
         let record = MessageRecord(role: .assistant, content: "hi")
         record.toolSteps = [step("a")]
         #expect(record.chatMessage.content == "hi")

@@ -177,8 +177,8 @@ struct PrefixStabilityTests {
         #expect(breaks.filter { $0.part != .system }.isEmpty)
     }
 
-    /// Vietnamese text in the profile, the questions and a tool reply's digest keeps its bytes from turn to turn. The
-    /// rounds of a tool run extend each other too.
+    /// Vietnamese text in the profile, the questions and a tool run keeps its bytes from turn to turn. The rounds of a
+    /// tool run extend each other, and the turn after it sends the run's rounds again as they were sent (U5b).
     @Test func aVietnameseChatWithAToolReplyKeepsItsBytes() async throws {
         let rig = try await CloudPrefixRig.make()
         try rig.store.add("Trả lời bằng tiếng Việt.", kind: .preference)
@@ -186,10 +186,8 @@ struct PrefixStabilityTests {
         await rig.send("Tính giúp tôi 2 + 2")
         await rig.send("Cảm ơn bạn")
         await rig.send("Còn 3 + 3 thì sao?")
-        var requests = try rig.requests()
+        let requests = try rig.requests()
         #expect(requests.count == 4)
-        // The turn after the tool run starts over after its question until U5b (lane C, K1b) sends the run's rounds.
-        if requests.count == 4 { requests[2].planned = .afterToolRun }
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
@@ -225,6 +223,21 @@ struct PrefixStabilityTests {
         #expect(requests.count == 3)
         let last = try #require(rig.prompts.entries.last)
         #expect(last.messages.last?.content.hasSuffix(LocalToolStep.answerNow) == true, "the third round is the forced one")
+        #expect(PrefixProbe.breaks(requests).isEmpty)
+    }
+
+    /// The turn after a local tool run starts with that run's last prompt: the call as the model wrote it, the results
+    /// message and the answer (U5b), so a kept KV cache stays valid.
+    @Test func theTurnAfterALocalToolRunKeepsThePrefix() async throws {
+        let rig = try await LocalPrefixRig.make(model: LocalPrefixRig.withTools)
+        rig.script.then(.call(name: "calculator", arguments: #"{"expression": "2 + 2"}"#), .text("<think>Add them.</think>It is 4."))
+        await rig.send("What is 2 + 2?")
+        await rig.send("Thanks")
+        let requests = try rig.requests()
+        #expect(requests.count == 3)
+        let last = try #require(rig.prompts.entries.last)
+        #expect(last.messages.map(\.role) == [.user, .assistant, .user, .assistant, .user], "the run's rounds, then its answer")
+        #expect(last.messages.dropLast().last?.content == "It is 4.", "the answer goes back without its reasoning")
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 

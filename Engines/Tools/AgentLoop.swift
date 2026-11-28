@@ -1,11 +1,50 @@
 import Foundation
 
 /// One tool round of a run: what the model wrote, the calls it asked for, and the answer to each, in the same order.
-struct AgentRound: Equatable, Sendable {
+struct AgentRound: Equatable, Sendable, Codable {
     /// The round's text as the model wrote it, with its calls when it writes them inline.
     var text: String
     var calls: [ToolCall]
     var results: [ToolResult]
+}
+
+extension ChatMessage {
+    /// A reply sent again with the run that wrote it (agent v2 U5b): each round's text, calls and results, in order. The
+    /// answer is the last round, the one without calls.
+    init(id: UUID, replaying rounds: [AgentRound], attachments: [ChatAttachment] = [], createdAt: Date) {
+        let parts = rounds.flatMap { round -> [Part] in
+            let text: [Part] = round.text.isEmpty ? [] : [.text(round.text)]
+            return text + round.calls.map(Part.toolCall) + round.results.map(Part.toolResult)
+        }
+        self.init(id: id, role: .assistant, parts: parts + attachments.map(Part.attachment), createdAt: createdAt)
+    }
+
+    /// The rounds of a reply sent with its run, for an engine to render its own way; nil for a message without calls.
+    var toolRounds: [AgentRound]? {
+        guard parts.contains(where: { if case .toolCall = $0 { true } else { false } }) else { return nil }
+        var rounds: [AgentRound] = []
+        var current = AgentRound(text: "", calls: [], results: [])
+        for part in parts {
+            switch part {
+            case .text(let text):
+                if !current.calls.isEmpty {
+                    rounds.append(current)
+                    current = AgentRound(text: "", calls: [], results: [])
+                }
+                current.text += text
+            case .toolCall(let call):
+                if !current.results.isEmpty {
+                    rounds.append(current)
+                    current = AgentRound(text: "", calls: [], results: [])
+                }
+                current.calls.append(call)
+            case .toolResult(let result): current.results.append(result)
+            case .attachment: break
+            }
+        }
+        rounds.append(current)
+        return rounds
+    }
 }
 
 /// Where a run stopped, to go on from (agent design 1.3): the rounds that finished, and the round whose calls were
@@ -180,6 +219,8 @@ enum AgentLoop {
                 node = .finish
             }
         }
+        // What the last request sent, then the answer: the next turn sends the same bytes again (agent v2 U5b).
+        if !rounds.isEmpty { await host?.runEnded(sending: sent + [AgentRound(text: proposed.text, calls: [], results: [])]) }
         if let metadata { emit(.metadata(metadata)) }
         if let usage { emit(.usage(usage)) }
         emit(.done(finishReason: finishReason))

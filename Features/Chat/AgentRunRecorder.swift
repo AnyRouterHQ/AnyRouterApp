@@ -18,12 +18,13 @@ struct RunRecordingApprover: ToolApproving {
     }
 }
 
-/// The chat's tool host for one run: `base` does the work, each round the loop announces goes to the chat to save, and
-/// the chat's notes are what a long run repeats.
+/// The chat's tool host for one run: `base` does the work, each round the loop announces goes to the chat to save, the
+/// chat's notes are what a long run repeats, and the rounds the run sent go to the chat to send again.
 struct RunRecordingHost: ToolHost {
     let base: any ToolHost
     let round: @MainActor @Sendable (String, [ToolCall]) -> Void
     let recite: @MainActor @Sendable () -> String?
+    let ended: @MainActor @Sendable ([AgentRound]) -> Void
 
     var specs: [ToolSpec] { base.specs }
 
@@ -34,4 +35,6 @@ struct RunRecordingHost: ToolHost {
     func willRun(_ text: String, calls: [ToolCall]) async { await round(text, calls) }
 
     func recitation() async -> String? { await recite() }
+
+    func runEnded(sending rounds: [AgentRound]) async { await ended(rounds) }
 }
