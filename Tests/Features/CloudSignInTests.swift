@@ -34,7 +34,7 @@ final class SignInTestAccount: AccountService {
 }
 
 /// An AnyRouter engine whose models can be used only once the person is signed in, like the real one.
-struct GatedCloudEngine: ChatEngine {
+struct GatedCloudEngine: ModelProvider {
     let source = ModelSource.anyrouter
     let signedIn: Flag
     /// A model that still needs the person's own provider key after sign-in.
@@ -55,7 +55,7 @@ struct GatedCloudEngine: ChatEngine {
 struct CloudSignInTests {
     private func rig(needsKey: Bool = false) async -> (account: SignInTestAccount, models: ModelStore, tapped: ModelDescriptor) {
         let signedIn = Flag()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(GatedCloudEngine(signedIn: signedIn, needsKeyAfterSignIn: needsKey))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

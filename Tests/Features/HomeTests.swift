@@ -27,7 +27,7 @@ struct HomeTests {
     }
 
     private func makeVM(engineModel: ModelDescriptor, container: ModelContainer, context: ModelContext? = nil, thread: ThreadRecord? = nil) async -> ChatViewModel {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(source: engineModel.source, models: [engineModel], chunks: ["ok"]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

@@ -24,7 +24,7 @@ private final class ScriptedRounds: StepFunction, @unchecked Sendable {
 
 /// An engine on the app's loop whose one model can run subagents, and keeps what the chat and its subagent were offered.
 /// It is its own model.
-private final class DelegatingEngine: ChatEngine, SubagentModel, @unchecked Sendable {
+private final class DelegatingEngine: ModelProvider, SubagentModel, @unchecked Sendable {
     let source: ModelSource
     let model: ModelDescriptor
     let parent: ScriptedRounds
@@ -79,7 +79,7 @@ private func toolModel(_ id: String, _ source: ModelSource) -> ModelDescriptor {
 
 @MainActor
 private func chat(_ engine: DelegatingEngine, search: Bool = true, subagents: Bool = true) async throws -> ChatViewModel {
-    let registry = EngineRegistry()
+    let registry = ModelRegistry()
     registry.register(engine)
     let models = ModelStore(registry: registry, defaults: testDefaults())
     await models.refresh()

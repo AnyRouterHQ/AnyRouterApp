@@ -53,7 +53,7 @@ private final class RoundScript: StepFunction, @unchecked Sendable {
 }
 
 /// An engine on the app's loop, as the AnyRouter and local engines are.
-private struct LoopEngine: ChatEngine {
+private struct LoopEngine: ModelProvider {
     let source = ModelSource.apple
     let script: RoundScript
 
@@ -81,10 +81,10 @@ private func storeURL() throws -> URL {
 /// One app launch on the store at `url`: the launch sweep, then a chat screen's view model on `threadID`.
 @MainActor
 private func launch(
-    _ engine: any ChatEngine, url: URL, thread threadID: UUID?, runs: RunCount, approver: ToolApprovalCenter,
+    _ engine: any ModelProvider, url: URL, thread threadID: UUID?, runs: RunCount, approver: ToolApprovalCenter,
     save: @escaping (ModelContext) throws -> Void = { try $0.save() }
 ) async throws -> (vm: ChatViewModel, context: ModelContext) {
-    let registry = EngineRegistry()
+    let registry = ModelRegistry()
     registry.register(engine)
     let models = ModelStore(registry: registry, defaults: testDefaults())
     await models.refresh()
@@ -218,7 +218,7 @@ struct AgentResumeChatTests {
         let threadID = try seed(url, step: ToolStep(call: call, result: nil), status: .awaitingApproval, rounds: [])
         let runs = RunCount()
         let center = ToolApprovalCenter()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: [testModelWithTools()], chunks: ["It is sent."]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         let context = ModelContext(try ModelContainer.anyRouter(storeURL: url))

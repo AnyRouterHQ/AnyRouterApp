@@ -8,7 +8,7 @@ import Testing
 struct MemoryProfileChatTests {
     @MainActor private struct Rig {
         let context: ModelContext
-        let registry: EngineRegistry
+        let registry: ModelRegistry
         let models: ModelStore
         let settings: AppSettings
         let engine: ScriptedEngine
@@ -26,7 +26,7 @@ struct MemoryProfileChatTests {
         let id = source == .anyrouter ? "anyrouter/test" : "apple/foundation"
         var engine = ScriptedEngine(source: source, models: [testModel(id: id, source: source)])
         engine.numberedReplies = true
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

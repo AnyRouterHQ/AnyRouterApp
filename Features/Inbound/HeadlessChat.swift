@@ -4,7 +4,7 @@ import Foundation
 /// answer a Shortcut. It follows the same rules as a chat: the default model, and no cloud model while offline.
 @MainActor
 struct HeadlessChat {
-    let registry: EngineRegistry
+    let registry: ModelRegistry
     let models: ModelStore
     let presets: PresetStore
     var params: @MainActor () -> GenerationParams
@@ -24,7 +24,7 @@ struct HeadlessChat {
         isOnline = { await state.network.currentlyOnline() }
     }
 
-    init(registry: EngineRegistry, models: ModelStore, presets: PresetStore,
+    init(registry: ModelRegistry, models: ModelStore, presets: PresetStore,
          params: @escaping @MainActor () -> GenerationParams = { GenerationParams() },
          system: @escaping @MainActor () -> String? = { nil },
          isOnline: @escaping @MainActor () async -> Bool = { true }) {

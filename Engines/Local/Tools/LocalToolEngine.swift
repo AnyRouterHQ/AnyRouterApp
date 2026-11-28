@@ -3,16 +3,16 @@ import Foundation
 /// Gives a local engine (llama.cpp or MLX) tools. The engines only generate text, so this wraps one and runs it on the
 /// app's tool loop (`AgentLoop`) one generation at a time (`LocalToolStep`), up to `maxRounds` generations.
 /// A model counts as tool-capable only when `isEnabled` says so and its family has a `LocalToolFormat`.
-struct LocalToolEngine: ChatEngine {
+struct LocalToolEngine: ModelProvider {
     /// Most generations one reply may take. The last one is asked to answer without tools.
     static let maxRounds = 4
 
-    let base: any ChatEngine
+    let base: any ModelProvider
     /// The person's switch for tools on this device's models. Read each time models are listed and each time a reply starts.
     let isEnabled: @Sendable () -> Bool
     let makeID: @Sendable () -> String
 
-    init(wrapping base: any ChatEngine, isEnabled: @escaping @Sendable () -> Bool, makeID: @escaping @Sendable () -> String = { UUID().uuidString }) {
+    init(wrapping base: any ModelProvider, isEnabled: @escaping @Sendable () -> Bool, makeID: @escaping @Sendable () -> String = { UUID().uuidString }) {
         self.base = base
         self.isEnabled = isEnabled
         self.makeID = makeID

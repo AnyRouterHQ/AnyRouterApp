@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 
 /// Chats with downloaded GGUF models through llama.cpp.
-final class GGUFEngine: ChatEngine {
+final class GGUFEngine: ModelProvider {
     let source: ModelSource = .gguf
 
     fileprivate let storage: LocalModelStorage

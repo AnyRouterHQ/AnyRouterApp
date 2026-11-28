@@ -141,7 +141,7 @@ typealias AgentMemoryGenerator = @Sendable ([ModelMessage]) async throws -> Stri
 
 enum AgentMemoryEvalRunner {
     /// Replies from `engine` as the chat would ask for them: no tools, the assembled request as the messages.
-    static func generator(engine: any ChatEngine, model: ModelDescriptor) -> AgentMemoryGenerator {
+    static func generator(engine: any ModelProvider, model: ModelDescriptor) -> AgentMemoryGenerator {
         { messages in
             var params = GenerationParams()
             params.temperature = 0

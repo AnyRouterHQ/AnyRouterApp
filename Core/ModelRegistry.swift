@@ -22,8 +22,8 @@ struct ListingTimedOut: LocalizedError {
 
 /// One registry the UI talks to. It never branches on source.
 @MainActor @Observable
-final class EngineRegistry {
-    private var engines: [any ChatEngine] = []
+final class ModelRegistry {
+    private var engines: [any ModelProvider] = []
     /// How long one engine may take to list its models. A cloud list that hangs must not hold the picker forever.
     private let listTimeout: Duration
 
@@ -31,7 +31,7 @@ final class EngineRegistry {
         self.listTimeout = listTimeout
     }
 
-    func register(_ engine: any ChatEngine) {
+    func register(_ engine: any ModelProvider) {
         engines.removeAll { $0.source == engine.source }
         engines.append(engine)
     }

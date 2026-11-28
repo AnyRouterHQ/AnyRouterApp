@@ -68,7 +68,7 @@ struct ClipboardQuickSendTests {
     @Test func anEmptyChatOffersTheCopysQuickActionsThenMore() throws {
         let store = bundled()
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         let vm = ChatViewModel(thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()),
                                models: ModelStore(registry: registry, defaults: testDefaults()))
         // No model is chosen, so the row offers what works without tools or photos.
@@ -109,7 +109,7 @@ struct ClipboardQuickSendTests {
 
     private func chat() async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["ok"]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

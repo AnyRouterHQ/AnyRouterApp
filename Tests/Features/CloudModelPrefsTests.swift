@@ -118,7 +118,7 @@ struct CloudModelPrefsTests {
 struct ModelStorePrefsTests {
     @Test func starsAndHiddenModelsSurviveARelaunch() {
         let defaults = testDefaults()
-        let first = ModelStore(registry: EngineRegistry(), defaults: defaults)
+        let first = ModelStore(registry: ModelRegistry(), defaults: defaults)
         let a = cloudModel("openai/a"), b = cloudModel("openai/b"), c = cloudModel("google/c")
         first.toggleStar(a)
         first.toggleStar(c)
@@ -126,17 +126,17 @@ struct ModelStorePrefsTests {
         first.hide(c)
         #expect(first.cloudPrefs.starred == ["openai/a"], "hiding drops the star")
 
-        let second = ModelStore(registry: EngineRegistry(), defaults: defaults)
+        let second = ModelStore(registry: ModelRegistry(), defaults: defaults)
         #expect(second.cloudPrefs == first.cloudPrefs)
         second.unhide(b)
         #expect(second.cloudPrefs.hidden == ["google/c"])
-        #expect(ModelStore(registry: EngineRegistry(), defaults: defaults).cloudPrefs.hidden == ["google/c"])
+        #expect(ModelStore(registry: ModelRegistry(), defaults: defaults).cloudPrefs.hidden == ["google/c"])
     }
 
     @Test func theDefaultIsOneModelWhateverItsSource() async {
         let list = [testModel(id: "apple/foundation"), testModel(id: "gguf/o/m/m.gguf", source: .gguf), cloudModel("openai/a")]
         let defaults = testDefaults()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: list))
         let store = ModelStore(registry: registry, defaults: defaults)
         await store.refresh()

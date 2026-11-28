@@ -1,6 +1,6 @@
 import Foundation
 
-/// `streamResponse` yields the whole answer so far. The `ChatEngine` contract wants
+/// `streamResponse` yields the whole answer so far. The `ModelProvider` contract wants
 /// append-only suffixes, so this keeps what was already sent and returns only the new tail.
 struct SnapshotDeltaTracker {
     private var sent = ""

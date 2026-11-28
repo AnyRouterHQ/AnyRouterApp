@@ -123,7 +123,7 @@ struct UseCaseTests {
 
     private func chat(tools: Bool) async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         var engine = ScriptedEngine(chunks: ["ok"])
         engine.models = [tools ? testModelWithTools() : testModel()]
         registry.register(engine)

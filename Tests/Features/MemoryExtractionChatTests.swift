@@ -44,7 +44,7 @@ struct MemoryExtractionChatTests {
     ) async throws -> Rig {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         let engine = ScriptedEngine(source: source, models: [testModel(id: id, source: source)], chunks: ["ok"], failure: failure)
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

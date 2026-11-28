@@ -59,7 +59,7 @@ struct DecisionsStoreTests {
     private func newStore(
         _ service: FakeDecisionsService = FakeDecisionsService(), context: ModelContext? = nil, defaults: UserDefaults = testDefaults()
     ) -> DecisionsStore {
-        let models = ModelStore(registry: EngineRegistry(), defaults: defaults)
+        let models = ModelStore(registry: ModelRegistry(), defaults: defaults)
         models.decisionSource = service
         return DecisionsStore(service: service, models: models, picks: MiniAppModelPicks(defaults: defaults), context: context)
     }

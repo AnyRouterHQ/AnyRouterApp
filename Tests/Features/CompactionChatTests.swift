@@ -18,7 +18,7 @@ private final class CompactionCallLog: @unchecked Sendable {
 }
 
 /// Answers the summary request with `summary` (or fails when it is nil) and every other request with "Reply."
-private struct CompactingEngine: ChatEngine {
+private struct CompactingEngine: ModelProvider {
     var source: ModelSource = .apple
     var model: ModelDescriptor
     var summary: String? = "They talked about actors."
@@ -56,7 +56,7 @@ struct CompactionChatTests {
             id: "apple/foundation", source: .apple, displayName: "Apple", contextLength: window, capabilities: [.chat],
             sizeBytes: nil, isInstalled: true)
         let engine = CompactingEngine(model: model, summary: summary)
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct TelemetryWiringTests {
     @Test func selectingAModelReportsOnlyItsSource() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine())
         let recorder = RecordingTelemetry()
         let store = ModelStore(registry: registry, defaults: testDefaults(), telemetry: recorder)
@@ -16,7 +16,7 @@ struct TelemetryWiringTests {
     }
 
     @Test func sendingReportsTheSourceAndTheFirstTokenTimeOnce() async throws {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["Hel", "lo"]))
         let recorder = RecordingTelemetry()
         let models = ModelStore(registry: registry, defaults: testDefaults(), telemetry: recorder)
@@ -61,7 +61,7 @@ struct TelemetryWiringTests {
     @Test func aReplyRaisesTheQuestionAndAFailedOneDoesNot() async throws {
         // The test build has no DSN, so the alert flag stays down. What matters here is the wiring: asked once, via settings.
         let settings = AppSettings(defaults: testDefaults())
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["ok"]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

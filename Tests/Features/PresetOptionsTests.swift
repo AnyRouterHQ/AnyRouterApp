@@ -92,7 +92,7 @@ struct PresetOptionsTests {
 
     private func chat() async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["Sure, 5 works."]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

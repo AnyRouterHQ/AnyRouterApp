@@ -69,7 +69,7 @@ struct ChatInstructionsTests {
         let vm: ChatViewModel
         let engine: ScriptedEngine
         let context: ModelContext
-        let registry: EngineRegistry
+        let registry: ModelRegistry
         let models: ModelStore
         let settings: AppSettings
     }
@@ -77,7 +77,7 @@ struct ChatInstructionsTests {
     private func rig(global: String = "") async throws -> Rig {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         let engine = ScriptedEngine(chunks: ["ok"])
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

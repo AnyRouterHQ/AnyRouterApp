@@ -4,7 +4,7 @@ import XCTest
 
 final class ToolsTests: XCTestCase {
     /// Engine that only knows the plain `stream`, like the on-device engines today.
-    private struct PlainEngine: ChatEngine {
+    private struct PlainEngine: ModelProvider {
         var source: ModelSource { .gguf }
         func availableModels() async throws -> [ModelDescriptor] { [] }
         func model(for model: ModelDescriptor) -> any ChatModel {

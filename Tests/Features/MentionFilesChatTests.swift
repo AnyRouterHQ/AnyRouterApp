@@ -14,7 +14,7 @@ struct MentionFilesChatTests {
 
     private func rig() async throws -> Rig {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: [testModel()], chunks: ["ok"]))
         let store = ModelStore(registry: registry, defaults: testDefaults())
         await store.refresh()

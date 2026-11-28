@@ -3,7 +3,7 @@ import MLXLLM
 import MLXLMCommon
 
 /// Chats with downloaded MLX models through mlx-swift-lm. Needs a real GPU: unavailable in the Simulator.
-final class MLXEngine: ChatEngine {
+final class MLXEngine: ModelProvider {
     let source: ModelSource = .mlx
 
     fileprivate let storage: LocalModelStorage

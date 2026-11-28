@@ -84,7 +84,7 @@ private final class NotesScript: StepFunction, @unchecked Sendable {
 }
 
 /// A cloud engine on the app's loop.
-private struct CloudLoopEngine: ChatEngine {
+private struct CloudLoopEngine: ModelProvider {
     let source = ModelSource.anyrouter
     let model: ModelDescriptor
     let script: NotesScript
@@ -112,7 +112,7 @@ struct NotesRecitationChatTests {
             [.proposed(ToolCall(id: "l3", name: "look", argumentsJSON: "{}")), .end(finishReason: "tool_calls")],
             [.text("Done."), .end(finishReason: "stop")],
         ])
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(CloudLoopEngine(model: model, script: script))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

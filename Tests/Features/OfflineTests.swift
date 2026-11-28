@@ -148,7 +148,7 @@ struct OfflineTests {
     private func chat(connection: Connection, models list: [ModelDescriptor], tools: @escaping @MainActor (ToolContext) -> (any ToolHost)? = { _ in nil },
                       sawContext: @escaping @MainActor (ToolContext) -> Void = { _ in }) async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         for source in Set(list.map(\.source)) {
             registry.register(ScriptedEngine(source: source, models: list.filter { $0.source == source }, chunks: ["ok"]))
         }

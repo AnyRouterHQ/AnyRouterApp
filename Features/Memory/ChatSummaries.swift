@@ -23,7 +23,7 @@ extension MemoryStore {
 /// Runs a summary request without tools and returns the cleaned summary, or nil.
 enum ChatSummaryGenerator {
     @MainActor
-    static func summary(for plan: ChatSummaryPlan, registry: EngineRegistry) async -> String? {
+    static func summary(for plan: ChatSummaryPlan, registry: ModelRegistry) async -> String? {
         var params = GenerationParams()
         params.temperature = 0.2
         params.maxTokens = ChatSummaryLogic.maxTokens

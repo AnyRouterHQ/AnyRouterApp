@@ -9,7 +9,7 @@ struct ChatViewModelTests {
         let vm: ChatViewModel
         let engine: ScriptedEngine
         let context: ModelContext
-        let registry: EngineRegistry
+        let registry: ModelRegistry
         let models: ModelStore
 
         /// A second view model on the same thread, as when the thread is opened again.
@@ -21,7 +21,7 @@ struct ChatViewModelTests {
 
     private func rig(_ engine: ScriptedEngine, withModel: Bool = true) async throws -> Rig {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         if withModel { await models.refresh() }

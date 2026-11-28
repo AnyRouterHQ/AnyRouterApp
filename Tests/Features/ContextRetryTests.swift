@@ -18,7 +18,7 @@ private final class MessageLimit: @unchecked Sendable {
 
 /// Apple's model: answers the summary request, and fails a chat request that carries more messages than `limit` with
 /// the words its framework uses for a full window.
-private struct WindowEngine: ChatEngine {
+private struct WindowEngine: ModelProvider {
     let source: ModelSource = .apple
     let model = ModelDescriptor(
         id: "apple/foundation", source: .apple, displayName: "Apple", contextLength: 4096, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
@@ -49,7 +49,7 @@ private struct WindowEngine: ChatEngine {
 struct ContextRetryTests {
     private func rig(limit: Int) async throws -> (vm: ChatViewModel, limit: MessageLimit) {
         let box = MessageLimit(limit)
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(WindowEngine(limit: box))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

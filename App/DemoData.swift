@@ -462,7 +462,7 @@ enum DemoData {
 
     /// Replaces the real engines, hub, account and settings with fakes. Nothing here touches the network.
     @MainActor
-    static func install(registry: EngineRegistry) -> (settings: AppSettings, models: ModelStore, hub: any ModelHubService, account: any AccountService) {
+    static func install(registry: ModelRegistry) -> (settings: AppSettings, models: ModelStore, hub: any ModelHubService, account: any AccountService) {
         let suite = "oneni.anyr.app.demo"
         let defaults = UserDefaults(suiteName: suite) ?? .standard
         if !UserDefaults.standard.bool(forKey: "ARDemoKeepSettings") { defaults.removePersistentDomain(forName: suite) }
@@ -726,7 +726,7 @@ struct DemoDecisionsService: DecisionsService {
 }
 
 /// Streams a canned reply so the composer works offline.
-struct DemoEngine: ChatEngine {
+struct DemoEngine: ModelProvider {
     let source: ModelSource
     let models: [ModelDescriptor]
     /// Wait before `availableModels` returns, to stand in for a slow network.
@@ -775,7 +775,7 @@ struct DemoModel: ChatModel {
 
 /// The demo cloud engine for `-ARDemoApproval YES`, on the app's loop so a run can wait for approval and be resumed: round 1
 /// proposes `send_note`, round 2 says what the call returned (the tool's result, or that it was not allowed).
-struct DemoApprovalEngine: ChatEngine {
+struct DemoApprovalEngine: ModelProvider {
     let base: DemoEngine
 
     var source: ModelSource { base.source }

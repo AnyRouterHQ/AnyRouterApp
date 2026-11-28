@@ -64,7 +64,7 @@ struct InboundChatTests {
 
     private func chat(chunks: [String] = ["ok"]) async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: chunks))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct LiveRepliesTests {
     @Test func aReplyIsLiveFromItsStartUntilItEnds() async throws {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["partial"], hangs: true))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

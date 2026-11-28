@@ -50,7 +50,7 @@ private let resumeQwen = ModelDescriptor(
     capabilities: [.chat], sizeBytes: nil, isInstalled: true)
 
 /// A llama.cpp engine that only writes text. `LocalToolEngine` around it gives it the app's tool loop.
-private struct LocalTextEngine: ChatEngine {
+private struct LocalTextEngine: ModelProvider {
     let source = ModelSource.gguf
     let script: LocalReplies
 
@@ -87,7 +87,7 @@ struct LocalResumeChatTests {
         save: @escaping (ModelContext) throws -> Void = { try $0.save() }
     ) async throws -> (vm: ChatViewModel, context: ModelContext, script: LocalReplies) {
         let script = LocalReplies(replies)
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(LocalToolEngine(wrapping: LocalTextEngine(script: script), isEnabled: { true }, makeID: { "c1" }))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

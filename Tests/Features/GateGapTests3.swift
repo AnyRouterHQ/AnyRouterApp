@@ -128,7 +128,7 @@ struct PickerOrderGapTests {
     }
 
     @Test func aModelListedTwiceKeepsItsBestPlaceInTheUsageOrder() async {
-        let store = ModelStore(registry: EngineRegistry(), defaults: testDefaults(), usage: DuplicateOrder())
+        let store = ModelStore(registry: ModelRegistry(), defaults: testDefaults(), usage: DuplicateOrder())
         await store.refreshWeeklyUsage()
         #expect(store.usageRank == ["a": 0, "b": 1])
         #expect(store.weeklyUsage["a"]?.rank == 1)

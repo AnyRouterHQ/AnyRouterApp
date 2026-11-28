@@ -16,7 +16,7 @@ struct AttachmentChatTests {
     private func rig(models: [ModelDescriptor] = [testModel()]) async throws -> Rig {
         let container = try ModelContainer.anyRouter(inMemory: true)
         let context = ModelContext(container)
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: models, chunks: ["ok"]))
         let store = ModelStore(registry: registry, defaults: testDefaults())
         await store.refresh()

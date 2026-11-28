@@ -154,7 +154,7 @@ struct ClipboardPresetTests {
 
     private func chat() async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["done"]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

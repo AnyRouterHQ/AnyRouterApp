@@ -24,7 +24,7 @@ struct ChatSummaryChatTests {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         var engine = ScriptedEngine()
         engine.numberedReplies = true
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

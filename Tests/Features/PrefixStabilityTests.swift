@@ -364,7 +364,7 @@ private struct CloudPrefixRig {
             return script.reply(to: number).stream(number: number)
         }
         let temp = TempAttachments()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session, attachments: temp.store))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
@@ -397,7 +397,7 @@ private struct LocalPrompt: Sendable {
 
 /// A GGUF engine that writes what the script says and records every prompt it gets. The app wraps it in
 /// `LocalToolEngine` as it does llama.cpp, so the tool rounds and the forced last round are the app's own.
-private struct PromptRecordingEngine: ChatEngine {
+private struct PromptRecordingEngine: ModelProvider {
     let models: [ModelDescriptor]
     let prompts: RequestLog<LocalPrompt>
     let script: ReplyScript
@@ -440,7 +440,7 @@ private struct LocalPrefixRig {
     static func make(model: ModelDescriptor, search: PreSearcher = .none) async throws -> LocalPrefixRig {
         let prompts = RequestLog<LocalPrompt>()
         let script = ReplyScript()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         let base = PromptRecordingEngine(models: [withTools, withoutTools], prompts: prompts, script: script)
         registry.register(LocalToolEngine(wrapping: base, isEnabled: { true }))
         let models = ModelStore(registry: registry, defaults: testDefaults())

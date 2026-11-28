@@ -17,6 +17,9 @@ Usage: scripts/k1-codemod.py <wave> [--check]
         a ScriptedModel running the same body. makeChatRequest, AnyRouterStep and ApplePrompt.build take a ModelPrompt.
         The engines, their callers in the app and the engines that resume or run subagents are rewritten by hand; the
         wave lists every site it leaves (a system prompt set apart from its call, engine(for:)) and exits 1.
+  k1c3b ChatEngine becomes ModelProvider and EngineRegistry becomes ModelRegistry, no typealias. The files are moved
+        by hand: Core/ModelRegistry.swift, Tests/Core/ModelRegistryTests.swift, and the protocol into
+        Core/Agent/ModelContract.swift.
 --check only lists the files a wave would change.
 """
 import re
@@ -371,6 +374,13 @@ def k1c3a(text: str, path: str = "") -> str:
     return text
 
 
+
+def k1c3b(text: str) -> str:
+    text = re.sub(r"\bChatEngine\b", "ModelProvider", text)
+    text = re.sub(r"\bEngineRegistryTests\b", "ModelRegistryTests", text)
+    return re.sub(r"\bEngineRegistry\b", "ModelRegistry", text)
+
+
 # TraceStatus has a .done of its own.
 K1C2_BY_HAND = {
     "Features/Memory/MemoryUpdateRow.swift", "Features/Chat/TraceRow.swift", "Features/Chat/SubagentLogic.swift",
@@ -388,7 +398,8 @@ K1C3A_BY_HAND = {
 }
 
 WAVES = {"k1a": (k1a, K1A_BY_HAND), "k1a2": (k1a2, set()), "k1b3": (k1b3, set()), "k1c1": (k1c1, K1C1_BY_HAND),
-         "k1c2": (k1c2, K1C2_BY_HAND), "k1c3a": (k1c3a, K1C3A_BY_HAND)}
+         "k1c2": (k1c2, K1C2_BY_HAND), "k1c3a": (k1c3a, K1C3A_BY_HAND),
+         "k1c3b": (k1c3b, set())}
 
 
 def main() -> int:

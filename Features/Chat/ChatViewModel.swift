@@ -49,7 +49,7 @@ final class ChatViewModel {
     @ObservationIgnored var onReplyEnded: (@MainActor (_ messageID: UUID, _ text: String) -> Void)?
 
     @ObservationIgnored private let context: ModelContext
-    @ObservationIgnored private let registry: EngineRegistry
+    @ObservationIgnored private let registry: ModelRegistry
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let models: ModelStore
     @ObservationIgnored private let save: (ModelContext) throws -> Void
@@ -90,7 +90,7 @@ final class ChatViewModel {
     /// Asks the user before a tool runs. The chat wraps it so a run that waits is saved (agent design 1.3).
     @ObservationIgnored private let approver: (any ToolApproving)?
 
-    init(thread: ThreadRecord?, context: ModelContext, registry: EngineRegistry,
+    init(thread: ThreadRecord?, context: ModelContext, registry: ModelRegistry,
          settings: AppSettings, models: ModelStore,
          toolHost: @escaping @MainActor (ToolContext) -> (any ToolHost)? = { _ in nil },
          approver: (any ToolApproving)? = nil,

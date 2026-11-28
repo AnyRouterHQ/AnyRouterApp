@@ -109,8 +109,8 @@ final class EvalRoundCounter: @unchecked Sendable {
     func reset() { lock.withLock { value = 0 } }
 }
 
-struct EvalCountingEngine: ChatEngine {
-    let base: any ChatEngine
+struct EvalCountingEngine: ModelProvider {
+    let base: any ModelProvider
     let counter: EvalRoundCounter
 
     var source: ModelSource { base.source }
@@ -292,7 +292,7 @@ struct AgentToolSection: Codable, Equatable, Sendable {
 enum AgentToolEvalRunner {
     /// One prompt through `engine` (a `LocalToolEngine` or Apple's engine) with the four tools.
     static func run(
-        _ item: AgentToolCase, engine: any ChatEngine, model: ModelDescriptor, rounds: EvalRoundCounter?, approver: EvalApprover
+        _ item: AgentToolCase, engine: any ModelProvider, model: ModelDescriptor, rounds: EvalRoundCounter?, approver: EvalApprover
     ) async -> AgentToolOutcome {
         rounds?.reset()
         let host = AgentEvalHost.make(for: item, source: model.source, approver: approver)
@@ -325,7 +325,7 @@ enum AgentToolEvalRunner {
 
     /// Every case in order, until the cap. Prints and records the report lines and writes the JSON section.
     static func runSet(
-        _ cases: [AgentToolCase], engine: any ChatEngine, model: ModelDescriptor, rounds: EvalRoundCounter?,
+        _ cases: [AgentToolCase], engine: any ModelProvider, model: ModelDescriptor, rounds: EvalRoundCounter?,
         label: String, section: String
     ) async throws -> AgentToolSection {
         let deadline = EvalDeadline(minutes: SmokeEnv.evalMinutes ?? 40)

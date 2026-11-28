@@ -13,7 +13,7 @@ struct QueueChatTests {
     private func rig(_ engine: ScriptedEngine, online: Bool = true, withModel: Bool = true,
                      thread: ThreadRecord? = nil) async throws -> Rig {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         if withModel { await models.refresh() }

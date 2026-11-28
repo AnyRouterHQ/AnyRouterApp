@@ -222,7 +222,7 @@ final class AgentEvalSupportTests: XCTestCase {
     // MARK: The harness end to end, on a scripted model
 
     /// Writes a Qwen-style call in round one and the answer in round two.
-    private struct ScriptedEvalEngine: ChatEngine {
+    private struct ScriptedEvalEngine: ModelProvider {
         let replies: [String]
         var source: ModelSource { .gguf }
         func availableModels() async throws -> [ModelDescriptor] { [] }

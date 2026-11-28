@@ -34,7 +34,7 @@ struct EscalationChatTests {
         var device = ScriptedEngine(source: .apple, models: [testModel()])
         device.failure = "Exceeded the context window size."
         let cloud = ScriptedEngine(source: .anyrouter, models: [testModel(id: "anyrouter/openai/gpt-5", source: .anyrouter)], chunks: ["From the cloud."])
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(device)
         registry.register(cloud)
         let models = ModelStore(registry: registry, defaults: testDefaults())
@@ -55,7 +55,7 @@ struct EscalationChatTests {
     }
 
     @Test func withoutACloudModelThereIsNothingToAsk() async throws {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(source: .apple, models: [testModel()]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

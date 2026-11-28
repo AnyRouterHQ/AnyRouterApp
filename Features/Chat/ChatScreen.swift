@@ -6,7 +6,7 @@ import SwiftUI
 struct ChatScreen: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.modelContext) private var context
-    @Environment(EngineRegistry.self) private var registry
+    @Environment(ModelRegistry.self) private var registry
     @Environment(AppSettings.self) private var settings
     @Environment(ModelStore.self) private var models
     @Environment(AppState.self) private var app

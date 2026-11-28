@@ -11,7 +11,7 @@ struct ModelSwitchTests {
         let apple: ScriptedEngine
         let cloud: ScriptedEngine
         let context: ModelContext
-        let registry: EngineRegistry
+        let registry: ModelRegistry
         let models: ModelStore
 
         @MainActor func reopen() -> ChatViewModel {
@@ -29,7 +29,7 @@ struct ModelSwitchTests {
         var cloud = ScriptedEngine(source: .anyrouter, models: [cloudModel("openai/gpt-5", name: "GPT-5")])
         cloud.chunks = ["from cloud"]
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(apple)
         registry.register(cloud)
         let models = ModelStore(registry: registry, defaults: testDefaults())

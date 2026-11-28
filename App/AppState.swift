@@ -26,7 +26,7 @@ final class AppState {
     /// The one app state of the process. The scene uses it, and so do App Intents that run without a window.
     static let shared = AppState()
 
-    let registry = EngineRegistry()
+    let registry = ModelRegistry()
     let settings: AppSettings
     let presets = PresetStore()
     let models: ModelStore

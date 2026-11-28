@@ -69,7 +69,7 @@ func testModelWithTools() -> ModelDescriptor {
 }
 
 /// Engine that plays a script. `hangs` keeps the stream open after the chunks until it is cancelled.
-struct ScriptedEngine: ChatEngine {
+struct ScriptedEngine: ModelProvider {
     var source: ModelSource = .apple
     var models: [ModelDescriptor] = [testModel()]
     var chunks: [String] = []

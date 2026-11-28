@@ -3,7 +3,7 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-private struct ThrowingEngine: ChatEngine {
+private struct ThrowingEngine: ModelProvider {
     var source: ModelSource = .apple
     let error: Error
 
@@ -19,11 +19,11 @@ private struct ThrowingEngine: ChatEngine {
 @MainActor
 struct ChatViewModelGapTests {
     private func make(
-        _ engine: any ChatEngine, thread: ThreadRecord? = nil, context: ModelContext? = nil,
+        _ engine: any ModelProvider, thread: ThreadRecord? = nil, context: ModelContext? = nil,
         save: @escaping (ModelContext) throws -> Void = { try $0.save() }
     ) async throws -> (vm: ChatViewModel, context: ModelContext) {
         let context = try context ?? ModelContext(ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
@@ -127,7 +127,7 @@ struct ChatViewModelGapTests {
 struct ModelStoreGapTests {
     @Test func restoringAThreadsModelSelectsItAndPersistsTheChoice() async {
         let defaults = testDefaults()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: [testModel(id: "a"), testModel(id: "b")]))
         let store = ModelStore(registry: registry, defaults: defaults)
         await store.refresh()

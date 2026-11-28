@@ -18,7 +18,7 @@ final class ListingScript: @unchecked Sendable {
     }
 }
 
-struct ScriptedListingEngine: ChatEngine {
+struct ScriptedListingEngine: ModelProvider {
     let source: ModelSource
     let models: [ModelDescriptor]
     let script: ListingScript
@@ -51,7 +51,7 @@ struct ModelStoreRefreshTests {
     private func make(
         cloudScript: ListingScript, log: FailureLog = FailureLog()
     ) -> ModelStore {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(source: .apple, models: [apple]))
         registry.register(ScriptedListingEngine(source: .anyrouter, models: [cloud], script: cloudScript))
         return ModelStore(registry: registry, defaults: testDefaults(), onLoadFailure: { log.add("\($0.rawValue): \($1)") })

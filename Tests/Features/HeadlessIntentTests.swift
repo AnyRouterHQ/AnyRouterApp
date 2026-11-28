@@ -10,7 +10,7 @@ private final class Calls: @unchecked Sendable {
     func record(model: String, prompt: String, system: String?) { lock.withLock { recorded.append((model, prompt, system)) } }
 }
 
-private struct RecordingEngine: ChatEngine {
+private struct RecordingEngine: ModelProvider {
     let source: ModelSource
     var models: [ModelDescriptor]
     var reply = ["Answer."]
@@ -50,7 +50,7 @@ struct HeadlessIntentTests {
 
     /// Replaces what the intents run on with scripted engines. `selected` is the default model of the app.
     private func install(_ engines: [RecordingEngine], selected: String, online: Bool = true) async throws {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         engines.forEach { registry.register($0) }
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
@@ -68,7 +68,7 @@ struct HeadlessIntentTests {
     /// A Shortcut answer follows the person's custom instructions, as a chat does: they go as the system text.
     @Test func theCustomInstructionsGoAsTheSystemText() async throws {
         let calls = Calls()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine(.apple, [apple], calls: calls))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

@@ -7,7 +7,7 @@ protocol TokenStoring: Sendable {
 }
 
 /// AnyRouter cloud models over the OpenAI-compatible API.
-struct AnyRouterEngine: ChatEngine {
+struct AnyRouterEngine: ModelProvider {
     var source: ModelSource { .anyrouter }
 
     let tokens: any TokenStoring

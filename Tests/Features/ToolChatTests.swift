@@ -106,7 +106,7 @@ struct ToolTraceTests {
         var engine = engine
         engine.models = [model]
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
@@ -180,7 +180,7 @@ struct ToolTraceTests {
         let engine = ScriptedEngine(models: [testModelWithTools()], chunks: ["a"])
         let container = try ModelContainer.anyRouter(inMemory: true)
         let context = ModelContext(container)
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

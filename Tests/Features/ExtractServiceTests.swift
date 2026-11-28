@@ -34,7 +34,7 @@ struct ExtractServiceTests {
     }
 
     @Test func theHeadlessServiceSizesTheCutByTheModelAndAsksThroughTheChat() async throws {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["[]"]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

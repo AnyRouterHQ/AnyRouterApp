@@ -32,7 +32,7 @@ struct ExtractSessionTests {
     private let reply = ##"[{"name":"Merchant","value":"Cafe Saigon","quote":"cafe saigon"},{"name":"Total","value":"80,000","quote":"TOTAL 80,000"}]"##
 
     private func make(reply: [String] = [], reader: FakeReader? = FakeReader()) async throws -> (ExtractSession, ScriptedEngine) {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         let engine = ScriptedEngine(chunks: reply)
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
@@ -176,7 +176,7 @@ struct ExtractSessionTests {
     /// The picker's choice is remembered for Extract, and a pick that is gone falls back to the preset's models.
     @Test func thePickIsRememberedAndAGoneOneFallsBack() async throws {
         let defaults = testDefaults()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: [testModel(id: "apple/foundation")]))
         registry.register(ScriptedEngine(source: .gguf, models: [testModel(id: "gguf/a/b.gguf", source: .gguf)]))
         let models = ModelStore(registry: registry, defaults: testDefaults())

@@ -7,7 +7,7 @@ final class ModelStore {
     private static let selectedKey = "models.selectedID"
     static let cloudListKey = "models.cloudListCache"
 
-    @ObservationIgnored private let registry: EngineRegistry
+    @ObservationIgnored private let registry: ModelRegistry
     @ObservationIgnored private let defaults: UserDefaults
     /// Shared with chats, which report through the same boundary.
     @ObservationIgnored let telemetry: any Telemetry
@@ -40,7 +40,7 @@ final class ModelStore {
     @ObservationIgnored private let usageCache: WeeklyUsageCache
 
     init(
-        registry: EngineRegistry, defaults: UserDefaults = .standard, telemetry: any Telemetry = NoopTelemetry(),
+        registry: ModelRegistry, defaults: UserDefaults = .standard, telemetry: any Telemetry = NoopTelemetry(),
         usage: (any WeeklyUsageSource)? = nil, onLoadFailure: ((ModelSource, String) -> Void)? = nil
     ) {
         self.onLoadFailure = onLoadFailure

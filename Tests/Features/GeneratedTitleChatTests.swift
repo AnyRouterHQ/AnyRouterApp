@@ -4,7 +4,7 @@ import Testing
 @testable import AnyRouter
 
 /// Answers a chat reply with "Reply." and the title request with `title` (or fails). A title request waits for `gate`.
-private struct TitleEngine: ChatEngine {
+private struct TitleEngine: ModelProvider {
     var source: ModelSource = .apple
     var models: [ModelDescriptor]
     var title: String? = "Trip to Lisbon"
@@ -52,7 +52,7 @@ struct GeneratedTitleChatTests {
     private func rig(title: String? = "Trip to Lisbon", gate: Flag? = nil, withCloud: Bool = false, thread: ThreadRecord? = nil) async throws -> Rig {
         let apple = TitleEngine(source: .apple, models: [appleModel], title: title, gate: gate)
         let cloud = withCloud ? TitleEngine(source: .anyrouter, models: [cloudModel], title: title, gate: gate) : nil
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(apple)
         if let cloud { registry.register(cloud) }
         let models = ModelStore(registry: registry, defaults: testDefaults())

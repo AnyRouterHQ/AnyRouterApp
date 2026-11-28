@@ -6,7 +6,7 @@ import Testing
 @MainActor
 struct CoreGapTests {
     @Test func aSourceWithoutAnEngineGivesItsModelBackAndSaysWhy() async throws {
-        let model = EngineRegistry().model(for: descriptor("gguf/r/f", .gguf))
+        let model = ModelRegistry().model(for: descriptor("gguf/r/f", .gguf))
         #expect(model.descriptor.id == "gguf/r/f")
         #expect(EngineNotRegisteredError(source: .gguf).errorDescription == "No engine registered for gguf.")
     }

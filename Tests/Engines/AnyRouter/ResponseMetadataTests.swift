@@ -166,7 +166,7 @@ struct ResponseTimingTests {
 
     private func rig(_ model: ModelDescriptor, engine: ScriptedEngine, clock: FakeClock) async throws -> (ChatViewModel, ModelContext) {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

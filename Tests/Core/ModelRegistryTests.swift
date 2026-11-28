@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-struct FakeEngine: ChatEngine {
+struct FakeEngine: ModelProvider {
     let source: ModelSource
     var models: [ModelDescriptor] = []
     var fails = false
@@ -31,9 +31,9 @@ func descriptor(_ id: String, _ source: ModelSource) -> ModelDescriptor {
 }
 
 @MainActor
-struct EngineRegistryTests {
+struct ModelRegistryTests {
     @Test func routesModelToEngineOfSameSource() async throws {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(FakeEngine(source: .apple))
         registry.register(FakeEngine(source: .anyrouter))
         var text = ""
@@ -44,7 +44,7 @@ struct EngineRegistryTests {
     }
 
     @Test func allModelsKeepsRegistrationOrderAndSkipsFailingEngine() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(FakeEngine(source: .apple, models: [descriptor("apple/foundation", .apple)]))
         registry.register(FakeEngine(source: .gguf, fails: true))
         registry.register(FakeEngine(source: .anyrouter, models: [descriptor("anyrouter/a/b", .anyrouter)]))
@@ -53,14 +53,14 @@ struct EngineRegistryTests {
     }
 
     @Test func allModelsKeepsRegistrationOrderWhenEnginesAnswerOutOfOrder() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(FakeEngine(source: .anyrouter, models: [descriptor("anyrouter/slow", .anyrouter)], delay: .milliseconds(150)))
         registry.register(FakeEngine(source: .apple, models: [descriptor("apple/fast", .apple)]))
         #expect(await registry.allModels().map(\.id) == ["anyrouter/slow", "apple/fast"])
     }
 
     @Test func listingsGrowAsEnginesAnswerSoAFastEngineIsNotHeldBackBySlowOne() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(FakeEngine(source: .anyrouter, models: [descriptor("anyrouter/slow", .anyrouter)], delay: .milliseconds(200)))
         registry.register(FakeEngine(source: .apple, models: [descriptor("apple/fast", .apple)]))
         var listings: [[String]] = []
@@ -69,7 +69,7 @@ struct EngineRegistryTests {
     }
 
     @Test func aFailingEngineIsReportedWithItsReasonInsteadOfBeingHidden() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(FakeEngine(source: .apple, models: [descriptor("apple/foundation", .apple)]))
         registry.register(FakeEngine(source: .anyrouter, fails: true))
         var last: ModelListing?
@@ -80,7 +80,7 @@ struct EngineRegistryTests {
     }
 
     @Test func anEngineThatNeverAnswersTimesOutAndTheStreamStillEnds() async {
-        let registry = EngineRegistry(listTimeout: .milliseconds(100))
+        let registry = ModelRegistry(listTimeout: .milliseconds(100))
         registry.register(FakeEngine(source: .apple, models: [descriptor("apple/foundation", .apple)]))
         registry.register(FakeEngine(source: .anyrouter, models: [descriptor("anyrouter/a/b", .anyrouter)], delay: .seconds(600)))
         var listings: [ModelListing] = []
@@ -93,19 +93,19 @@ struct EngineRegistryTests {
 
     @Test func noEnginesMeansNoListings() async {
         var count = 0
-        for await _ in EngineRegistry().modelListings() { count += 1 }
+        for await _ in ModelRegistry().modelListings() { count += 1 }
         #expect(count == 0)
     }
 
     @Test func registeringSameSourceReplacesEngine() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(FakeEngine(source: .mlx, models: [descriptor("mlx/old", .mlx)]))
         registry.register(FakeEngine(source: .mlx, models: [descriptor("mlx/new", .mlx)]))
         #expect(await registry.allModels().map(\.id) == ["mlx/new"])
     }
 
     @Test func missingEngineFailsStreamInsteadOfCrashing() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         let model = descriptor("gguf/r/f", .gguf)
         let stream = registry.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [])))
         await #expect(throws: EngineNotRegisteredError.self) {

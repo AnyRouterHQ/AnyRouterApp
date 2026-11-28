@@ -1,9 +1,9 @@
 import Foundation
 import FoundationModels
 
-/// Apple Foundation Models behind the `ChatEngine` contract: the on-device model, and from iOS 27 the same framework's
+/// Apple Foundation Models behind the `ModelProvider` contract: the on-device model, and from iOS 27 the same framework's
 /// Private Cloud Compute model (`ApplePCCLogic.modelID`), which is a second model of this engine, not an engine of its own.
-struct AppleFoundationEngine: ChatEngine {
+struct AppleFoundationEngine: ModelProvider {
     static let modelID = "apple/foundation"
 
     /// Reads Private Cloud Compute. Tests pass a stub.

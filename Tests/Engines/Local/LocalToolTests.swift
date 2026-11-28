@@ -235,7 +235,7 @@ private final class Rounds: @unchecked Sendable {
     }
 }
 
-private struct RoundsEngine: ChatEngine {
+private struct RoundsEngine: ModelProvider {
     let source: ModelSource = .gguf
     let rounds: Rounds
     let models: [ModelDescriptor]

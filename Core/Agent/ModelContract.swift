@@ -15,6 +15,13 @@ struct ModelRequest: Sendable {
     var resume: AgentResume? = nil
 }
 
+/// A source of models: it lists them, and makes the one a reply runs on.
+protocol ModelProvider: Sendable {
+    var source: ModelSource { get }
+    func availableModels() async throws -> [ModelDescriptor]
+    func model(for descriptor: ModelDescriptor) -> any ChatModel
+}
+
 /// One model of a provider. The value is cheap and made for each reply: what outlives a reply (loaded weights, a kept
 /// context) lives with the engine, in `LocalResidency`. Dropping the consumer Task must stop generation; implementations
 /// use `continuation.onTermination`.

@@ -71,7 +71,7 @@ struct MainActorResponsivenessTests {
 
     @Test func listingModelsAndWarmingTheSelectedOneNeverBlocksTheMainActor() async throws {
         let engine = try installedEngine()
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let model = entry.descriptor(isInstalled: true)
         let gap = try await longestGap {

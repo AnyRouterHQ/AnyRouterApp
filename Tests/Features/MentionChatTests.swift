@@ -27,7 +27,7 @@ struct MentionChatTests {
         var engine = ScriptedEngine(chunks: ["ok"])
         engine.models = [testModelWithTools()]
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

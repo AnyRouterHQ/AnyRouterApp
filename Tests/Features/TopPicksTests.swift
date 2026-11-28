@@ -74,7 +74,7 @@ struct WeeklyUsageTests {
     }
 
     private func store(_ source: FakeSource?, defaults: UserDefaults) -> ModelStore {
-        ModelStore(registry: EngineRegistry(), defaults: defaults, usage: source)
+        ModelStore(registry: ModelRegistry(), defaults: defaults, usage: source)
     }
 
     @Test func theUsageIsFetchedAndRanked() async {

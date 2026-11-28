@@ -15,7 +15,7 @@ struct SkillChatTests {
         var model = testModel(id: id, source: source)
         model.capabilities.insert(.tools)
         let engine = ScriptedEngine(source: source, models: [model], chunks: ["ok"])
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

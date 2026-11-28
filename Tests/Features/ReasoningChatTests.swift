@@ -8,7 +8,7 @@ import Testing
 struct ReasoningChatTests {
     private func reply(_ engine: ScriptedEngine) async throws -> MessageRecord {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

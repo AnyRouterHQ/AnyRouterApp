@@ -5,7 +5,7 @@ import Testing
 @MainActor
 struct ModelStoreTests {
     private func store(models: [ModelDescriptor], defaults: UserDefaults) async -> ModelStore {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: models))
         let store = ModelStore(registry: registry, defaults: defaults)
         await store.refresh()
@@ -13,7 +13,7 @@ struct ModelStoreTests {
     }
 
     @Test func aSlowEngineDoesNotKeepOtherModelsFromBeingUsable() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(source: .apple, models: [testModel(id: "apple/foundation")]))
         registry.register(FakeEngine(source: .anyrouter, models: [testModel(id: "anyrouter/x", source: .anyrouter)], delay: .milliseconds(400)))
         let store = ModelStore(registry: registry, defaults: testDefaults())
@@ -71,7 +71,7 @@ struct ModelStoreTests {
         first.select(first.models[1])
         #expect(first.defaultNote == nil)
 
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: [testModel(id: "a"), testModel(id: "b", installed: false)]))
         let second = ModelStore(registry: registry, defaults: defaults)
         #expect(second.defaultNote == nil, "nothing is said before the list has loaded")
@@ -82,7 +82,7 @@ struct ModelStoreTests {
     }
 
     @Test func resolveFlagsAnUnusablePreferenceOnlyAfterModelsLoaded() async {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: [testModel(id: "a")]))
         let s = ModelStore(registry: registry, defaults: testDefaults())
         #expect(s.resolve(preferred: "gone").preferredUnavailable == false)

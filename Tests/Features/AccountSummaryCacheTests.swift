@@ -93,7 +93,7 @@ struct CloudListCacheTests {
     }
 
     private func store(_ defaults: UserDefaults, cloud models: [ModelDescriptor], fails: Bool = false) -> ModelStore {
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         let script = ListingScript()
         script.fails = fails
         registry.register(ScriptedListingEngine(source: .anyrouter, models: models, script: script))

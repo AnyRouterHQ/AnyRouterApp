@@ -24,7 +24,7 @@ struct MemoryUpdateTests {
         let id = source == .anyrouter ? "anyrouter/test" : "apple/foundation"
         var engine = ScriptedEngine(source: source, models: [testModel(id: id, source: source)])
         engine.numberedReplies = true
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()

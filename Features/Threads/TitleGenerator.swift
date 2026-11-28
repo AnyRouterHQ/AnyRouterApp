@@ -4,7 +4,7 @@ import Foundation
 enum TitleGenerator {
     /// The cleaned title, or nil when the engine failed, was cancelled, or answered with nothing usable.
     @MainActor
-    static func title(for plan: TitlePlan, registry: EngineRegistry) async -> String? {
+    static func title(for plan: TitlePlan, registry: ModelRegistry) async -> String? {
         var params = GenerationParams()
         params.temperature = 0.2
         params.maxTokens = TitleLogic.maxTokens

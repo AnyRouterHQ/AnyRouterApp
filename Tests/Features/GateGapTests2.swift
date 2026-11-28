@@ -107,7 +107,7 @@ struct ChatViewModelEdgeTests {
         thread: ThreadRecord? = nil, context: ModelContext? = nil
     ) async throws -> ChatViewModel {
         let context = try context ?? ModelContext(ModelContainer.anyRouter(inMemory: true))
-        let registry = EngineRegistry()
+        let registry = ModelRegistry()
         registry.register(ScriptedEngine(models: models, chunks: ["ok"]))
         let store = ModelStore(registry: registry, defaults: testDefaults())
         await store.refresh()

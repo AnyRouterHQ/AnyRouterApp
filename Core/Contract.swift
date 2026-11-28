@@ -115,10 +115,3 @@ enum ModelPart: Sendable, Equatable {
     /// Who served the reply, its cost and token counts. Sent once, before `.finish`.
     case metadata(ResponseMetadata)
 }
-
-/// A source of models: it lists them, and makes the one a reply runs on.
-protocol ChatEngine: Sendable {
-    var source: ModelSource { get }
-    func availableModels() async throws -> [ModelDescriptor]
-    func model(for descriptor: ModelDescriptor) -> any ChatModel
-}
