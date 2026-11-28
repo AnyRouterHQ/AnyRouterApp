@@ -40,7 +40,8 @@ final class SearchTests: XCTestCase {
     func testCloseButtonReturnsToTheSidebar() {
         let app = launch()
         _ = openSearch(app)
-        app.buttons["search.close"].tap()
+        // A toolbar Button(role: .close) drops its accessibility identifier; its label is "Close" (verify-ui 46166828054).
+        app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["sidebar.search"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.searchFields.firstMatch.exists)
     }

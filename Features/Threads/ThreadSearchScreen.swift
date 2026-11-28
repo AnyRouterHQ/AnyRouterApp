@@ -41,7 +41,6 @@ struct ThreadSearchScreen: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(role: .close) { dismiss() }
-                        .accessibilityIdentifier("search.close")
                 }
             }
             .overlay {
