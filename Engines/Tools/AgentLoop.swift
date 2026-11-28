@@ -8,7 +8,7 @@ struct AgentRound: Equatable, Sendable, Codable {
     var results: [ToolResult]
 }
 
-extension ChatMessage {
+extension ModelMessage {
     /// A reply sent again with the run that wrote it (agent v2 U5b): each round's text, calls and results, in order. The
     /// answer is the last round, the one without calls.
     init(id: UUID, replaying rounds: [AgentRound], attachments: [ChatAttachment] = [], createdAt: Date) {
@@ -57,7 +57,7 @@ struct AgentResume: Equatable, Sendable {
 /// An engine that runs on `AgentLoop` and can go on from a saved run.
 protocol ResumableEngine: ChatEngine {
     /// Same as `stream(model:messages:params:tools:)`, from `resuming` when it is set.
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
         -> AsyncThrowingStream<ChatDelta, Error>
 }
 
@@ -238,7 +238,7 @@ enum AgentLoop {
     /// that have no result run through the host, then the engine is asked again with the earlier text and every result
     /// as text, since its framework loop cannot be entered again.
     static func continuing(
-        engine: any ChatEngine, model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams,
+        engine: any ChatEngine, model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams,
         host: (any ToolHost)?, text: String, done: [ToolResult], calls: [ToolCall]
     ) -> AsyncThrowingStream<ChatDelta, Error> {
         AsyncThrowingStream { continuation in
@@ -255,8 +255,8 @@ enum AgentLoop {
                 do {
                     try Task.checkCancellation()
                     var turn = messages
-                    if !text.isEmpty { turn.append(ChatMessage(role: .assistant, content: text)) }
-                    turn.append(ChatMessage(role: .user, content: continuationText(results)))
+                    if !text.isEmpty { turn.append(ModelMessage(role: .assistant, content: text)) }
+                    turn.append(ModelMessage(role: .user, content: continuationText(results)))
                     for try await delta in engine.stream(model: model, messages: turn, params: params, tools: host) {
                         continuation.yield(delta)
                     }

@@ -54,7 +54,7 @@ final class AppleToolGuidanceTests: XCTestCase {
 
     func testTheRealPromptCarriesTheGuidanceWithTheUsersQuestion() throws {
         let built = try ApplePrompt.build(
-            messages: [ChatMessage(role: .user, content: "What time is it?")], params: GenerationParams())
+            messages: [ModelMessage(role: .user, content: "What time is it?")], params: GenerationParams())
         XCTAssertEqual(built.prompt, "What time is it?")
         XCTAssertEqual(AppleToolGuidance.instructions(base: built.instructions, offeringTools: true), AppleToolGuidance.text)
     }

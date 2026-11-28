@@ -20,7 +20,7 @@ struct ModelDescriptor: Identifiable, Hashable, Codable, Sendable {
     var cloud: CloudInfo? = nil
 }
 
-struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
+struct ModelMessage: Identifiable, Hashable, Codable, Sendable {
     enum Role: String, Codable, Sendable { case system, user, assistant }
 
     /// One piece of a message (agent v2 K1b). It wraps the stored attachment, call and result types unchanged, so a
@@ -118,16 +118,16 @@ enum ChatDelta: Sendable, Equatable {
 protocol ChatEngine: Sendable {
     var source: ModelSource { get }
     func availableModels() async throws -> [ModelDescriptor]
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
         -> AsyncThrowingStream<ChatDelta, Error>
     /// Same, with tools the model may call. Engines that cannot call tools keep the default, which
     /// ignores `tools` and streams plain text.
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
         -> AsyncThrowingStream<ChatDelta, Error>
 }
 
 extension ChatEngine {
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
         -> AsyncThrowingStream<ChatDelta, Error> {
         stream(model: model, messages: messages, params: params)
     }

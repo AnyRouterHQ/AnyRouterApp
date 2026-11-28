@@ -5,7 +5,7 @@ import Foundation
 struct ChatSummaryPlan: Equatable {
     var model: ModelDescriptor
     var system: String
-    var messages: [ChatMessage]
+    var messages: [ModelMessage]
 }
 
 enum ChatSummaryLogic {
@@ -31,7 +31,7 @@ enum ChatSummaryLogic {
     /// The model is D30's: Apple's on-device model when ready, else the chat's own, never a cloud model for a device
     /// chat. A model on GGUF or MLX is never asked: a second generation would hold the one loaded model.
     static func action(
-        messages: [ChatMessage], compactionSummary: String?, summarizedAt: Date?, changedAt: Date,
+        messages: [ModelMessage], compactionSummary: String?, summarizedAt: Date?, changedAt: Date,
         chat: ModelDescriptor, models: [ModelDescriptor], isOnline: Bool
     ) -> Action {
         guard messages.count >= minimumMessages, summarizedAt.map({ $0 < changedAt }) ?? true else { return .skip }
@@ -42,7 +42,7 @@ enum ChatSummaryLogic {
             (message.role == .user ? "User: " : "Assistant: ") + String(message.content.prefix(maxExcerpt))
         }
         let text = "Conversation:\n" + lines.joined(separator: "\n") + "\n\nSummary:"
-        return .ask(ChatSummaryPlan(model: model, system: systemPrompt, messages: [ChatMessage(role: .user, content: text)]))
+        return .ask(ChatSummaryPlan(model: model, system: systemPrompt, messages: [ModelMessage(role: .user, content: text)]))
     }
 
     /// The summary from the model's answer: no thinking, no label, trimmed and capped. Nil when nothing is left.

@@ -89,7 +89,7 @@ final class GGUFEngine: ChatEngine {
         }
     }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
         -> AsyncThrowingStream<ChatDelta, Error> {
         AsyncThrowingStream { continuation in
             let task = Task.detached(priority: .userInitiated) { [self, storage, residency, attachments] in
@@ -144,7 +144,7 @@ final class GGUFEngine: ChatEngine {
 
     /// Set when this request's photo message (`VisionInput.imageMessageIndex`) has photos and a projector is on disk, in
     /// the download or as the photo add-on. Otherwise the photos go in as the text read from them.
-    private func imageInput(model: ModelDescriptor, messages: [ChatMessage], from id: UUID?) async -> ImageInput? {
+    private func imageInput(model: ModelDescriptor, messages: [ModelMessage], from id: UUID?) async -> ImageInput? {
         guard Self.hasImages(messages, from: id) else { return nil }
         let entry = (try? await catalog.entries())?.first { $0.id == model.id }
         guard let projector = storage.projectorURL(forEntryID: model.id, addOn: entry?.photoAddOn) else { return nil }
@@ -152,7 +152,7 @@ final class GGUFEngine: ChatEngine {
     }
 
     /// Whether this request's photo message (the one `id` names, else the last user message) carries a photo.
-    static func hasImages(_ messages: [ChatMessage], from id: UUID? = nil) -> Bool {
+    static func hasImages(_ messages: [ModelMessage], from id: UUID? = nil) -> Bool {
         VisionInput.imageMessageIndex(in: messages, from: id) != nil
     }
 
@@ -167,7 +167,7 @@ final class GGUFEngine: ChatEngine {
     }
 
     private static func runWithImages(
-        _ llama: LlamaModel, messages: [ChatMessage], params: GenerationParams, sampling: CatalogSampling?, input: ImageInput,
+        _ llama: LlamaModel, messages: [ModelMessage], params: GenerationParams, sampling: CatalogSampling?, input: ImageInput,
         store: AttachmentStore, trace: ModelLoadRecorder?, emit: (String) -> Void
     ) throws -> LlamaResult {
         let contextSize = llama.contextSize
@@ -192,7 +192,7 @@ final class GGUFEngine: ChatEngine {
     }
 
     private static func run(
-        _ llama: LlamaModel, messages: [ChatMessage], params: GenerationParams, sampling: CatalogSampling?,
+        _ llama: LlamaModel, messages: [ModelMessage], params: GenerationParams, sampling: CatalogSampling?,
         trace: ModelLoadRecorder?, emit: (String) -> Void
     ) throws -> LlamaResult {
         let contextSize = llama.contextSize

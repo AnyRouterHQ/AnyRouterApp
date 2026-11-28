@@ -109,7 +109,7 @@ struct AnyRouterEngineStreamTests {
     }
 
     private func run(_ engine: AnyRouterEngine) async -> (deltas: [ChatDelta], error: Error?) {
-        await collect(engine.stream(model: model, messages: [ChatMessage(role: .user, content: "hi")], params: GenerationParams()))
+        await collect(engine.stream(model: model, messages: [ModelMessage(role: .user, content: "hi")], params: GenerationParams()))
     }
 
     @Test func streamsTextUsageAndDone() async {
@@ -214,7 +214,7 @@ struct AnyRouterRequestTests {
         var params = GenerationParams()
         params.maxTokens = 64
         params.systemPrompt = "Be brief."
-        let request = try engine.makeChatRequest(key: "k", model: model, messages: [ChatMessage(role: .user, content: "hi")], params: params)
+        let request = try engine.makeChatRequest(key: "k", model: model, messages: [ModelMessage(role: .user, content: "hi")], params: params)
         let data = try #require(request.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(body["max_tokens"] as? Int == 64)
@@ -225,7 +225,7 @@ struct AnyRouterRequestTests {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"))
         var params = GenerationParams()
         params.systemPrompt = ""
-        let request = try engine.makeChatRequest(key: "k", model: model, messages: [ChatMessage(role: .user, content: "hi")], params: params)
+        let request = try engine.makeChatRequest(key: "k", model: model, messages: [ModelMessage(role: .user, content: "hi")], params: params)
         let data = try #require(request.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect((body["messages"] as? [[String: String]])?.map { $0["role"] } == ["user"])

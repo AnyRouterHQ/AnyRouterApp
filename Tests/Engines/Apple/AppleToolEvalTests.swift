@@ -81,7 +81,7 @@ final class AppleToolEvalTests: XCTestCase {
             var called: [String] = []
             do {
                 for try await delta in engine.stream(
-                    model: model, messages: [ChatMessage(role: .user, content: item.prompt)],
+                    model: model, messages: [ModelMessage(role: .user, content: item.prompt)],
                     params: GenerationParams(), tools: host) {
                     switch delta {
                     case .text(let piece): text += piece

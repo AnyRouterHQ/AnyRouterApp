@@ -11,12 +11,12 @@ struct ChatSummaryLogicTests {
     private var local: ModelDescriptor { model("gguf/x/Qwen/q4.gguf", .gguf) }
     private var cloud: ModelDescriptor { model("anyrouter/auto", .anyrouter) }
 
-    private func chat(_ count: Int) -> [ChatMessage] {
-        (0..<count).map { ChatMessage(role: $0.isMultiple(of: 2) ? .user : .assistant, content: "Message \($0) " + String(repeating: "x", count: 400)) }
+    private func chat(_ count: Int) -> [ModelMessage] {
+        (0..<count).map { ModelMessage(role: $0.isMultiple(of: 2) ? .user : .assistant, content: "Message \($0) " + String(repeating: "x", count: 400)) }
     }
 
     private func action(
-        _ messages: [ChatMessage], compaction: String? = nil, summarizedAt: Date? = nil, chat: ModelDescriptor? = nil,
+        _ messages: [ModelMessage], compaction: String? = nil, summarizedAt: Date? = nil, chat: ModelDescriptor? = nil,
         models: [ModelDescriptor]? = nil, online: Bool = true
     ) -> ChatSummaryLogic.Action {
         ChatSummaryLogic.action(

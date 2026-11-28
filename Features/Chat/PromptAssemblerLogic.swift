@@ -30,7 +30,7 @@ struct PromptBudget: Equatable, Sendable {
 /// read `total`.
 struct AssembledPrompt: Equatable, Sendable {
     var systemPrompt: String?
-    var messages: [ChatMessage]
+    var messages: [ModelMessage]
     var used: [PromptSection: Int]
 
     var total: Int { used.values.reduce(0, +) }
@@ -45,7 +45,7 @@ enum PromptAssembler {
     static let perMessageTokens = 4
 
     static func assemble(
-        instructions: String?, profile: String?, skills: String? = nil, summary: String?, turns: [ChatMessage]
+        instructions: String?, profile: String?, skills: String? = nil, summary: String?, turns: [ModelMessage]
     ) -> AssembledPrompt {
         let system = [instructions, profile, skills].compactMap { $0 }.joined(separator: "\n\n")
         let summaryText = summary.map { summaryHeading + "\n" + $0 }
@@ -71,7 +71,7 @@ enum PromptAssembler {
     }
 
     /// The question as the model reads it: its stored context, then the text as typed.
-    static func sent(_ message: ChatMessage, context: String?) -> ChatMessage {
+    static func sent(_ message: ModelMessage, context: String?) -> ModelMessage {
         guard let context else { return message }
         var copy = message
         copy.content = context + "\n\n" + message.content

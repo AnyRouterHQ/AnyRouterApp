@@ -69,7 +69,7 @@ struct AppleFoundationEngine: ChatEngine {
 
     func stream(
         model: ModelDescriptor,
-        messages: [ChatMessage],
+        messages: [ModelMessage],
         params: GenerationParams
     ) -> AsyncThrowingStream<ChatDelta, Error> {
         stream(model: model, messages: messages, params: params, tools: nil)
@@ -77,7 +77,7 @@ struct AppleFoundationEngine: ChatEngine {
 
     func stream(
         model: ModelDescriptor,
-        messages: [ChatMessage],
+        messages: [ModelMessage],
         params: GenerationParams,
         tools: (any ToolHost)?
     ) -> AsyncThrowingStream<ChatDelta, Error> {

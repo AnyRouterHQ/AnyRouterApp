@@ -4,8 +4,8 @@ import Testing
 
 struct PromptAssemblerLogicTests {
     private let turns = [
-        ChatMessage(role: .user, content: "Question 4"), ChatMessage(role: .assistant, content: "Reply."),
-        ChatMessage(role: .user, content: "Question 5"),
+        ModelMessage(role: .user, content: "Question 4"), ModelMessage(role: .assistant, content: "Reply."),
+        ModelMessage(role: .user, content: "Question 5"),
     ]
 
     @Test func theSystemMessageHoldsInstructionsThenProfileAndNothingThatChanges() {
@@ -26,7 +26,7 @@ struct PromptAssemblerLogicTests {
         #expect(prompt.messages[0].content == PromptAssembler.summaryHeading + "\nThey talked about actors.\n\nQuestion 4")
         #expect(prompt.messages[1].content == "Reply.")
         #expect(prompt.messages[2].content == "Question 5")
-        let answerOnly = [ChatMessage(role: .assistant, content: "Hello")]
+        let answerOnly = [ModelMessage(role: .assistant, content: "Hello")]
         #expect(PromptAssembler.assemble(instructions: nil, profile: nil, summary: "S", turns: answerOnly).messages == answerOnly)
     }
 
@@ -38,7 +38,7 @@ struct PromptAssemblerLogicTests {
         #expect(PromptAssembler.injectedContext(nil, nil) == nil)
         #expect(PromptAssembler.injectedContext("Web", PromptAssembler.injectedContext("Memories")) == PromptAssembler.injectedContext("Web", "Memories"),
                 "results added later land where they would have been")
-        let question = ChatMessage(role: .user, content: "Question 5")
+        let question = ModelMessage(role: .user, content: "Question 5")
         #expect(PromptAssembler.sent(question, context: "Memories").content == "Memories\n\nQuestion 5")
         #expect(PromptAssembler.sent(question, context: nil) == question)
     }
@@ -47,7 +47,7 @@ struct PromptAssemblerLogicTests {
     /// not reach a cloud model the chat switches to (agent design E8).
     @Test func aQuestionsContextIsSentAgainOnlyToTheModelThatAnsweredIt() {
         let start = Date(timeIntervalSince1970: 1)
-        func record(_ role: ChatMessage.Role, _ seconds: TimeInterval, context: String? = nil, model: String? = nil) -> MessageRecord {
+        func record(_ role: ModelMessage.Role, _ seconds: TimeInterval, context: String? = nil, model: String? = nil) -> MessageRecord {
             let made = MessageRecord(role: role, content: "", createdAt: start.addingTimeInterval(seconds), modelID: model)
             made.injectedContext = context
             return made

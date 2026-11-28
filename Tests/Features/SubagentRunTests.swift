@@ -91,7 +91,7 @@ private final class ChildRequests: @unchecked Sendable {
     private let lock = NSLock()
     private var all: [(messages: [String], specs: [ToolSpec])] = []
     var requests: [(messages: [String], specs: [ToolSpec])] { lock.withLock { all } }
-    func add(_ messages: [ChatMessage], _ specs: [ToolSpec]) { lock.withLock { all.append((messages.map(\.content), specs)) } }
+    func add(_ messages: [ModelMessage], _ specs: [ToolSpec]) { lock.withLock { all.append((messages.map(\.content), specs)) } }
 }
 
 /// The steps the chat would show: each update nests the subagent's calls under the call that started it.

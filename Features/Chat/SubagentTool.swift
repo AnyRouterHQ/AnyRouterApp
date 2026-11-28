@@ -4,7 +4,7 @@ import Foundation
 /// (PLAN D28 S1). Device engines never do: one resident local model would queue behind its parent, and a cloud subagent
 /// would send a device chat's text off the device.
 protocol SubagentEngine: ChatEngine {
-    func childStep(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, specs: [ToolSpec]) -> any StepFunction
+    func childStep(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, specs: [ToolSpec]) -> any StepFunction
 }
 
 /// The chat's tools plus `delegate_task`, which hands one research task to a subagent and answers with its summary.
@@ -49,14 +49,14 @@ struct SubagentToolHost: ToolHost {
 /// happen, for the row of the call that started it; its cost and tokens come back on the result. Stopping the parent
 /// cancels the call, which ends the subagent's stream and with it the subagent.
 struct SubagentRunner: Sendable {
-    let makeStep: @Sendable (_ messages: [ChatMessage], _ specs: [ToolSpec]) -> any StepFunction
+    let makeStep: @Sendable (_ messages: [ModelMessage], _ specs: [ToolSpec]) -> any StepFunction
     let tools: SubagentToolHost?
     let onSteps: @MainActor @Sendable (ToolCall, [ToolStep]) -> Void
 
     func run(_ call: ToolCall) async -> ToolResult {
         func failure(_ text: String) -> ToolResult { ToolResult(callID: call.id, name: call.name, text: text, isError: true) }
         guard let message = SubagentLogic.message(from: call.argumentsJSON) else { return failure(SubagentLogic.missingTaskText) }
-        let step = makeStep([ChatMessage(role: .user, content: message)], tools?.specs ?? [])
+        let step = makeStep([ModelMessage(role: .user, content: message)], tools?.specs ?? [])
         var steps: [ToolStep] = []
         var summary = ""
         var metadata: ResponseMetadata?

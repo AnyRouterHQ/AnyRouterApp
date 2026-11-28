@@ -87,7 +87,7 @@ extension PrefixProbe.Request {
 
     /// What a local engine is given: its system prompt and the messages' roles and text. The chat template that llama.cpp
     /// or MLX applies to them, and the photos a vision model decodes, are past this seam and not compared.
-    init(localSystem system: String?, messages: [ChatMessage]) throws {
+    init(localSystem system: String?, messages: [ModelMessage]) throws {
         self.init(
             system: Data((system ?? "").utf8),
             messages: try Self.lines(messages.map { message -> [String: Any] in

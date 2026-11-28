@@ -182,7 +182,7 @@ final class ToolContextTests: XCTestCase {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         let thread = ThreadRecord(title: "t")
         context.insert(thread)
-        func add(_ role: ChatMessage.Role, _ text: String, files: [ChatAttachment] = []) {
+        func add(_ role: ModelMessage.Role, _ text: String, files: [ChatAttachment] = []) {
             let record = MessageRecord(role: role, content: text)
             context.insert(record)
             record.thread = thread

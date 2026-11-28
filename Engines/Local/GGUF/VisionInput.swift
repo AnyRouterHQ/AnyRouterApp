@@ -23,7 +23,7 @@ enum VisionInput {
 
     /// Where the photos of this request are: the message `id` names (a tool run's turn), else the last user message.
     /// Nil when that message has none.
-    static func imageMessageIndex(in messages: [ChatMessage], from id: UUID?) -> Int? {
+    static func imageMessageIndex(in messages: [ModelMessage], from id: UUID?) -> Int? {
         let named = id.flatMap { id in messages.firstIndex { $0.id == id } }
         guard let index = named ?? messages.lastIndex(where: { $0.role == .user }),
               messages[index].attachments.contains(where: { $0.kind == .image })
@@ -35,7 +35,7 @@ enum VisionInput {
     /// the last user message), each as a marker in its text, newest `maxImages` of them; photos of other turns stay as
     /// the text read from them.
     static func prompt(
-        from messages: [ChatMessage], systemPrompt: String?, imagesFrom: UUID? = nil, marker: String = defaultMarker
+        from messages: [ModelMessage], systemPrompt: String?, imagesFrom: UUID? = nil, marker: String = defaultMarker
     ) -> (messages: [PromptMessage], images: [ChatAttachment]) {
         var prompt = PromptBuilder.promptMessages(from: messages, systemPrompt: systemPrompt)
         guard let lastUser = imageMessageIndex(in: messages, from: imagesFrom) else { return (prompt, []) }

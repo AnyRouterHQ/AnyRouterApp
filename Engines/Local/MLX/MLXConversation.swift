@@ -6,7 +6,7 @@ struct MLXConversation: Equatable, Sendable {
     var history: [PromptMessage]
     var prompt: String
 
-    static func split(messages: [ChatMessage], systemPrompt: String?) throws -> MLXConversation {
+    static func split(messages: [ModelMessage], systemPrompt: String?) throws -> MLXConversation {
         let all = PromptBuilder.promptMessages(from: messages, systemPrompt: systemPrompt)
         let system = all.filter { $0.role == "system" }.map(\.content)
         let turns = all.filter { $0.role != "system" }

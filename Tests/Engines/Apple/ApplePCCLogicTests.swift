@@ -69,7 +69,7 @@ struct ApplePCCEngineTests {
         let engine = AppleFoundationEngine(pcc: Stub(value: .needsNewerSystem))
         let stream = engine.stream(
             model: ApplePCCLogic.descriptor(.needsNewerSystem),
-            messages: [ChatMessage(role: .user, content: "Hello")], params: GenerationParams())
+            messages: [ModelMessage(role: .user, content: "Hello")], params: GenerationParams())
         do {
             for try await _ in stream {}
             Issue.record("expected the request to stop")

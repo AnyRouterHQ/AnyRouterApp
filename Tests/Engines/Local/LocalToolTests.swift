@@ -219,13 +219,13 @@ struct LocalToolFormatTests {
 private final class Rounds: @unchecked Sendable {
     private let lock = NSLock()
     private var replies: [String]
-    private(set) var messages: [[ChatMessage]] = []
+    private(set) var messages: [[ModelMessage]] = []
     private(set) var systemPrompts: [String?] = []
     private(set) var params: [GenerationParams] = []
 
     init(_ replies: [String]) { self.replies = replies }
 
-    func next(_ messages: [ChatMessage], _ params: GenerationParams) -> String {
+    func next(_ messages: [ModelMessage], _ params: GenerationParams) -> String {
         lock.withLock {
             self.messages.append(messages)
             systemPrompts.append(params.systemPrompt)
@@ -244,7 +244,7 @@ private struct RoundsEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
+    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
         let text = rounds.next(messages, params)
         let size = max(1, text.count / pieces)
         return AsyncThrowingStream { continuation in
@@ -315,7 +315,7 @@ struct LocalToolEngineTests {
             id: qwen.id, source: .gguf, displayName: "Qwen", contextLength: 8192, capabilities: ["chat"], sizeBytes: nil, isInstalled: true)
         let rounds = Rounds([call, call, call, "Done."])
         let engine = LocalToolEngine(wrapping: RoundsEngine(rounds: rounds, models: [model]), isEnabled: { true })
-        let question = [ChatMessage(role: .user, content: "news?")]
+        let question = [ModelMessage(role: .user, content: "news?")]
         _ = try await collect(engine.stream(model: model, messages: question, params: GenerationParams(systemPrompt: "Be brief."), tools: LongPageHost()))
         #expect(rounds.messages.count == 4)
         let window = try #require(CompactionLogic.window(for: model))
@@ -332,7 +332,7 @@ struct LocalToolEngineTests {
         let (engine, rounds) = engine([call, "A red bike."])
         let photo = ChatAttachment(
             id: UUID(), kind: .image, filename: "bike.jpg", utType: "public.jpeg", byteCount: 1, relativePath: "t/bike.jpg")
-        let question = ChatMessage(role: .user, content: "what is this?", attachments: [photo])
+        let question = ModelMessage(role: .user, content: "what is this?", attachments: [photo])
         _ = try await collect(engine.stream(model: qwen, messages: [question], params: GenerationParams(), tools: AnswerHost()))
         #expect(rounds.messages.count == 2)
         for (sent, params) in zip(rounds.messages, rounds.params) {
@@ -347,7 +347,7 @@ struct LocalToolEngineTests {
 
     @Test func aCallIsRunThroughTheHostAndTheAnswerComesAfterIt() async throws {
         let (engine, rounds) = engine(["Looking. " + call, "It is Swift 7."])
-        let deltas = try await collect(engine.stream(model: qwen, messages: [ChatMessage(role: .user, content: "news?")], params: GenerationParams(systemPrompt: "Be brief."), tools: AnswerHost()))
+        let deltas = try await collect(engine.stream(model: qwen, messages: [ModelMessage(role: .user, content: "news?")], params: GenerationParams(systemPrompt: "Be brief."), tools: AnswerHost()))
         #expect(text(deltas) == "Looking. It is Swift 7.")
         let calls = deltas.compactMap { if case .toolCall(let call) = $0 { call } else { nil } }
         let results = deltas.compactMap { if case .toolResult(let result) = $0 { result } else { nil } }
@@ -422,19 +422,19 @@ struct LocalReplayTests {
         results: [ToolResult(callID: "c1", name: "calculator", text: "4", isError: false)])
 
     @Test func aReplySentWithItsRunIsRenderedAsTheRunSentIt() {
-        let question = ChatMessage(role: .user, content: "What is 2 + 2?")
-        let reply = ChatMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
+        let question = ModelMessage(role: .user, content: "What is 2 + 2?")
+        let reply = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
         let rendered = LocalToolStep.rendered([question, reply], format: .qwen)
         let run = LocalToolStep.rendered(round, format: .qwen)
         #expect(rendered.map(\.role) == [.user, .assistant, .user, .assistant])
         #expect(rendered.map(\.content) == [question.content] + run.map(\.content) + ["It is 4."])
         #expect(rendered.last?.id == reply.id)
-        let silent = ChatMessage(id: UUID(), replaying: [round, AgentRound(text: "", calls: [], results: [])], createdAt: Date())
+        let silent = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "", calls: [], results: [])], createdAt: Date())
         #expect(LocalToolStep.rendered([silent], format: .qwen).count == 2, "no answer text, no answer message")
     }
 
     @Test func aModelWithoutAToolFormatGetsTheMessagesAsTheyAre() {
-        let reply = ChatMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
+        let reply = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
         let phi = ModelDescriptor(id: "gguf/x/phi/q4.gguf", source: .gguf, displayName: "Phi", capabilities: ["chat"], isInstalled: true)
         #expect(LocalToolEngine.rendered([reply], for: phi) == [reply])
         let qwen = ModelDescriptor(id: "gguf/x/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen", capabilities: ["chat"], isInstalled: true)

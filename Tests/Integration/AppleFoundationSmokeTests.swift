@@ -19,7 +19,7 @@ final class AppleFoundationSmokeTests: XCTestCase {
         let model = try XCTUnwrap(models.first)
         var text = ""
         var done = false
-        let messages = [ChatMessage(role: .user, content: "Reply with the single word: ok")]
+        let messages = [ModelMessage(role: .user, content: "Reply with the single word: ok")]
         do {
             for try await delta in engine.stream(model: model, messages: messages, params: GenerationParams()) {
                 switch delta {

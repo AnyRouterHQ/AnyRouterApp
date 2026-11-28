@@ -24,10 +24,10 @@ struct CompactionLogicTests {
         }
     }
 
-    private func message(_ role: ChatMessage.Role, _ text: String) -> ChatMessage { ChatMessage(role: role, content: text) }
+    private func message(_ role: ModelMessage.Role, _ text: String) -> ModelMessage { ModelMessage(role: role, content: text) }
 
     /// user, assistant, user, assistant, ... with short texts.
-    private func chat(_ count: Int, text: String = "hello there") -> [ChatMessage] {
+    private func chat(_ count: Int, text: String = "hello there") -> [ModelMessage] {
         (0..<count).map { message($0.isMultiple(of: 2) ? .user : .assistant, "\(text) \($0)") }
     }
 

@@ -143,10 +143,10 @@ struct AgentLoopTests {
             text: "", calls: [call("c2"), call("c3")],
             results: [ToolResult(callID: "c2", name: "look", text: "b", isError: false), ToolResult(callID: "c3", name: "look", text: "c", isError: true)])
         let answer = AgentRound(text: "Done.", calls: [], results: [])
-        let message = ChatMessage(id: UUID(), replaying: [first, second, answer], attachments: [sampleAttachment()], createdAt: Date())
+        let message = ModelMessage(id: UUID(), replaying: [first, second, answer], attachments: [sampleAttachment()], createdAt: Date())
         #expect(message.role == .assistant && message.content == "Let me look. Done." && message.attachments.count == 1)
         #expect(message.toolRounds == [first, second, answer])
-        #expect(ChatMessage(role: .assistant, content: "Done.").toolRounds == nil)
+        #expect(ModelMessage(role: .assistant, content: "Done.").toolRounds == nil)
     }
 
     @Test func theRoundAfterTheLastToolRoundHasToolsOffAndItsCallsDoNotRun() async {
@@ -292,7 +292,7 @@ struct AgentLoopResumeTests {
         let engine = ScriptedEngine(chunks: ["Sent."])
         let earlier = ToolResult(callID: "c0", name: "look", text: "zero", isError: false)
         let run = await collect(AgentLoop.continuing(
-            engine: engine, model: testModel(), messages: [ChatMessage(role: .user, content: "send it")], params: GenerationParams(),
+            engine: engine, model: testModel(), messages: [ModelMessage(role: .user, content: "send it")], params: GenerationParams(),
             host: RoundHost(), text: "Sending.", done: [earlier], calls: [call("c1")]))
         let result = ToolResult(callID: "c1", name: "look", text: "saw c1", isError: false)
         #expect(run.deltas == [.toolCall(call("c1")), .toolResult(result), .text("Sent."), .done(finishReason: "stop")])

@@ -19,8 +19,8 @@ final class AppleEngineTests: XCTestCase {
         XCTAssertNil(tracker.delta(for: "Jello"))
     }
 
-    private func message(_ role: ChatMessage.Role, _ text: String) -> ChatMessage {
-        ChatMessage(id: UUID(), role: role, content: text, createdAt: Date())
+    private func message(_ role: ModelMessage.Role, _ text: String) -> ModelMessage {
+        ModelMessage(id: UUID(), role: role, content: text, createdAt: Date())
     }
 
     func testSingleUserTurnIsSentAsIs() throws {

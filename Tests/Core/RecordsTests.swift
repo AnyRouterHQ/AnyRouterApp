@@ -33,7 +33,7 @@ struct RecordsTests {
     }
 
     @Test func chatMessageSurvivesRecordRoundTrip() {
-        let original = ChatMessage(role: .system, content: "be brief")
+        let original = ModelMessage(role: .system, content: "be brief")
         #expect(MessageRecord(original).chatMessage == original)
     }
 

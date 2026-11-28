@@ -13,13 +13,13 @@ struct ReplayWireTests {
         let round = AgentRound(
             text: "", calls: [ToolCall(id: "c1", name: "calculator", argumentsJSON: #"{"expression":"2 + 2"}"#)],
             results: [ToolResult(callID: "c1", name: "calculator", text: "4", isError: false)])
-        let reply = ChatMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
+        let reply = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
         let store = TempAttachments().store
         let wire = AnyRouterEngine.wireMessages(reply, sendsImages: false, store: store)
         #expect(try json(wire) == json(AnyRouterEngine.wireMessages(round) + [["role": "assistant", "content": "It is 4."]]))
-        let silent = ChatMessage(id: UUID(), replaying: [round, AgentRound(text: "", calls: [], results: [])], createdAt: Date())
+        let silent = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "", calls: [], results: [])], createdAt: Date())
         #expect(try json(AnyRouterEngine.wireMessages(silent, sendsImages: false, store: store)) == json(AnyRouterEngine.wireMessages(round)))
-        let plain = ChatMessage(role: .user, content: "Hi")
+        let plain = ModelMessage(role: .user, content: "Hi")
         #expect(try json(AnyRouterEngine.wireMessages(plain, sendsImages: false, store: store))
             == json([AnyRouterEngine.wireMessage(plain, sendsImages: false, store: store)]))
     }

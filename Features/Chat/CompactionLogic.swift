@@ -14,7 +14,7 @@ struct Compaction: Codable, Equatable, Identifiable, Sendable {
 
 /// What one compaction folds: the oldest messages that fit the summarizer, and the summary they extend.
 struct CompactionPlan: Equatable {
-    var messages: [ChatMessage]
+    var messages: [ModelMessage]
     var lastMessageID: UUID
     var previousSummary: String?
     var previousDropped: Int
@@ -72,7 +72,7 @@ enum CompactionLogic {
 
     /// The compaction that applies, and the messages after the one it ends at. A compaction whose last message is gone
     /// from the chat does not apply, and everything is sent.
-    static func live(messages: [ChatMessage], compaction: Compaction?) -> (applied: Compaction?, messages: [ChatMessage]) {
+    static func live(messages: [ModelMessage], compaction: Compaction?) -> (applied: Compaction?, messages: [ModelMessage]) {
         guard let compaction, let index = messages.firstIndex(where: { $0.id == compaction.lastMessageID }) else {
             return (nil, messages)
         }
@@ -80,7 +80,7 @@ enum CompactionLogic {
     }
 
     /// What a request carries of the chat: the summary of the folded part and the messages after it.
-    static func context(messages: [ChatMessage], compaction: Compaction?) -> (summary: String?, messages: [ChatMessage]) {
+    static func context(messages: [ModelMessage], compaction: Compaction?) -> (summary: String?, messages: [ModelMessage]) {
         let result = live(messages: messages, compaction: compaction)
         return (result.applied?.summary, result.messages)
     }
@@ -116,7 +116,7 @@ enum CompactionLogic {
 
     /// The oldest messages after the last compaction that fit the summarizer's share of the window (half of it), leaving
     /// `keepRecent` untouched. Nil when fewer than `minimumToFold` are left to fold.
-    static func plan(messages: [ChatMessage], compaction: Compaction?, window: Int?, keepRecent: Int) -> CompactionPlan? {
+    static func plan(messages: [ModelMessage], compaction: Compaction?, window: Int?, keepRecent: Int) -> CompactionPlan? {
         let (applied, remaining) = live(messages: messages, compaction: compaction)
         let candidates = remaining.dropLast(keepRecent)
         guard candidates.count >= minimumToFold else { return nil }
@@ -127,7 +127,7 @@ enum CompactionLogic {
             used = TokenCountLogic.estimate(applied.summary)
             previousDropped = applied.droppedCount
         }
-        var chosen: [ChatMessage] = []
+        var chosen: [ModelMessage] = []
         for message in candidates {
             let cost = TokenCountLogic.estimate(clipped(message.content)) + perMessageTokens
             if chosen.count >= minimumToFold, used + cost > budget { break }
@@ -140,7 +140,7 @@ enum CompactionLogic {
     }
 
     /// The request that asks a model for the summary: its instructions and one message with the transcript.
-    static func request(for plan: CompactionPlan, structured: Bool = false) -> (system: String, messages: [ChatMessage]) {
+    static func request(for plan: CompactionPlan, structured: Bool = false) -> (system: String, messages: [ModelMessage]) {
         var text = ""
         if let previous = plan.previousSummary { text += "Summary so far:\n\(previous)\n\n" }
         text += "New messages:\n"
@@ -149,7 +149,7 @@ enum CompactionLogic {
             text += "\(speaker): \(clipped(message.content))\n"
         }
         text += "\nWrite the updated summary."
-        return (structured ? structuredSummarizerPrompt : summarizerPrompt, [ChatMessage(role: .user, content: text)])
+        return (structured ? structuredSummarizerPrompt : summarizerPrompt, [ModelMessage(role: .user, content: text)])
     }
 
     /// The model's answer as a summary: trimmed and capped. Nil when it wrote nothing.

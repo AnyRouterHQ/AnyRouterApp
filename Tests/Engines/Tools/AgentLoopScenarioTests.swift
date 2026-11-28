@@ -96,7 +96,7 @@ final class AgentLoopScenarioTests: XCTestCase {
         var failure: Error?
         do {
             for try await delta in engine.stream(
-                model: model, messages: [ChatMessage(role: .user, content: user)], params: GenerationParams(), tools: host) {
+                model: model, messages: [ModelMessage(role: .user, content: user)], params: GenerationParams(), tools: host) {
                 deltas.append(delta)
             }
         } catch {
