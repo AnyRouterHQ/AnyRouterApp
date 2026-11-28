@@ -128,10 +128,12 @@ final class SettingsModelsTests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         editor.tap()
         editor.typeText("Be brief")
-        // A toolbar Button(role: .confirm) drops its identifier (verify-ui 46180474547): the last button of the bar.
-        let bar = app.navigationBars["This Chat"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
-        bar.buttons.element(boundBy: max(0, bar.buttons.count - 1)).tap()
+        // A toolbar Button(role: .confirm) drops its identifier (verify-ui 46180474547), and the bar's last button did not
+        // close the sheet either (46188122456): find it by the system's label, and name every button if that fails.
+        let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "Confirm", "Save"])).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5),
+                      "the sheet's confirm button; buttons: \(app.buttons.allElementsBoundByIndex.map(\.label))")
+        save.tap()
         let found = app.staticTexts["chat.instructions-tag"].waitForExistence(timeout: 5)
         // On failure, name what the tree holds that says Instructions (verify-ui 46166828054 saw no tag).
         let seen = found ? [] : app.descendants(matching: .any)

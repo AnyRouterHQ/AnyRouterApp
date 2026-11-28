@@ -386,10 +386,8 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             editor.tap()
             editor.typeText("Be brief")
-            // A toolbar Button(role: .confirm) drops its identifier (verify-ui 46180474547): the last button of the bar.
-            let bar = app.navigationBars["This Chat"]
-            XCTAssertTrue(bar.waitForExistence(timeout: 5))
-            bar.buttons.element(boundBy: max(0, bar.buttons.count - 1)).tap()
+            // A toolbar Button(role: .confirm) drops its identifier (verify-ui 46180474547): its system label.
+            app.buttons.matching(NSPredicate(format: "label IN %@", ["Done", "Confirm", "Save"])).firstMatch.tap()
             // The first run captured the sheet still closing (screenshots 46180471127).
             XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet closes on Save")
             capture("chat-instructions-tag", appearance)
