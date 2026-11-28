@@ -227,8 +227,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         let relative = try ctx.attachments.write(data, id: id, fileExtension: "jpg")
         let photo = ChatAttachment(
             id: id, kind: .image, filename: "red.jpg", utType: "public.jpeg", byteCount: Int64(data.count), relativePath: relative)
-        var message = ChatMessage(role: .user, content: "What color is this image? Answer with one word.")
-        message.attachments = [photo]
+        let message = ChatMessage(role: .user, content: "What color is this image? Answer with one word.", attachments: [photo])
         var params = GenerationParams()
         params.temperature = 0
         params.maxTokens = SmokeEnv.maxTokens ?? 1024
