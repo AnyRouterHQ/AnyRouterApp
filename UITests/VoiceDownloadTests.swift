@@ -59,7 +59,9 @@ final class VoiceDownloadTests: XCTestCase {
         XCTAssertTrue(models.waitForExistence(timeout: 10), "Settings shows Local Models")
         models.tap()
         let link = app.buttons["local.voice"]
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "Local Models links to Voice")
+        // The list builds rows lazily: in the iPad form sheet Voice is below the fold, not yet in the tree (verify-ui
+        // 46180474547), so scroll to it before asking for it.
+        _ = app.navigationBars["Local Models"].waitForExistence(timeout: 10)
         scrollUntilHittable(link, under: app.navigationBars["Local Models"])
         link.tap()
         XCTAssertTrue(app.navigationBars["Voice"].waitForExistence(timeout: 10), "the Voice page opens")

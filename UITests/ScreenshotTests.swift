@@ -386,7 +386,12 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             editor.tap()
             editor.typeText("Be brief")
-            app.buttons["chat-instructions.save"].tap()
+            // A toolbar Button(role: .confirm) drops its identifier (verify-ui 46180474547): the last button of the bar.
+            let bar = app.navigationBars["This Chat"]
+            XCTAssertTrue(bar.waitForExistence(timeout: 5))
+            bar.buttons.element(boundBy: max(0, bar.buttons.count - 1)).tap()
+            // The first run captured the sheet still closing (screenshots 46180471127).
+            XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "the sheet closes on Save")
             capture("chat-instructions-tag", appearance)
         }
     }
@@ -670,6 +675,8 @@ final class ScreenshotTests: XCTestCase {
                 }
                 let row = app.buttons["model-picker.not-available"]
                 XCTAssertTrue(row.waitForExistence(timeout: 10), "\(tab) has a Not available row")
+                // Under the AnyRouter tab's list it sits below the fold (screenshots 46180471127).
+                scrollTo(row, in: app)
                 row.tap()
                 XCTAssertTrue(app.otherElements["model-picker.not-available-list"].waitForExistence(timeout: 5)
                     || app.collectionViews["model-picker.not-available-list"].waitForExistence(timeout: 5))
