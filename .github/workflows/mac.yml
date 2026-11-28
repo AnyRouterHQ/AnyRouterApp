@@ -67,12 +67,15 @@ jobs:
         run: |
           grep -n -E "error:" build.log | sort -u -t: -k2 | cut -c1-500 | head -60 || true
 
+      # Inside out, not --deep: --deep left the widget extension unsigned, so the Mac refused the app ("No code signature
+      # found" on AnyRouterControls.appex, then "invalid signature" on the app, run 46188157331).
       - name: Ad-hoc sign the products
         run: |
-          find DerivedData/Build/Products -maxdepth 2 -name '*.app' -print
-          for app in DerivedData/Build/Products/*/*.app; do
-            codesign --force --deep --sign - "$app"
-          done
+          app=DerivedData/Build/Products/Debug-iphoneos/AnyRouter.app
+          find "$app" -depth \( -name '*.appex' -o -name '*.framework' -o -name '*.dylib' \) -print0 |
+            while IFS= read -r -d '' item; do codesign --force --sign - --timestamp=none "$item"; done
+          codesign --force --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
 
       # The iOS bundle opened as it is fails with "incorrect executable format" (run 46150914644). A Mac runs an iPad app
       # from a wrapper: an outer .app holding the bundle under Wrapper/ and a WrappedBundle link to it, the layout an
