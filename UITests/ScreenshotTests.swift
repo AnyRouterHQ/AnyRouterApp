@@ -667,6 +667,73 @@ final class ScreenshotTests: XCTestCase {
 
     func testModelPickerAvailabilitySignedOut() { availabilityShots(signedOut: true) }
 
+    /// Opens the picker on its Local tab.
+    private func openPickerOnLocal(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
+        app.buttons["Model"].tap()
+        let tabs = app.segmentedControls.firstMatch
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+        let local = tabs.buttons["Local"]
+        for _ in 0..<3 where !local.isSelected {
+            local.tap()
+            sleep(1)
+        }
+        XCTAssertTrue(local.isSelected, "the Local segment is selected before the capture")
+    }
+
+    /// Apple Intelligence on Private Cloud Compute, ready: a row of the Local tab with its 32K context.
+    func testModelPickerPCC() {
+        forEachAppearance(extra: ["-ARDemoPCC", "available"]) { app, appearance in
+            openPickerOnLocal(app)
+            XCTAssertTrue(app.buttons["model-row.apple/pcc"].waitForExistence(timeout: 5))
+            capture("model-picker-pcc", appearance)
+        }
+    }
+
+    /// A build without the entitlement: Private Cloud Compute is under Not available with its reason.
+    func testModelPickerPCCNotEntitled() {
+        forEachAppearance(extra: ["-ARDemoPCC", "notEntitled"]) { app, appearance in
+            openPickerOnLocal(app)
+            let row = app.buttons["model-picker.not-available"]
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "the Local tab has a Not available row")
+            row.tap()
+            XCTAssertTrue(app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", "not yet allowed")).firstMatch.waitForExistence(timeout: 5),
+                "the reason shows")
+            capture("model-picker-pcc-not-entitled", appearance)
+        }
+    }
+
+    /// An installed model the estimate doubts: listed with the downloaded ones, with its quiet line.
+    func testModelPickerTooBigInstalled() {
+        forEachAppearance(extra: ["-ARDemoTooBigInstalled", "YES"]) { app, appearance in
+            openPickerOnLocal(app)
+            let row = app.buttons["model-row.gguf/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"]
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            capture("model-picker-too-big-installed", appearance)
+        }
+    }
+
+    /// Browse all models searched for a model the estimate calls too big: listed, with its quiet line.
+    func testBrowseTooBig() {
+        forEachAppearance { app, appearance in
+            open(app, footer: "Settings")
+            let manage = button(app, containing: "Local Models")
+            scrollTo(manage, in: app)
+            manage.tap()
+            XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
+            let browse = app.buttons["local.browse"]
+            scrollTo(browse, in: app)
+            browse.tap()
+            let search = app.searchFields["Search models"]
+            XCTAssertTrue(search.waitForExistence(timeout: 10))
+            search.tap()
+            search.typeText("Qwen3 14B")
+            XCTAssertTrue(button(app, containing: "Qwen3 14B").waitForExistence(timeout: 5))
+            capture("browse-too-big", appearance)
+        }
+    }
+
     func testHub() {
         forEachAppearance { app, appearance in
             // The sidebar has no hub entry any more: Settings > Models > Local Models.
