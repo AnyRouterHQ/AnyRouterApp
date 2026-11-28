@@ -41,9 +41,14 @@ final class SearchTests: XCTestCase {
         let app = launch()
         _ = openSearch(app)
         // A toolbar Button(role: .close) drops its accessibility identifier; its label is "Close" (verify-ui 46166828054).
+        // Every "Close" with its frame, in case the first is the search field's own clear or cancel X (46196494107: the
+        // field stayed after the tap).
+        let closes = app.buttons.matching(NSPredicate(format: "label == %@", "Close")).allElementsBoundByIndex
+            .map { "\($0.frame)" }
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["sidebar.search"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 5), "the search screen is gone")
+        XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 5),
+                      "the search screen is gone; Close buttons: \(closes)")
     }
 
     func testNoMatchShowsTheSystemEmptyState() {
