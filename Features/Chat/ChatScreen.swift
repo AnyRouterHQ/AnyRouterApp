@@ -412,9 +412,10 @@ private struct ChatContent: View {
         .scrollDismissesKeyboard(.interactively)
         // Hard at the bottom: under the floating composer a soft edge let reply text and trace rows read through the
         // field and beside the + button (HIG audit 2026-11-28 #4).
-        // Soft under the top bar: text fades under the plain title. The hard edge sliced a line in half under the bar
-        // (manager, screenshots 46180471127).
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        // Hard under the top bar too, so reply text does not read through the plain title. A soft edge left faded text
+        // legible behind the title and the bar buttons (screenshots 46191650965); a line cut at the edge is normal
+        // scrolling under an opaque bar (manager).
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         .defaultScrollAnchor(.bottom, for: .initialOffset)
         .defaultScrollAnchor(.bottom, for: .alignment)
