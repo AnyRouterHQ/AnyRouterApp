@@ -219,6 +219,7 @@ Ids are stable. Delete a line when the task is done.
 - LA12 `AskAnyRouterIntent` returning an answer to Shortcuts (read tools only). LA13 `run_shortcut` for user-registered shortcuts, asks every time. LA14 Tool calling for MLX through the `mlx-swift-lm` processor, GGUF once `common/` exists. LA15 Later: Siri AI tool intent (iOS 27.3, internal TestFlight only). LA16 Later: Core Spotlight index of chat titles, off by default.
 - [x] U5 Agent v2 prefix probe: `PrefixStabilityTests` records every request of scripted cloud and local chats; known breakers wait on U6, U7 and U8; the turn after a tool run has no unit yet (28f46aa).
 - [x] U6 Agent v2 injected context stored on its question (`MessageRecord.injectedContext`): recall, web results, device skill and @mention hint sent again byte for byte; replayed only to the model that answered; Forget and Delete clear it (a97ac21, 0e4d6eb).
+- [x] U7 Agent v2 one tool list per chat (`ThreadRecord.toolSnapshot`, new tools at the end): offline keeps web tools listed ("Not available: offline"), cloud chats list the file tools from the first message, an @mention in a tools-on chat adds and keeps the skills index (03f8566, bec0aeb).
 - T7 Local GGUF and MLX tool calling beyond Qwen, Llama 3 and Gemma: chat-template tool rendering and parsing per family. Until then `WebGrounding` covers search.
 - Open from the loop: `decide` runs without asking and has no switch; Deny on resume and local resume are untested; "Remember this" on the user's own bubble; editing a stored skill.
 
