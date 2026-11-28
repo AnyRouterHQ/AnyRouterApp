@@ -731,7 +731,8 @@ final class ChatViewModel {
         let recallBlock = MemoryRecallLogic.block(recalled)
         // Cloud models with tools get the skills index and `read_skill` (agent design 4, units K1 and K2): the bundled skills
         // and the ones the user owns and switched on.
-        let offersSkills = model.source == .anyrouter && toolsEnabled && mentions.isEmpty && model.capabilities.contains("tools")
+        // An @mention keeps them, so the system message stays the same from message to message (agent v2 U7).
+        let offersSkills = model.source == .anyrouter && toolsEnabled && model.capabilities.contains("tools")
         let offered = offersSkills ? SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills()) : []
         let skills = offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil
         // A device engine has no `read_skill`: one matching skill's steps go in front of this question instead (unit K1).
@@ -771,6 +772,8 @@ final class ChatViewModel {
         if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains("tools") {
             var toolContext = Self.toolContext(for: thread, modelSource: model.source)
             toolContext.forcedSourceIDs = ComposerMention.forcedSourceIDs(of: mentions)
+            toolContext.onlyForced = !toolsEnabled
+            toolContext.listsFileTools = model.source == .anyrouter
             toolContext.isOffline = !isOnline()
             if model.source == .anyrouter, settings.useMemory, !thread.memoryOff {
                 toolContext.memoryTools = ChatMemoryTools(context: context, thread: thread, reply: assistant, settings: settings).tools
@@ -785,10 +788,13 @@ final class ChatViewModel {
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             let runID = run.id
             // Cloud models may hand a research task to a subagent on the same model (PLAN D28 S1).
-            let subagent = model.source == .anyrouter && mentions.isEmpty && subagentsEnabled() ? subagentRunner(engine, model: model, thread: thread, runID: runID) : nil
-            host = toolHost(toolContext).map { base in
-                RunRecordingHost(
-                    base: subagent.map { SubagentHost(base: base, runner: $0) as any ToolHost } ?? base,
+            let subagent = model.source == .anyrouter && toolsEnabled && subagentsEnabled() ? subagentRunner(engine, model: model, thread: thread, runID: runID) : nil
+            host = toolHost(toolContext).map { base -> any ToolHost in
+                let all = subagent.map { SubagentHost(base: base, runner: $0) as any ToolHost } ?? base
+                // The chat's tools keep their places from its first message; a tool that joins later goes at the end (agent v2 U7).
+                thread.toolSnapshot = ToolSnapshotLogic.extended(thread.toolSnapshot, with: all.specs.map(\.name))
+                return RunRecordingHost(
+                    base: all, order: thread.toolSnapshot,
                     round: { [weak self] text, calls in self?.noteRound(text, calls, runID: runID) },
                     recite: { notes?.recitation })
             }

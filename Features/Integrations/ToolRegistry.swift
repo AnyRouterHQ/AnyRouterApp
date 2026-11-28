@@ -102,9 +102,11 @@ final class ToolRegistry {
         isOn(source, in: ToolSituation(signedIn: integrations.signedIn, modelSource: modelSource))
     }
 
-    /// `forced` are the sources the user named with @ for this request: only they are on, whatever their switch says.
-    private func isOn(_ source: ToolSource, in situation: ToolSituation, forced: Set<String> = []) -> Bool {
-        if !forced.isEmpty { return forced.contains(source.id) }
+    /// `forced` are the sources the user named with @ for this request: on, whatever their switch says. With `only`, no
+    /// other source is.
+    private func isOn(_ source: ToolSource, in situation: ToolSituation, forced: Set<String> = [], only: Bool = false) -> Bool {
+        if forced.contains(source.id) { return true }
+        if only { return false }
         return sourceChoices[source.id] ?? source.isOnByDefault(in: situation)
     }
 
@@ -119,9 +121,9 @@ final class ToolRegistry {
     }
 
     /// The MCP tools a chat may use: those of connected servers and public services whose source and tool are on.
-    private func activeMCPTools(_ situation: ToolSituation, forced: Set<String> = []) -> [(server: MCPServer, tool: MCPTool)] {
-        var list = integrations.enabledTools.filter { isOn(source(for: $0.server), in: situation, forced: forced) }
-        for source in publicSources where isOn(source, in: situation, forced: forced) {
+    private func activeMCPTools(_ situation: ToolSituation, forced: Set<String> = [], only: Bool = false) -> [(server: MCPServer, tool: MCPTool)] {
+        var list = integrations.enabledTools.filter { isOn(source(for: $0.server), in: situation, forced: forced, only: only) }
+        for source in publicSources where isOn(source, in: situation, forced: forced, only: only) {
             guard let server = source.server else { continue }
             for pin in source.tools {
                 let tool = pin.mcpTool
@@ -207,6 +209,7 @@ final class ToolRegistry {
         var searchContext = context
         searchContext.modelSource = nil
         searchContext.forcedSourceIDs = [ToolSourceCatalog.exa.id]
+        searchContext.onlyForced = true
         guard let host = makeHost(approver: approver, context: searchContext) else { return nil }
         let arguments = JSONValue.object(["query": .string(query)]).jsonString()
         return await host.execute(ToolCall(id: UUID().uuidString, name: "web_search_exa", argumentsJSON: arguments))
@@ -223,19 +226,13 @@ final class ToolRegistry {
 
         /// Search, page reading and every MCP tool need the connection.
         var usesNetwork: Bool { match != nil || scrape != nil || !mcpTools.isEmpty || builtIns.contains { $0.needsNetwork } }
-
-        mutating func dropNetworkTools() {
-            match = nil
-            scrape = nil
-            mcpTools = []
-            builtIns.removeAll { $0.needsNetwork }
-        }
     }
 
     private func plan(for context: ToolContext) -> HostPlan {
         let situation = ToolSituation(signedIn: integrations.signedIn, modelSource: context.modelSource)
-        let deviceOn = isOn(ToolSourceCatalog.device, in: situation, forced: context.forcedSourceIDs)
-        var mcpTools = activeMCPTools(situation, forced: context.forcedSourceIDs)
+        let forced = context.forcedSourceIDs, only = context.narrowsToForced
+        let deviceOn = isOn(ToolSourceCatalog.device, in: situation, forced: forced, only: only)
+        var mcpTools = activeMCPTools(situation, forced: forced, only: only)
         let match = WebSearchBinding.find(in: mcpTools).flatMap { isBuiltInEnabled(WebSearchBinding.name) ? $0 : nil }
         let scrape = deviceOn && isBuiltInEnabled(FetchURLTool.toolName) ? WebSearchBinding.findScrape(in: mcpTools) : nil
         if let match {
@@ -246,18 +243,18 @@ final class ToolRegistry {
             mcpTools.removeAll { $0.server.id == scrape.server.id && $0.tool.name == scrape.tool.name }
         }
         var builtIns = deviceOn ? self.builtIns.filter { isBuiltInEnabled($0.name) } : []
-        if deviceOn, !context.attachments.isEmpty, isBuiltInEnabled("read_attachment") {
+        if deviceOn, !context.attachments.isEmpty || context.listsFileTools, isBuiltInEnabled("read_attachment") {
             builtIns.append(ReadAttachmentTool(provider: ThreadAttachments(attachments: context.attachments)))
         }
         // Ranks with the rest in a four-tool window: Apple and local models already get each photo's text in the message.
         let images = context.attachments.filter { $0.kind == .image }
-        if deviceOn, !images.isEmpty, isBuiltInEnabled(OCRImageTool.toolName) {
+        if deviceOn, !images.isEmpty || context.listsFileTools, isBuiltInEnabled(OCRImageTool.toolName) {
             builtIns.append(OCRImageTool(images: images, store: attachmentStore))
         }
         // Memory is not a plugin the user switches on here: the chat adds its tools when memory is on for it.
-        if context.forcedSourceIDs.isEmpty { builtIns += context.memoryTools }
+        if !only { builtIns += context.memoryTools }
         // `decide` has its own switch under Tools > AnyRouter; outside a cloud chat it asks before the text leaves.
-        if context.forcedSourceIDs.isEmpty, isBuiltInEnabled(DecideTool.toolName), let decisions {
+        if !only, isBuiltInEnabled(DecideTool.toolName), let decisions {
             builtIns.append(DecideTool(service: decisions, onDevice: context.modelSource != .anyrouter))
         }
         return HostPlan(match: match, scrape: scrape, builtIns: builtIns, mcpTools: mcpTools)
@@ -268,10 +265,10 @@ final class ToolRegistry {
         context.isOffline && self.plan(for: context).usesNetwork
     }
 
-    /// The tools for one chat request, or nil when none is on. Offline, the web tools are left out.
+    /// The tools for one chat request, or nil when none is on. Offline, the web tools stay listed and answer that they are
+    /// not available, so the list a model reads does not follow the connection (agent v2 U7).
     func makeHost(approver: any ToolApproving, context: ToolContext = ToolContext()) -> AgentToolHost? {
-        var plan = self.plan(for: context)
-        if context.isOffline { plan.dropNetworkTools() }
+        let plan = self.plan(for: context)
         let (match, scrape, builtIns, mcpTools) = (plan.match, plan.scrape, plan.builtIns, plan.mcpTools)
         guard match != nil || !builtIns.isEmpty || !mcpTools.isEmpty else { return nil }
 
@@ -279,8 +276,13 @@ final class ToolRegistry {
         let mcpHost = mcpTools.isEmpty ? nil : integrations.makeToolHost(enabled: mcpTools, approver: approver, reserved: reserved)
         let search = match.map { (match: $0, client: integrations.client(for: $0.server)) }
         let fetch = scrape.map { (match: $0, client: integrations.client(for: $0.server)) }
+        var offline: Set<String> = []
+        if context.isOffline {
+            offline = Set(builtIns.filter { $0.needsNetwork }.map { $0.name } + (mcpHost?.specs.map(\.name) ?? []))
+            if match != nil { offline.insert(WebSearchBinding.name) }
+        }
         return AgentToolHost(
-            builtIns: builtIns, search: search, mcp: mcpHost, fetch: fetch,
+            builtIns: builtIns, search: search, mcp: mcpHost, fetch: fetch, unavailable: offline,
             approver: approver, exfiltration: ExfiltrationGuard(userTexts: context.userTexts),
             profile: ToolProfile.forModel(context.modelSource))
     }

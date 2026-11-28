@@ -40,6 +40,9 @@ final class ThreadRecord {
     /// The cloud model's working notes for this chat, as JSON (`notes` tool, agent design 4). They stay with the chat, so
     /// the next turn still has them. Optional so existing stores migrate.
     var notesData: Data?
+    /// The names of the tools this chat offers, in the order its first message listed them; a tool added later joins at the
+    /// end (agent v2 U7). The order a provider caches stays the same from message to message. A default keeps old stores working.
+    var toolSnapshot: [String] = []
     @Relationship(deleteRule: .cascade, inverse: \MessageRecord.thread)
     var messages: [MessageRecord] = []
 

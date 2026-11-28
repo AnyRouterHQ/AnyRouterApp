@@ -22,10 +22,12 @@ struct RunRecordingApprover: ToolApproving {
 /// the chat's notes are what a long run repeats.
 struct RunRecordingHost: ToolHost {
     let base: any ToolHost
+    /// The chat's tool snapshot: the specs go out in its order (agent v2 U7).
+    let order: [String]
     let round: @MainActor @Sendable (String, [ToolCall]) -> Void
     let recite: @MainActor @Sendable () -> String?
 
-    var specs: [ToolSpec] { base.specs }
+    var specs: [ToolSpec] { ToolSnapshotLogic.ordered(base.specs, by: order) }
 
     func execute(_ call: ToolCall) async -> ToolResult { await base.execute(call) }
 

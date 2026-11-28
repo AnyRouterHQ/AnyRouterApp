@@ -116,6 +116,25 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertEqual(forcedNames(registry, ["device"]), device)
     }
 
+    /// In a chat with tools on, a name adds its source to the chat's tools and takes none away, so the list a provider
+    /// caches stays the same (agent v2 U7).
+    func testANamedSourceInAChatWithToolsOnJoinsTheOthers() {
+        let registry = makeRegistry()
+        registry.setSource(ToolSourceCatalog.deepWiki, on: false)
+        var context = ToolContext(modelSource: .anyrouter, forcedSourceIDs: ["deepwiki"])
+        context.onlyForced = false
+        let named = registry.makeHost(approver: Refuses(), context: context)?.specs.map(\.name)
+        XCTAssertEqual(named, device + exa + docs, "DeepWiki is switched off but named")
+    }
+
+    /// A cloud chat lists the file tools before it has a file, so the photo added later does not change its tools.
+    func testACloudChatListsTheFileToolsBeforeItHasAFile() {
+        var context = ToolContext(modelSource: .anyrouter)
+        context.listsFileTools = true
+        let listed = makeRegistry().makeHost(approver: Refuses(), context: context)?.specs.map(\.name)
+        XCTAssertEqual(listed, device + ["read_attachment", "ocr_image"] + exa + docs)
+    }
+
     func testNamingASourceWithNothingConnectedOffersNothing() {
         XCTAssertNil(forcedNames(makeRegistry(), ["anyrouter"]))
     }

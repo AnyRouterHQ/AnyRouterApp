@@ -3,6 +3,8 @@ import Foundation
 /// Every tool one chat request may use: the built-in tools, `web_search`, and the MCP tools, behind one `ToolHost`.
 struct AgentToolHost: ToolHost {
     static let builtInTimeout: Double = 20
+    /// The answer of a listed tool that needs the connection while the device has none (agent v2 U7).
+    static let offlineText = "Not available: offline"
 
     let specs: [ToolSpec]
     private let builtIns: [String: any BuiltInTool]
@@ -10,6 +12,8 @@ struct AgentToolHost: ToolHost {
     /// When set, `fetch_url` tries the AnyRouter scrape tool first and falls back to the on-device fetch.
     private let fetch: (match: WebSearchBinding.Match, client: MCPClient)?
     private let mcp: MCPToolHost?
+    /// Tools that stay listed but cannot run now: they answer `offlineText`.
+    private let unavailable: Set<String>
     private let builtInTimeout: Double
     private let searchTimeout: Double
     private let approver: (any ToolApproving)?
@@ -24,6 +28,7 @@ struct AgentToolHost: ToolHost {
         search: (match: WebSearchBinding.Match, client: MCPClient)?,
         mcp: MCPToolHost?,
         fetch: (match: WebSearchBinding.Match, client: MCPClient)? = nil,
+        unavailable: Set<String> = [],
         builtInTimeout: Double = AgentToolHost.builtInTimeout,
         searchTimeout: Double = 45,
         approver: (any ToolApproving)? = nil,
@@ -37,6 +42,7 @@ struct AgentToolHost: ToolHost {
         self.search = search
         self.mcp = mcp
         self.fetch = fetch
+        self.unavailable = unavailable
         self.builtInTimeout = builtInTimeout
         self.searchTimeout = searchTimeout
         var specs = builtIns.map { $0.spec }
@@ -60,6 +66,7 @@ struct AgentToolHost: ToolHost {
     }
 
     func execute(_ call: ToolCall) async -> ToolResult {
+        if unavailable.contains(call.name) { return ToolResult(callID: call.id, name: call.name, text: Self.offlineText, isError: true) }
         if let request = approvalRequest(for: call) {
             guard let approver, await approver.decide(request) != .deny else {
                 return ToolResult(callID: call.id, name: call.name, text: ToolResult.deniedText, isError: true)

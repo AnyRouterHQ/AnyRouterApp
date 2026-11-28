@@ -109,11 +109,20 @@ struct OfflineTests {
         registry.makeHost(approver: Refuses(), context: ToolContext(modelSource: .apple, isOffline: offline))?.specs.map(\.name)
     }
 
-    @Test func offlineLeavesOnlyTheToolsThatWorkOnTheDevice() {
+    /// The tool list does not follow the connection, so the start of a request stays the same (agent v2 U7). A web tool
+    /// answers that it cannot run; the device's own tools still run.
+    @Test func offlineKeepsEveryToolListedAndTheWebOnesSaySoWhenCalled() async throws {
         let registry = registry()
         #expect(names(registry, offline: false)?.contains("fetch_url") == true)
         #expect(names(registry, offline: false)?.contains("web_search_exa") == true)
-        #expect(names(registry, offline: true) == ["current_date_time", "calculator"])
+        #expect(names(registry, offline: true) == names(registry, offline: false))
+        let host = try #require(registry.makeHost(approver: Refuses(), context: ToolContext(modelSource: .apple, isOffline: true)))
+        for name in ["web_search_exa", "fetch_url"] {
+            let result = await host.execute(ToolCall(id: name, name: name, argumentsJSON: #"{"query":"swift","url":"https://swift.org"}"#))
+            #expect(result.isError && result.text == AgentToolHost.offlineText, "\(name)")
+        }
+        let sum = await host.execute(ToolCall(id: "sum", name: "calculator", argumentsJSON: #"{"expression":"2 + 2"}"#))
+        #expect(!sum.isError && sum.text.contains("4"))
     }
 
     @Test func offlineSaysSoOnlyWhenAWebToolWasLeftOut() {
@@ -127,10 +136,11 @@ struct OfflineTests {
         #expect(names(registry, offline: true) == ["current_date_time", "calculator"])
     }
 
-    @Test func offlineWithNothingOnTheDeviceGivesNoHost() {
+    @Test func offlineWithNothingOnTheDeviceStillListsTheWebTools() {
         let registry = registry()
         for name in ["fetch_url", "current_date_time", "calculator"] { registry.setBuiltIn(name, enabled: false) }
-        #expect(names(registry, offline: true) == nil)
+        #expect(names(registry, offline: true) == names(registry, offline: false))
+        #expect(names(registry, offline: true)?.isEmpty == false)
     }
 
     // MARK: Chat

@@ -9,7 +9,7 @@ import Testing
 /// repeats the one before it. A break is paid again on every turn, in seconds on a phone and in full-price input tokens
 /// in the cloud.
 ///
-/// Today's known breakers sit in `withKnownIssue` entries that name the unit that removes them (U7 and U8; U6 and U9
+/// Today's known breakers sit in `withKnownIssue` entries that name the unit that removes them (U8; U6, U7 and U9
 /// have landed). When a unit lands, its entry records no issue, the test fails, and the unit deletes the entry.
 ///
 /// Two U10 breakers are out of the probe's sight. JSON key order: the probe writes each object again with sorted keys,
@@ -127,8 +127,9 @@ struct PrefixStabilityTests {
         #expect(bodies.last?.contains("My dog is called Mochi") == false)
     }
 
-    /// A photo adds the attachment tools, and the tools come before everything else a provider caches.
-    @Test func aPhotoInTheSecondTurnChangesTheToolList() async throws {
+    /// The attachment tools are listed from the first message, since the tools come before everything else a provider
+    /// caches (U7).
+    @Test func aPhotoInTheSecondTurnKeepsTheToolList() async throws {
         let rig = try await CloudPrefixRig.make()
         defer { rig.temp.cleanup() }
         await rig.send("Hello")
@@ -138,15 +139,11 @@ struct PrefixStabilityTests {
         await rig.send("Thanks")
         let requests = try rig.requests()
         #expect(requests.count == 3)
-        let breaks = PrefixProbe.breaks(requests)
-        withKnownIssue("U7: a photo adds read_attachment and ocr_image to the tool list") {
-            #expect(breaks.filter { $0.part == .tools }.isEmpty)
-        }
-        #expect(breaks.filter { $0.part != .tools }.isEmpty, "the photo itself is sent with the same bytes every turn")
+        #expect(PrefixProbe.breaks(requests).isEmpty, "the photo itself is sent with the same bytes every turn")
     }
 
-    /// An @mention narrows one request to the named plugin. The turn before and the turn after pay for it twice.
-    @Test func anAtMentionChangesOneRequestOnly() async throws {
+    /// An @mention keeps the chat's tools and skills index; the hint is stored with its question (U6, U7).
+    @Test func anAtMentionKeepsThePrefix() async throws {
         let rig = try await CloudPrefixRig.make()
         let exa = MentionItem(kind: .plugin(sourceID: "exa"), title: "Exa", trailing: "Plugin", icon: .asset("Logo-exa"))
         await rig.send("Hello")
@@ -154,11 +151,7 @@ struct PrefixStabilityTests {
         await rig.send("Thanks")
         let requests = try rig.requests()
         #expect(requests.count == 3)
-        let breaks = PrefixProbe.breaks(requests)
-        withKnownIssue("U7: an @mention keeps only the named plugin's tools and drops the skills index") {
-            #expect(breaks.filter { $0.part != .messages }.isEmpty)
-        }
-        #expect(breaks.filter { $0.part == .messages }.isEmpty, "the hint is stored with its question (U6)")
+        #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
     /// The profile sits in the system message, the start of every request.
@@ -195,9 +188,9 @@ struct PrefixStabilityTests {
 
     // MARK: Local chats
 
-    /// A local model reads its tools in the system prompt, so a tool list that follows the connection rewrites the start
-    /// of the prompt, and the KV cache with it.
-    @Test func goingOfflineChangesALocalModelsToolText() async throws {
+    /// A local model reads its tools in the system prompt. Offline, the web tools stay listed and answer that they are not
+    /// available, so the start of the prompt, and the KV cache with it, stays (U7).
+    @Test func goingOfflineKeepsALocalModelsToolText() async throws {
         let rig = try await LocalPrefixRig.make(model: LocalPrefixRig.withTools)
         await rig.send("Hello there")
         rig.connection.isOnline = false
@@ -206,11 +199,7 @@ struct PrefixStabilityTests {
         await rig.send("Thanks")
         let requests = try rig.requests()
         #expect(requests.count == 3)
-        let breaks = PrefixProbe.breaks(requests)
-        withKnownIssue("U7: offline leaves the web tools out of the tool list") {
-            #expect(breaks.filter { $0.part == .system }.isEmpty)
-        }
-        #expect(breaks.filter { $0.part != .system }.isEmpty)
+        #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
     /// Three rounds: a call that fails, the same call again, and the round that must answer without tools. Each round
