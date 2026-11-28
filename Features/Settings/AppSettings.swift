@@ -202,13 +202,7 @@ final class AppSettings {
     }
 
     var generationParams: GenerationParams {
-        let prompt = systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        return GenerationParams(
-            temperature: temperature,
-            topP: topP,
-            maxTokens: maxTokens > 0 ? maxTokens : nil,
-            systemPrompt: prompt.isEmpty ? nil : prompt
-        )
+        GenerationParams(temperature: temperature, topP: topP, maxTokens: maxTokens > 0 ? maxTokens : nil)
     }
 
     func resetGenerationDefaults() {

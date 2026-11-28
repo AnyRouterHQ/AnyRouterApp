@@ -56,7 +56,7 @@ struct MLXEngineTests {
 
     private func drain(_ engine: MLXEngine) async throws {
         let model = entry.descriptor(isInstalled: true)
-        for try await _ in engine.stream(model: model, messages: [ModelMessage(role: .user, content: "hi")], params: GenerationParams()) {}
+        for try await _ in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "hi")]))) {}
     }
 
     @Test func engineListsOnlyInstalledMLXModels() async throws {

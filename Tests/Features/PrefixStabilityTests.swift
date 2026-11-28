@@ -392,13 +392,15 @@ private struct PromptRecordingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
-        let number = prompts.record(LocalPrompt(system: params.systemPrompt, messages: messages))
-        let text = script.reply(to: number).qwenText
-        return AsyncThrowingStream { continuation in
-            continuation.yield(.text(text))
-            continuation.yield(.finish(reason: "stop"))
-            continuation.finish()
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            let number = prompts.record(LocalPrompt(system: request.prompt.system, messages: request.prompt.messages))
+            let text = script.reply(to: number).qwenText
+            return AsyncThrowingStream { continuation in
+                continuation.yield(.text(text))
+                continuation.yield(.finish(reason: "stop"))
+                continuation.finish()
+            }
         }
     }
 }

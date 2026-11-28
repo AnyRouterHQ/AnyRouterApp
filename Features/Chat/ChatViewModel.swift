@@ -281,12 +281,11 @@ final class ChatViewModel {
         var params = GenerationParams()
         params.temperature = 0.2
         params.maxTokens = CompactionLogic.summaryTokens
-        params.systemPrompt = request.system
         var splitter = ReasoningSplitter()
         var text = ""
         do {
-            for try await delta in registry.engine(for: model).stream(
-                model: model, messages: request.messages, params: params, tools: nil) {
+            let prompt = ModelPrompt(system: request.system, messages: request.messages)
+            for try await delta in registry.model(for: model).stream(ModelRequest(prompt: prompt, settings: params)) {
                 if Task.isCancelled { return nil }
                 if case .text(let piece) = delta { text += splitter.feed(piece).text }
             }
@@ -762,13 +761,13 @@ final class ChatViewModel {
         // is what the chat finds after the next launch (agent design 1.3, unit G1). The chat ignores it while it streams.
         assistant.failure = ReplyFailure(kind: .interrupted, detail: String(localized: "The app closed while this reply was being written."))
         try? save(context)
-        var params = settings.generationParams
-        params.systemPrompt = prompt.systemPrompt
+        let params = settings.generationParams
+        let system = prompt.systemPrompt
         let autoPlan = resuming == nil ? automaticPlan(thread: thread, model: model, used: prompt.total, placeholder: assistant.id) : nil
         compactionNote = nil
         var host: (any ToolHost)?
         offlineToolNote = nil
-        let engine = registry.engine(for: model)
+        let chatModel = registry.model(for: model)
         if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains(.tools) {
             var toolContext = Self.toolContext(for: thread, modelSource: model.source)
             toolContext.forcedSourceIDs = ComposerMention.forcedSourceIDs(of: mentions)
@@ -788,7 +787,7 @@ final class ChatViewModel {
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             let runID = run.id
             // Cloud models may hand a research task to a subagent on the same model (PLAN D28 S1).
-            let subagent = model.source == .anyrouter && toolsEnabled && subagentsEnabled() ? subagentRunner(engine, model: model, thread: thread, runID: runID) : nil
+            let subagent = model.source == .anyrouter && toolsEnabled && subagentsEnabled() ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
             host = toolHost(toolContext).map { base -> any ToolHost in
                 let all = subagent.map { SubagentHost(base: base, runner: $0) as any ToolHost } ?? base
                 // The chat's tools keep their places from its first message; a tool that joins later goes at the end (agent v2 U7).
@@ -826,7 +825,10 @@ final class ChatViewModel {
         // Without a search the engine is asked now, as it always was; with one it is asked once the results are in.
         // A chat that is filling the window is shortened first, so the engine is asked once the summary is in.
         let earlyStream = groundingPlan == nil && autoPlan == nil
-            ? Self.opening(engine, model: model, messages: history, params: params, tools: tools, resuming: resuming?.run, reply: assistant) : nil
+            ? Self.opening(
+                chatModel, request: ModelRequest(prompt: ModelPrompt(system: system, messages: history), tools: tools, settings: params),
+                resuming: resuming?.run, reply: assistant)
+            : nil
         let task = Task { [weak self] in
             let stream: AsyncThrowingStream<ModelPart, Error>
             if let earlyStream {
@@ -846,7 +848,7 @@ final class ChatViewModel {
                     messages: Self.turns(of: thread, for: model).filter { $0.id != assistant.id }, compaction: thread.compactions.last)
                 let sent = PromptAssembler.assemble(
                     instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary, turns: rebuilt.messages).messages
-                stream = engine.stream(model: model, messages: sent, params: params, tools: tools)
+                stream = chatModel.stream(ModelRequest(prompt: ModelPrompt(system: system, messages: sent), tools: tools, settings: params))
             }
             var failure: ReplyFailure?
             var firstTokenSeen = false
@@ -957,16 +959,17 @@ final class ChatViewModel {
     /// The reply's stream: a new run, or one that goes on from where it stopped (agent design 1.3). The app's loop goes on
     /// from its saved rounds; Apple's framework loop cannot be entered again, so it goes on as a new turn.
     private static func opening(
-        _ engine: any ChatEngine, model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams,
-        tools: (any ToolHost)?, resuming run: AgentRunRecord?, reply: MessageRecord
+        _ model: any ChatModel, request: ModelRequest, resuming run: AgentRunRecord?, reply: MessageRecord
     ) -> AsyncThrowingStream<ModelPart, Error> {
-        guard let run else { return engine.stream(model: model, messages: messages, params: params, tools: tools) }
+        guard let run else { return model.stream(request) }
         let steps = reply.toolSteps
-        if let resumable = engine as? any ResumableEngine, let resume = AgentRunLogic.resume(run.state, steps: steps) {
-            return resumable.stream(model: model, messages: messages, params: params, tools: tools, resuming: resume)
+        if model is any ResumableModel, let resume = AgentRunLogic.resume(run.state, steps: steps) {
+            var resumed = request
+            resumed.resume = resume
+            return model.stream(resumed)
         }
         return AgentLoop.continuing(
-            engine: engine, model: model, messages: messages, params: params, host: tools, text: reply.content,
+            model, request: request, text: reply.content,
             done: steps.compactMap(\.result), calls: steps.filter { $0.result == nil }.map(\.call))
     }
 
@@ -1000,19 +1003,19 @@ final class ChatViewModel {
         return run
     }
 
-    /// The subagent a cloud model may start, or nil when its engine cannot run one or it would have no web tool. Its tools
+    /// The subagent a cloud model may start, or nil when the model cannot run one or it would have no web tool. Its tools
     /// come from a host of their own: no memory or notes, and the plain approver, so its calls are not saved with the run.
-    private func subagentRunner(_ engine: any ChatEngine, model: ModelDescriptor, thread: ThreadRecord, runID: UUID) -> SubagentRunner? {
-        guard let subagents = engine as? any SubagentEngine else { return nil }
-        var toolContext = Self.toolContext(for: thread, modelSource: model.source)
+    private func subagentRunner(_ model: any ChatModel, thread: ThreadRecord, runID: UUID) -> SubagentRunner? {
+        guard let subagents = model as? any SubagentModel else { return nil }
+        var toolContext = Self.toolContext(for: thread, modelSource: model.descriptor.source)
         toolContext.isOffline = !isOnline()
         toolContext.approver = approver
         guard let tools = toolHost(toolContext).map({ SubagentToolHost(base: $0) }), SubagentLogic.canResearch(tools.specs) else { return nil }
-        var childParams = settings.generationParams
-        childParams.systemPrompt = SubagentLogic.instructions
-        let params = childParams
+        let params = settings.generationParams
         return SubagentRunner(
-            makeStep: { messages, specs in subagents.childStep(model: model, messages: messages, params: params, specs: specs) },
+            makeStep: { messages, specs in
+                subagents.childStep(ModelPrompt(system: SubagentLogic.instructions, messages: messages), settings: params, specs: specs)
+            },
             tools: tools,
             onSteps: { [weak self] call, steps in self?.noteSubagent(steps, of: call, runID: runID) })
     }

@@ -9,7 +9,6 @@ struct AppSettingsTests {
         #expect(p.temperature == 0.7)
         #expect(p.topP == 0.95)
         #expect(p.maxTokens == nil)
-        #expect(p.systemPrompt == nil)
     }
 
     @Test func zeroMaxTokensMeansUnlimitedAndBlankPromptIsDropped() {
@@ -17,11 +16,11 @@ struct AppSettingsTests {
         s.maxTokens = 256
         s.systemPrompt = "  Be brief.  "
         #expect(s.generationParams.maxTokens == 256)
-        #expect(s.generationParams.systemPrompt == "Be brief.")
+        #expect(InstructionsLogic.effective(chat: nil, global: s.systemPrompt) == "Be brief.")
         s.maxTokens = 0
         s.systemPrompt = "   "
         #expect(s.generationParams.maxTokens == nil)
-        #expect(s.generationParams.systemPrompt == nil)
+        #expect(InstructionsLogic.effective(chat: nil, global: s.systemPrompt) == nil)
     }
 
     @Test func appearanceMapsToWindowInterfaceStyle() {

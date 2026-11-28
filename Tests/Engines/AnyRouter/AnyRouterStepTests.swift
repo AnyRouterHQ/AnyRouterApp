@@ -67,8 +67,7 @@ struct AnyRouterStepTests {
             id: "anyrouter/test/long", source: .anyrouter, displayName: "Long", contextLength: 20_000,
             capabilities: [.chat, .tools], sizeBytes: nil, isInstalled: true)
         var deltas: [ModelPart] = []
-        for try await delta in engine.stream(
-            model: model, messages: [ModelMessage(role: .user, content: "read four pages")], params: GenerationParams(), tools: Pages()) {
+        for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "read four pages")]), tools: Pages())) {
             deltas.append(delta)
         }
         #expect(deltas.last == .finish(reason: "stop"))
@@ -86,12 +85,12 @@ struct AnyRouterStepTests {
             id: "anyrouter/test/sub", source: .anyrouter, displayName: "Sub", contextLength: 20_000,
             capabilities: [.chat, .tools], sizeBytes: nil, isInstalled: true)
         let specs = [ToolSpec(name: "web_search", title: nil, description: "Search", schema: "{}", isReadOnly: true)]
-        let made = engine.childStep(
-            model: model, messages: [ModelMessage(role: .user, content: "Find it")], params: GenerationParams(systemPrompt: "Research."), specs: specs)
+        let made = AnyRouterModel(engine: engine, descriptor: model).childStep(
+            ModelPrompt(system: "Research.", messages: [ModelMessage(role: .user, content: "Find it")]), settings: GenerationParams(), specs: specs)
         let step = try #require(made as? AnyRouterStep)
         #expect(step.model.id == model.id)
-        #expect(step.messages.map(\.content) == ["Find it"])
-        #expect(step.params.systemPrompt == "Research.")
+        #expect(step.prompt.messages.map(\.content) == ["Find it"])
+        #expect(step.prompt.system == "Research.")
         #expect(step.specs == specs)
     }
 }

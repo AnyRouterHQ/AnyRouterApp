@@ -90,7 +90,7 @@ struct PublicEndpointTests {
         }
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         var texts: [String] = []
-        for try await delta in engine.stream(model: testModel(id: "anyrouter/openai/gpt-5", source: .anyrouter), messages: [], params: GenerationParams()) {
+        for try await delta in engine.model(for: testModel(id: "anyrouter/openai/gpt-5", source: .anyrouter)).stream(ModelRequest(prompt: ModelPrompt(messages: []))) {
             if case .text(let piece) = delta { texts.append(piece) }
         }
         #expect(texts == ["hi"])

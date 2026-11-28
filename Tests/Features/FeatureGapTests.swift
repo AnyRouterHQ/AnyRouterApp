@@ -9,9 +9,10 @@ private struct ThrowingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { [testModel()] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        AsyncThrowingStream { $0.finish(throwing: error) }
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            AsyncThrowingStream { $0.finish(throwing: error) }
+        }
     }
 }
 

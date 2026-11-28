@@ -43,9 +43,7 @@ struct ReasoningStreamTests {
         let api = StubbedAPI { _ in StubRegistry.Reply(body: Data(body.utf8)) }
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         var seen: [ModelPart] = []
-        for try await delta in engine.stream(model: testModel(id: "anyrouter/anyrouter/auto", source: .anyrouter),
-                                             messages: [ModelMessage(role: .user, content: "Hello")],
-                                             params: GenerationParams()) {
+        for try await delta in engine.model(for: testModel(id: "anyrouter/anyrouter/auto", source: .anyrouter)).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "Hello")]))) {
             if case .reasoning = delta { seen.append(delta) }
             if case .text = delta { seen.append(delta) }
         }

@@ -7,7 +7,7 @@ protocol TokenStoring: Sendable {
 }
 
 /// AnyRouter cloud models over the OpenAI-compatible API.
-struct AnyRouterEngine: ResumableEngine, SubagentEngine {
+struct AnyRouterEngine: ChatEngine {
     var source: ModelSource { .anyrouter }
 
     let tokens: any TokenStoring
@@ -62,40 +62,12 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
         return (decoded, key != nil && status != 401)
     }
 
-    func stream(
-        model: ModelDescriptor,
-        messages: [ModelMessage],
-        params: GenerationParams
-    ) -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: nil)
+    func model(for descriptor: ModelDescriptor) -> any ChatModel {
+        AnyRouterModel(engine: self, descriptor: descriptor)
     }
 
     /// Most tool rounds one reply may take. After that the model is told to answer without tools.
     static let maxToolSteps = 8
-
-    /// Streams a reply through the app's tool loop (`AgentLoop`): each round is one request. With a `ToolHost` the
-    /// loop runs the calls the model asks for and sends their results back, until the model answers in plain text.
-    func stream(
-        model: ModelDescriptor,
-        messages: [ModelMessage],
-        params: GenerationParams,
-        tools host: (any ToolHost)?
-    ) -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: host, resuming: nil)
-    }
-
-    /// The same loop, going on from a run that stopped for approval when `resuming` is set (agent design 1.3).
-    func stream(
-        model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools host: (any ToolHost)?, resuming: AgentResume?
-    ) -> AsyncThrowingStream<ModelPart, Error> {
-        let step = AnyRouterStep(engine: self, model: model, messages: messages, params: params, specs: host?.specs ?? [])
-        return AgentLoop.stream(step: step, host: host, maxToolRounds: Self.maxToolSteps, resume: resuming)
-    }
-
-    /// A subagent's rounds: the same model with the subagent's own messages, prompt and tools.
-    func childStep(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, specs: [ToolSpec]) -> any StepFunction {
-        AnyRouterStep(engine: self, model: model, messages: messages, params: params, specs: specs)
-    }
 
     /// One request: text and reasoning go out as they arrive; the proposed calls, usage, metadata and finish reason
     /// at the end.
@@ -175,18 +147,18 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
     func makeChatRequest(
         key: String,
         model: ModelDescriptor,
-        messages: [ModelMessage],
+        prompt: ModelPrompt,
         params: GenerationParams,
         tools: [ToolSpec] = [],
         toolChoiceNone: Bool = false,
         extraMessages: [[String: Any]] = []
     ) throws -> URLRequest {
         var wire: [[String: Any]] = []
-        if let system = params.systemPrompt, !system.isEmpty {
+        if let system = prompt.system, !system.isEmpty {
             wire.append(["role": "system", "content": system])
         }
         let sendsImages = model.supportsVision
-        wire += messages.flatMap { Self.wireMessages($0, sendsImages: sendsImages, store: attachments) }
+        wire += prompt.messages.flatMap { Self.wireMessages($0, sendsImages: sendsImages, store: attachments) }
         wire += extraMessages
 
         var body: [String: Any] = [
@@ -273,7 +245,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
 struct AnyRouterStep: StepFunction {
     let engine: AnyRouterEngine
     let model: ModelDescriptor
-    let messages: [ModelMessage]
+    let prompt: ModelPrompt
     let params: GenerationParams
     let specs: [ToolSpec]
 
@@ -283,7 +255,7 @@ struct AnyRouterStep: StepFunction {
     }
 
     func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int {
-        let sent = [params.systemPrompt].compactMap { $0 } + messages.flatMap(\.readTexts)
+        let sent = [prompt.system].compactMap { $0 } + prompt.messages.flatMap(\.readTexts)
             + rounds.flatMap { [$0.text] + $0.calls.map(\.argumentsJSON) + $0.results.map(\.text) }
         return sent.reduce(0) { $0 + TokenCountLogic.estimate($1) + PromptAssembler.perMessageTokens }
     }
@@ -294,7 +266,7 @@ struct AnyRouterStep: StepFunction {
                 do {
                     guard let key = engine.tokens.token() else { throw AnyRouterError.signedOut }
                     let request = try engine.makeChatRequest(
-                        key: key, model: model, messages: messages, params: params,
+                        key: key, model: model, prompt: prompt, params: params,
                         tools: specs, toolChoiceNone: !toolsOn, extraMessages: rounds.flatMap(AnyRouterEngine.wireMessages)
                     )
                     try await engine.streamRound(request) { _ = continuation.yield($0) }
@@ -305,5 +277,23 @@ struct AnyRouterStep: StepFunction {
             }
             continuation.onTermination = { _ in task.cancel() }
         }
+    }
+}
+
+/// One AnyRouter model. Each reply goes through the app's tool loop (`AgentLoop`), one request per round: with tools the
+/// loop runs the calls the model asks for and sends their results back, until the model answers in plain text.
+struct AnyRouterModel: ResumableModel, SubagentModel {
+    let engine: AnyRouterEngine
+    let descriptor: ModelDescriptor
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        let step = AnyRouterStep(
+            engine: engine, model: descriptor, prompt: request.prompt, params: request.settings, specs: request.tools?.specs ?? [])
+        return AgentLoop.stream(step: step, host: request.tools, maxToolRounds: AnyRouterEngine.maxToolSteps, resume: request.resume)
+    }
+
+    /// A subagent's rounds: the same model with the subagent's own prompt and tools.
+    func childStep(_ prompt: ModelPrompt, settings: GenerationParams, specs: [ToolSpec]) -> any StepFunction {
+        AnyRouterStep(engine: engine, model: descriptor, prompt: prompt, params: settings, specs: specs)
     }
 }

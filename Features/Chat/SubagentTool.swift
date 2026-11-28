@@ -1,10 +1,10 @@
 import Foundation
 
-/// An engine whose cloud model can run a subagent: the same model in a loop of its own, with its own messages and tools
-/// (PLAN D28 S1). Device engines never do: one resident local model would queue behind its parent, and a cloud subagent
-/// would send a device chat's text off the device.
-protocol SubagentEngine: ChatEngine {
-    func childStep(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, specs: [ToolSpec]) -> any StepFunction
+/// A cloud model that can run a subagent: the same model in a loop of its own, with its own prompt and tools (PLAN D28
+/// S1). Device models never do: one resident local model would queue behind its parent, and a cloud subagent would send a
+/// device chat's text off the device.
+protocol SubagentModel: ChatModel {
+    func childStep(_ prompt: ModelPrompt, settings: GenerationParams, specs: [ToolSpec]) -> any StepFunction
 }
 
 /// The chat's tools plus `delegate_task`, which hands one research task to a subagent and answers with its summary.

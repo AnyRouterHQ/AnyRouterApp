@@ -93,7 +93,7 @@ struct GGUFEngineTests {
     private func collect(_ engine: GGUFEngine, prompt: String, params: GenerationParams) async throws -> [ModelPart] {
         let model = entry.descriptor(isInstalled: true)
         var deltas: [ModelPart] = []
-        for try await delta in engine.stream(model: model, messages: [ModelMessage(role: .user, content: prompt)], params: params) {
+        for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: prompt)]), settings: params)) {
             deltas.append(delta)
         }
         return deltas
@@ -195,7 +195,7 @@ struct GGUFEngineTests {
         long.maxTokens = 400
         let model = entry.descriptor(isInstalled: true)
         let messages = [ModelMessage(role: .user, content: "Tell a long story.")]
-        for try await _ in engine.stream(model: model, messages: messages, params: long) {
+        for try await _ in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), settings: long)) {
             break // consumer walks away after the first delta
         }
         var short = GenerationParams()

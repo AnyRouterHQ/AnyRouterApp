@@ -96,7 +96,6 @@ struct GenerationParams: Codable, Sendable {
     var temperature: Double = 0.7
     var topP: Double = 0.95
     var maxTokens: Int? = nil
-    var systemPrompt: String? = nil
     /// The user message whose photos a vision model reads as images; nil means the last user message. A local tool run
     /// sets it to the turn's own message, because each tool round adds a user message with the results and no photos.
     var imagesFrom: UUID? = nil
@@ -117,21 +116,9 @@ enum ModelPart: Sendable, Equatable {
     case metadata(ResponseMetadata)
 }
 
-/// Dropping the consumer Task must stop generation; implementations use `continuation.onTermination`.
+/// A source of models: it lists them, and makes the one a reply runs on.
 protocol ChatEngine: Sendable {
     var source: ModelSource { get }
     func availableModels() async throws -> [ModelDescriptor]
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error>
-    /// Same, with tools the model may call. Engines that cannot call tools keep the default, which
-    /// ignores `tools` and streams plain text.
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ModelPart, Error>
-}
-
-extension ChatEngine {
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params)
-    }
+    func model(for descriptor: ModelDescriptor) -> any ChatModel
 }

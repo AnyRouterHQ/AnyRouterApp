@@ -26,18 +26,20 @@ private struct WindowEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
-        let isSummary = params.systemPrompt == CompactionLogic.summarizerPrompt
-        if isSummary { limit.summarized() }
-        let fails = !isSummary && messages.count > limit.limit
-        return AsyncThrowingStream { continuation in
-            if fails {
-                continuation.finish(throwing: TestFailure(message: "Exceeded the context window size."))
-                return
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            let isSummary = request.prompt.system == CompactionLogic.summarizerPrompt
+            if isSummary { limit.summarized() }
+            let fails = !isSummary && request.prompt.messages.count > limit.limit
+            return AsyncThrowingStream { continuation in
+                if fails {
+                    continuation.finish(throwing: TestFailure(message: "Exceeded the context window size."))
+                    return
+                }
+                continuation.yield(.text(isSummary ? "They talked about actors." : "Reply."))
+                continuation.yield(.finish(reason: "stop"))
+                continuation.finish()
             }
-            continuation.yield(.text(isSummary ? "They talked about actors." : "Reply."))
-            continuation.yield(.finish(reason: "stop"))
-            continuation.finish()
         }
     }
 }

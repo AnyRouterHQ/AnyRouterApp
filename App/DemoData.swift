@@ -737,8 +737,16 @@ struct DemoEngine: ChatEngine {
         return models
     }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
+    func model(for descriptor: ModelDescriptor) -> any ChatModel {
+        DemoModel(descriptor: descriptor)
+    }
+}
+
+/// A demo model: the canned reply, or the error a screenshot asks for.
+struct DemoModel: ChatModel {
+    let descriptor: ModelDescriptor
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             if let error = DemoData.replyError {
                 continuation.finish(throwing: error)
@@ -767,29 +775,29 @@ struct DemoEngine: ChatEngine {
 
 /// The demo cloud engine for `-ARDemoApproval YES`, on the app's loop so a run can wait for approval and be resumed: round 1
 /// proposes `send_note`, round 2 says what the call returned (the tool's result, or that it was not allowed).
-struct DemoApprovalEngine: ResumableEngine {
+struct DemoApprovalEngine: ChatEngine {
     let base: DemoEngine
 
     var source: ModelSource { base.source }
 
     func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        base.stream(model: model, messages: messages, params: params)
+    func model(for descriptor: ModelDescriptor) -> any ChatModel {
+        DemoApprovalModel(base: DemoModel(descriptor: descriptor))
     }
+}
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: tools, resuming: nil)
-    }
+/// The demo approval model: with the note tool it runs the two rounds on the app's loop, without it the canned reply.
+struct DemoApprovalModel: ResumableModel {
+    let base: DemoModel
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        guard let host = tools, host.specs.contains(where: { $0.name == DemoSendNoteTool.toolName }) else {
-            return base.stream(model: model, messages: messages, params: params)
+    var descriptor: ModelDescriptor { base.descriptor }
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        guard let host = request.tools, host.specs.contains(where: { $0.name == DemoSendNoteTool.toolName }) else {
+            return base.stream(request)
         }
-        return AgentLoop.stream(step: DemoApprovalStep(), host: host, maxToolRounds: 2, resume: resuming)
+        return AgentLoop.stream(step: DemoApprovalStep(), host: host, maxToolRounds: 2, resume: request.resume)
     }
 }
 
@@ -822,7 +830,7 @@ struct DemoSendNoteTool: BuiltInTool {
     func run(_ arguments: JSONValue) async throws -> String { "The note was sent." }
 }
 
-extension DemoEngine {
+extension DemoModel {
     /// Deterministic text with paragraphs, bullets, bold and a code fence, so the markdown parser has real work.
     static func token(_ index: Int) -> String {
         let block = index % 120

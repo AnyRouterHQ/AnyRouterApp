@@ -52,7 +52,7 @@ final class SystemPromptRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [String?] = []
     var seen: [String?] { lock.withLock { raw } }
-    func record(_ params: GenerationParams) { lock.withLock { raw.append(params.systemPrompt) } }
+    func record(_ system: String?) { lock.withLock { raw.append(system) } }
 }
 
 /// Tool host with fixed specs; never asked to run anything in these tests.
@@ -89,37 +89,33 @@ struct ScriptedEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: nil)
-    }
-
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        toolsSeen.record(tools)
-        messagesSeen.record(messages)
-        systemPromptsSeen.record(params)
-        let n = calls.next()
-        let deltas = self.deltas
-        usedModels.add(model.id)
-        let chunks = numberedReplies ? ["reply \(n)"] : self.chunks
-        let failure = self.failure
-        let hangs = self.hangs
-        let terminated = self.terminated
-        return AsyncThrowingStream { continuation in
-            let producer = Task {
-                for chunk in chunks { continuation.yield(.text(chunk)) }
-                for delta in deltas { continuation.yield(delta) }
-                if let failure {
-                    continuation.finish(throwing: TestFailure(message: failure))
-                } else if !hangs {
-                    continuation.yield(.finish(reason: "stop"))
-                    continuation.finish()
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            toolsSeen.record(request.tools)
+            messagesSeen.record(request.prompt.messages)
+            systemPromptsSeen.record(request.prompt.system)
+            let n = calls.next()
+            let deltas = self.deltas
+            usedModels.add(model.id)
+            let chunks = numberedReplies ? ["reply \(n)"] : self.chunks
+            let failure = self.failure
+            let hangs = self.hangs
+            let terminated = self.terminated
+            return AsyncThrowingStream { continuation in
+                let producer = Task {
+                    for chunk in chunks { continuation.yield(.text(chunk)) }
+                    for delta in deltas { continuation.yield(delta) }
+                    if let failure {
+                        continuation.finish(throwing: TestFailure(message: failure))
+                    } else if !hangs {
+                        continuation.yield(.finish(reason: "stop"))
+                        continuation.finish()
+                    }
                 }
-            }
-            continuation.onTermination = { _ in
-                terminated.value = true
-                producer.cancel()
+                continuation.onTermination = { _ in
+                    terminated.value = true
+                    producer.cancel()
+                }
             }
         }
     }

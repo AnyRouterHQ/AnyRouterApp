@@ -67,9 +67,7 @@ struct ApplePCCEngineTests {
 
     @Test func aRequestToAnUnavailableCloudModelStopsWithItsReason() async {
         let engine = AppleFoundationEngine(pcc: Stub(value: .needsNewerSystem))
-        let stream = engine.stream(
-            model: ApplePCCLogic.descriptor(.needsNewerSystem),
-            messages: [ModelMessage(role: .user, content: "Hello")], params: GenerationParams())
+        let stream = engine.model(for: ApplePCCLogic.descriptor(.needsNewerSystem)).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "Hello")])))
         do {
             for try await _ in stream {}
             Issue.record("expected the request to stop")

@@ -21,7 +21,7 @@ final class AppleFoundationSmokeTests: XCTestCase {
         var done = false
         let messages = [ModelMessage(role: .user, content: "Reply with the single word: ok")]
         do {
-            for try await delta in engine.stream(model: model, messages: messages, params: GenerationParams()) {
+            for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: messages))) {
                 switch delta {
                 case .text(let piece): text += piece
                 case .finish: done = true

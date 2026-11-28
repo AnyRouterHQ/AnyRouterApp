@@ -147,7 +147,7 @@ enum AgentMemoryEvalRunner {
             params.temperature = 0
             params.maxTokens = SmokeEnv.maxTokens ?? 1024
             var raw = ""
-            for try await delta in engine.stream(model: model, messages: messages, params: params) {
+            for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), settings: params)) {
                 if case .text(let piece) = delta { raw += piece }
             }
             return AgentEvalScoring.answerText(from: raw)

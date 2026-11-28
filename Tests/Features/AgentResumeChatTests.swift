@@ -53,24 +53,22 @@ private final class RoundScript: StepFunction, @unchecked Sendable {
 }
 
 /// An engine on the app's loop, as the AnyRouter and local engines are.
-private struct LoopEngine: ResumableEngine {
+private struct LoopEngine: ChatEngine {
     let source = ModelSource.apple
     let script: RoundScript
 
     func availableModels() async throws -> [ModelDescriptor] { [testModelWithTools()] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: nil, resuming: nil)
-    }
+    func model(for descriptor: ModelDescriptor) -> any ChatModel { LoopModel(descriptor: descriptor, script: script) }
+}
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: tools, resuming: nil)
-    }
+/// A model on the app's loop, which goes on from a saved run.
+private struct LoopModel: ResumableModel {
+    let descriptor: ModelDescriptor
+    let script: RoundScript
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        AgentLoop.stream(step: script, host: tools, maxToolRounds: 4, resume: resuming)
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        AgentLoop.stream(step: script, host: request.tools, maxToolRounds: 4, resume: request.resume)
     }
 }
 

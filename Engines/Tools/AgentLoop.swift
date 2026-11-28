@@ -54,13 +54,6 @@ struct AgentResume: Equatable, Sendable {
     var pending: AgentRound
 }
 
-/// An engine that runs on `AgentLoop` and can go on from a saved run.
-protocol ResumableEngine: ChatEngine {
-    /// Same as `stream(model:messages:params:tools:)`, from `resuming` when it is set.
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
-        -> AsyncThrowingStream<ModelPart, Error>
-}
-
 /// What one model round streams (agent design 1.4).
 enum StepEvent: Equatable, Sendable {
     /// Text to show.
@@ -234,17 +227,16 @@ enum AgentLoop {
         return recited
     }
 
-    /// A run whose engine keeps its own loop (Apple's) goes on as a new turn (agent design 1.3, Apple row): the calls
-    /// that have no result run through the host, then the engine is asked again with the earlier text and every result
-    /// as text, since its framework loop cannot be entered again.
+    /// A run whose model keeps its own loop (Apple's) goes on as a new turn (agent design 1.3, Apple row): the calls
+    /// that have no result run through the request's tools, then the model is asked again with the earlier text and every
+    /// result as text, since its framework loop cannot be entered again.
     static func continuing(
-        engine: any ChatEngine, model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams,
-        host: (any ToolHost)?, text: String, done: [ToolResult], calls: [ToolCall]
+        _ model: any ChatModel, request: ModelRequest, text: String, done: [ToolResult], calls: [ToolCall]
     ) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 var results = done
-                if let host {
+                if let host = request.tools {
                     for call in calls {
                         continuation.yield(.toolCall(call))
                         let result = await host.execute(call)
@@ -254,10 +246,10 @@ enum AgentLoop {
                 }
                 do {
                     try Task.checkCancellation()
-                    var turn = messages
-                    if !text.isEmpty { turn.append(ModelMessage(role: .assistant, content: text)) }
-                    turn.append(ModelMessage(role: .user, content: continuationText(results)))
-                    for try await delta in engine.stream(model: model, messages: turn, params: params, tools: host) {
+                    var turn = request
+                    if !text.isEmpty { turn.prompt.messages.append(ModelMessage(role: .assistant, content: text)) }
+                    turn.prompt.messages.append(ModelMessage(role: .user, content: continuationText(results)))
+                    for try await delta in model.stream(turn) {
                         continuation.yield(delta)
                     }
                     continuation.finish()

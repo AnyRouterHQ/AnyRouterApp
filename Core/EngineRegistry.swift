@@ -93,9 +93,9 @@ final class EngineRegistry {
         return latest
     }
 
-    /// Returns the engine for the model's source. With none registered, the returned engine fails its stream.
-    func engine(for model: ModelDescriptor) -> any ChatEngine {
-        engines.first { $0.source == model.source } ?? MissingEngine(source: model.source)
+    /// The model from its source's engine. With none registered, the returned model fails its stream.
+    func model(for descriptor: ModelDescriptor) -> any ChatModel {
+        engines.first { $0.source == descriptor.source }?.model(for: descriptor) ?? MissingModel(descriptor: descriptor)
     }
 }
 
@@ -104,13 +104,10 @@ struct EngineNotRegisteredError: Error, LocalizedError {
     var errorDescription: String? { "No engine registered for \(source.rawValue)." }
 }
 
-private struct MissingEngine: ChatEngine {
-    let source: ModelSource
+private struct MissingModel: ChatModel {
+    let descriptor: ModelDescriptor
 
-    func availableModels() async throws -> [ModelDescriptor] { [] }
-
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        AsyncThrowingStream { $0.finish(throwing: EngineNotRegisteredError(source: source)) }
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        AsyncThrowingStream { $0.finish(throwing: EngineNotRegisteredError(source: descriptor.source)) }
     }
 }

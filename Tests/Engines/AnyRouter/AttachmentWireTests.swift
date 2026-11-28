@@ -69,7 +69,7 @@ struct AttachmentWireTests {
         func content(_ capabilities: ModelCapabilities) throws -> Any? {
             let model = ModelDescriptor(id: "anyrouter/x/y", source: .anyrouter, displayName: "y", contextLength: nil,
                                         capabilities: capabilities, sizeBytes: nil, isInstalled: true)
-            let request = try engine.makeChatRequest(key: "k", model: model, messages: [message], params: GenerationParams())
+            let request = try engine.makeChatRequest(key: "k", model: model, prompt: ModelPrompt(messages: [message]), params: GenerationParams())
             let data = try #require(request.httpBody)
             let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
             let messages = try #require(body["messages"] as? [[String: Any]])
@@ -90,7 +90,7 @@ struct AttachmentWireTests {
 struct AttachmentOnDeviceTests {
     @Test func appleAndLocalModelsReadFilesAsTextInTheLastTurn() throws {
         let message = ModelMessage(role: .user, content: "Summarise", attachments: [sampleAttachment(text: "Pick up the keys.")])
-        let built = try ApplePrompt.build(messages: [message], params: GenerationParams())
+        let built = try ApplePrompt.build(ModelPrompt(messages: [message]))
         #expect(built.prompt.contains("Summarise") && built.prompt.contains("[Attachment: notes.txt]") && built.prompt.contains("Pick up the keys."))
         let local = PromptBuilder.promptMessages(from: [message], systemPrompt: nil)
         #expect(local.first?.content == AttachmentPrompt.text(for: message, sendsImages: false))
@@ -98,7 +98,7 @@ struct AttachmentOnDeviceTests {
 
     @Test func aPhotoReachesAnOnDeviceModelAsTheTextFoundInIt() throws {
         let photo = sampleAttachment(.image, name: "sign.jpg", text: "OPEN 9 TO 5", ocr: true)
-        let built = try ApplePrompt.build(messages: [ModelMessage(role: .user, content: "", attachments: [photo])], params: GenerationParams())
+        let built = try ApplePrompt.build(ModelPrompt(messages: [ModelMessage(role: .user, content: "", attachments: [photo])]))
         #expect(built.prompt.contains("OPEN 9 TO 5"))
     }
 }

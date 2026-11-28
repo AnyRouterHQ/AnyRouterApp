@@ -8,6 +8,8 @@ struct HeadlessChat {
     let models: ModelStore
     let presets: PresetStore
     var params: @MainActor () -> GenerationParams
+    /// The person's custom instructions, sent as the system text.
+    var system: @MainActor () -> String?
     var isOnline: @MainActor () async -> Bool
 
     /// What the intents use. Tests replace it with scripted engines.
@@ -18,16 +20,19 @@ struct HeadlessChat {
         models = state.models
         presets = state.presets
         params = { state.settings.generationParams }
+        system = { InstructionsLogic.effective(chat: nil, global: state.settings.systemPrompt) }
         isOnline = { await state.network.currentlyOnline() }
     }
 
     init(registry: EngineRegistry, models: ModelStore, presets: PresetStore,
          params: @escaping @MainActor () -> GenerationParams = { GenerationParams() },
+         system: @escaping @MainActor () -> String? = { nil },
          isOnline: @escaping @MainActor () async -> Bool = { true }) {
         self.registry = registry
         self.models = models
         self.presets = presets
         self.params = params
+        self.system = system
         self.isOnline = isOnline
     }
 
@@ -52,8 +57,9 @@ struct HeadlessChat {
             requestedID: modelID, models: available, fallback: models.selected, isOnline: await isOnline())
         var answer = ""
         do {
-            let stream = registry.engine(for: model).stream(
-                model: model, messages: [ModelMessage(role: .user, content: prompt)], params: params())
+            let request = ModelRequest(
+                prompt: ModelPrompt(system: system(), messages: [ModelMessage(role: .user, content: prompt)]), settings: params())
+            let stream = registry.model(for: model).stream(request)
             for try await delta in stream {
                 if case .text(let piece) = delta { answer += piece }
             }

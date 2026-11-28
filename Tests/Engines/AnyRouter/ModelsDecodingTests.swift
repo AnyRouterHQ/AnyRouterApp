@@ -47,9 +47,8 @@ final class ModelsDecodingTests: XCTestCase {
             id: "anyrouter/openai/gpt-5.4-mini", source: .anyrouter, displayName: "m",
             contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
         let message = ModelMessage(id: UUID(), role: .user, content: "hi", createdAt: Date())
-        var params = GenerationParams()
-        params.systemPrompt = "Be brief."
-        let request = try engine.makeChatRequest(key: "sk-ar-v1-test", model: model, messages: [message], params: params)
+        let request = try engine.makeChatRequest(
+            key: "sk-ar-v1-test", model: model, prompt: ModelPrompt(system: "Be brief.", messages: [message]), params: GenerationParams())
 
         XCTAssertEqual(request.url?.absoluteString, "https://anyrouter.dev/api/v1/chat/completions")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer sk-ar-v1-test")

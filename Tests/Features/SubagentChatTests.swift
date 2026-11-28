@@ -22,8 +22,9 @@ private final class ScriptedRounds: StepFunction, @unchecked Sendable {
     }
 }
 
-/// An engine on the app's loop that can run subagents, and keeps what the chat and its subagent were offered.
-private final class DelegatingEngine: SubagentEngine, @unchecked Sendable {
+/// An engine on the app's loop whose one model can run subagents, and keeps what the chat and its subagent were offered.
+/// It is its own model.
+private final class DelegatingEngine: ChatEngine, SubagentModel, @unchecked Sendable {
     let source: ModelSource
     let model: ModelDescriptor
     let parent: ScriptedRounds
@@ -42,20 +43,19 @@ private final class DelegatingEngine: SubagentEngine, @unchecked Sendable {
     var parentTools: [[String]] { lock.withLock { offered } }
     var childRequests: [(messages: [String], prompt: String?, tools: [String])] { lock.withLock { children } }
 
+    var descriptor: ModelDescriptor { model }
+
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: nil)
+    func model(for descriptor: ModelDescriptor) -> any ChatModel { self }
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        lock.withLock { offered.append(request.tools?.specs.map(\.name) ?? []) }
+        return AgentLoop.stream(step: parent, host: request.tools, maxToolRounds: 8)
     }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        lock.withLock { offered.append(tools?.specs.map(\.name) ?? []) }
-        return AgentLoop.stream(step: parent, host: tools, maxToolRounds: 8)
-    }
-
-    func childStep(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, specs: [ToolSpec]) -> any StepFunction {
-        lock.withLock { children.append((messages.map(\.content), params.systemPrompt, specs.map(\.name))) }
+    func childStep(_ prompt: ModelPrompt, settings: GenerationParams, specs: [ToolSpec]) -> any StepFunction {
+        lock.withLock { children.append((prompt.messages.map(\.content), prompt.system, specs.map(\.name))) }
         return child
     }
 }

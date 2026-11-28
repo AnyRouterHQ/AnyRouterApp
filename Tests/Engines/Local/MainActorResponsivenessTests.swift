@@ -63,8 +63,7 @@ struct MainActorResponsivenessTests {
         let gap = try await longestGap {
             // First call loads the weights and creates the context; the second reuses them.
             for _ in 0..<2 {
-                for try await _ in engine.stream(
-                    model: model, messages: [ModelMessage(role: .user, content: "Once upon a time")], params: params) {}
+                for try await _ in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "Once upon a time")]), settings: params)) {}
             }
         }
         #expect(gap < Self.allowedGap, "the main actor was blocked for \(gap) while a model loaded")

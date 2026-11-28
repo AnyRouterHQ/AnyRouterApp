@@ -66,16 +66,17 @@ struct ModelDescriptor: Identifiable, Hashable, Codable, Sendable {
   var source: ModelSource
   var displayName: String
   var contextLength: Int?
-  var capabilities: Set<String>   // "chat", "vision", "tools", ...
+  var capabilities: ModelCapabilities  // chat, vision, tools, reasoning, plus server tags kept as strings
   var sizeBytes: Int64?           // local models
   var isInstalled: Bool           // remote and apple: true when usable
 }
 
-struct ChatMessage: Identifiable, Hashable, Codable, Sendable {
+struct ModelMessage: Identifiable, Hashable, Codable, Sendable {
   enum Role: String, Codable, Sendable { case system, user, assistant }
+  enum Part { case text(String), attachment(ChatAttachment), toolCall(ToolCall), toolResult(ToolResult) }
   var id: UUID
   var role: Role
-  var content: String
+  var parts: [Part]
   var createdAt: Date
 }
 
@@ -83,31 +84,40 @@ struct GenerationParams: Codable, Sendable {
   var temperature: Double = 0.7
   var topP: Double = 0.95
   var maxTokens: Int? = nil
-  var systemPrompt: String? = nil
 }
 
-enum ChatDelta: Sendable {
+enum ModelPart: Sendable {
   case text(String)                         // append-only suffix
-  case usage(prompt: Int, completion: Int)
-  case done(finishReason: String?)
+  case reasoning(String)
+  case usage(Usage)
+  case finish(reason: String?)
+  case toolCall(ToolCall), toolResult(ToolResult), metadata(ResponseMetadata)
+}
+
+// Core/Agent/ModelContract.swift
+struct ModelPrompt { var system: String?; var messages: [ModelMessage] }
+struct ModelRequest { var prompt: ModelPrompt; var tools: (any ToolHost)?; var settings: GenerationParams; var resume: AgentResume? }
+
+protocol ChatModel: Sendable {
+  var descriptor: ModelDescriptor { get }
+  func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error>
 }
 
 protocol ChatEngine: Sendable {
   var source: ModelSource { get }
   func availableModels() async throws -> [ModelDescriptor]
-  func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams)
-    -> AsyncThrowingStream<ChatDelta, Error>
+  func model(for descriptor: ModelDescriptor) -> any ChatModel
 }
 
 /// One registry the UI talks to. It never branches on source.
 @MainActor @Observable final class EngineRegistry {
   func register(_ engine: any ChatEngine)
   func allModels() async -> [ModelDescriptor]
-  func engine(for model: ModelDescriptor) -> any ChatEngine
+  func model(for descriptor: ModelDescriptor) -> any ChatModel
 }
 ```
 
-Added since: `ChatDelta.toolCall` and `.toolResult`, a `stream(...tools:)` overload with a plain-text default, and the tool types `ToolSpec`, `ToolCall`, `ToolResult`, `ToolStep`, `ToolHost` (T3). `ChatMessage` is unchanged on purpose: an engine runs its own tool steps. New Core fields are `Codable` with defaults so stored data still decodes.
+The tool types are `ToolSpec`, `ToolCall`, `ToolResult`, `ToolStep` and `ToolHost` (T3). Until agent v2 K2, a model with tools runs the app's tool loop inside its `stream`; Apple's models run their framework's. New Core fields are `Codable` with defaults so stored data still decodes.
 
 ## Repo layout
 

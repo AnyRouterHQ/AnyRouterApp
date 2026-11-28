@@ -14,25 +14,26 @@ private struct TitleEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        let isTitle = params.systemPrompt == TitleLogic.systemPrompt
-        _ = isTitle ? titleCalls.next() : replyCalls.next()
-        let answer = isTitle ? title : "Reply."
-        let gate = isTitle ? self.gate : nil
-        let maxTokens = params.maxTokens
-        return AsyncThrowingStream { continuation in
-            let producer = Task {
-                while let gate, !gate.value { try? await Task.sleep(for: .milliseconds(5)) }
-                if let answer, !isTitle || maxTokens == TitleLogic.maxTokens {
-                    continuation.yield(.text(answer))
-                    continuation.yield(.finish(reason: "stop"))
-                    continuation.finish()
-                } else {
-                    continuation.finish(throwing: TestFailure(message: "no title"))
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            let isTitle = request.prompt.system == TitleLogic.systemPrompt
+            _ = isTitle ? titleCalls.next() : replyCalls.next()
+            let answer = isTitle ? title : "Reply."
+            let gate = isTitle ? self.gate : nil
+            let maxTokens = request.settings.maxTokens
+            return AsyncThrowingStream { continuation in
+                let producer = Task {
+                    while let gate, !gate.value { try? await Task.sleep(for: .milliseconds(5)) }
+                    if let answer, !isTitle || maxTokens == TitleLogic.maxTokens {
+                        continuation.yield(.text(answer))
+                        continuation.yield(.finish(reason: "stop"))
+                        continuation.finish()
+                    } else {
+                        continuation.finish(throwing: TestFailure(message: "no title"))
+                    }
                 }
+                continuation.onTermination = { _ in producer.cancel() }
             }
-            continuation.onTermination = { _ in producer.cancel() }
         }
     }
 }

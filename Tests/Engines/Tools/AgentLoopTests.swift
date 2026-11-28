@@ -291,9 +291,9 @@ struct AgentLoopResumeTests {
     @Test func anAppleRunGoesOnAsANewTurnWithTheResultsAsText() async {
         let engine = ScriptedEngine(chunks: ["Sent."])
         let earlier = ToolResult(callID: "c0", name: "look", text: "zero", isError: false)
+        let request = ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "send it")]), tools: RoundHost())
         let run = await collect(AgentLoop.continuing(
-            engine: engine, model: testModel(), messages: [ModelMessage(role: .user, content: "send it")], params: GenerationParams(),
-            host: RoundHost(), text: "Sending.", done: [earlier], calls: [call("c1")]))
+            engine.model(for: testModel()), request: request, text: "Sending.", done: [earlier], calls: [call("c1")]))
         let result = ToolResult(callID: "c1", name: "look", text: "saw c1", isError: false)
         #expect(run.deltas == [.toolCall(call("c1")), .toolResult(result), .text("Sent."), .finish(reason: "stop")])
         #expect(engine.messagesSeen.lastTexts == ["Your tool calls answered:\nlook: zero\nlook: saw c1\nGo on with your answer."])

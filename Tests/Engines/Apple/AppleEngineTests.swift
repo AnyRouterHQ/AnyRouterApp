@@ -24,27 +24,23 @@ final class AppleEngineTests: XCTestCase {
     }
 
     func testSingleUserTurnIsSentAsIs() throws {
-        let built = try ApplePrompt.build(messages: [message(.user, " hi ")], params: GenerationParams())
+        let built = try ApplePrompt.build(ModelPrompt(messages: [message(.user, " hi ")]))
         XCTAssertEqual(built, ApplePrompt.Built(instructions: nil, prompt: "hi"))
     }
 
     func testSystemPromptAndSystemMessagesBecomeInstructions() throws {
-        var params = GenerationParams()
-        params.systemPrompt = "Be brief."
         let built = try ApplePrompt.build(
-            messages: [message(.system, "Use English."), message(.user, "hi")], params: params)
+            ModelPrompt(system: "Be brief.", messages: [message(.system, "Use English."), message(.user, "hi")]))
         XCTAssertEqual(built.instructions, "Be brief.\n\nUse English.")
     }
 
     func testHistoryIsReplayedAsTranscript() throws {
-        let built = try ApplePrompt.build(
-            messages: [message(.user, "2+2?"), message(.assistant, "4"), message(.user, "and 3+3?")],
-            params: GenerationParams())
+        let built = try ApplePrompt.build(ModelPrompt(messages: [message(.user, "2+2?"), message(.assistant, "4"), message(.user, "and 3+3?")]))
         XCTAssertEqual(built.prompt, "User: 2+2?\n\nAssistant: 4\n\nUser: and 3+3?")
     }
 
     func testRequiresTrailingUserMessage() {
-        XCTAssertThrowsError(try ApplePrompt.build(messages: [message(.assistant, "x")], params: GenerationParams()))
-        XCTAssertThrowsError(try ApplePrompt.build(messages: [], params: GenerationParams()))
+        XCTAssertThrowsError(try ApplePrompt.build(ModelPrompt(messages: [message(.assistant, "x")])))
+        XCTAssertThrowsError(try ApplePrompt.build(ModelPrompt(messages: [])))
     }
 }

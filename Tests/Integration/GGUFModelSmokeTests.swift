@@ -116,7 +116,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         var finishReason: String?
         var usageBeforeDone = false
         let messages = [ModelMessage(role: .user, content: "What is 2+2? Answer with one number.")]
-        for try await delta in ctx.engine.stream(model: ctx.model, messages: messages, params: params) {
+        for try await delta in ctx.engine.model(for: ctx.model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), settings: params)) {
             switch delta {
             case .text(let piece):
                 if firstText == nil { firstText = clock.now }
@@ -188,7 +188,7 @@ final class GGUFModelSmokeTests: XCTestCase {
             var reply = ""
             var prompt = 0
             var decoded: Int?
-            for try await delta in ctx.engine.stream(model: ctx.model, messages: messages, params: params) {
+            for try await delta in ctx.engine.model(for: ctx.model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), settings: params)) {
                 switch delta {
                 case .text(let piece): reply += piece
                 case .usage(let usage):
@@ -236,7 +236,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         let start = clock.now
         var text = ""
         var usage: (prompt: Int, completion: Int)?
-        for try await delta in ctx.engine.stream(model: ctx.model, messages: [message], params: params) {
+        for try await delta in ctx.engine.model(for: ctx.model).stream(ModelRequest(prompt: ModelPrompt(messages: [message]), settings: params)) {
             switch delta {
             case .text(let piece): text += piece
             case .usage(let next): usage = (next.input, next.output)
@@ -268,8 +268,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         short.maxTokens = 1
         func oneTokenChat() async throws -> Bool {
             var sawDone = false
-            for try await delta in ctx.engine.stream(
-                model: ctx.model, messages: [ModelMessage(role: .user, content: "Hi")], params: short) {
+            for try await delta in ctx.engine.model(for: ctx.model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "Hi")]), settings: short)) {
                 if case .finish = delta { sawDone = true }
             }
             return sawDone
@@ -283,7 +282,7 @@ final class GGUFModelSmokeTests: XCTestCase {
 
         // The stream starts generating as soon as it is created, so create it only after the baseline chat is done.
         // Timestamps of the first and the 20th text piece give the decode rate.
-        let stream = ctx.engine.stream(model: ctx.model, messages: messages, params: long)
+        let stream = ctx.engine.model(for: ctx.model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), settings: long))
         let rateMark = 20
         let reached = AsyncStream<ContinuousClock.Instant>.makeStream()
         let consumer = Task { () -> Int in

@@ -91,13 +91,10 @@ private struct CloudLoopEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: nil)
-    }
-
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams, tools: (any ToolHost)?)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        AgentLoop.stream(step: script, host: tools, maxToolRounds: 8)
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            AgentLoop.stream(step: script, host: request.tools, maxToolRounds: 8)
+        }
     }
 }
 

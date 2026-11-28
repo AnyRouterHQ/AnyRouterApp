@@ -226,12 +226,14 @@ final class AgentEvalSupportTests: XCTestCase {
         let replies: [String]
         var source: ModelSource { .gguf }
         func availableModels() async throws -> [ModelDescriptor] { [] }
-        func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
-            let reply = replies[min((messages.count - 1) / 2, replies.count - 1)]
-            return AsyncThrowingStream { continuation in
-                continuation.yield(.text(reply))
-                continuation.yield(.finish(reason: "stop"))
-                continuation.finish()
+        func model(for model: ModelDescriptor) -> any ChatModel {
+            ScriptedModel(model) { request in
+                let reply = replies[min((request.prompt.messages.count - 1) / 2, replies.count - 1)]
+                return AsyncThrowingStream { continuation in
+                    continuation.yield(.text(reply))
+                    continuation.yield(.finish(reason: "stop"))
+                    continuation.finish()
+                }
             }
         }
     }

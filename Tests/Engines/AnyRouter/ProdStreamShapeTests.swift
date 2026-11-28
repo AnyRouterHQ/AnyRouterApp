@@ -20,9 +20,7 @@ struct ProdStreamShapeTests {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         var texts: [String] = []
         var usage: [ModelPart] = []
-        for try await delta in engine.stream(model: testModel(id: "anyrouter/anyrouter/auto", source: .anyrouter),
-                                             messages: [ModelMessage(role: .user, content: "What is 2+2? Answer with one number.")],
-                                             params: GenerationParams()) {
+        for try await delta in engine.model(for: testModel(id: "anyrouter/anyrouter/auto", source: .anyrouter)).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "What is 2+2? Answer with one number.")]))) {
             switch delta {
             case .text(let piece): texts.append(piece)
             case .usage: usage.append(delta)

@@ -29,9 +29,10 @@ struct ScriptedListingEngine: ChatEngine {
         return models
     }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        AsyncThrowingStream { $0.finish() }
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            AsyncThrowingStream { $0.finish() }
+        }
     }
 }
 

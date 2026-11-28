@@ -109,7 +109,7 @@ struct AnyRouterEngineStreamTests {
     }
 
     private func run(_ engine: AnyRouterEngine) async -> (deltas: [ModelPart], error: Error?) {
-        await collect(engine.stream(model: model, messages: [ModelMessage(role: .user, content: "hi")], params: GenerationParams()))
+        await collect(engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "hi")]))))
     }
 
     @Test func streamsTextUsageAndDone() async {
@@ -196,7 +196,7 @@ struct AnyRouterEngineStreamTests {
         }
         let sut = engine(api)
         let consumer = Task {
-            for try await _ in sut.stream(model: model, messages: [], params: GenerationParams()) {}
+            for try await _ in sut.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: []))) {}
         }
         for _ in 0..<500 where !started.value { try await Task.sleep(for: .milliseconds(10)) }
         #expect(started.value)
@@ -215,8 +215,8 @@ struct AnyRouterRequestTests {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"))
         var params = GenerationParams()
         params.maxTokens = 64
-        params.systemPrompt = "Be brief."
-        let request = try engine.makeChatRequest(key: "k", model: model, messages: [ModelMessage(role: .user, content: "hi")], params: params)
+        let request = try engine.makeChatRequest(
+            key: "k", model: model, prompt: ModelPrompt(system: "Be brief.", messages: [ModelMessage(role: .user, content: "hi")]), params: params)
         let data = try #require(request.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(body["max_tokens"] as? Int == 64)
@@ -225,9 +225,8 @@ struct AnyRouterRequestTests {
 
     @Test func emptySystemPromptIsNotSent() throws {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"))
-        var params = GenerationParams()
-        params.systemPrompt = ""
-        let request = try engine.makeChatRequest(key: "k", model: model, messages: [ModelMessage(role: .user, content: "hi")], params: params)
+        let request = try engine.makeChatRequest(
+            key: "k", model: model, prompt: ModelPrompt(system: "", messages: [ModelMessage(role: .user, content: "hi")]), params: GenerationParams())
         let data = try #require(request.httpBody)
         let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect((body["messages"] as? [[String: String]])?.map { $0["role"] } == ["user"])
@@ -243,14 +242,14 @@ struct AnyRouterRequestTests {
         params.temperature = 0.5
         params.topP = 0.5
         params.maxTokens = 64
-        params.systemPrompt = "Be brief."
         let schema: JSONSchema = #"{"type":"object","properties":{"b":{"type":"string"},"a":{"type":"number"}},"required":["b"]}"#
         let tool = ToolSpec(name: "calc", title: nil, description: "Add two numbers", schema: schema, isReadOnly: true)
         let url = try #require(Bundle(for: GoldenBodyAnchor.self).url(forResource: "chat-request-sorted-keys", withExtension: "json"))
         let golden = try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .newlines)
         for _ in 0..<20 {
             let request = try engine.makeChatRequest(
-                key: "k", model: model, messages: [ModelMessage(role: .user, content: "Xin chào")], params: params, tools: [tool])
+                key: "k", model: model, prompt: ModelPrompt(system: "Be brief.", messages: [ModelMessage(role: .user, content: "Xin chào")]),
+                params: params, tools: [tool])
             let body = try #require(request.httpBody)
             #expect(String(decoding: body, as: UTF8.self) == golden)
         }

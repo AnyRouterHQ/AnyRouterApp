@@ -23,7 +23,6 @@ struct ContractTests {
         #expect(p.temperature == 0.7)
         #expect(p.topP == 0.95)
         #expect(p.maxTokens == nil)
-        #expect(p.systemPrompt == nil)
     }
 
     /// Agent v2 K1b: a message is parts. Text and files keep the order a person wrote them, and editing the text (a

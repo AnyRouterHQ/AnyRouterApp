@@ -84,7 +84,7 @@ private func collect(
     let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
     var deltas: [ModelPart] = []
     do {
-        for try await delta in engine.stream(model: model, messages: messages, params: GenerationParams(), tools: host) {
+        for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), tools: host)) {
             deltas.append(delta)
         }
         return (deltas, nil)
@@ -155,8 +155,7 @@ struct AnyRouterToolLoopTests {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         let resume = AgentResume(rounds: [], pending: AgentRound(text: "", calls: [call], results: []))
         var deltas: [ModelPart] = []
-        for try await delta in engine.stream(
-            model: model, messages: [ModelMessage(role: .user, content: "hi")], params: GenerationParams(), tools: host, resuming: resume) {
+        for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "hi")]), tools: host, resume: resume)) {
             deltas.append(delta)
         }
         #expect(host.calls == [call])
@@ -271,7 +270,7 @@ struct AnyRouterToolLoopTests {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"), config: api.config, session: api.session)
         let finished = Flag()
         let consumer = Task {
-            for try await _ in engine.stream(model: model, messages: [], params: GenerationParams(), tools: host) {}
+            for try await _ in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: host)) {}
             finished.value = true
         }
         for _ in 0..<500 where !started.value { try await Task.sleep(for: .milliseconds(10)) }
@@ -292,7 +291,7 @@ struct AnyRouterToolLoopTests {
         let engine = AnyRouterEngine(tokens: tokens, config: api.config, session: api.session)
         var failure: Error?
         do {
-            for try await _ in engine.stream(model: model, messages: [], params: GenerationParams(), tools: ScriptedHost()) {}
+            for try await _ in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: ScriptedHost())) {}
         } catch {
             failure = error
         }

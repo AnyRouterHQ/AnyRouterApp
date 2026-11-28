@@ -26,18 +26,19 @@ private struct CompactingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { [model] }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        let isSummary = params.systemPrompt == CompactionLogic.summarizerPrompt
-        log.add(CompactionEngineCall(isSummary: isSummary, messages: messages, system: params.systemPrompt))
-        let answer = isSummary ? summary : "Reply."
-        return AsyncThrowingStream { continuation in
-            if let answer {
-                continuation.yield(.text(answer))
-                continuation.yield(.finish(reason: "stop"))
-                continuation.finish()
-            } else {
-                continuation.finish(throwing: TestFailure(message: "no summary"))
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            let isSummary = request.prompt.system == CompactionLogic.summarizerPrompt
+            log.add(CompactionEngineCall(isSummary: isSummary, messages: request.prompt.messages, system: request.prompt.system))
+            let answer = isSummary ? summary : "Reply."
+            return AsyncThrowingStream { continuation in
+                if let answer {
+                    continuation.yield(.text(answer))
+                    continuation.yield(.finish(reason: "stop"))
+                    continuation.finish()
+                } else {
+                    continuation.finish(throwing: TestFailure(message: "no summary"))
+                }
             }
         }
     }

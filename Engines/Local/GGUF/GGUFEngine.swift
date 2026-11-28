@@ -5,14 +5,14 @@ import Synchronization
 final class GGUFEngine: ChatEngine {
     let source: ModelSource = .gguf
 
-    private let storage: LocalModelStorage
-    private let catalog: CatalogService
-    private let residency: LocalResidency
-    private let attachments: AttachmentStore
+    fileprivate let storage: LocalModelStorage
+    fileprivate let catalog: CatalogService
+    fileprivate let residency: LocalResidency
+    fileprivate let attachments: AttachmentStore
     /// Where each load leaves its steps (Settings › Diagnostics). Nil records nothing.
-    private let loadLog: DiagnosticsStore?
+    fileprivate let loadLog: DiagnosticsStore?
     /// A load the warm-up started, by model id: the first reply after it adds its steps to the same record.
-    private let warmedTraces = Mutex<[String: ModelLoadRecorder]>([:])
+    fileprivate let warmedTraces = Mutex<[String: ModelLoadRecorder]>([:])
     /// One generation at a time, shared with the other local engines. Internal so tests can hold it.
     var gate: GenerationGate { residency.gate }
 
@@ -70,7 +70,7 @@ final class GGUFEngine: ChatEngine {
     }
 
     /// The loaded weights of an installed model, loading them first when they are not in memory.
-    private func loadWeights(
+    fileprivate func loadWeights(
         _ id: String, file: String, installedAt: Date?, trace: ModelLoadRecorder? = nil
     ) async throws -> LlamaModel {
         let path = storage.fileURL(forEntryID: id, path: file).path
@@ -89,51 +89,8 @@ final class GGUFEngine: ChatEngine {
         }
     }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        AsyncThrowingStream { continuation in
-            let task = Task.detached(priority: .userInitiated) { [self, storage, residency, attachments] in
-                await residency.gate.acquire()
-                // Steps of this reply are recorded only when it loaded the weights, or follows the warm-up that did.
-                var steps: ModelLoadRecorder?
-                do {
-                    // Stop pressed while this waited its turn: do not load a model for a reply nobody reads.
-                    try Task.checkCancellation()
-                    guard let manifest = storage.readManifest(entryID: model.id), let file = manifest.files.first else {
-                        throw GGUFError.modelNotInstalled(model.id)
-                    }
-                    let warmed = warmedTraces.withLock { $0.removeValue(forKey: model.id) }
-                    let trace = warmed ?? loadLog.map { ModelLoadRecorder(store: $0, model: file.path) }
-                    let llama = try await loadWeights(model.id, file: file.path, installedAt: manifest.completedAt, trace: trace)
-                    steps = trace?.isOpen == true ? trace : nil
-                    let sampling = (try? await catalog.entries())?.first(where: { $0.id == model.id })?.sampling
-                    let tuned = sampling.map { $0.applied(to: params) } ?? params
-                    let result: LlamaResult
-                    if let images = await imageInput(model: model, messages: messages, from: params.imagesFrom) {
-                        result = try Self.runWithImages(
-                            llama, messages: messages, params: tuned, sampling: sampling, input: images, store: attachments,
-                            trace: steps
-                        ) { continuation.yield(.text($0)) }
-                    } else {
-                        result = try Self.run(llama, messages: messages, params: tuned, sampling: sampling, trace: steps) {
-                            continuation.yield(.text($0))
-                        }
-                    }
-                    continuation.yield(
-                        .usage(Usage(input: result.promptTokens, output: result.completionTokens, decoded: result.decodedTokens)))
-                    continuation.yield(.finish(reason: result.finishReason))
-                    continuation.finish()
-                } catch is CancellationError {
-                    steps?.mark(.stopped)
-                    continuation.finish()
-                } catch {
-                    if steps?.isOpen == true { steps?.mark(.failed, note: error.localizedDescription) }
-                    continuation.finish(throwing: error)
-                }
-                await residency.gate.release()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
+    func model(for descriptor: ModelDescriptor) -> any ChatModel {
+        LlamaChatModel(engine: self, descriptor: descriptor)
     }
 
     /// What a message with photos needs from the model's files: the projector, and the image size it reads.
@@ -144,7 +101,7 @@ final class GGUFEngine: ChatEngine {
 
     /// Set when this request's photo message (`VisionInput.imageMessageIndex`) has photos and a projector is on disk, in
     /// the download or as the photo add-on. Otherwise the photos go in as the text read from them.
-    private func imageInput(model: ModelDescriptor, messages: [ModelMessage], from id: UUID?) async -> ImageInput? {
+    fileprivate func imageInput(model: ModelDescriptor, messages: [ModelMessage], from id: UUID?) async -> ImageInput? {
         guard Self.hasImages(messages, from: id) else { return nil }
         let entry = (try? await catalog.entries())?.first { $0.id == model.id }
         guard let projector = storage.projectorURL(forEntryID: model.id, addOn: entry?.photoAddOn) else { return nil }
@@ -166,14 +123,14 @@ final class GGUFEngine: ChatEngine {
         }
     }
 
-    private static func runWithImages(
-        _ llama: LlamaModel, messages: [ModelMessage], params: GenerationParams, sampling: CatalogSampling?, input: ImageInput,
+    fileprivate static func runWithImages(
+        _ llama: LlamaModel, prompt: ModelPrompt, params: GenerationParams, sampling: CatalogSampling?, input: ImageInput,
         store: AttachmentStore, trace: ModelLoadRecorder?, emit: (String) -> Void
     ) throws -> LlamaResult {
         let contextSize = llama.contextSize
         let reserve = min(params.maxTokens ?? 1024, contextSize / 2)
         // The photos take their own share of the context: count them on top of the text.
-        let built = VisionInput.prompt(from: messages, systemPrompt: params.systemPrompt, imagesFrom: params.imagesFrom)
+        let built = VisionInput.prompt(from: prompt.messages, systemPrompt: prompt.system, imagesFrom: params.imagesFrom)
         let photoTokens = built.images.count * VisionInput.tokensPerImage
         let budget = contextSize - reserve
         let fitted = try PromptBuilder.trimmed(built.messages) {
@@ -191,15 +148,15 @@ final class GGUFEngine: ChatEngine {
             onStep: trace?.onStep, emit: emit)
     }
 
-    private static func run(
-        _ llama: LlamaModel, messages: [ModelMessage], params: GenerationParams, sampling: CatalogSampling?,
+    fileprivate static func run(
+        _ llama: LlamaModel, prompt: ModelPrompt, params: GenerationParams, sampling: CatalogSampling?,
         trace: ModelLoadRecorder?, emit: (String) -> Void
     ) throws -> LlamaResult {
         let contextSize = llama.contextSize
         // Leave room for the answer, then drop the oldest turns that do not fit.
         let reserve = min(params.maxTokens ?? 1024, contextSize / 2)
         let budget = contextSize - reserve
-        let all = PromptBuilder.promptMessages(from: messages, systemPrompt: params.systemPrompt)
+        let all = PromptBuilder.promptMessages(from: prompt.messages, systemPrompt: prompt.system)
         let fitted = try PromptBuilder.trimmed(all) { try llama.tokenize(llama.formatPrompt($0)).count <= budget }
         guard let fitted else {
             let needed = try llama.tokenize(llama.formatPrompt(all)).count
@@ -209,5 +166,60 @@ final class GGUFEngine: ChatEngine {
         return try llama.generate(
             promptTokens: tokens, params: params, sampling: sampling, isCancelled: { Task.isCancelled },
             onStep: trace?.onStep, emit: emit)
+    }
+}
+
+/// One downloaded GGUF model, run by llama.cpp. Its loaded weights live in the engine's `LocalResidency`, shared by every
+/// reply, so this value is made for each reply.
+struct LlamaChatModel: ChatModel {
+    let engine: GGUFEngine
+    let descriptor: ModelDescriptor
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        let (engine, model, prompt, params) = (self.engine, descriptor, request.prompt, request.settings)
+        let (storage, residency) = (engine.storage, engine.residency)
+        return AsyncThrowingStream { continuation in
+            let task = Task.detached(priority: .userInitiated) {
+                await residency.gate.acquire()
+                // Steps of this reply are recorded only when it loaded the weights, or follows the warm-up that did.
+                var steps: ModelLoadRecorder?
+                do {
+                    // Stop pressed while this waited its turn: do not load a model for a reply nobody reads.
+                    try Task.checkCancellation()
+                    guard let manifest = storage.readManifest(entryID: model.id), let file = manifest.files.first else {
+                        throw GGUFError.modelNotInstalled(model.id)
+                    }
+                    let warmed = engine.warmedTraces.withLock { $0.removeValue(forKey: model.id) }
+                    let trace = warmed ?? engine.loadLog.map { ModelLoadRecorder(store: $0, model: file.path) }
+                    let llama = try await engine.loadWeights(model.id, file: file.path, installedAt: manifest.completedAt, trace: trace)
+                    steps = trace?.isOpen == true ? trace : nil
+                    let sampling = (try? await engine.catalog.entries())?.first(where: { $0.id == model.id })?.sampling
+                    let tuned = sampling.map { $0.applied(to: params) } ?? params
+                    let result: LlamaResult
+                    if let images = await engine.imageInput(model: model, messages: prompt.messages, from: params.imagesFrom) {
+                        result = try GGUFEngine.runWithImages(
+                            llama, prompt: prompt, params: tuned, sampling: sampling, input: images, store: engine.attachments,
+                            trace: steps
+                        ) { continuation.yield(.text($0)) }
+                    } else {
+                        result = try GGUFEngine.run(llama, prompt: prompt, params: tuned, sampling: sampling, trace: steps) {
+                            continuation.yield(.text($0))
+                        }
+                    }
+                    continuation.yield(
+                        .usage(Usage(input: result.promptTokens, output: result.completionTokens, decoded: result.decodedTokens)))
+                    continuation.yield(.finish(reason: result.finishReason))
+                    continuation.finish()
+                } catch is CancellationError {
+                    steps?.mark(.stopped)
+                    continuation.finish()
+                } catch {
+                    if steps?.isOpen == true { steps?.mark(.failed, note: error.localizedDescription) }
+                    continuation.finish(throwing: error)
+                }
+                await residency.gate.release()
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
     }
 }

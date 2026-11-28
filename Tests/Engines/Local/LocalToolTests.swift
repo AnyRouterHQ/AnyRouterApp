@@ -225,11 +225,11 @@ private final class Rounds: @unchecked Sendable {
 
     init(_ replies: [String]) { self.replies = replies }
 
-    func next(_ messages: [ModelMessage], _ params: GenerationParams) -> String {
+    func next(_ request: ModelRequest) -> String {
         lock.withLock {
-            self.messages.append(messages)
-            systemPrompts.append(params.systemPrompt)
-            self.params.append(params)
+            messages.append(request.prompt.messages)
+            systemPrompts.append(request.prompt.system)
+            params.append(request.settings)
             return replies.isEmpty ? "done" : replies.removeFirst()
         }
     }
@@ -244,18 +244,20 @@ private struct RoundsEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
-        let text = rounds.next(messages, params)
-        let size = max(1, text.count / pieces)
-        return AsyncThrowingStream { continuation in
-            var rest = Substring(text)
-            while !rest.isEmpty {
-                continuation.yield(.text(String(rest.prefix(size))))
-                rest = rest.dropFirst(size)
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            let text = rounds.next(request)
+            let size = max(1, text.count / pieces)
+            return AsyncThrowingStream { continuation in
+                var rest = Substring(text)
+                while !rest.isEmpty {
+                    continuation.yield(.text(String(rest.prefix(size))))
+                    rest = rest.dropFirst(size)
+                }
+                continuation.yield(.usage(Usage(input: 10, output: 5)))
+                continuation.yield(.finish(reason: "stop"))
+                continuation.finish()
             }
-            continuation.yield(.usage(Usage(input: 10, output: 5)))
-            continuation.yield(.finish(reason: "stop"))
-            continuation.finish()
         }
     }
 }
@@ -316,7 +318,7 @@ struct LocalToolEngineTests {
         let rounds = Rounds([call, call, call, "Done."])
         let engine = LocalToolEngine(wrapping: RoundsEngine(rounds: rounds, models: [model]), isEnabled: { true })
         let question = [ModelMessage(role: .user, content: "news?")]
-        _ = try await collect(engine.stream(model: model, messages: question, params: GenerationParams(systemPrompt: "Be brief."), tools: LongPageHost()))
+        _ = try await collect(engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(system: "Be brief.", messages: question), tools: LongPageHost())))
         #expect(rounds.messages.count == 4)
         let window = try #require(CompactionLogic.window(for: model))
         for (sent, system) in zip(rounds.messages, rounds.systemPrompts) {
@@ -333,12 +335,13 @@ struct LocalToolEngineTests {
         let photo = ChatAttachment(
             id: UUID(), kind: .image, filename: "bike.jpg", utType: "public.jpeg", byteCount: 1, relativePath: "t/bike.jpg")
         let question = ModelMessage(role: .user, content: "what is this?", attachments: [photo])
-        _ = try await collect(engine.stream(model: qwen, messages: [question], params: GenerationParams(), tools: AnswerHost()))
+        _ = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: [question]), tools: AnswerHost())))
         #expect(rounds.messages.count == 2)
-        for (sent, params) in zip(rounds.messages, rounds.params) {
+        for (index, sent) in rounds.messages.enumerated() {
+            let params = rounds.params[index]
             #expect(params.imagesFrom == question.id)
             #expect(GGUFEngine.hasImages(sent, from: params.imagesFrom))
-            let built = VisionInput.prompt(from: sent, systemPrompt: params.systemPrompt, imagesFrom: params.imagesFrom)
+            let built = VisionInput.prompt(from: sent, systemPrompt: rounds.systemPrompts[index], imagesFrom: params.imagesFrom)
             #expect(built.images.map(\.filename) == ["bike.jpg"])
             #expect(built.messages.contains { $0.content.hasPrefix(VisionInput.defaultMarker) })
         }
@@ -347,7 +350,7 @@ struct LocalToolEngineTests {
 
     @Test func aCallIsRunThroughTheHostAndTheAnswerComesAfterIt() async throws {
         let (engine, rounds) = engine(["Looking. " + call, "It is Swift 7."])
-        let deltas = try await collect(engine.stream(model: qwen, messages: [ModelMessage(role: .user, content: "news?")], params: GenerationParams(systemPrompt: "Be brief."), tools: AnswerHost()))
+        let deltas = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(system: "Be brief.", messages: [ModelMessage(role: .user, content: "news?")]), tools: AnswerHost())))
         #expect(text(deltas) == "Looking. It is Swift 7.")
         let calls = deltas.compactMap { if case .toolCall(let call) = $0 { call } else { nil } }
         let results = deltas.compactMap { if case .toolResult(let result) = $0 { result } else { nil } }
@@ -369,14 +372,14 @@ struct LocalToolEngineTests {
 
     @Test func aReplyWithoutACallEndsAfterOneRound() async throws {
         let (engine, rounds) = engine(["Just words."])
-        let deltas = try await collect(engine.stream(model: qwen, messages: [], params: GenerationParams(), tools: AnswerHost()))
+        let deltas = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: AnswerHost())))
         #expect(text(deltas) == "Just words.")
         #expect(rounds.messages.count == 1)
     }
 
     @Test func aModelThatKeepsCallingIsAskedToAnswerOnTheLastRound() async throws {
         let (engine, rounds) = engine(Array(repeating: call, count: 10))
-        let deltas = try await collect(engine.stream(model: qwen, messages: [], params: GenerationParams(), tools: AnswerHost()))
+        let deltas = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: AnswerHost())))
         #expect(rounds.messages.count == LocalToolEngine.maxRounds)
         // Agent v2 U9: the tool text stays on the last round too, so the prompt's start is the same in every round.
         #expect(Set(rounds.systemPrompts).count == 1, "one system prompt for the whole run")
@@ -390,7 +393,7 @@ struct LocalToolEngineTests {
     @Test func aFailedToolIsReportedAndTheModelStillAnswers() async throws {
         let boom = #"<tool_call>{"name": "boom", "arguments": {}}</tool_call>"#
         let (engine, rounds) = engine([boom, "Sorry, that failed."])
-        let deltas = try await collect(engine.stream(model: qwen, messages: [], params: GenerationParams(), tools: AnswerHost()))
+        let deltas = try await collect(engine.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: AnswerHost())))
         #expect(rounds.messages[1].last?.content.contains("Error: found:") == true)
         #expect(text(deltas) == "Sorry, that failed.")
     }
@@ -403,12 +406,12 @@ struct LocalToolEngineTests {
             (engine([call]), other, AnswerHost()),
         ]
         for (pair, model, host) in cases {
-            let deltas = try await collect(pair.0.stream(model: model, messages: [], params: GenerationParams(systemPrompt: "x"), tools: host))
+            let deltas = try await collect(pair.0.model(for: model).stream(ModelRequest(prompt: ModelPrompt(system: "x", messages: []), tools: host)))
             #expect(text(deltas) == call)
             #expect(pair.1.systemPrompts == ["x"])
         }
         let (plain, rounds) = engine(["hi"])
-        _ = try await collect(plain.stream(model: qwen, messages: [], params: GenerationParams()))
+        _ = try await collect(plain.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: []))))
         #expect(rounds.messages.count == 1)
     }
 }

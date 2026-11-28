@@ -7,12 +7,13 @@ final class ToolsTests: XCTestCase {
     private struct PlainEngine: ChatEngine {
         var source: ModelSource { .gguf }
         func availableModels() async throws -> [ModelDescriptor] { [] }
-        func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-            -> AsyncThrowingStream<ModelPart, Error> {
-            AsyncThrowingStream { continuation in
-                continuation.yield(.text("plain"))
-                continuation.yield(.finish(reason: "stop"))
-                continuation.finish()
+        func model(for model: ModelDescriptor) -> any ChatModel {
+            ScriptedModel(model) { request in
+                AsyncThrowingStream { continuation in
+                    continuation.yield(.text("plain"))
+                    continuation.yield(.finish(reason: "stop"))
+                    continuation.finish()
+                }
             }
         }
     }
@@ -30,7 +31,7 @@ final class ToolsTests: XCTestCase {
             capabilities: [.chat], sizeBytes: nil, isInstalled: true
         )
         var deltas: [ModelPart] = []
-        let stream = PlainEngine().stream(model: model, messages: [], params: GenerationParams(), tools: NoTools())
+        let stream = PlainEngine().model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: NoTools()))
         for try await delta in stream { deltas.append(delta) }
         XCTAssertEqual(deltas, [.text("plain"), .finish(reason: "stop")])
     }

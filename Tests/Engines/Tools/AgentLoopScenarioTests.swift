@@ -95,8 +95,7 @@ final class AgentLoopScenarioTests: XCTestCase {
         var deltas: [ModelPart] = []
         var failure: Error?
         do {
-            for try await delta in engine.stream(
-                model: model, messages: [ModelMessage(role: .user, content: user)], params: GenerationParams(), tools: host) {
+            for try await delta in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: user)]), tools: host)) {
                 deltas.append(delta)
             }
         } catch {
@@ -263,7 +262,7 @@ final class AgentLoopScenarioTests: XCTestCase {
         let model = testModel(id: "anyrouter/test/model", source: .anyrouter)
         let toolHost = host([Slow(started: started)])
         let consumer = Task {
-            for try await _ in engine.stream(model: model, messages: [], params: GenerationParams(), tools: toolHost) {}
+            for try await _ in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: []), tools: toolHost)) {}
         }
         for _ in 0..<500 where !started.value { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(started.value)

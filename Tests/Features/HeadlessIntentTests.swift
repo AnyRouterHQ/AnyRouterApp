@@ -5,9 +5,9 @@ import Testing
 
 private final class Calls: @unchecked Sendable {
     private let lock = NSLock()
-    private var recorded: [(model: String, prompt: String)] = []
-    var all: [(model: String, prompt: String)] { lock.withLock { recorded } }
-    func record(model: String, prompt: String) { lock.withLock { recorded.append((model, prompt)) } }
+    private var recorded: [(model: String, prompt: String, system: String?)] = []
+    var all: [(model: String, prompt: String, system: String?)] { lock.withLock { recorded } }
+    func record(model: String, prompt: String, system: String?) { lock.withLock { recorded.append((model, prompt, system)) } }
 }
 
 private struct RecordingEngine: ChatEngine {
@@ -19,16 +19,18 @@ private struct RecordingEngine: ChatEngine {
 
     func availableModels() async throws -> [ModelDescriptor] { models }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams) -> AsyncThrowingStream<ModelPart, Error> {
-        calls.record(model: model.id, prompt: messages.last?.content ?? "")
-        let reply = reply, failure = failure
-        return AsyncThrowingStream { continuation in
-            for piece in reply { continuation.yield(.text(piece)) }
-            if let failure {
-                continuation.finish(throwing: TestFailure(message: failure))
-            } else {
-                continuation.yield(.finish(reason: "stop"))
-                continuation.finish()
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            calls.record(model: model.id, prompt: request.prompt.messages.last?.content ?? "", system: request.prompt.system)
+            let reply = reply, failure = failure
+            return AsyncThrowingStream { continuation in
+                for piece in reply { continuation.yield(.text(piece)) }
+                if let failure {
+                    continuation.finish(throwing: TestFailure(message: failure))
+                } else {
+                    continuation.yield(.finish(reason: "stop"))
+                    continuation.finish()
+                }
             }
         }
     }
@@ -61,6 +63,21 @@ struct HeadlessIntentTests {
 
     private func entity(_ id: String, _ models: [ModelDescriptor]) throws -> ModelEntity {
         ModelEntity(try #require(models.first { $0.id == id }))
+    }
+
+    /// A Shortcut answer follows the person's custom instructions, as a chat does: they go as the system text.
+    @Test func theCustomInstructionsGoAsTheSystemText() async throws {
+        let calls = Calls()
+        let registry = EngineRegistry()
+        registry.register(engine(.apple, [apple], calls: calls))
+        let models = ModelStore(registry: registry, defaults: testDefaults())
+        await models.refresh()
+        models.select(try #require(models.models.first { $0.id == apple.id }))
+        let presets = PresetStore(
+            fileURL: FileManager.default.temporaryDirectory.appending(path: "presets-\(UUID().uuidString).json"), builtIns: [])
+        let chat = HeadlessChat(registry: registry, models: models, presets: presets, system: { "Answer in French." })
+        #expect(try await chat.ask("Hello") == "Answer.")
+        #expect(calls.all.first?.system == "Answer in French.")
     }
 
     // MARK: The four answering intents

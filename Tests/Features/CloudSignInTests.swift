@@ -44,9 +44,10 @@ struct GatedCloudEngine: ChatEngine {
         [testModel(id: "anyrouter/openai/gpt", source: .anyrouter, installed: signedIn.value && !needsKeyAfterSignIn)]
     }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        AsyncThrowingStream { $0.finish() }
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            AsyncThrowingStream { $0.finish() }
+        }
     }
 }
 

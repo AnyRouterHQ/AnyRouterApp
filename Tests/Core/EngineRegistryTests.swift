@@ -14,12 +14,13 @@ struct FakeEngine: ChatEngine {
         return models
     }
 
-    func stream(model: ModelDescriptor, messages: [ModelMessage], params: GenerationParams)
-        -> AsyncThrowingStream<ModelPart, Error> {
-        AsyncThrowingStream { c in
-            c.yield(.text("hi from \(source.rawValue)"))
-            c.yield(.finish(reason: "stop"))
-            c.finish()
+    func model(for model: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(model) { request in
+            AsyncThrowingStream { c in
+                c.yield(.text("hi from \(source.rawValue)"))
+                c.yield(.finish(reason: "stop"))
+                c.finish()
+            }
         }
     }
 }
@@ -35,8 +36,11 @@ struct EngineRegistryTests {
         let registry = EngineRegistry()
         registry.register(FakeEngine(source: .apple))
         registry.register(FakeEngine(source: .anyrouter))
-        let engine = registry.engine(for: descriptor("anyrouter/x/y", .anyrouter))
-        #expect(engine.source == .anyrouter)
+        var text = ""
+        for try await part in registry.model(for: descriptor("anyrouter/x/y", .anyrouter)).stream(ModelRequest(prompt: ModelPrompt(messages: []))) {
+            if case .text(let piece) = part { text += piece }
+        }
+        #expect(text == "hi from anyrouter")
     }
 
     @Test func allModelsKeepsRegistrationOrderAndSkipsFailingEngine() async {
@@ -103,7 +107,7 @@ struct EngineRegistryTests {
     @Test func missingEngineFailsStreamInsteadOfCrashing() async {
         let registry = EngineRegistry()
         let model = descriptor("gguf/r/f", .gguf)
-        let stream = registry.engine(for: model).stream(model: model, messages: [], params: GenerationParams())
+        let stream = registry.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [])))
         await #expect(throws: EngineNotRegisteredError.self) {
             for try await _ in stream {}
         }
@@ -112,7 +116,7 @@ struct EngineRegistryTests {
     @Test func streamDeliversDeltasInOrder() async throws {
         let model = descriptor("apple/foundation", .apple)
         var out: [ModelPart] = []
-        for try await d in FakeEngine(source: .apple).stream(model: model, messages: [], params: GenerationParams()) {
+        for try await d in FakeEngine(source: .apple).model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: []))) {
             out.append(d)
         }
         #expect(out == [.text("hi from apple"), .finish(reason: "stop")])

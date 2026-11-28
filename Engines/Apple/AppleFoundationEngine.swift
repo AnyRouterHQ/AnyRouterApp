@@ -67,39 +67,57 @@ struct AppleFoundationEngine: ChatEngine {
         ]
     }
 
-    func stream(
-        model: ModelDescriptor,
-        messages: [ModelMessage],
-        params: GenerationParams
-    ) -> AsyncThrowingStream<ModelPart, Error> {
-        stream(model: model, messages: messages, params: params, tools: nil)
+    func model(for descriptor: ModelDescriptor) -> any ChatModel {
+        AppleChatModel(descriptor: descriptor, pcc: pcc)
     }
 
-    func stream(
-        model: ModelDescriptor,
-        messages: [ModelMessage],
-        params: GenerationParams,
-        tools: (any ToolHost)?
-    ) -> AsyncThrowingStream<ModelPart, Error> {
+    /// A session on Private Cloud Compute. Only an iOS 27 SDK build can make one; any other build never gets here,
+    /// because the model reports `.needsNewerSystem` and the request stops at the availability check.
+    fileprivate static func cloudSession(tools: [any Tool], instructions: String?) throws -> LanguageModelSession {
+        #if APPLE_PCC_SDK
+        if #available(iOS 27.0, *) { return ApplePCCReader.session(tools: tools, instructions: instructions) }
+        #endif
+        throw Failure.unavailable(ApplePCCLogic.reason(.needsNewerSystem) ?? "")
+    }
+
+    /// Private Cloud Compute's own errors (daily limit, no network, busy) in words; every other error as it is.
+    fileprivate static func userFacing(_ error: any Error) -> any Error {
+        #if APPLE_PCC_SDK
+        if #available(iOS 27.0, *), let failure = ApplePCCReader.failure(error) {
+            return Failure.unavailable(ApplePCCLogic.text(failure))
+        }
+        #endif
+        return error
+    }
+}
+
+/// One Apple model: the on-device one, or Private Cloud Compute's. The framework runs its own tool loop.
+struct AppleChatModel: ChatModel {
+    let descriptor: ModelDescriptor
+    let pcc: any ApplePCCProbing
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
             let scope = ToolRunScope()
             let pcc = pcc
             let task = Task {
                 do {
-                    let onCloud = model.id == ApplePCCLogic.modelID
+                    let onCloud = descriptor.id == ApplePCCLogic.modelID
                     if onCloud {
-                        if let reason = ApplePCCLogic.reason(await pcc.status()) { throw Failure.unavailable(reason) }
-                    } else if let note = Self.unavailabilityNote() {
-                        throw Failure.unavailable(note)
+                        if let reason = ApplePCCLogic.reason(await pcc.status()) {
+                            throw AppleFoundationEngine.Failure.unavailable(reason)
+                        }
+                    } else if let note = AppleFoundationEngine.unavailabilityNote() {
+                        throw AppleFoundationEngine.Failure.unavailable(note)
                     }
                     let built: ApplePrompt.Built
                     do {
-                        built = try ApplePrompt.build(messages: messages, params: params)
+                        built = try ApplePrompt.build(request.prompt)
                     } catch {
-                        throw Failure.emptyPrompt
+                        throw AppleFoundationEngine.Failure.emptyPrompt
                     }
                     var offered: [any Tool] = []
-                    if let host = tools {
+                    if let host = request.tools {
                         offered = AppleDynamicTool.make(
                             specs: host.specs, host: host, scope: scope,
                             emit: { delta in _ = continuation.yield(delta) })
@@ -107,15 +125,15 @@ struct AppleFoundationEngine: ChatEngine {
                     let instructions = AppleToolGuidance.instructions(base: built.instructions, offeringTools: !offered.isEmpty)
                     let session: LanguageModelSession
                     if onCloud {
-                        session = try Self.cloudSession(tools: offered, instructions: instructions)
+                        session = try AppleFoundationEngine.cloudSession(tools: offered, instructions: instructions)
                     } else {
                         session = instructions.map { LanguageModelSession(tools: offered, instructions: $0) }
                             ?? LanguageModelSession(tools: offered)
                     }
                     let options = GenerationOptions(
-                        sampling: .random(probabilityThreshold: params.topP),
-                        temperature: params.temperature,
-                        maximumResponseTokens: params.maxTokens
+                        sampling: .random(probabilityThreshold: request.settings.topP),
+                        temperature: request.settings.temperature,
+                        maximumResponseTokens: request.settings.maxTokens
                     )
                     var tracker = SnapshotDeltaTracker()
                     var seenCalls = 0
@@ -135,7 +153,7 @@ struct AppleFoundationEngine: ChatEngine {
                 } catch is CancellationError {
                     continuation.finish()
                 } catch {
-                    continuation.finish(throwing: Self.userFacing(error))
+                    continuation.finish(throwing: AppleFoundationEngine.userFacing(error))
                 }
             }
             continuation.onTermination = { _ in
@@ -143,24 +161,5 @@ struct AppleFoundationEngine: ChatEngine {
                 scope.cancelAll()
             }
         }
-    }
-
-    /// A session on Private Cloud Compute. Only an iOS 27 SDK build can make one; any other build never gets here,
-    /// because the model reports `.needsNewerSystem` and the request stops at the availability check.
-    private static func cloudSession(tools: [any Tool], instructions: String?) throws -> LanguageModelSession {
-        #if APPLE_PCC_SDK
-        if #available(iOS 27.0, *) { return ApplePCCReader.session(tools: tools, instructions: instructions) }
-        #endif
-        throw Failure.unavailable(ApplePCCLogic.reason(.needsNewerSystem) ?? "")
-    }
-
-    /// Private Cloud Compute's own errors (daily limit, no network, busy) in words; every other error as it is.
-    private static func userFacing(_ error: any Error) -> any Error {
-        #if APPLE_PCC_SDK
-        if #available(iOS 27.0, *), let failure = ApplePCCReader.failure(error) {
-            return Failure.unavailable(ApplePCCLogic.text(failure))
-        }
-        #endif
-        return error
     }
 }
