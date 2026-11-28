@@ -412,3 +412,32 @@ struct LocalToolEngineTests {
         #expect(rounds.messages.count == 1)
     }
 }
+
+/// Agent v2 U5b: a local model reads the turn after a tool run as that run's last prompt, then the answer, so its KV
+/// cache stays valid.
+struct LocalReplayTests {
+    private let round = AgentRound(
+        text: "<tool_call>\n{\"name\": \"calculator\", \"arguments\": {}}\n</tool_call>",
+        calls: [ToolCall(id: "c1", name: "calculator", argumentsJSON: "{}")],
+        results: [ToolResult(callID: "c1", name: "calculator", text: "4", isError: false)])
+
+    @Test func aReplySentWithItsRunIsRenderedAsTheRunSentIt() {
+        let question = ChatMessage(role: .user, content: "What is 2 + 2?")
+        let reply = ChatMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
+        let rendered = LocalToolStep.rendered([question, reply], format: .qwen)
+        let run = LocalToolStep.rendered(round, format: .qwen)
+        #expect(rendered.map(\.role) == [.user, .assistant, .user, .assistant])
+        #expect(rendered.map(\.content) == [question.content] + run.map(\.content) + ["It is 4."])
+        #expect(rendered.last?.id == reply.id)
+        let silent = ChatMessage(id: UUID(), replaying: [round, AgentRound(text: "", calls: [], results: [])], createdAt: Date())
+        #expect(LocalToolStep.rendered([silent], format: .qwen).count == 2, "no answer text, no answer message")
+    }
+
+    @Test func aModelWithoutAToolFormatGetsTheMessagesAsTheyAre() {
+        let reply = ChatMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
+        let phi = ModelDescriptor(id: "gguf/x/phi/q4.gguf", source: .gguf, displayName: "Phi", capabilities: ["chat"], isInstalled: true)
+        #expect(LocalToolEngine.rendered([reply], for: phi) == [reply])
+        let qwen = ModelDescriptor(id: "gguf/x/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen", capabilities: ["chat"], isInstalled: true)
+        #expect(LocalToolEngine.rendered([reply], for: qwen).count == 3)
+    }
+}

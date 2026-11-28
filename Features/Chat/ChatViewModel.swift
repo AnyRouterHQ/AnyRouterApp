@@ -796,7 +796,8 @@ final class ChatViewModel {
                 return RunRecordingHost(
                     base: all, order: thread.toolSnapshot,
                     round: { [weak self] text, calls in self?.noteRound(text, calls, runID: runID) },
-                    recite: { notes?.recitation })
+                    recite: { notes?.recitation },
+                    ended: { [weak self] rounds in self?.noteSent(rounds, replyID: replyID) })
             }
             if skipsToolsOffline(toolContext) { offlineToolNote = OfflineLogic.toolNote }
         }
@@ -1022,6 +1023,16 @@ final class ChatViewModel {
         reply.toolSteps = SubagentLogic.nesting(steps, under: call, in: reply.toolSteps)
     }
 
+    /// The rounds the reply's run sent and its answer, for the next turn on this model to send again (agent v2 U5b). The
+    /// rounds stay as sent, reasoning included, so the next request starts with the last one; the answer was never sent,
+    /// so it goes back without its reasoning.
+    private func noteSent(_ rounds: [AgentRound], replyID: UUID) {
+        guard let reply = thread?.messages.first(where: { $0.id == replyID }), !Self.isGone(reply) else { return }
+        var kept = rounds
+        if let last = kept.indices.last { kept[last].text = ReasoningSplitter.answer(kept[last].text) }
+        reply.sentRounds = kept
+    }
+
     private func noteRound(_ text: String, _ calls: [ToolCall], runID: UUID) {
         guard let run = liveRun(runID) else { return }
         run.state.rounds.append(AgentSavedRound(text: text, calls: calls))
@@ -1046,13 +1057,18 @@ final class ChatViewModel {
         try? save(context)
     }
 
-    /// The chat as `model` reads it: each question starts with the context it was sent with (agent v2 U6), and each reply
-    /// that used tools ends with its tool digest (agent design 3.4).
+    /// The chat as `model` reads it: each question starts with the context it was sent with (agent v2 U6). A reply whose
+    /// tool run this model made goes back as the rounds that run sent (agent v2 U5b); any other reply that used tools ends
+    /// with its tool digest (agent design 3.4).
     static func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ChatMessage] {
         var steps: [UUID: [ToolStep]] = [:]
-        for message in thread.messages { steps[message.id] = message.toolSteps }
+        var sent: [UUID: [AgentRound]] = [:]
+        for message in thread.messages {
+            steps[message.id] = message.toolSteps
+            if message.modelID == model.id { sent[message.id] = message.sentRounds }
+        }
         let contexts = PromptAssembler.replayed(thread.messages.sorted { $0.createdAt < $1.createdAt }, for: model.id)
-        return ToolDigestLogic.turns(thread.orderedMessages, steps: steps).map { PromptAssembler.sent($0, context: contexts[$0.id]) }
+        return ToolDigestLogic.turns(thread.orderedMessages, steps: steps, sent: sent).map { PromptAssembler.sent($0, context: contexts[$0.id]) }
     }
 
     /// A deleted record (or one whose context is gone) must not be read or written: SwiftData traps on it.

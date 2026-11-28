@@ -32,7 +32,14 @@ struct LocalToolEngine: ResumableEngine {
     }
 
     func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams) -> AsyncThrowingStream<ChatDelta, Error> {
-        base.stream(model: model, messages: messages, params: params)
+        base.stream(model: model, messages: Self.rendered(messages, for: model), params: params)
+    }
+
+    /// `messages` with each reply sent with its run (agent v2 U5b) written out as the run sent it, in the model's tool
+    /// format. A model without a format never ran tools here, so its messages pass as they are.
+    static func rendered(_ messages: [ChatMessage], for model: ModelDescriptor) -> [ChatMessage] {
+        guard let format = LocalToolFormat.detect(for: model) else { return messages }
+        return LocalToolStep.rendered(messages, format: format)
     }
 
     func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?)
@@ -44,7 +51,7 @@ struct LocalToolEngine: ResumableEngine {
     func stream(model: ModelDescriptor, messages: [ChatMessage], params: GenerationParams, tools: (any ToolHost)?, resuming: AgentResume?)
         -> AsyncThrowingStream<ChatDelta, Error> {
         guard let host = tools, !host.specs.isEmpty, isEnabled(), let format = LocalToolFormat.detect(for: model) else {
-            return base.stream(model: model, messages: messages, params: params)
+            return base.stream(model: model, messages: Self.rendered(messages, for: model), params: params)
         }
         let step = LocalToolStep(
             base: base, model: model, messages: messages, params: params, specs: host.specs, format: format, makeID: makeID)
@@ -119,6 +126,24 @@ struct LocalToolStep: StepFunction {
         }
     }
 
+    /// A round as the model reads it: what it wrote, calls included, then the results as the user's next message.
+    static func rendered(_ round: AgentRound, format: LocalToolFormat) -> [ChatMessage] {
+        [ChatMessage(role: .assistant, content: round.text),
+         ChatMessage(role: .user, content: format.resultMessage(round.results.map { ($0.name, ToolRunScope.modelText(for: $0)) }))]
+    }
+
+    /// The history with each reply sent with its run (agent v2 U5b) as its rounds, then its answer, so the turn after a
+    /// tool run starts with the run's last request.
+    static func rendered(_ messages: [ChatMessage], format: LocalToolFormat) -> [ChatMessage] {
+        messages.flatMap { message -> [ChatMessage] in
+            guard let rounds = message.toolRounds else { return [message] }
+            return rounds.flatMap { round -> [ChatMessage] in
+                if !round.calls.isEmpty { return rendered(round, format: format) }
+                return round.text.isEmpty ? [] : [ChatMessage(id: message.id, role: .assistant, content: round.text, createdAt: message.createdAt)]
+            }
+        }
+    }
+
     /// The messages and parameters of the round after `rounds`.
     private func request(_ rounds: [AgentRound], toolsOn: Bool) -> (messages: [ChatMessage], params: GenerationParams) {
         var roundParams = params
@@ -127,10 +152,7 @@ struct LocalToolStep: StepFunction {
         // The tool text stays in every round, the last one too, so the start of the prompt never changes inside a run
         // and a kept cache stays valid (agent v2 U9). The last round is told at its tail to answer.
         roundParams.systemPrompt = [params.systemPrompt, format.instructions(for: specs)].compactMap { $0 }.joined(separator: "\n\n")
-        var sent = messages + rounds.flatMap { round in
-            [ChatMessage(role: .assistant, content: round.text),
-             ChatMessage(role: .user, content: format.resultMessage(round.results.map { ($0.name, ToolRunScope.modelText(for: $0)) }))]
-        }
+        var sent = Self.rendered(messages, format: format) + rounds.flatMap { Self.rendered($0, format: format) }
         if !toolsOn {
             if let last = sent.indices.last, sent[last].role == .user {
                 sent[last].content += "\n\n" + Self.answerNow

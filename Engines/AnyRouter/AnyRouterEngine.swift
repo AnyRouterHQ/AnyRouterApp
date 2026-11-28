@@ -186,7 +186,7 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
             wire.append(["role": "system", "content": system])
         }
         let sendsImages = model.supportsVision
-        wire += messages.map { Self.wireMessage($0, sendsImages: sendsImages, store: attachments) }
+        wire += messages.flatMap { Self.wireMessages($0, sendsImages: sendsImages, store: attachments) }
         wire += extraMessages
 
         var body: [String: Any] = [
@@ -210,6 +210,16 @@ struct AnyRouterEngine: ResumableEngine, SubagentEngine {
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         applyHeaders(&request, key: key)
         return request
+    }
+
+    /// A message as the API reads it. A reply sent with its run (agent v2 U5b) is each round exactly as the run sent it,
+    /// then the answer, so the request after a tool run starts with the one before it.
+    static func wireMessages(_ message: ChatMessage, sendsImages: Bool, store: AttachmentStore) -> [[String: Any]] {
+        guard let rounds = message.toolRounds else { return [wireMessage(message, sendsImages: sendsImages, store: store)] }
+        return rounds.flatMap { round -> [[String: Any]] in
+            if !round.calls.isEmpty { return wireMessages(round) }
+            return round.text.isEmpty ? [] : [["role": "assistant", "content": round.text]]
+        }
     }
 
     /// One chat message. A vision model gets photos as OpenAI content parts (`image_url` with a data URL);
@@ -271,7 +281,7 @@ struct AnyRouterStep: StepFunction {
     }
 
     func tokens(_ rounds: [AgentRound], toolsOn: Bool) -> Int {
-        let sent = [params.systemPrompt].compactMap { $0 } + messages.map(\.content)
+        let sent = [params.systemPrompt].compactMap { $0 } + messages.flatMap(\.readTexts)
             + rounds.flatMap { [$0.text] + $0.calls.map(\.argumentsJSON) + $0.results.map(\.text) }
         return sent.reduce(0) { $0 + TokenCountLogic.estimate($1) + PromptAssembler.perMessageTokens }
     }

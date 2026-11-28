@@ -120,6 +120,9 @@ final class MessageRecord {
     /// What was put in front of this question when it was sent (agent v2 U6): web results, recalled memories, a device
     /// skill's steps and the @mention hint. Every later request sends it again byte for byte. Nil keeps old stores working.
     var injectedContext: String? = nil
+    /// The rounds this reply's tool run sent in its last request, then its answer as a round without calls, as JSON
+    /// (agent v2 U5b). The next turn on the same model sends them again. Nil for a reply without a run and for older ones.
+    var sentRoundsData: Data? = nil
 
     static let clipboardOrigin = "clipboard"
     var fromClipboard: Bool { origin == Self.clipboardOrigin }
@@ -183,6 +186,11 @@ final class MessageRecord {
     var toolSteps: [ToolStep] {
         get { toolTraceData.flatMap { try? JSONDecoder().decode([ToolStep].self, from: $0) } ?? [] }
         set { toolTraceData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
+
+    var sentRounds: [AgentRound] {
+        get { sentRoundsData.flatMap { try? JSONDecoder().decode([AgentRound].self, from: $0) } ?? [] }
+        set { sentRoundsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
     var chatMessage: ChatMessage {

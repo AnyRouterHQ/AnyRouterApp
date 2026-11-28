@@ -78,12 +78,16 @@ protocol ToolHost: Sendable {
     func willRun(_ text: String, calls: [ToolCall]) async
     /// Text a long run repeats after the last tool result of each request, such as the model's notes; nil for none.
     func recitation() async -> String?
+    /// The run answered: `rounds` are the rounds its last request sent, then the answer as a round without calls. A chat
+    /// keeps them so the next turn sends them again and a cache keeps its prefix (agent v2 U5b); other hosts do nothing.
+    func runEnded(sending rounds: [AgentRound]) async
 }
 
 extension ToolHost {
     func sourceID(forTool name: String) -> String? { nil }
     func willRun(_ text: String, calls: [ToolCall]) async {}
     func recitation() async -> String? { nil }
+    func runEnded(sending rounds: [AgentRound]) async {}
 }
 
 /// One call and its outcome, as shown in a message and kept with the assistant reply.

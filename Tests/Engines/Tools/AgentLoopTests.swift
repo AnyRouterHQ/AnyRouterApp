@@ -68,6 +68,21 @@ private final class LoopHost: ToolHost, @unchecked Sendable {
     }
 }
 
+/// Keeps what each run handed back when it ended.
+private final class EndHost: ToolHost, @unchecked Sendable {
+    let specs = [ToolSpec(name: "look", title: nil, description: "", schema: "{}", isReadOnly: true)]
+    private let lock = NSLock()
+    private var kept: [[AgentRound]] = []
+
+    var ended: [[AgentRound]] { lock.withLock { kept } }
+
+    func execute(_ call: ToolCall) async -> ToolResult {
+        ToolResult(callID: call.id, name: call.name, text: "saw \(call.argumentsJSON)", isError: false)
+    }
+
+    func runEnded(sending rounds: [AgentRound]) async { lock.withLock { kept.append(rounds) } }
+}
+
 private func call(_ id: String, _ name: String = "look", _ arguments: String = "{}") -> ToolCall {
     ToolCall(id: id, name: name, argumentsJSON: arguments)
 }
@@ -101,6 +116,37 @@ struct AgentLoopTests {
         ])
         #expect(step.requests.map(\.toolsOn) == [true, true])
         #expect(step.requests[1].rounds == [AgentRound(text: "Let me look. ", calls: [call("c1")], results: [result])])
+    }
+
+    /// Agent v2 U5b: the host gets the rounds the last request sent and the answer, so the next turn sends the same bytes.
+    @Test func aRunHandsItsHostTheRoundsItSentAndTheAnswer() async {
+        let step = ScriptedStep([
+            [.text("Let me look. "), .proposed(call("c1")), .end(finishReason: "tool_calls")],
+            [.text("Done."), .end(finishReason: "stop")],
+        ])
+        let host = EndHost()
+        _ = await collect(AgentLoop.stream(step: step, host: host, maxToolRounds: 4))
+        let result = ToolResult(callID: "c1", name: "look", text: "saw {}", isError: false)
+        #expect(host.ended == [[
+            AgentRound(text: "Let me look. ", calls: [call("c1")], results: [result]), AgentRound(text: "Done.", calls: [], results: []),
+        ]])
+        let plain = EndHost()
+        _ = await collect(AgentLoop.stream(step: ScriptedStep([[.text("Hi."), .end(finishReason: "stop")]]), host: plain, maxToolRounds: 4))
+        #expect(plain.ended.isEmpty, "a reply without a tool round has nothing to send again")
+    }
+
+    /// A reply sent with its run is parts in the order the run wrote them, and reads back as the same rounds.
+    @Test func aReplySentWithItsRunReadsBackAsItsRounds() {
+        let first = AgentRound(
+            text: "Let me look. ", calls: [call("c1")], results: [ToolResult(callID: "c1", name: "look", text: "a", isError: false)])
+        let second = AgentRound(
+            text: "", calls: [call("c2"), call("c3")],
+            results: [ToolResult(callID: "c2", name: "look", text: "b", isError: false), ToolResult(callID: "c3", name: "look", text: "c", isError: true)])
+        let answer = AgentRound(text: "Done.", calls: [], results: [])
+        let message = ChatMessage(id: UUID(), replaying: [first, second, answer], attachments: [sampleAttachment()], createdAt: Date())
+        #expect(message.role == .assistant && message.content == "Let me look. Done." && message.attachments.count == 1)
+        #expect(message.toolRounds == [first, second, answer])
+        #expect(ChatMessage(role: .assistant, content: "Done.").toolRounds == nil)
     }
 
     @Test func theRoundAfterTheLastToolRoundHasToolsOffAndItsCallsDoNotRun() async {
