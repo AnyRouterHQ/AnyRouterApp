@@ -139,7 +139,13 @@ final class SettingsModelsTests: XCTestCase {
         let seen = found ? [] : app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Instructions")).allElementsBoundByIndex
             .map { "\($0.elementType.rawValue) '\($0.identifier)' \($0.frame)" }
-        XCTAssertTrue(found, "the header says this chat has its own instructions; elements that say Instructions: \(seen)")
+        // Which button the tap took, and every button with its frame: Save was found by label but the sheet stayed open
+        // (verify-ui 46194240418), so the label may belong to a keyboard or other button.
+        let buttons = found ? [] : app.buttons.allElementsBoundByIndex.map { "'\($0.label)' \($0.frame)" }
+        XCTAssertTrue(found, """
+            the header says this chat has its own instructions; elements that say Instructions: \(seen); \
+            tapped '\(save.label)' at \(save.frame); buttons: \(buttons)
+            """)
     }
 
     func testDeleteAllModelsAsksFirst() {
