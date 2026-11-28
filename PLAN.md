@@ -159,6 +159,8 @@ Decisions D25 and D27. `ReplyParts.make` builds the list from a message and `isS
 
 Rules (D15): 44 pt hit areas, text styles only, no glass on glass, semantic colors that pass contrast, haptics never per token, Reduce Motion respected. Perf metrics M1 to M5 come from the Simulator on a shared runner and only rank changes; a change counts only when it moves the mean by more than twice the spread across 3 runs of 5 iterations.
 
+Accessibility audit rule: "Contrast nearly passed" is a note in the attachment, not a failure. It fires on the system's secondaryLabel text (section headers, subtitles), which the HIG prescribes for that role. "Contrast failed", clipped text, hit areas and Dynamic Type still fail.
+
 | ID | Metric | How CI measures it | Current reading |
 |---|---|---|---|
 | M1 | Cold launch to responsive | `XCTApplicationLaunchMetric`, signposts split container, engines, auth, hub | About 4 to 8 s, mostly Simulator and XCUITest; our signposts add up to about 0.3 s |
