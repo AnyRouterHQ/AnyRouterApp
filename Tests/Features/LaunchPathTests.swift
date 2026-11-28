@@ -15,6 +15,25 @@ private final class StartSpy: @unchecked Sendable {
     }
 }
 
+/// Holds the deferred Sentry start until the test runs it, so "nothing started yet" never depends on timing (PR run
+/// 46191537590 saw the real 500 ms deferral fire before the assertion on a slow runner).
+private final class HeldStart: @unchecked Sendable {
+    private let lock = NSLock()
+    private var starts: [@Sendable () -> Void] = []
+
+    var count: Int { lock.withLock { starts.count } }
+
+    func hold(_ start: @escaping @Sendable () -> Void) {
+        lock.withLock { starts.append(start) }
+    }
+
+    /// Off the main thread, as the app's deferral runs it.
+    func runOffMain() async {
+        let held = lock.withLock { starts }
+        await Task.detached { held.forEach { $0() } }.value
+    }
+}
+
 /// Launch must not wait for the Keychain or for the Sentry SDK.
 @MainActor
 struct LaunchPathTests {
@@ -23,18 +42,22 @@ struct LaunchPathTests {
     @Test func appStateInitReadsNoKeychainAndStartsNoSentryBeforeItReturns() async {
         let store = SpyTokenStore(tokens: [nil])
         let starts = StartSpy()
+        let held = HeldStart()
         let state = AppState(dependencies: LaunchDependencies(
             tokenStore: store, hints: testDefaults(),
             makeTelemetry: {
-                Diagnostics.makeTelemetry(dsn: dsn, shares: { true }, startSDK: { dsn, _ in starts.record(dsn) })
+                Diagnostics.makeTelemetry(dsn: dsn, shares: { true }, startSDK: { dsn, _ in starts.record(dsn) },
+                                          deferStart: { held.hold($0) })
             }))
         #expect(store.reads == 0, "AppState.init must not read the Keychain")
         #expect(starts.count == 0, "AppState.init must not start Sentry")
+        #expect(held.count == 1, "it hands the start to the deferral instead")
         if case .signedOut = state.account.state {} else { Issue.record("no hint, so the first state is signed out") }
 
         #expect(await waitUntil { store.reads > 0 }, "the Keychain is read after launch")
         #expect(!store.readOnMain)
-        #expect(await waitUntil { starts.count == 1 }, "Sentry starts after launch")
+        await held.runOffMain()
+        #expect(starts.count == 1, "the deferred work starts Sentry once")
         #expect(!starts.anyOnMain, "and off the main thread")
         #expect(starts.dsns == [dsn])
     }
@@ -49,10 +72,13 @@ struct LaunchPathTests {
 
     @Test func sentryNeverStartsWhenSharingIsOffOrThereIsNoDSN() async {
         let starts = StartSpy()
-        _ = Diagnostics.makeTelemetry(dsn: dsn, shares: { false }, startSDK: { dsn, _ in starts.record(dsn) })
-        _ = Diagnostics.makeTelemetry(dsn: "", shares: { true }, startSDK: { dsn, _ in starts.record(dsn) })
-        _ = Diagnostics.makeTelemetry(dsn: nil, shares: { true }, startSDK: { dsn, _ in starts.record(dsn) })
-        try? await Task.sleep(for: Diagnostics.sentryStartDelay + .milliseconds(400))
+        let held = HeldStart()
+        for (raw, shares) in [(dsn, false), ("", true), (nil, true)] as [(String?, Bool)] {
+            _ = Diagnostics.makeTelemetry(dsn: raw, shares: { shares }, startSDK: { dsn, _ in starts.record(dsn) },
+                                          deferStart: { held.hold($0) })
+        }
+        #expect(held.count == 0, "no start is even scheduled")
+        await held.runOffMain()
         #expect(starts.count == 0)
     }
 }
