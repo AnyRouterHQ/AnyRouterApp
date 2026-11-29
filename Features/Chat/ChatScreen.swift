@@ -17,6 +17,7 @@ struct ChatScreen: View {
     @State private var showsInstructions = false
     @State private var showsRename = false
     @State private var renameText = ""
+    @State private var artifactLink: ArtifactLink?
 
     var body: some View {
         Group {
@@ -24,6 +25,7 @@ struct ChatScreen: View {
                 ChatContent(chat: chat, presets: app.presets,
                             subtitle: HomeLogic.subtitle(for: chat.model),
                             showsDetails: settings.showResponseDetails)
+                    .opensArtifactLinks($artifactLink)
             } else {
                 Color.clear
             }

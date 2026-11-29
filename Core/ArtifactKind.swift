@@ -34,9 +34,11 @@ enum ArtifactPaths {
     static let maxLength = 200
     /// "One version: 200 files".
     static let maxFiles = 200
-    /// The allowed file types that are text. The app's tools write text, so images and fonts are left out.
-    static let textExtensions: Set<String> = Set(["html", "md", "jsx", "tsx", "css", "js", "mjs", "json", "txt", "csv", "svg", "mmd", "mermaid"])
-        .union(ArtifactKind.sourceExtensions)
+    /// "Allowed file types": pages, scripts, data, images, fonts and the source extensions of the Kinds table.
+    static let allowedExtensions: Set<String> = Set([
+        "html", "md", "jsx", "tsx", "css", "js", "mjs", "json", "txt", "csv", "png", "jpg", "jpeg", "gif", "webp", "avif", "svg",
+        "woff2", "ico", "mmd", "mermaid",
+    ]).union(ArtifactKind.sourceExtensions)
 
     /// Why `path` cannot be a file of an artifact, or nil when it can. No leading `/`, no empty, `.` or `..` segment and no
     /// backslash, so a file never lands outside its artifact's folder.
@@ -46,8 +48,8 @@ enum ArtifactPaths {
         if path.contains("\\") || segments.contains(where: { $0.isEmpty || $0 == "." || $0 == ".." }) {
             return "\(path) is not a relative path inside the artifact."
         }
-        guard textExtensions.contains((path.lowercased() as NSString).pathExtension) else {
-            return "\(path) is not a text file type an artifact takes."
+        guard allowedExtensions.contains((path.lowercased() as NSString).pathExtension) else {
+            return "\(path) is not a file type an artifact takes."
         }
         return nil
     }

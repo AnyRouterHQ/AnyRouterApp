@@ -18,9 +18,13 @@ struct ArtifactFiles: Sendable {
     }
 
     func write(_ text: String, to path: String, in artifact: UUID) throws {
+        try write(Data(text.utf8), to: path, in: artifact)
+    }
+
+    func write(_ data: Data, to path: String, in artifact: UUID) throws {
         guard let url = url(of: path, in: artifact) else { throw CocoaError(.fileWriteInvalidFileName) }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(text.utf8).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     func data(of path: String, in artifact: UUID) -> Data? {

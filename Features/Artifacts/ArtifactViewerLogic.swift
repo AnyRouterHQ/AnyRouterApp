@@ -50,17 +50,23 @@ enum ArtifactViewerLogic {
     private static func host(of artifact: UUID) -> String { artifact.uuidString.lowercased() }
 
     static func mimeType(of path: String) -> String {
-        let type = switch (path.lowercased() as NSString).pathExtension {
-        case "html": "text/html"
-        case "css": "text/css"
-        case "js", "mjs": "text/javascript"
-        case "json": "application/json"
-        case "svg": "image/svg+xml"
-        case "md": "text/markdown"
-        case "csv": "text/csv"
-        default: "text/plain"
+        switch (path.lowercased() as NSString).pathExtension {
+        case "png": return "image/png"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "gif": return "image/gif"
+        case "webp": return "image/webp"
+        case "avif": return "image/avif"
+        case "ico": return "image/x-icon"
+        case "woff2": return "font/woff2"
+        case "html": return "text/html; charset=utf-8"
+        case "css": return "text/css; charset=utf-8"
+        case "js", "mjs": return "text/javascript; charset=utf-8"
+        case "json": return "application/json; charset=utf-8"
+        case "svg": return "image/svg+xml; charset=utf-8"
+        case "md": return "text/markdown; charset=utf-8"
+        case "csv": return "text/csv; charset=utf-8"
+        default: return "text/plain; charset=utf-8"
         }
-        return type + "; charset=utf-8"
     }
 
     /// Sent with every file. Only the artifact's own origin, inline code, `data:` and `blob:`: no http(s) of any kind, no

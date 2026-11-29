@@ -37,11 +37,14 @@ struct ArtifactViewerLogicTests {
         }
     }
 
-    @Test func eachFileGetsItsTypeAsUTF8() {
+    @Test func eachFileGetsItsTypeTextAsUTF8() {
         let table = ["a.html": "text/html", "a.css": "text/css", "a.js": "text/javascript", "a.mjs": "text/javascript",
                      "a.json": "application/json", "a.svg": "image/svg+xml", "a.md": "text/markdown", "a.csv": "text/csv",
                      "a.py": "text/plain"]
         for (path, type) in table { #expect(ArtifactViewerLogic.mimeType(of: path) == type + "; charset=utf-8", "\(path)") }
+        let binary = ["a.png": "image/png", "a.JPG": "image/jpeg", "a.jpeg": "image/jpeg", "a.gif": "image/gif", "a.webp": "image/webp",
+                      "a.avif": "image/avif", "a.ico": "image/x-icon", "a.woff2": "font/woff2"]
+        for (path, type) in binary { #expect(ArtifactViewerLogic.mimeType(of: path) == type, "\(path)") }
     }
 
     @Test func thePolicyAllowsOnlyTheArtifactsOwnOriginAndTheRulesBlockTheWeb() throws {

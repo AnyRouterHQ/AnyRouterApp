@@ -92,7 +92,7 @@ enum DemoArtifacts {
         let thread = ThreadRecord(title: threadTitle, createdAt: now.addingTimeInterval(180), modelID: "anyrouter/anthropic/claude-sonnet-4-6")
         context.insert(thread)
         let question = MessageRecord(role: .user, content: "Make me a small tip calculator page.", createdAt: thread.createdAt)
-        let answer = MessageRecord(role: .assistant, content: "Here is a tip calculator. Type a bill and it shows a 15% tip.",
+        let answer = MessageRecord(role: .assistant, content: "Here is a tip calculator. Type a bill and it shows a 15% tip. An older copy is [the shared demo](https://anyrouter.dev/a/\(DemoArtifactsService.sharedID)).",
                                    createdAt: thread.createdAt.addingTimeInterval(20),
                                    modelName: "Claude Sonnet 4.6", modelID: "anyrouter/anthropic/claude-sonnet-4-6")
         context.insert(question)
@@ -129,9 +129,21 @@ final class DemoArtifactsService: ArtifactsService, @unchecked Sendable {
     }
 
     func setVisibility(id: String, _ visibility: ArtifactVisibility) async throws {}
-    func list(cursor: String?, limit: Int) async throws -> ArtifactPage { ArtifactPage(items: [], nextCursor: nil) }
-    func artifact(id: String) async throws -> RemoteArtifact { RemoteArtifact(id: id, title: "Demo") }
-    func file(id: String, path: String) async throws -> Data { Data() }
+    /// One published artifact that is not on the phone yet: the list shows it and a link opens it.
+    static let sharedID = "demoShared1"
+
+    func list(cursor: String?, limit: Int) async throws -> ArtifactPage {
+        ArtifactPage(items: [RemoteArtifact(id: Self.sharedID, title: "Shared demo", visibility: .unlisted, version: 1, entryPath: "index.html")],
+                     nextCursor: nil)
+    }
+
+    func artifact(id: String) async throws -> RemoteArtifact {
+        RemoteArtifact(id: id, title: "Shared demo", visibility: .unlisted, version: 1, entryPath: "index.html", files: ["index.html"])
+    }
+
+    func file(id: String, path: String) async throws -> Data {
+        Data("<!doctype html><html><body><h1>Shared demo page</h1></body></html>".utf8)
+    }
     func download(id: String) async throws -> Data { Data() }
     func delete(id: String) async throws {}
 }

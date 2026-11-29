@@ -32,10 +32,11 @@ struct ArtifactPathsTests {
         #expect(ArtifactPaths.problem(with: "index.html") == nil)
     }
 
-    @Test func aPathHasAtMost200CharactersAndATextType() {
+    @Test func aPathHasAtMost200CharactersAndAnAllowedType() {
         #expect(ArtifactPaths.problem(with: String(repeating: "a", count: 197) + ".md") == nil, "200 characters is the limit")
         #expect(ArtifactPaths.problem(with: String(repeating: "a", count: 198) + ".md") != nil)
-        #expect(ArtifactPaths.problem(with: "photo.png")?.contains("not a text file type") == true)
+        #expect(ArtifactPaths.problem(with: "img/photo.png") == nil && ArtifactPaths.problem(with: "fonts/a.woff2") == nil)
+        #expect(ArtifactPaths.problem(with: "setup.exe")?.contains("not a file type") == true)
         #expect(ArtifactPaths.problem(with: "run") != nil)
     }
 
@@ -55,7 +56,7 @@ struct ArtifactFilesTests {
     @Test func filesAreWrittenAndReadInTheirArtifactsFolder() throws {
         let id = UUID()
         try files.write("<h1>Hi</h1>", to: "index.html", in: id)
-        try files.write("body{}", to: "css/site.css", in: id)
+        try files.write(Data("body{}".utf8), to: "css/site.css", in: id)
         #expect(files.data(of: "index.html", in: id) == Data("<h1>Hi</h1>".utf8))
         #expect(files.data(of: "css/site.css", in: id) == Data("body{}".utf8))
         #expect(files.url(of: "index.html", in: id) == files.folder(of: id).appending(path: "index.html"))

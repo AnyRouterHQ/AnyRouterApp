@@ -52,6 +52,8 @@ struct AppTile: Identifiable, Equatable, Sendable {
     enum Target: Equatable, Sendable {
         case decision(DecisionApp.ID)
         case custom
+        /// The Artifacts app: what the user's chats made and published.
+        case artifacts
     }
 
     var id: String
@@ -65,10 +67,11 @@ enum DecisionAppsLogic {
     /// The app whose screen also shows what the device itself found in the paste (`PasteLogic`).
     static let pasteAppID = "paste"
 
-    /// The Apps list: each decision app, then the custom decision last.
+    /// The Apps list: each decision app, the custom decision, then Artifacts.
     static func tiles(for apps: [DecisionApp]) -> [AppTile] {
         apps.map { AppTile(id: $0.id, title: $0.title, subtitle: $0.inputHint, symbol: $0.symbol, target: .decision($0.id)) }
-            + [AppTile(id: "custom", title: "Custom decision", subtitle: "Write your own questions", symbol: "slider.horizontal.3", target: .custom)]
+            + [AppTile(id: "custom", title: "Custom decision", subtitle: "Write your own questions", symbol: "slider.horizontal.3", target: .custom),
+               AppTile(id: "artifacts", title: "Artifacts", subtitle: "Pages and documents from your chats", symbol: "square.stack", target: .artifacts)]
     }
 
     private struct Document: Decodable { var apps: [DecisionApp] }

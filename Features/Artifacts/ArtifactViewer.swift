@@ -6,6 +6,8 @@ import SwiftUI
 struct ArtifactViewer: View {
     let record: ArtifactRecord
     var files: ArtifactFiles = .shared
+    /// Off for someone else's artifact opened from a link: it can only open in Safari.
+    var allowsPublishing = true
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var app
@@ -26,8 +28,12 @@ struct ArtifactViewer: View {
                             ShareLink(item: shared).accessibilityIdentifier("artifact.share")
                         }
                     }
-                    if let publisher {
+                    if allowsPublishing, let publisher {
                         ToolbarItem(placement: .primaryAction) { menu(publisher) }
+                    } else if !allowsPublishing, let url = record.url {
+                        ToolbarItem(placement: .primaryAction) {
+                            Link(destination: url) { Label("Open in Safari", systemImage: "safari") }
+                        }
                     }
                 }
                 .alert("Couldn't finish", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {

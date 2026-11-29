@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 /// Where the Apps stack can go. Every app and the custom decision share the one runner screen.
-enum AppsDestination: Hashable { case runner, extract }
+enum AppsDestination: Hashable { case runner, extract, artifacts }
 
 /// Sheet wrapper: the Apps list in its own navigation stack with a Close button and the Recent list one tap away.
 struct AppsSheet: View {
@@ -23,6 +23,7 @@ struct AppsSheet: View {
                     switch destination {
                     case .runner: DecisionRunnerScreen(showsRecent: $showsRecent)
                     case .extract: ExtractScreen()
+                    case .artifacts: ArtifactsScreen()
                     }
                 }
         }
@@ -46,6 +47,9 @@ struct AppsSheet: View {
         switch tile.target {
         case .decision(let id): store.start(store.apps.first { $0.id == id })
         case .custom: store.start(nil)
+        case .artifacts:
+            path = [.artifacts]
+            return
         }
         path = [.runner]
     }

@@ -41,6 +41,13 @@ private struct SelectableReplyText: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextViewDelegate {
         var menu: ReplyMenuActions?
+        var openURL: OpenURLAction?
+
+        /// A tapped link goes through SwiftUI's `openURL`, so a view above can open it in the app (artifact links).
+        func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
+            guard case .link(let url) = textItem.content, let openURL else { return defaultAction }
+            return UIAction { _ in MainActor.assumeIsolated { openURL(url) } }
+        }
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
             guard let menu else { return UIMenu(children: suggestedActions) }
@@ -84,6 +91,7 @@ private struct SelectableReplyText: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.menu = context.environment.replyMenuActions
+        context.coordinator.openURL = context.environment.openURL
         guard view.attributedText != text else { return }
         view.attributedText = text
     }
