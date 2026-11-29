@@ -58,10 +58,8 @@ struct ChatScreen: View {
                 ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
                     .sharedBackgroundVisibility(.hidden)
             }
-            // One group, so iOS 26 draws New chat and More in a single shared glass capsule.
+            // One group, so iOS 26 draws More and New chat in a single shared glass capsule.
             ToolbarItemGroup(placement: .topBarTrailing) {
-                Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "square.and.pencil") }
-                    .accessibilityLabel("New chat")
                 Menu {
                     Button("Rename", systemImage: "pencil") {
                         renameText = chat?.thread?.title ?? ""
@@ -92,6 +90,12 @@ struct ChatScreen: View {
                 }
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("chat.more")
+                // The start screen has no conversation to leave, so New chat lives only in the sidebar there.
+                if chat?.thread != nil {
+                    Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("New chat")
+                        .accessibilityIdentifier("chat.new")
+                }
             }
         }
         .navigationBarTitleDisplayMode(.inline)
