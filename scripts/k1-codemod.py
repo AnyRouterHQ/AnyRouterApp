@@ -445,7 +445,7 @@ def k2a(text: str, path: str = "") -> str:
     text = re.sub(r"\.proposed\(", ".toolCall(", text)
     text = re.sub(r"\bAgentLoop\.(repeatedFailureText|continuationText)\b", r"Agent.\1", text)
     text = re.sub(r"\bAgentLoop\.recitesFromRound\b", "ChatStepPreparer.recitesFromRound", text)
-    text = re.sub(r"\bLocalToolStep\.", "LocalToolModel.", text)
+    text = re.sub(r"\bLocalToolStep\.", "LocalToolText.", text)
     text = re.sub(r"\n[ \t]*func tokens\(_ rounds: \[AgentRound\], toolsOn: Bool\) -> Int \{ 0 \}\n(\s*\n)?", "\n", text)
     text = re.sub(r"\blet budget: RunBudgetLogic\.Budget\? = nil\b", "let descriptor = testModel()", text)
 

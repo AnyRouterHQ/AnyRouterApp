@@ -208,3 +208,36 @@ struct GGUFEngineTests {
         }
     }
 }
+
+/// The tool text is the model's own (agent v2 K2b): the engine lists `.tools` for the families that have a format, only when
+/// the switch is on, and its models ask the `Agent` for the local tool rounds.
+struct GGUFEngineToolTextTests {
+    private func makeEngine(toolsOn: Bool?) throws -> GGUFEngine {
+        let storage = LocalModelStorage(root: makeTempDirectory())
+        try installPlaceholder(sampleGGUF(repo: "org/Qwen3-GGUF", file: "q.gguf"), path: "q.gguf", in: storage)
+        try installPlaceholder(sampleGGUF(repo: "org/Phi-4-GGUF", file: "p.gguf"), path: "p.gguf", in: storage)
+        let catalog = CatalogService(
+            bundled: { CatalogDocument(schemaVersion: 1, updatedAt: nil, models: []) },
+            cacheDirectory: makeTempDirectory(), settings: { CatalogSettings() })
+        guard let toolsOn else { return GGUFEngine(storage: storage, catalog: catalog) }
+        return GGUFEngine(storage: storage, catalog: catalog, isToolsEnabled: { toolsOn })
+    }
+
+    @Test func onlyFamiliesWithAFormatGetTheToolsCapabilityAndOnlyWhenSwitchedOn() async throws {
+        let on = try await makeEngine(toolsOn: true).availableModels()
+        #expect(on.count == 2)
+        #expect(on.allSatisfy { $0.capabilities.contains(.tools) == (LocalToolFormat.detect(for: $0) != nil) })
+        #expect(on.contains { $0.capabilities.contains(.tools) } && on.contains { !$0.capabilities.contains(.tools) })
+        for engine in [try makeEngine(toolsOn: false), try makeEngine(toolsOn: nil)] {
+            #expect(try await engine.availableModels().allSatisfy { !$0.capabilities.contains(.tools) }, "off by default")
+        }
+    }
+
+    @Test func aModelAsksForTheLocalToolRounds() async throws {
+        let engine = try makeEngine(toolsOn: true)
+        let model = try #require(try await engine.availableModels().first)
+        let traits = engine.model(for: model).traits
+        #expect(traits.maxToolRounds == LocalToolText.maxRounds - 1)
+        #expect(traits.budget != nil && !traits.runsTools)
+    }
+}

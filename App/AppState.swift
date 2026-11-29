@@ -103,13 +103,13 @@ final class AppState {
         let enginesSignpost = Perf.signposter.beginInterval("launch.engines")
         // One gate and one loaded model for both local engines: a phone has room for one of each.
         let residency = LocalResidency(telemetry: telemetry)
-        let gguf = GGUFEngine(telemetry: telemetry, residency: residency, loadLog: diagnostics)
-        let mlx = MLXEngine(telemetry: telemetry, residency: residency)
-        registry.register(AppleFoundationEngine())
-        // The on-device engines only write text; the wrapper gives them a tool loop unless the person turned it off.
+        // The on-device models write and read their own tool text, unless the person turned tools off.
         let onDeviceTools: @Sendable () -> Bool = { AppSettings.onDeviceToolsOn() }
-        registry.register(LocalToolEngine(wrapping: gguf, isEnabled: onDeviceTools))
-        registry.register(LocalToolEngine(wrapping: mlx, isEnabled: onDeviceTools))
+        let gguf = GGUFEngine(telemetry: telemetry, residency: residency, loadLog: diagnostics, isToolsEnabled: onDeviceTools)
+        let mlx = MLXEngine(telemetry: telemetry, residency: residency, isToolsEnabled: onDeviceTools)
+        registry.register(AppleFoundationEngine())
+        registry.register(gguf)
+        registry.register(mlx)
         Perf.signposter.endInterval("launch.engines", enginesSignpost)
         // A loaded model is several GB; hand it back when the system is short on memory.
         // A running generation keeps its own reference, so this never cuts a reply short.

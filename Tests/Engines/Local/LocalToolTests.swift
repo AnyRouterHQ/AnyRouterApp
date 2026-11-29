@@ -277,7 +277,7 @@ private struct LongPageHost: ToolHost {
     }
 }
 
-struct LocalToolEngineTests {
+struct LocalToolTextTests {
     private let qwen = ModelDescriptor(
         id: "gguf/unsloth/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen 3.5 4B", contextLength: nil,
         capabilities: [.chat], sizeBytes: nil, isInstalled: true)
@@ -286,11 +286,11 @@ struct LocalToolEngineTests {
         capabilities: [.chat], sizeBytes: nil, isInstalled: true)
     private let call = #"<tool_call>{"name": "web_search_exa", "arguments": {"query": "swift"}}</tool_call>"#
 
-    private func engine(_ replies: [String], enabled: Bool = true) -> (LocalToolEngine, Rounds) {
+    private func engine(_ replies: [String], enabled: Bool = true) -> (TextToolsEngine, Rounds) {
         let rounds = Rounds(replies)
         let base = RoundsEngine(rounds: rounds, models: [qwen, other])
         let ids = Counter()
-        return (LocalToolEngine(wrapping: base, isEnabled: { enabled }, makeID: { "id\(ids.next())" }), rounds)
+        return (TextToolsEngine(wrapping: base, isEnabled: { enabled }, makeID: { "id\(ids.next())" }), rounds)
     }
 
     private func collect(_ stream: AsyncThrowingStream<ModelPart, Error>) async throws -> [ModelPart] {
@@ -316,7 +316,7 @@ struct LocalToolEngineTests {
         let model = ModelDescriptor(
             id: qwen.id, source: .gguf, displayName: "Qwen", contextLength: 8192, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
         let rounds = Rounds([call, call, call, "Done."])
-        let engine = LocalToolEngine(wrapping: RoundsEngine(rounds: rounds, models: [model]), isEnabled: { true })
+        let engine = TextToolsEngine(wrapping: RoundsEngine(rounds: rounds, models: [model]), isEnabled: { true })
         let question = [ModelMessage(role: .user, content: "news?")]
         _ = try await collect(Agent(model: engine.model(for: model), prompt: ModelPrompt(system: "Be brief.", messages: question), host: LongPageHost()).run())
         #expect(rounds.messages.count == 4)
@@ -380,13 +380,13 @@ struct LocalToolEngineTests {
     @Test func aModelThatKeepsCallingIsAskedToAnswerOnTheLastRound() async throws {
         let (engine, rounds) = engine(Array(repeating: call, count: 10))
         let deltas = try await collect(Agent(model: engine.model(for: qwen), prompt: ModelPrompt(messages: []), host: AnswerHost()).run())
-        #expect(rounds.messages.count == LocalToolEngine.maxRounds)
+        #expect(rounds.messages.count == LocalToolText.maxRounds)
         // Agent v2 U9: the tool text stays on the last round too, so the prompt's start is the same in every round.
         #expect(Set(rounds.systemPrompts).count == 1, "one system prompt for the whole run")
         #expect(rounds.systemPrompts.last.flatMap { $0 }?.contains("<tools>") == true)
-        #expect(rounds.messages.last?.last?.content.hasSuffix(LocalToolModel.answerNow) == true, "the last round is told to answer")
-        #expect(rounds.messages.dropLast().allSatisfy { $0.last?.content.hasSuffix(LocalToolModel.answerNow) != true })
-        #expect(deltas.compactMap { if case .toolCall(let call) = $0 { call } else { nil } }.count == LocalToolEngine.maxRounds - 1)
+        #expect(rounds.messages.last?.last?.content.hasSuffix(LocalToolText.answerNow) == true, "the last round is told to answer")
+        #expect(rounds.messages.dropLast().allSatisfy { $0.last?.content.hasSuffix(LocalToolText.answerNow) != true })
+        #expect(deltas.compactMap { if case .toolCall(let call) = $0 { call } else { nil } }.count == LocalToolText.maxRounds - 1)
         #expect(text(deltas).contains("<tool_call>"), "a call on the last round is shown, not run")
     }
 
@@ -399,7 +399,7 @@ struct LocalToolEngineTests {
     }
 
     @Test func withoutToolsASwitchOrAFormatTheBaseEngineIsUsedUntouched() async throws {
-        let cases: [((LocalToolEngine, Rounds), ModelDescriptor, (any ToolHost)?)] = [
+        let cases: [((TextToolsEngine, Rounds), ModelDescriptor, (any ToolHost)?)] = [
             (engine([call]), qwen, nil),
             (engine([call]), qwen, AnswerHost(specs: [])),
             (engine([call], enabled: false), qwen, AnswerHost()),
@@ -427,20 +427,20 @@ struct LocalReplayTests {
     @Test func aReplySentWithItsRunIsRenderedAsTheRunSentIt() {
         let question = ModelMessage(role: .user, content: "What is 2 + 2?")
         let reply = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
-        let rendered = LocalToolModel.rendered([question, reply], format: .qwen)
-        let run = LocalToolModel.rendered(round, format: .qwen)
+        let rendered = LocalToolText.rendered([question, reply], format: .qwen)
+        let run = LocalToolText.rendered(round, format: .qwen)
         #expect(rendered.map(\.role) == [.user, .assistant, .user, .assistant])
         #expect(rendered.map(\.content) == [question.content] + run.map(\.content) + ["It is 4."])
         #expect(rendered.last?.id == reply.id)
         let silent = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "", calls: [], results: [])], createdAt: Date())
-        #expect(LocalToolModel.rendered([silent], format: .qwen).count == 2, "no answer text, no answer message")
+        #expect(LocalToolText.rendered([silent], format: .qwen).count == 2, "no answer text, no answer message")
     }
 
     @Test func aModelWithoutAToolFormatGetsTheMessagesAsTheyAre() {
         let reply = ModelMessage(id: UUID(), replaying: [round, AgentRound(text: "It is 4.", calls: [], results: [])], createdAt: Date())
         let phi = ModelDescriptor(id: "gguf/x/phi/q4.gguf", source: .gguf, displayName: "Phi", capabilities: [.chat], isInstalled: true)
-        #expect(LocalToolEngine.rendered([reply], for: phi) == [reply])
+        #expect(LocalToolText.rendered([reply], for: phi) == [reply])
         let qwen = ModelDescriptor(id: "gguf/x/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen", capabilities: [.chat], isInstalled: true)
-        #expect(LocalToolEngine.rendered([reply], for: qwen).count == 3)
+        #expect(LocalToolText.rendered([reply], for: qwen).count == 3)
     }
 }

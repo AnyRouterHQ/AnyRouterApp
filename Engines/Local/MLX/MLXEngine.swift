@@ -9,10 +9,17 @@ final class MLXEngine: ModelProvider {
     fileprivate let storage: LocalModelStorage
     private let catalog: CatalogService
     fileprivate let residency: LocalResidency
+    /// The person's switch for tools on this engine's models: with it on, a model whose family has a tool format lists
+    /// `.tools` and writes and reads the tool text itself.
+    fileprivate let isToolsEnabled: @Sendable () -> Bool
+    fileprivate let makeID: @Sendable () -> String
 
     /// Pass one `LocalResidency` to every local engine of the app. Without it the engine keeps its own.
     init(storage: LocalModelStorage = LocalModelStorage(), catalog: CatalogService = CatalogService(),
-         telemetry: any Telemetry = NoopTelemetry(), residency: LocalResidency? = nil) {
+         telemetry: any Telemetry = NoopTelemetry(), residency: LocalResidency? = nil,
+         isToolsEnabled: @escaping @Sendable () -> Bool = { false }, makeID: @escaping @Sendable () -> String = { UUID().uuidString }) {
+        self.isToolsEnabled = isToolsEnabled
+        self.makeID = makeID
         self.storage = storage
         self.catalog = catalog
         self.residency = residency ?? LocalResidency(telemetry: telemetry)
@@ -28,7 +35,7 @@ final class MLXEngine: ModelProvider {
 
     func availableModels() async throws -> [ModelDescriptor] {
         let entries = (try? await catalog.entries()) ?? []
-        return LocalModelDescriptors.installed(format: .mlx, storage: storage, catalog: entries)
+        return LocalToolText.listed(LocalModelDescriptors.installed(format: .mlx, storage: storage, catalog: entries), enabled: isToolsEnabled())
     }
 
     /// Frees the loaded weights, e.g. on a memory warning.
@@ -93,35 +100,43 @@ struct MLXChatModel: ChatModel {
     let engine: MLXEngine
     let descriptor: ModelDescriptor
 
+    private var toolText: LocalToolText { LocalToolText(descriptor: descriptor, isEnabled: engine.isToolsEnabled, makeID: engine.makeID) }
+
+    var traits: ModelTraits { toolText.traits }
+
+    func countTokens(_ request: ModelRequest) -> Int { toolText.countTokens(request) }
+
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         let (storage, residency, model) = (engine.storage, engine.residency, descriptor)
-        let (prompt, params) = (request.prompt, request.settings)
-        return AsyncThrowingStream { continuation in
-            let task = Task.detached(priority: .userInitiated) {
-                await residency.gate.acquire()
-                do {
-                    // Stop pressed while this waited its turn: do not load a model for a reply nobody reads.
-                    try Task.checkCancellation()
-                    if case .unavailable(let reason) = MLXEngine.availability { throw MLXError.unavailable(reason) }
-                    guard storage.isInstalled(entryID: model.id) else { throw MLXError.modelNotInstalled(model.id) }
-                    let conversation = try MLXConversation.split(messages: prompt.messages, systemPrompt: prompt.system)
-                    let directory = storage.directory(forEntryID: model.id)
-                    let container = try await residency.models.weights(
-                        ModelContainer.self, at: directory.path, id: model.id,
-                        installedAt: storage.readManifest(entryID: model.id)?.completedAt, source: .mlx
-                    ) { try await loadModelContainer(from: directory, using: TransformersTokenizerLoader()) }
-                    try await MLXEngine.generate(
-                        container, conversation: conversation, params: params, kvSize: CompactionLogic.mlxKVSize(for: model),
-                        into: continuation)
-                    continuation.finish()
-                } catch is CancellationError {
-                    continuation.finish()
-                } catch {
-                    continuation.finish(throwing: error)
+        return toolText.stream(request) { sent in
+            let (prompt, params) = (sent.prompt, sent.settings)
+            return AsyncThrowingStream { continuation in
+                let task = Task.detached(priority: .userInitiated) {
+                    await residency.gate.acquire()
+                    do {
+                        // Stop pressed while this waited its turn: do not load a model for a reply nobody reads.
+                        try Task.checkCancellation()
+                        if case .unavailable(let reason) = MLXEngine.availability { throw MLXError.unavailable(reason) }
+                        guard storage.isInstalled(entryID: model.id) else { throw MLXError.modelNotInstalled(model.id) }
+                        let conversation = try MLXConversation.split(messages: prompt.messages, systemPrompt: prompt.system)
+                        let directory = storage.directory(forEntryID: model.id)
+                        let container = try await residency.models.weights(
+                            ModelContainer.self, at: directory.path, id: model.id,
+                            installedAt: storage.readManifest(entryID: model.id)?.completedAt, source: .mlx
+                        ) { try await loadModelContainer(from: directory, using: TransformersTokenizerLoader()) }
+                        try await MLXEngine.generate(
+                            container, conversation: conversation, params: params, kvSize: CompactionLogic.mlxKVSize(for: model),
+                            into: continuation)
+                        continuation.finish()
+                    } catch is CancellationError {
+                        continuation.finish()
+                    } catch {
+                        continuation.finish(throwing: error)
+                    }
+                    await residency.gate.release()
                 }
-                await residency.gate.release()
+                continuation.onTermination = { _ in task.cancel() }
             }
-            continuation.onTermination = { _ in task.cancel() }
         }
     }
 }
