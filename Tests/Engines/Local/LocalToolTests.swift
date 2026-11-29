@@ -286,11 +286,6 @@ struct LocalToolTextTests {
         capabilities: [.chat], sizeBytes: nil, isInstalled: true)
     private let call = #"<tool_call>{"name": "web_search_exa", "arguments": {"query": "swift"}}</tool_call>"#
 
-    /// The same search for page `n`: calls with other arguments, so none is a repeat (agent v2 U21).
-    private func pageCall(_ n: Int) -> String {
-        #"<tool_call>{"name": "web_search_exa", "arguments": {"query": "swift", "page": #(n)}}</tool_call>"#
-    }
-
     private func engine(_ replies: [String], enabled: Bool = true) -> (TextToolsEngine, Rounds) {
         let rounds = Rounds(replies)
         let base = RoundsEngine(rounds: rounds, models: [qwen, other])
@@ -320,7 +315,7 @@ struct LocalToolTextTests {
     @Test func fourRoundsOfLongPagesEachFitTheWindow() async throws {
         let model = ModelDescriptor(
             id: qwen.id, source: .gguf, displayName: "Qwen", contextLength: 8192, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
-        let rounds = Rounds([pageCall(1), pageCall(2), pageCall(3), "Done."])
+        let rounds = Rounds([call, call, call, "Done."])
         let engine = TextToolsEngine(wrapping: RoundsEngine(rounds: rounds, models: [model]), isEnabled: { true })
         let question = [ModelMessage(role: .user, content: "news?")]
         _ = try await collect(Agent(model: engine.model(for: model), prompt: ModelPrompt(system: "Be brief.", messages: question), host: LongPageHost()).run())
@@ -383,7 +378,7 @@ struct LocalToolTextTests {
     }
 
     @Test func aModelThatKeepsCallingIsAskedToAnswerOnTheLastRound() async throws {
-        let (engine, rounds) = engine((1...10).map { pageCall($0) })
+        let (engine, rounds) = engine(Array(repeating: call, count: 10))
         let deltas = try await collect(Agent(model: engine.model(for: qwen), prompt: ModelPrompt(messages: []), host: AnswerHost()).run())
         #expect(rounds.messages.count == LocalToolText.maxRounds)
         // Agent v2 U9: the tool text stays on the last round too, so the prompt's start is the same in every round.

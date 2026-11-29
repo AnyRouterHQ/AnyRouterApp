@@ -231,19 +231,18 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// Four rounds: a call that fails, the same call twice more (its earlier error, then the stop, agent v2 U21), and the
-    /// round that must answer without tools. Each round re-reads the whole prompt when the start of it changes. U9 keeps
-    /// the tool text in the last round's system prompt and asks for the answer at the end of its newest message, so this
-    /// one holds.
+    /// Three rounds: a call that fails, the same call again, and the round that must answer without tools. Each round
+    /// re-reads the whole prompt when the start of it changes. U9 keeps the tool text in the last round's system prompt
+    /// and asks for the answer at the end of its newest message, so this one holds.
     @Test func theForcedLastRoundOfALocalToolRunKeepsThePrefix() async throws {
         let rig = try await LocalPrefixRig.make(model: LocalPrefixRig.withTools)
         let call = ScriptedReply.call(name: "calculator", arguments: #"{"expression": "1 / 0"}"#)
-        rig.script.then(call, call, call, .text("It cannot be divided by zero."))
+        rig.script.then(call, call, .text("It cannot be divided by zero."))
         await rig.send("What is 1 / 0?")
         let requests = try rig.requests()
-        #expect(requests.count == 4)
+        #expect(requests.count == 3)
         let last = try #require(rig.prompts.entries.last)
-        #expect(last.messages.last?.content.hasSuffix(LocalToolText.answerNow) == true, "the fourth round is the forced one")
+        #expect(last.messages.last?.content.hasSuffix(LocalToolText.answerNow) == true, "the third round is the forced one")
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 

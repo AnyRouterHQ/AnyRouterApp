@@ -210,7 +210,7 @@ final class AgentScenarioTests: XCTestCase {
             let counter: Counter
             func run(_ arguments: JSONValue) async throws -> String { "tick \(counter.next())" }
         }
-        let steps = (0..<AnyRouterEngine.maxToolSteps).map { Step.calls([("tick", #"{"n":\#($0)}"#)]) } + [echo]
+        let steps = (0..<AnyRouterEngine.maxToolSteps).map { _ in Step.calls([("tick", "{}")]) } + [echo]
         let run = await play(steps: steps, host: host([Tick(counter: counting)]))
         XCTAssertNil(run.error)
         XCTAssertEqual(run.requests.count, AnyRouterEngine.maxToolSteps + 1)

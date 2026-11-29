@@ -60,8 +60,8 @@ struct AgentProgress: Sendable {
     var round: Int
     /// The usage of every round so far.
     var usage: Usage? = nil
-    /// A call of the round was the third with its fingerprint, so it did not run (agent v2 U21).
-    var repeatedCall = false
+    /// A call of the round repeated one that failed, so it did not run again.
+    var repeatedFailure = false
 }
 
 /// When a run stops calling tools (agent v2 K2a). Each condition gives the most tool rounds the run may take, or nil; the
@@ -80,8 +80,8 @@ struct StopCondition: Sendable {
         }
     }
 
-    /// The round after a call made a third time answers (agent design E5, agent v2 U21).
-    static let repeatedCall = StopCondition { $0.repeatedCall ? $0.round + 1 : nil }
+    /// The round after a repeated failed call answers (agent design E5).
+    static let repeatedCall = StopCondition { $0.repeatedFailure ? $0.round + 1 : nil }
 }
 
 /// The app's one tool loop (PLAN D28, agent design 1.2 and 3.4, agent v2 K2a). It walks `AgentGraph`: asks the model for
@@ -90,10 +90,8 @@ struct StopCondition: Sendable {
 /// and `.toolResult` after it, then the metadata and the usage of all rounds, then `.finish`. A model that runs its
 /// framework's own tool loop (`ModelTraits.runsTools`) gets the host as its executor and is asked once.
 struct Agent: Sendable {
-    /// What follows the earlier result when the model makes the same call again (agent v2 U21). The call does not run again.
-    static let repeatedCallNote = "\n\n[You made this exact call before, so it was not run again. This is its earlier result.]"
-    /// What the model reads when it makes the same call a third time. The call does not run, and the next round answers.
-    static let thirdCallText = "This exact call was already made twice, so it was not run again. Answer with what you have."
+    /// What the model reads when it repeats a call that already failed (agent design E5). The call does not run again.
+    static let repeatedFailureText = "This exact call already failed, so it was not run again. Answer with what you have."
 
     let model: any ChatModel
     let traits: ModelTraits
@@ -187,8 +185,7 @@ struct Agent: Sendable {
         var preparer = self.preparer
         var step = request
         var maxRounds = host == nil ? 0 : Int.max
-        // Each call's fingerprint, how many times the run made it and what it first answered (agent v2 U21).
-        var seen: [String: (times: Int, result: ToolResult)] = [:]
+        var failed: Set<[String]> = []
         var usage: Usage?
         var metadata: ResponseMetadata?
         var finishReason: String?
@@ -232,21 +229,18 @@ struct Agent: Sendable {
                 // A resumed round already holds the results of the calls that ran before the app closed.
                 for call in round.calls.dropFirst(round.results.count) {
                     try Task.checkCancellation()
-                    let key = call.fingerprint
-                    if let earlier = seen[key] {
-                        let again = earlier.times == 1
-                        let text = again ? earlier.result.text + Self.repeatedCallNote : Self.thirdCallText
-                        round.results.append(ToolResult(callID: call.id, name: call.name, text: text, isError: !again || earlier.result.isError))
-                        repeated = repeated || !again
-                        seen[key] = (earlier.times + 1, earlier.result)
+                    let key = [call.name, call.argumentsJSON]
+                    if failed.contains(key) {
+                        round.results.append(ToolResult(callID: call.id, name: call.name, text: Self.repeatedFailureText, isError: true))
+                        repeated = true
                         continue
                     }
                     let result = await scope.run(call, host: host, emit: emit)
-                    seen[key] = (1, result)
+                    if result.isError { failed.insert(key) }
                     round.results.append(result)
                 }
                 try Task.checkCancellation()
-                limit(AgentProgress(round: rounds.count, usage: usage, repeatedCall: repeated))
+                limit(AgentProgress(round: rounds.count, usage: usage, repeatedFailure: repeated))
                 rounds.append(preparer.finished(round, sent: sent))
                 node = AgentGraph.next(node, on: .resultsIn, round: rounds.count, maxRounds: maxRounds)
             default:
