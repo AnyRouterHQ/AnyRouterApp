@@ -16,6 +16,8 @@ struct AnyRouterEngine: ModelProvider {
     let onUnauthorized: @Sendable () async -> Void
     /// Where attached photos are read from when a vision model gets them.
     let attachments: AttachmentStore
+    /// The last real prompt tokens over the estimate, per model (agent v2 U19). Shared by every model this engine makes.
+    let calibration = TokenCalibration()
 
     init(
         tokens: any TokenStoring,
@@ -280,7 +282,13 @@ struct AnyRouterModel: ChatModel {
             maxToolRounds: AnyRouterEngine.maxToolSteps, runsSubagents: true)
     }
 
+    /// The estimate scaled by what the provider counted last time for this model (agent v2 U19).
     func countTokens(_ request: ModelRequest) -> Int {
+        engine.calibration.scaled(Self.estimate(request), for: descriptor.id)
+    }
+
+    /// The text's tokens by `TokenCountLogic`, before calibration.
+    static func estimate(_ request: ModelRequest) -> Int {
         let sent = [request.prompt.system].compactMap { $0 } + request.prompt.messages.flatMap(\.readTexts)
         return sent.reduce(0) { $0 + TokenCountLogic.estimate($1) + PromptAssembler.perMessageTokens }
     }
@@ -293,7 +301,11 @@ struct AnyRouterModel: ChatModel {
                     let urlRequest = try engine.makeChatRequest(
                         key: key, model: descriptor, prompt: request.prompt, params: request.settings, tools: request.tools,
                         toolChoice: request.toolChoice, sessionID: request.sessionID, cacheBreakpoints: request.cacheBreakpoints)
-                    try await engine.streamRound(urlRequest) { _ = continuation.yield($0) }
+                    let estimate = Self.estimate(request)
+                    try await engine.streamRound(urlRequest) { part in
+                        if case .usage(let usage) = part { engine.calibration.record(real: usage.input, estimate: estimate, for: descriptor.id) }
+                        _ = continuation.yield(part)
+                    }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)
