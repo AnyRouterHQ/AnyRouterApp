@@ -106,9 +106,9 @@ struct NotesRecitationChatTests {
         let notesCall = ToolCall(id: "n1", name: "notes", argumentsJSON: #"{"items":["Find the price","Write the answer"]}"#)
         let script = NotesScript([
             [.text("Plan first. "), .toolCall(notesCall), .finish(reason: "tool_calls")],
-            [.toolCall(ToolCall(id: "l1", name: "look", argumentsJSON: "{}")), .finish(reason: "tool_calls")],
-            [.toolCall(ToolCall(id: "l2", name: "look", argumentsJSON: "{}")), .finish(reason: "tool_calls")],
-            [.toolCall(ToolCall(id: "l3", name: "look", argumentsJSON: "{}")), .finish(reason: "tool_calls")],
+            [.toolCall(ToolCall(id: "l1", name: "look", argumentsJSON: #"{"n":1}"#)), .finish(reason: "tool_calls")],
+            [.toolCall(ToolCall(id: "l2", name: "look", argumentsJSON: #"{"n":2}"#)), .finish(reason: "tool_calls")],
+            [.toolCall(ToolCall(id: "l3", name: "look", argumentsJSON: #"{"n":3}"#)), .finish(reason: "tool_calls")],
             [.text("Done."), .finish(reason: "stop")],
         ])
         let registry = ModelRegistry()
