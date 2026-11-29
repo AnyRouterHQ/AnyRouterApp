@@ -9,9 +9,10 @@ protocol StepPreparing: Sendable {
     func finished(_ round: AgentRound, sent: [AgentRound]) -> AgentRound
 }
 
-/// A chat's rounds (agent design 3.4 and 4): old results cleared to fit the window, a device model's new results cut to
-/// what is left, the host's recitation after the last result from round `recitesFromRound`, and tools off on the round
-/// that must answer.
+/// A chat's rounds (agent design 3.4 and 4): old results cleared to fit the window, error results last; when that is not
+/// enough, the chat before the question folded into one summary, once a run (agent v2 U20); a device model's new results
+/// cut to what is left, the host's recitation after the last result from round `recitesFromRound`, and tools off on the
+/// round that must answer.
 struct ChatStepPreparer: StepPreparing {
     /// The first round whose request repeats the host's recitation after its last tool result (agent design 4, "Todo
     /// recitation"). Shorter runs do not drift.
@@ -19,25 +20,41 @@ struct ChatStepPreparer: StepPreparing {
 
     let model: any ChatModel
     let budget: ContextBudget?
-    /// The run's request without its rounds.
-    let request: ModelRequest
+    /// The run's request without its rounds. A compaction inside the run replaces its messages.
+    var request: ModelRequest
     let host: (any ToolHost)?
     /// The old results a cloud run stubbed in its last request.
     var stubbed = 0
+    /// The results the last request sent as stubs, device and cloud, so a request that clears more says so.
+    var stubsSent = 0
+    /// The run folded its chat into a summary already: it does so once.
+    var compacted = false
 
     mutating func prepare(after rounds: [AgentRound], toolsOn: Bool) async -> (request: ModelRequest, rounds: [AgentRound]) {
         let choice = toolsOn ? ToolChoice.auto : ToolChoice.none
         var sent = rounds
+        var contextBreak: ContextBreak?
         if let budget {
             let (model, request) = (self.model, self.request)
             let kept = Self.cleared(rounds, stubbed: stubbed, budget: budget) { model.countTokens(request.carrying($0, toolChoice: choice)) }
             sent = kept.rounds
             stubbed = kept.stubbed
+            let stubs = sent.flatMap(\.results).filter { RunBudgetLogic.isStub($0.text) }.count
+            if stubs > stubsSent { contextBreak = .clearedResults }
+            stubsSent = stubs
+            if !compacted, model.countTokens(request.carrying(sent, toolChoice: choice)) > budget.limit,
+               let folded = await Self.compacting(request, model: model, budget: budget) {
+                self.request = folded
+                compacted = true
+                contextBreak = .compaction
+            }
         }
         if rounds.count + 1 >= Self.recitesFromRound, let recitation = await host?.recitation() {
             sent = Self.recited(sent, recitation)
         }
-        return (request.carrying(sent, toolChoice: choice), sent)
+        var next = request.carrying(sent, toolChoice: choice)
+        next.contextBreak = contextBreak
+        return (next, sent)
     }
 
     func finished(_ round: AgentRound, sent: [AgentRound]) -> AgentRound {
@@ -51,6 +68,20 @@ struct ChatStepPreparer: StepPreparing {
             kept.results[index].text = RunBudgetLogic.clip(kept.results[index].text, tokens: cap)
         }
         return kept
+    }
+
+    /// `request` with the chat before its question folded into one summary that `model` writes, so the run fits again
+    /// after clearing could not make it (agent v2 U20). Nil when there is too little to fold or no summary came back.
+    private static func compacting(_ request: ModelRequest, model: any ChatModel, budget: ContextBudget) async -> ModelRequest? {
+        let messages = request.prompt.messages
+        guard let question = messages.lastIndex(where: { $0.role == .user }),
+              let plan = CompactionLogic.plan(messages: Array(messages[..<question]), compaction: nil, window: budget.window, keepRecent: 0),
+              let summary = await CompactionLogic.summary(of: plan, by: model, structured: !budget.onDevice)
+        else { return nil }
+        let kept = messages.drop(while: { $0.id != plan.lastMessageID }).dropFirst()
+        var folded = request
+        folded.prompt.messages = PromptAssembler.assemble(instructions: nil, profile: nil, summary: summary, turns: Array(kept)).messages
+        return folded
     }
 
     /// `rounds` with `recitation` after the last tool result. Only the request carries it; the stored result stays as it was.
@@ -67,7 +98,9 @@ struct ChatStepPreparer: StepPreparing {
         _ rounds: [AgentRound], stubbed: Int, budget: ContextBudget, tokens: ([AgentRound]) -> Int
     ) -> (rounds: [AgentRound], stubbed: Int) {
         let results = rounds.map { round in
-            zip(round.calls, round.results).map { RunBudgetLogic.Result(name: $0.name, argumentsJSON: $0.argumentsJSON, text: $1.text) }
+            zip(round.calls, round.results).map {
+                RunBudgetLogic.Result(name: $0.name, argumentsJSON: $0.argumentsJSON, text: $1.text, isError: $1.isError)
+            }
         }
         func applying(_ texts: [[RunBudgetLogic.Result]]) -> [AgentRound] {
             zip(rounds, texts).map { round, texts in

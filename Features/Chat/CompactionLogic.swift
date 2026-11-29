@@ -147,6 +147,27 @@ enum CompactionLogic {
         return (structured ? structuredSummarizerPrompt : summarizerPrompt, [ModelMessage(role: .user, content: text)])
     }
 
+    /// The summary `model` writes for `plan`, without its thinking. Nil when the request fails, the model writes nothing or
+    /// the task is stopped.
+    static func summary(of plan: CompactionPlan, by model: any ChatModel, structured: Bool) async -> String? {
+        let ask = request(for: plan, structured: structured)
+        var settings = GenerationParams()
+        settings.temperature = 0.2
+        settings.maxTokens = summaryTokens
+        var splitter = ReasoningSplitter()
+        var text = ""
+        do {
+            for try await part in model.stream(ModelRequest(prompt: ModelPrompt(system: ask.system, messages: ask.messages), settings: settings)) {
+                if Task.isCancelled { return nil }
+                if case .text(let piece) = part { text += splitter.feed(piece).text }
+            }
+        } catch {
+            return nil
+        }
+        text += splitter.finish().text
+        return Task.isCancelled ? nil : cleanSummary(text)
+    }
+
     /// The model's answer as a summary: trimmed and capped. Nil when it wrote nothing.
     static func cleanSummary(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)

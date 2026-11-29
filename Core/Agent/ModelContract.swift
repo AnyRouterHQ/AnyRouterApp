@@ -11,6 +11,15 @@ enum ToolChoice: Sendable {
     case auto, none
 }
 
+/// Why a round's request does not repeat the one before it, on purpose (agent v2 U20). Every prompt cache reads only as
+/// far as a request repeats the last one; these breaks are planned and named.
+enum ContextBreak: String, Sendable {
+    /// Old tool results cleared to fit the window.
+    case clearedResults
+    /// The chat before the question folded into one summary.
+    case compaction
+}
+
 /// One round asked of a model (agent v2 K2a). The run's earlier rounds are at the end of the prompt, each a reply sent
 /// with its run. The model proposes calls; the `Agent` runs them.
 struct ModelRequest: Sendable {
@@ -25,6 +34,8 @@ struct ModelRequest: Sendable {
     var sessionID: UUID? = nil
     /// Mark the system text and the last message as prompt-cache breakpoints (Anthropic's `cache_control`, U16).
     var cacheBreakpoints = false
+    /// Set when this round's request starts over on purpose; nil when it repeats the last one and adds to it.
+    var contextBreak: ContextBreak? = nil
 }
 
 /// What the `Agent` needs to know of a model.

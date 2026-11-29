@@ -44,6 +44,20 @@ struct RunBudgetLogicTests {
         #expect(once.flatMap { $0 }.map { $0.text.hasPrefix("[Result cleared") } == [true, false, false, false, false])
     }
 
+    /// Agent v2 U20: error results are cleared after every other old result; the newest three are still never cleared.
+    @Test func errorResultsAreClearedLast() {
+        let failed = RunBudgetLogic.Result(name: "fetch_url", argumentsJSON: "{}", text: "refused", isError: true)
+        let rounds = [[failed, result("a")], [result("b")], [result("c"), result("d"), result("e")]]
+        let stubs = { (count: Int) in RunBudgetLogic.stubbing(rounds, oldest: count).flatMap { $0 }.map { RunBudgetLogic.isStub($0.text) } }
+        #expect(stubs(1) == [false, true, false, false, false, false])
+        #expect(stubs(2) == [false, true, true, false, false, false])
+        #expect(stubs(3) == [true, true, true, false, false, false])
+        let cleared = RunBudgetLogic.cleared(rounds) { _ in false }
+        #expect(cleared[0][0].isError, "a cleared error stays an error")
+        #expect(RunBudgetLogic.isStub(cleared[0][0].text))
+        #expect(!RunBudgetLogic.isStub("refused"))
+    }
+
     @Test func stubbingTakesTheOldestAndNeverTheNewestThree() {
         let rounds = [[result("a"), result("b")], [result("c")], [result("d"), result("e")]]
         let cleared = { (count: Int) in RunBudgetLogic.stubbing(rounds, oldest: count).flatMap { $0 }.map { $0.text.hasPrefix("[Result cleared") } }

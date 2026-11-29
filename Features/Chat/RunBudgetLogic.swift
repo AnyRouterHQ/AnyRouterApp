@@ -2,7 +2,8 @@ import Foundation
 
 /// Room for tool results inside one run on a small window (agent design 3.4): each new result is cut to what the window
 /// has left, and when the next round would not fit, results older than the newest three become one-line stubs that keep
-/// the address, so the model can fetch it again. A cloud run only clears, in large steps.
+/// the address, so the model can fetch it again. Error results are cleared last: they tell the model what not to try
+/// again (agent v2 U20). A cloud run only clears, in large steps.
 enum RunBudgetLogic {
     /// The fewest tokens one cloud clearing frees: each clearing breaks the provider's prompt cache from that point.
     static let cloudClearingStep = 8_000
@@ -12,6 +13,7 @@ enum RunBudgetLogic {
         let name: String
         let argumentsJSON: String
         let text: String
+        var isError = false
     }
 
     /// Results never cleared: the newest few are what the model is working with.
@@ -35,20 +37,35 @@ enum RunBudgetLogic {
         return String(text.prefix(low)) + note
     }
 
+    private static let stubStart = "[Result cleared: "
+
     /// The line that stands for a cleared result: what was called, on what, and how long the answer was.
     static func stub(_ result: Result) -> String {
         let arguments = JSONValue.parse(result.argumentsJSON)
         let target = arguments?["url"]?.string ?? arguments?["query"]?.string
-        return "[Result cleared: \(result.name)\(target.map { " " + $0 } ?? ""), \(result.text.count) characters]"
+        return stubStart + "\(result.name)\(target.map { " " + $0 } ?? ""), \(result.text.count) characters]"
     }
 
-    /// The rounds with their oldest `count` results stubbed, never one of the newest `keptResults`.
+    /// Whether a result's text is the stub of a cleared one.
+    static func isStub(_ text: String) -> Bool { text.hasPrefix(stubStart) }
+
+    /// The results in the order they are cleared: the oldest first and error results after the rest, never one of the
+    /// newest `keptResults`.
+    private static func clearingOrder(_ rounds: [[Result]]) -> [(round: Int, index: Int)] {
+        let positions = rounds.indices.flatMap { round in rounds[round].indices.map { (round: round, index: $0) } }.dropLast(keptResults)
+        let isError = { (position: (round: Int, index: Int)) in rounds[position.round][position.index].isError }
+        return positions.filter { !isError($0) } + positions.filter(isError)
+    }
+
+    private static func stubbed(_ result: Result) -> Result {
+        Result(name: result.name, argumentsJSON: result.argumentsJSON, text: stub(result), isError: result.isError)
+    }
+
+    /// The rounds with the first `count` results in clearing order stubbed.
     static func stubbing(_ rounds: [[Result]], oldest count: Int) -> [[Result]] {
         var rounds = rounds
-        let positions = rounds.indices.flatMap { round in rounds[round].indices.map { (round, $0) } }
-        for (round, index) in positions.dropLast(keptResults).prefix(count) {
-            let old = rounds[round][index]
-            rounds[round][index] = Result(name: old.name, argumentsJSON: old.argumentsJSON, text: stub(old))
+        for (round, index) in clearingOrder(rounds).prefix(count) {
+            rounds[round][index] = stubbed(rounds[round][index])
         }
         return rounds
     }
@@ -69,14 +86,12 @@ enum RunBudgetLogic {
         return before - tokens(stubbing(rounds, oldest: most)) >= cloudClearingStep ? most : sent
     }
 
-    /// The rounds with the oldest results stubbed, one at a time, until `fits` says yes or only the newest
+    /// The rounds with results stubbed in clearing order, one at a time, until `fits` says yes or only the newest
     /// `keptResults` are left whole.
     static func cleared(_ rounds: [[Result]], fits: ([[Result]]) -> Bool) -> [[Result]] {
         var rounds = rounds
-        let positions = rounds.indices.flatMap { round in rounds[round].indices.map { (round, $0) } }
-        for (round, index) in positions.dropLast(keptResults) where !fits(rounds) {
-            let old = rounds[round][index]
-            rounds[round][index] = Result(name: old.name, argumentsJSON: old.argumentsJSON, text: stub(old))
+        for (round, index) in clearingOrder(rounds) where !fits(rounds) {
+            rounds[round][index] = stubbed(rounds[round][index])
         }
         return rounds
     }

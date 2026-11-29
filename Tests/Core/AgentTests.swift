@@ -447,6 +447,33 @@ struct ChatStepPreparerTests {
         #expect(make().finished(round, sent: []) == round)
     }
 
+    /// Agent v2 U20: when old results must go, error results go last, since they tell the model what not to try again.
+    /// The request that clears more names the break, for the prefix probe; the next one, clearing no more, does not.
+    @Test func anErrorResultSurvivesClearingAndTheClearingIsNamed() async {
+        var preparer = make(budget: ContextBudget(window: 4096, onDevice: true))
+        let failed = ToolResult(callID: "e", name: "look", text: "The site refused the request.", isError: true)
+        let rounds = [
+            AgentRound(text: "", calls: [call("e")], results: [failed]),
+            AgentRound(text: "", calls: [call("p")], results: [done("p", String(repeating: "x", count: 3_500))]),
+        ] + ["a", "b", "c"].map { AgentRound(text: "", calls: [call($0)], results: [done($0, String(repeating: "y", count: 100))]) }
+        let cleared = await preparer.prepare(after: rounds, toolsOn: true)
+        #expect(cleared.rounds[0].results[0] == failed, "the older error stays whole")
+        #expect(RunBudgetLogic.isStub(cleared.rounds[1].results[0].text), "the page goes first")
+        #expect(cleared.request.contextBreak == .clearedResults)
+        let again = await preparer.prepare(after: rounds, toolsOn: true)
+        #expect(again.request.contextBreak == nil, "the same results cleared again repeat the last request")
+    }
+
+    /// A run that still does not fit after clearing, with no chat before its question to fold, goes out as it is.
+    @Test func aRunWithNothingToFoldIsSentAsItIs() async {
+        var preparer = make(budget: ContextBudget(window: 4096, onDevice: true))
+        let rounds = ["a", "b", "c"].map { AgentRound(text: "", calls: [call($0)], results: [done($0, String(repeating: "y", count: 2_000))]) }
+        let prepared = await preparer.prepare(after: rounds, toolsOn: true)
+        #expect(prepared.request.contextBreak == nil)
+        #expect(prepared.request.prompt.messages.first == question)
+        #expect(!preparer.compacted)
+    }
+
     @Test func anAgentTakesAPreparerOfItsOwn() async {
         let step = ScriptedStep([[.toolCall(call("a")), .finish(reason: "tool_calls")], [.text("Done."), .finish(reason: "stop")]])
         let request = ModelRequest(prompt: ModelPrompt(messages: []), tools: LoopHost().specs)

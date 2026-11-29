@@ -277,23 +277,7 @@ final class ChatViewModel {
     }
 
     private func summarize(_ plan: CompactionPlan, model: ModelDescriptor) async -> String? {
-        let request = CompactionLogic.request(for: plan, structured: model.source == .anyrouter)
-        var params = GenerationParams()
-        params.temperature = 0.2
-        params.maxTokens = CompactionLogic.summaryTokens
-        var splitter = ReasoningSplitter()
-        var text = ""
-        do {
-            let prompt = ModelPrompt(system: request.system, messages: request.messages)
-            for try await delta in registry.model(for: model).stream(ModelRequest(prompt: prompt, settings: params)) {
-                if Task.isCancelled { return nil }
-                if case .text(let piece) = delta { text += splitter.feed(piece).text }
-            }
-        } catch {
-            return nil
-        }
-        text += splitter.finish().text
-        return Task.isCancelled ? nil : CompactionLogic.cleanSummary(text)
+        await CompactionLogic.summary(of: plan, by: registry.model(for: model), structured: model.source == .anyrouter)
     }
 
     /// The chat's request reached the model's trigger (agent v2 U18): what to fold first, so the reply has room. Nil without
