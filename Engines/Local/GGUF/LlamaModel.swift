@@ -204,7 +204,13 @@ final class LlamaModel: @unchecked Sendable {
     }
 
     private func formatWithTemplate(_ messages: [PromptMessage]) -> String? {
-        guard let template, !messages.isEmpty else { return nil }
+        guard let template else { return nil }
+        return Self.applyBuiltInTemplate(template, to: messages, addGenerationPrompt: true)
+    }
+
+    /// llama.cpp's built-in rendering of a template it knows. A static function of the template text: it needs no loaded model.
+    static func applyBuiltInTemplate(_ template: String, to messages: [PromptMessage], addGenerationPrompt: Bool) -> String? {
+        guard !messages.isEmpty else { return nil }
         let owned: [(role: UnsafeMutablePointer<CChar>, content: UnsafeMutablePointer<CChar>)] = messages.map {
             (strdup($0.role)!, strdup($0.content)!)
         }
@@ -218,11 +224,11 @@ final class LlamaModel: @unchecked Sendable {
         let textBytes = messages.reduce(0) { $0 + $1.role.utf8.count + $1.content.utf8.count }
         var capacity = Int32(max(2048, textBytes * 2 + 256))
         var buffer = [CChar](repeating: 0, count: Int(capacity))
-        var written = llama_chat_apply_template(template, chat, chat.count, true, &buffer, capacity)
+        var written = llama_chat_apply_template(template, chat, chat.count, addGenerationPrompt, &buffer, capacity)
         if written > capacity {
             capacity = written
             buffer = [CChar](repeating: 0, count: Int(capacity))
-            written = llama_chat_apply_template(template, chat, chat.count, true, &buffer, capacity)
+            written = llama_chat_apply_template(template, chat, chat.count, addGenerationPrompt, &buffer, capacity)
         }
         guard written > 0 else { return nil }
         return String(decoding: buffer.prefix(Int(written)).map { UInt8(bitPattern: $0) }, as: UTF8.self)

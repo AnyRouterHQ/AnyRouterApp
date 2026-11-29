@@ -13,14 +13,14 @@ struct JinjaChatTemplate: @unchecked Sendable {
         template = compiled
     }
 
-    /// The prompt text for the conversation, ending where the model's reply starts. Nil when the template fails on it
-    /// (for example it calls `raise_exception`) or renders nothing.
-    func render(_ messages: [PromptMessage], bos: String?, eos: String?) -> String? {
+    /// The prompt text for the conversation, ending where the model's reply starts unless `addGenerationPrompt` is false.
+    /// Nil when the template fails on it (for example it calls `raise_exception`) or renders nothing.
+    func render(_ messages: [PromptMessage], bos: String?, eos: String?, addGenerationPrompt: Bool = true) -> String? {
         do {
             let list = try messages.map { try Value(any: ["role": $0.role, "content": $0.content] as [String: Any]) }
             let context: [String: Value] = [
                 "messages": .array(list),
-                "add_generation_prompt": .boolean(true),
+                "add_generation_prompt": .boolean(addGenerationPrompt),
                 // Models that can think start without it: the app shows no thinking yet.
                 "enable_thinking": .boolean(false),
                 "bos_token": .string(bos ?? ""),
