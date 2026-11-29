@@ -33,7 +33,8 @@ struct AgentToolHost: ToolHost {
         searchTimeout: Double = 45,
         approver: (any ToolApproving)? = nil,
         exfiltration: ExfiltrationGuard = ExfiltrationGuard(userTexts: []),
-        profile: ToolProfile = .full
+        profile: ToolProfile = .full,
+        pick: ToolPick? = nil
     ) {
         self.profile = profile
         self.approver = approver
@@ -49,7 +50,7 @@ struct AgentToolHost: ToolHost {
         if search != nil { specs.append(WebSearchBinding.spec) }
         specs += mcp?.specs ?? []
         allSpecs = specs
-        self.specs = profile.shaped(specs)
+        self.specs = profile.shaped(specs, pick: pick)
     }
 
     /// Names the built-in tools and `web_search` use, so MCP tools never take them.

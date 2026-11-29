@@ -27,12 +27,18 @@ struct ToolProfile: Equatable, Sendable {
     /// be dropped, the first clock comes first, then the first calculator, web search and page reader, then the rest in
     /// their given order. Four tools (Apple) are therefore the clock, the calculator, search and one page reader, even
     /// when a docs search or a second page reader is on too.
-    func shaped(_ specs: [ToolSpec]) -> [ToolSpec] {
+    /// A device chat's `pick` fills the slots by the question instead, or keeps the names it picked (agent v2 U23).
+    func shaped(_ specs: [ToolSpec], pick: ToolPick? = nil) -> [ToolSpec] {
         var list = specs
         if list.count > maxTools {
-            let ranks = Self.ranks(of: list.map(\.name))
-            let order = list.indices.sorted { ranks[$0] != ranks[$1] ? ranks[$0] < ranks[$1] : $0 < $1 }
-            list = order.prefix(maxTools).map { list[$0] }
+            switch pick {
+            case .kept(let names)?: list = specs.filter { names.contains($0.name) }
+            case .fresh(let question)?: list = ToolPickLogic.pick(question, from: specs, max: maxTools)
+            case nil:
+                let ranks = Self.ranks(of: list.map(\.name))
+                let order = list.indices.sorted { ranks[$0] != ranks[$1] ? ranks[$0] < ranks[$1] : $0 < $1 }
+                list = order.prefix(maxTools).map { list[$0] }
+            }
         }
         guard let limit = maxDescriptionCharacters else { return list }
         return list.map { spec in
@@ -47,7 +53,7 @@ struct ToolProfile: Equatable, Sendable {
     }
 
     /// Only the first tool of each kind keeps its kind's rank; a second one ranks with the rest.
-    private static func ranks(of names: [String]) -> [Int] {
+    static func ranks(of names: [String]) -> [Int] {
         var taken = Set<Int>()
         return names.map { name in
             let rank = Self.kind(of: name)

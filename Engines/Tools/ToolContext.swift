@@ -17,6 +17,9 @@ struct ToolContext: Sendable {
     /// `read_attachment` and `ocr_image` are listed before the chat has a file, so a file added later does not change the
     /// tool list (agent v2 U7). Set for cloud models; device models have four tool slots and get a photo's text in the message.
     var listsFileTools = false
+    /// How a device chat fills its few tool slots: by the question at its first message or after a compaction, else the
+    /// names it picked then (agent v2 U23). Nil keeps the fixed order.
+    var toolPick: ToolPick?
 
     var narrowsToForced: Bool { onlyForced && !forcedSourceIDs.isEmpty }
     /// The chat's memory tools (`memory`, `search_chats`): set by the chat for a cloud model while memory is on.

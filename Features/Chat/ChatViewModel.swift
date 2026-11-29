@@ -770,10 +770,20 @@ final class ChatViewModel {
             let notes = model.source == .anyrouter ? ChatNotes(context: context, thread: thread) : nil
             if let notes { toolContext.memoryTools.append(NotesTool(notes: notes)) }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
+            // A device model's few tool slots go to the tools the question needs, picked at the chat's first message and
+            // again after a compaction, and kept in between (agent v2 U23).
+            let picksAgain = thread.toolPick.isEmpty || thread.toolPickCompactions != thread.compactions.count
+            if model.source != .anyrouter, let asked = question?.content {
+                toolContext.toolPick = picksAgain ? .fresh(question: asked) : .kept(thread.toolPick)
+            }
             let runID = run.id
             // Cloud models may hand a research task to a subagent on the same model (PLAN D28 S1).
             let subagent = model.source == .anyrouter && toolsEnabled && subagentsEnabled() ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
             host = toolHost(toolContext).map { base -> any ToolHost in
+                if model.source != .anyrouter, picksAgain {
+                    thread.toolPick = base.specs.map(\.name)
+                    thread.toolPickCompactions = thread.compactions.count
+                }
                 let all = subagent.map { SubagentHost(base: base, runner: $0) as any ToolHost } ?? base
                 // The chat's tools keep their places from its first message; a tool that joins later goes at the end (agent v2 U7).
                 thread.toolSnapshot = ToolSnapshotLogic.extended(thread.toolSnapshot, with: all.specs.map(\.name))
