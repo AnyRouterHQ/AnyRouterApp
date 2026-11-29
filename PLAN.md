@@ -278,6 +278,12 @@ Ids are stable. Delete a line when the task is done.
 **Voice**
 - V6b Later: Moonshine TTS voices for Vietnamese. V7 Later: Moonshine streaming STT; VieNeu-TTS through llama.cpp.
 
+## Artifacts
+
+Local artifacts made in chats, viewed on the phone, published to AnyRouter Artifacts (contract: https://anyrouter.dev/artifacts.md and https://anyrouter.dev/docs/api-reference/artifacts).
+
+- [x] U1 ArtifactRecord (local id, title, entry, file paths, revision, remote id/version/visibility; kind derived from the entry, no kindRaw), files under Application Support/Artifacts/<id>/<path>, kind table and path rules from the guide; MessageRecord.artifacts (nullify); a chat delete takes its unpublished artifacts, Delete All Conversations takes all; a pre-artifacts store opens (c55c468, 8a285a3, CI 46235165414: tests green, Core 100%; its red gate was ToolRowLogic, fixed by 51eb8c5).
+
 ## Open questions (operator)
 
 - Q1 Add GitHub secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (API key role App Manager).
