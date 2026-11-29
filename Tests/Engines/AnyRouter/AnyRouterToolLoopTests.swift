@@ -238,7 +238,7 @@ struct AnyRouterToolLoopTests {
             seen.add(request)
             let n = counter.next()
             if n <= AnyRouterEngine.maxToolSteps {
-                return sse([fragment(index: 0, id: "c\(n)", name: "web_search", arguments: "{}"), finishToolCalls, "[DONE]"])
+                return sse([fragment(index: 0, id: "c\(n)", name: "web_search", arguments: #"{"page":\#(n)}"#), finishToolCalls, "[DONE]"])
             }
             return sse([text("Final answer."), finishStop, "[DONE]"])
         }
