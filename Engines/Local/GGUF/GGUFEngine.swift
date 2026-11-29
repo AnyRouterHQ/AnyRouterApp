@@ -13,6 +13,7 @@ final class GGUFEngine: ModelProvider {
     fileprivate let loadLog: DiagnosticsStore?
     /// A load the warm-up started, by model id: the first reply after it adds its steps to the same record.
     fileprivate let warmedTraces = Mutex<[String: ModelLoadRecorder]>([:])
+    fileprivate let photos = PhotoScaler()
     /// The person's switch for tools on this engine's models: with it on, a model whose family has a tool format lists
     /// `.tools` and writes and reads the tool text itself.
     fileprivate let isToolsEnabled: @Sendable () -> Bool
@@ -62,6 +63,14 @@ final class GGUFEngine: ModelProvider {
         else { return nil }
         let formatted = llama.format([PromptMessage(role: "user", content: "hi")])
         return (formatted.path.rawValue, formatted.text, llama.stopReport(for: stopTexts))
+    }
+
+    /// For the smoke report: how llama.cpp keeps this model's memory. Loads the model if it is not loaded.
+    func cacheKind(model: ModelDescriptor) async -> LlamaModel.CacheKind? {
+        guard let manifest = storage.readManifest(entryID: model.id), let file = manifest.files.first,
+              let llama = try? await loadWeights(model.id, file: file.path, installedAt: manifest.completedAt)
+        else { return nil }
+        return llama.cacheKind
     }
 
     /// Loads the weights ahead of the first message. No context is created, so it costs memory but no compute.
@@ -120,19 +129,9 @@ final class GGUFEngine: ModelProvider {
         VisionInput.imageMessageIndex(in: messages, from: id) != nil
     }
 
-    /// Reads each photo from the store and scales it to the longest side the model reads.
-    static func imageData(_ images: [ChatAttachment], side: Int, store: AttachmentStore) throws -> [Data] {
-        try images.map { image in
-            guard let data = store.data(for: image), let scaled = ImageProcessing.jpeg(from: data, maxSide: side) else {
-                throw GGUFError.imageUnreadable
-            }
-            return scaled
-        }
-    }
-
     fileprivate static func runWithImages(
         _ llama: LlamaModel, prompt: ModelPrompt, params: GenerationParams, sampling: CatalogSampling?, input: ImageInput,
-        store: AttachmentStore, trace: ModelLoadRecorder?, emit: (String) -> Void
+        photos: PhotoScaler, store: AttachmentStore, trace: ModelLoadRecorder?, emit: (String) -> Void
     ) throws -> LlamaResult {
         let contextSize = llama.contextSize
         let reserve = min(params.maxTokens ?? 1024, contextSize / 2)
@@ -147,9 +146,9 @@ final class GGUFEngine: ModelProvider {
             let needed = try llama.tokenize(llama.formatPrompt(built.messages)).count + photoTokens
             throw GGUFError.promptTooLong(tokens: needed, limit: budget)
         }
-        let data = try imageData(built.images, side: input.side, store: store)
+        let scaled = try photos.photos(built.images, side: input.side, store: store)
         let prepared = try llama.prepareImages(
-            text: llama.formatPrompt(fitted), images: data, projectorPath: input.projectorPath)
+            text: llama.formatPrompt(fitted), images: scaled, projectorPath: input.projectorPath)
         return try llama.generate(
             images: prepared, params: params, sampling: sampling, isCancelled: { Task.isCancelled },
             onStep: trace?.onStep, emit: emit)
@@ -213,7 +212,7 @@ struct LlamaChatModel: ChatModel {
                         let result: LlamaResult
                         if let images = await engine.imageInput(model: model, messages: prompt.messages, from: params.imagesFrom) {
                             result = try GGUFEngine.runWithImages(
-                                llama, prompt: prompt, params: tuned, sampling: sampling, input: images, store: engine.attachments,
+                                llama, prompt: prompt, params: tuned, sampling: sampling, input: images, photos: engine.photos, store: engine.attachments,
                                 trace: steps
                             ) { continuation.yield(.text($0)) }
                         } else {

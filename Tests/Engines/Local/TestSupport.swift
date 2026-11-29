@@ -40,3 +40,33 @@ func installPlaceholder(_ entry: CatalogEntry, path: String, in storage: LocalMo
     try Data("data".utf8).write(to: url)
     try ModelInstaller.verifyAndInstall(DownloadJobRecord(entry: entry, files: [HFFile(path: path, size: 4)]), storage: storage)
 }
+
+private final class TinyLlamaAnchor {}
+
+private struct MissingFixture: Error {}
+
+/// stories260K: a real llama.cpp model small enough for unit tests.
+func tinyLlamaEntry() -> CatalogEntry {
+    CatalogEntry(repo: "ggml-org/tiny-llamas", format: .gguf, file: "stories260K.gguf", title: "Tiny", quantization: "F32")
+}
+
+/// Installs the stories260K fixture as `tinyLlamaEntry()`.
+func installTinyLlama(in storage: LocalModelStorage) throws {
+    let entry = tinyLlamaEntry()
+    guard let source = Bundle(for: TinyLlamaAnchor.self).url(forResource: "stories260K", withExtension: "gguf") else {
+        throw MissingFixture()
+    }
+    let target = storage.partialFileURL(forEntryID: entry.id, path: "stories260K.gguf")
+    try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.copyItem(at: source, to: target)
+    let size = (try FileManager.default.attributesOfItem(atPath: target.path)[.size] as? NSNumber)?.int64Value ?? 0
+    try ModelInstaller.verifyAndInstall(
+        DownloadJobRecord(entry: entry, files: [HFFile(path: "stories260K.gguf", size: size)]), storage: storage)
+}
+
+/// A catalog with no models, so nothing is fetched.
+func emptyCatalogService() -> CatalogService {
+    CatalogService(
+        bundled: { CatalogDocument(schemaVersion: 1, updatedAt: nil, models: []) },
+        cacheDirectory: makeTempDirectory(), settings: { CatalogSettings() })
+}
