@@ -22,6 +22,13 @@ struct MemoryDiagnostics: Equatable, Sendable {
     var extendedAddressingSigned: Bool? = nil
     /// The largest file the app can open in one piece right now. Nil where it is not measured (the Simulator).
     var mappableBytes: Int64? = nil
+    /// Whether iOS gives this install the large address space (64 GB). The kernel grants it for either entitlement, not
+    /// only the extended one (proc_apply_jit_and_vm_policies in XNU's bsd/kern/kern_exec.c). Without it no file over about
+    /// 5.4 GiB can be opened in one piece. Nil when the signature cannot be read.
+    var largeAddressSpace: Bool? {
+        guard let entitlementSigned, let extendedAddressingSigned else { return nil }
+        return entitlementSigned || extendedAddressingSigned
+    }
     /// What the fit check says here for each installed local model and each experimental one, with the rule that decided.
     var modelChecks: [ModelCheck] = []
 
