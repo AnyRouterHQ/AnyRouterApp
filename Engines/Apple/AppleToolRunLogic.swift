@@ -40,13 +40,17 @@ final class ToolRunScope: @unchecked Sendable {
     }
 
     private func execute(_ call: ToolCall, on host: any ToolHost) async -> ToolResult {
-        let task = Task { await host.execute(call) }
+        // After cancelAll the host still runs, but it sees a cancelled task and answers with an error result. The task
+        // checks for itself: it can start before the caller's cancel below reaches it.
+        let task = Task {
+            if lock.withLock({ cancelled }) { withUnsafeCurrentTask { $0?.cancel() } }
+            return await host.execute(call)
+        }
         let accepted = lock.withLock { () -> Bool in
             if cancelled { return false }
             running[call.id] = task
             return true
         }
-        // After cancelAll the host still runs, but it sees a cancelled task and answers with an error result.
         if !accepted { task.cancel() }
         let result = await withTaskCancellationHandler {
             await task.value
