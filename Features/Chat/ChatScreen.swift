@@ -247,6 +247,7 @@ private struct ChatContent: View {
             Composer(model: chat, hasModel: chat.model != nil, presets: presets, focused: $composerFocused)
         }
         .refreshesMemory(app.memory, activity: chat.memoryActivity)
+        .prewarmsOnFocus(composerFocused, chat: chat)
         // Queued messages never go out while the app is in the background; they go when it is active again.
         .onChange(of: scenePhase) { _, phase in chat.setForeground(phase == .active) }
         // A new reply cuts off the voice of the last one; "Read replies aloud" then follows the new reply as it arrives.
@@ -555,4 +556,14 @@ private struct AnchorProbeGeometry: Equatable {
         .environment(state.models)
         .environment(state)
         .modelContainer(container)
+}
+
+private extension View {
+    /// Apple's on-device model loads for the next turn while the person types. A modifier of its own, so the chat body
+    /// stays small enough for the type checker.
+    func prewarmsOnFocus(_ focused: Bool, chat: ChatViewModel) -> some View {
+        onChange(of: focused) { _, isFocused in
+            if isFocused { chat.composerFocused() }
+        }
+    }
 }

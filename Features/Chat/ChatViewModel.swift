@@ -74,6 +74,8 @@ final class ChatViewModel {
     @ObservationIgnored var promotedItem: QueueItem?
     @ObservationIgnored var isForeground = true
     @ObservationIgnored var sendsWhenActive = false
+    /// Which chat already asked its model to get ready since the last reply (agent v2 U15).
+    @ObservationIgnored private var prewarmGate = PrewarmGate()
     /// The question being answered was already retried once after folding the chat for Apple's window.
     @ObservationIgnored private var retriedAfterCompaction = false
     /// On-device sentence vectors for recall by meaning. The chat screen sets it; without it recall is BM25 alone.
@@ -489,6 +491,16 @@ final class ChatViewModel {
                 model: model, thread: thread, mentions: named, memory: memory, presetSkill: skill, routedNames: routed
             ).value
         }
+    }
+
+    /// The composer took focus: Apple's on-device model loads for the chat's next turn while the person types. Nothing for any
+    /// other model, and nothing again until a reply has used the model.
+    @discardableResult
+    func composerFocused() -> Task<Void, Never>? {
+        let id = thread?.id ?? draftThreadID
+        guard let model, prewarmGate.shouldPrewarm(model, chat: id) else { return nil }
+        let chatModel = registry.model(for: model)
+        return Task { await chatModel.prewarm(chat: id) }
     }
 
     /// Keeps the typed message for when the reply ends (see ChatViewModel+Queue).
@@ -1216,6 +1228,7 @@ final class ChatViewModel {
     /// A failed reply stays, even empty, with its failure on it: the chat shows it in place, also after a relaunch, and
     /// Retry replaces it.
     private func finish(_ assistant: MessageRecord, in thread: ThreadRecord, failure: ReplyFailure?) {
+        prewarmGate.replyEnded()
         LiveReplies.shared.end(assistant.id)
         endRun()
         // Nothing is running any more, so a step without a result was cut off.

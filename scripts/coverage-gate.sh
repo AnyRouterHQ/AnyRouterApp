@@ -28,6 +28,7 @@ GATED_GLOBS = [
     "Engines/Local/Catalog/*",
     "Engines/Local/Downloads/*",
     "Engines/Apple/ApplePrompt.swift",
+    "Engines/Apple/AppleSessionLogic.swift",
     "Engines/Apple/SnapshotDeltaTracker.swift",
 ]
 

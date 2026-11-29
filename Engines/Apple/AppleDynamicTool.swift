@@ -16,21 +16,14 @@ struct AppleDynamicTool: Tool {
     }
 
     /// A spec whose schema the framework rejects is left out rather than offered broken.
-    static func make(
-        specs: [ToolSpec],
-        host: any ToolHost,
-        scope: ToolRunScope,
-        emit: @escaping @Sendable (ModelPart) -> Void
-    ) -> [AppleDynamicTool] {
+    static func make(specs: [ToolSpec], route: AppleToolRoute) -> [AppleDynamicTool] {
         // How many tools the model gets is decided once, by `ToolProfile`, before the host hands over its specs.
         specs.compactMap { spec -> AppleDynamicTool? in
             guard let schema = try? spec.schema.generationSchema(name: spec.name)
             else { return nil }
             return AppleDynamicTool(
                 name: spec.name, description: spec.description, parameters: schema,
-                invoke: { json in
-                    await scope.run(name: spec.name, argumentsJSON: json, host: host, emit: emit)
-                })
+                invoke: { json in await route.run(name: spec.name, argumentsJSON: json) })
         }
     }
 }

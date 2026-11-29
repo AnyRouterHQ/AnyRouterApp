@@ -30,7 +30,9 @@ final class AppleToolGuidanceTests: XCTestCase {
             let specs: [ToolSpec]
             func execute(_ call: ToolCall) async -> ToolResult { ToolResult(callID: call.id, name: call.name, text: "", isError: false) }
         }
-        let tools = AppleDynamicTool.make(specs: specs, host: Host(specs: specs), scope: ToolRunScope(), emit: { _ in })
+        let route = AppleToolRoute()
+        route.bind(host: Host(specs: specs), scope: ToolRunScope(), emit: { _ in })
+        let tools = AppleDynamicTool.make(specs: specs, route: route)
         XCTAssertEqual(tools.count, 4)
         XCTAssertTrue(tools.contains { $0.name == "current_date_time" })
     }

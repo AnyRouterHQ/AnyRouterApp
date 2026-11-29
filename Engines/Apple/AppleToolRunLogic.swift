@@ -1,5 +1,28 @@
 import Foundation
 
+/// Where the tools of a session send their calls: the turn that runs now. A kept session lives across turns, but each turn
+/// has its own host, scope and stream, so a tool made on the first turn must not call the first turn's.
+final class AppleToolRoute: @unchecked Sendable {
+    private struct Turn {
+        let host: any ToolHost
+        let scope: ToolRunScope
+        let emit: @Sendable (ModelPart) -> Void
+    }
+
+    private let lock = NSLock()
+    private var turn: Turn?
+
+    /// Points the tools at this turn. Called at the start of every turn, before the model can call one.
+    func bind(host: any ToolHost, scope: ToolRunScope, emit: @escaping @Sendable (ModelPart) -> Void) {
+        lock.withLock { turn = Turn(host: host, scope: scope, emit: emit) }
+    }
+
+    func run(name: String, argumentsJSON: String) async -> String {
+        guard let current = lock.withLock({ turn }) else { return "Error: this tool is not available." }
+        return await current.scope.run(name: name, argumentsJSON: argumentsJSON, host: current.host, emit: current.emit)
+    }
+}
+
 /// Runs the calls the on-device model makes through the `ToolHost` and reports them as stream deltas.
 /// One scope per `stream` call: cancelling it stops every call still running.
 final class ToolRunScope: @unchecked Sendable {

@@ -69,10 +69,14 @@ protocol ChatModel: Sendable {
     var traits: ModelTraits { get }
     /// Tokens `request` would hold, as the model reads it. Asked only when `traits.budget` is set.
     func countTokens(_ request: ModelRequest) -> Int
+    /// Gets the model ready for the next turn of `chat` while the person is still typing (the composer got focus). Only
+    /// Apple's on-device model does anything (agent v2 U15). It never throws, returns at once, and is cheap to repeat.
+    func prewarm(chat: UUID) async
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error>
 }
 
 extension ChatModel {
     var traits: ModelTraits { ModelTraits() }
     func countTokens(_ request: ModelRequest) -> Int { 0 }
+    func prewarm(chat: UUID) async {}
 }
