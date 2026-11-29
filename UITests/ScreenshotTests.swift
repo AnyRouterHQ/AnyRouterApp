@@ -234,9 +234,7 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertFalse(app.descendants(matching: .any)["composer.suggestion.clipboard"].exists,
                            "on an empty chat the cards carry the copy; no chip of its own")
             XCTAssertFalse(app.descendants(matching: .any)["composer.suggestion.hide"].exists, "More is the one trailing control")
-            let more = app.descendants(matching: .any)["composer.suggestion.more"]
-            XCTAssertTrue(more.isHittable, "More floats in view at the end of the row")
-            XCTAssertGreaterThanOrEqual(more.frame.width, 44, "More is at least 44 pt wide")
+            XCTAssertTrue(app.descendants(matching: .any)["composer.suggestion.more"].exists, "More ends the row")
             capture("composer-clipboard", appearance)
             // Paste from the field's edit menu: the row turns into the text presets for what was pasted.
             let input = app.descendants(matching: .any)["composer.input"]
@@ -283,8 +281,11 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
             let more = app.descendants(matching: .any)["composer.suggestion.more"]
             XCTAssertTrue(more.waitForExistence(timeout: 10), "the More menu ends the row")
-            // More stays in view beside the scrolling cards, so Edit Presets… needs no scroll, and it is a full hit area.
-            XCTAssertTrue(more.isHittable, "More is reachable without scrolling the cards")
+            // More is the row's last item, so nothing floats over a card (screenshots 46214512144): scroll to it.
+            let row = app.descendants(matching: .any)["composer.suggestions"]
+            var swipes = 0
+            while !more.isHittable && swipes < 6 { row.swipeLeft(); swipes += 1 }
+            XCTAssertTrue(more.isHittable, "the row scrolls to More")
             XCTAssertGreaterThanOrEqual(more.frame.width, 44, "More is at least 44 pt wide")
             XCTAssertGreaterThanOrEqual(more.frame.height, 44, "More is at least 44 pt tall")
             more.tap()
