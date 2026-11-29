@@ -189,6 +189,83 @@ struct KeptContextLifetimeTests {
     }
 }
 
+/// Agent v2 U14: what an engine keeps beside the loaded weights (an MLX chat session) lives and dies with them.
+struct KeptWithWeightsTests {
+    private struct Session: Sendable, Equatable { var chat: String }
+
+    private func loaded(_ models: ResidentModels, _ name: String = "a") async throws {
+        _ = try await models.weights(FakeWeights.self, at: "/models/\(name)", id: name, source: .mlx) { FakeWeights(name: name) }
+    }
+
+    @Test func aKeptValueComesBackOnceAndLeavesItsPlaceWhileTheTurnRuns() async throws {
+        let models = ResidentModels()
+        try await loaded(models)
+        await models.keep(Session(chat: "one"), forID: "a")
+        #expect(await models.takeKept(Session.self) == Session(chat: "one"))
+        #expect(await models.takeKept(Session.self) == nil, "taking it clears the place: a turn that fails keeps nothing")
+    }
+
+    @Test func aSecondRequestForTheSameWeightsKeepsWhatWasKept() async throws {
+        let models = ResidentModels()
+        try await loaded(models)
+        await models.keep(Session(chat: "one"), forID: "a")
+        try await loaded(models)
+        #expect(await models.takeKept(Session.self) == Session(chat: "one"))
+    }
+
+    @Test func aMemoryWarningOrAnUnloadDropsIt() async throws {
+        let models = ResidentModels()
+        try await loaded(models)
+        await models.keep(Session(chat: "one"), forID: "a")
+        await models.unload()
+        try await loaded(models)
+        #expect(await models.takeKept(Session.self) == nil, "the model came back without the session")
+    }
+
+    @Test func deletingTheModelDropsItAndDeletingAnotherKeepsIt() async throws {
+        let models = ResidentModels()
+        try await loaded(models)
+        await models.keep(Session(chat: "one"), forID: "a")
+        await models.unload(ifID: "b")
+        #expect(await models.takeKept(Session.self) == Session(chat: "one"))
+        await models.keep(Session(chat: "one"), forID: "a")
+        await models.unload(ifID: "a")
+        try await loaded(models)
+        #expect(await models.takeKept(Session.self) == nil)
+    }
+
+    @Test func loadingAnotherModelOrANewDownloadDropsIt() async throws {
+        let models = ResidentModels()
+        try await loaded(models)
+        await models.keep(Session(chat: "one"), forID: "a")
+        try await loaded(models, "b")
+        #expect(await models.takeKept(Session.self) == nil, "a model change drops it")
+        await models.keep(Session(chat: "two"), forID: "b")
+        _ = try await models.weights(
+            FakeWeights.self, at: "/models/b", id: "b", installedAt: Date(timeIntervalSince1970: 5), source: .mlx
+        ) { FakeWeights(name: "b") }
+        #expect(await models.takeKept(Session.self) == nil, "so does a download to the same place")
+    }
+
+    @Test func aTurnThatEndsAfterAnUnloadCannotKeepItsSessionAgain() async throws {
+        let models = ResidentModels()
+        try await loaded(models)
+        await models.unload() // a memory warning while the turn ran
+        await models.keep(Session(chat: "one"), forID: "a")
+        try await loaded(models)
+        #expect(await models.takeKept(Session.self) == nil)
+        await models.keep(Session(chat: "one"), forID: "b")
+        #expect(await models.takeKept(Session.self) == nil, "nor for weights that are not the loaded ones")
+    }
+
+    @Test func aValueOfAnotherTypeIsNotTaken() async throws {
+        let models = ResidentModels()
+        try await loaded(models)
+        await models.keep(FakeWeights(name: "x"), forID: "a")
+        #expect(await models.takeKept(Session.self) == nil)
+    }
+}
+
 struct GenerationGateTests {
     @Test func releaseHandsTheGateToTheNextWaiterWithoutFreeingIt() async {
         let gate = GenerationGate()

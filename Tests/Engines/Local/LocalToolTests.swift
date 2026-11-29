@@ -222,6 +222,7 @@ private final class Rounds: @unchecked Sendable {
     private(set) var messages: [[ModelMessage]] = []
     private(set) var systemPrompts: [String?] = []
     private(set) var params: [GenerationParams] = []
+    private(set) var sessionIDs: [UUID?] = []
 
     init(_ replies: [String]) { self.replies = replies }
 
@@ -230,6 +231,7 @@ private final class Rounds: @unchecked Sendable {
             messages.append(request.prompt.messages)
             systemPrompts.append(request.prompt.system)
             params.append(request.settings)
+            sessionIDs.append(request.sessionID)
             return replies.isEmpty ? "done" : replies.removeFirst()
         }
     }
@@ -368,6 +370,19 @@ struct LocalToolTextTests {
         #expect(second[1].content == "Looking. " + call, "the model sees its own call")
         #expect(second[2].content.hasPrefix("<tool_response>"))
         #expect(second[2].content.contains("found:"))
+    }
+
+    /// Agent v2 U14: the chat's id, set by the chat's middleware in front of the local model, reaches the model on every
+    /// round, with tools and without, since the model keeps its context by it.
+    @Test func everyRoundCarriesTheChatsSessionID() async throws {
+        let chat = UUID()
+        let (withTools, toolRounds) = engine(["Looking. " + call, "It is Swift 7."])
+        _ = try await collect(Agent(model: withTools.model(for: qwen).using(CloudCacheMiddleware(sessionID: chat)), prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "news?")]), host: AnswerHost()).run())
+        #expect(toolRounds.sessionIDs == [chat, chat])
+        let (plain, plainRounds) = engine(["Hi."])
+        _ = try await collect(Agent(model: plain.model(for: qwen).using(CloudCacheMiddleware(sessionID: chat)), prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "hi")]), host: nil).run())
+        _ = try await collect(plain.model(for: qwen).stream(ModelRequest(prompt: ModelPrompt(messages: []))))
+        #expect(plainRounds.sessionIDs == [chat, nil], "a request outside a chat has none")
     }
 
     @Test func aReplyWithoutACallEndsAfterOneRound() async throws {

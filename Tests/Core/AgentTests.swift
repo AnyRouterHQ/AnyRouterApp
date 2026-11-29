@@ -10,6 +10,7 @@ private final class ScriptedStep: ChatModel, @unchecked Sendable {
     private var scripts: [[ModelPart]]
     private var asked: [(rounds: [AgentRound], toolsOn: Bool)] = []
     private var system: [String?] = []
+    private var ids: [UUID?] = []
 
     init(_ scripts: [[ModelPart]], budget: ContextBudget? = nil, rounds: Int = 0) {
         self.scripts = scripts
@@ -18,6 +19,7 @@ private final class ScriptedStep: ChatModel, @unchecked Sendable {
 
     var requests: [(rounds: [AgentRound], toolsOn: Bool)] { lock.withLock { asked } }
     var systemPrompts: [String?] { lock.withLock { system } }
+    var sessionIDs: [UUID?] { lock.withLock { ids } }
 
     /// Only result text counts, one token a character, so the budget tests can do the sums.
     func tokens(_ rounds: [AgentRound]) -> Int {
@@ -32,6 +34,7 @@ private final class ScriptedStep: ChatModel, @unchecked Sendable {
         let events = lock.withLock { () -> [ModelPart] in
             asked.append((rounds, toolsOn))
             system.append(request.prompt.system)
+            ids.append(request.sessionID)
             return scripts.count > 1 ? scripts.removeFirst() : scripts.first ?? []
         }
         return AsyncThrowingStream { continuation in
@@ -199,6 +202,26 @@ struct AgentTests {
         #expect(last[2].results == [ToolResult(callID: "c", name: "boom", text: Agent.repeatedFailureText, isError: true)])
         #expect(run.deltas.filter { if case .toolCall = $0 { true } else { false } }.count == 2, "the repeat is not shown as run")
         #expect(run.deltas.last == .finish(reason: "stop"))
+    }
+
+    /// Agent v2 U14: the chat's id, set by the chat's middleware as the app does, is on every round of its run and on the
+    /// turn an Apple run goes on as, since the middleware sits on the model the `Agent` calls.
+    @Test func everyRoundCarriesTheSessionID() async {
+        let chat = UUID()
+        let step = ScriptedStep([
+            [.toolCall(call("c1")), .finish(reason: "tool_calls")],
+            [.text("Done."), .finish(reason: "stop")],
+        ])
+        let inChat = step.using(CloudCacheMiddleware(sessionID: chat))
+        _ = await collect(Agent(model: inChat, prompt: ModelPrompt(messages: []), host: LoopHost(), stops: [.steps(4), .repeatedCall]).run())
+        #expect(step.sessionIDs == [chat, chat])
+        let after = ScriptedStep([[.text("Sent."), .finish(reason: "stop")]])
+        let agent = Agent(model: after.using(CloudCacheMiddleware(sessionID: chat)), prompt: ModelPrompt(messages: []), host: LoopHost())
+        _ = await collect(agent.continuing(text: "", done: [], calls: []))
+        #expect(after.sessionIDs == [chat])
+        let outside = ScriptedStep([[.text("Hi."), .finish(reason: "stop")]])
+        _ = await collect(Agent(model: outside, prompt: ModelPrompt(messages: []), host: nil).run())
+        #expect(outside.sessionIDs == [nil])
     }
 
     @Test func aFailedRequestEndsTheStreamWithItsError() async {

@@ -29,8 +29,10 @@ struct ModelRequest: Sendable {
     var settings = GenerationParams()
     /// Runs the calls of a model that keeps its framework's own tool loop (`ModelTraits.runsTools`); nil for the rest.
     var executor: (any ToolHost)? = nil
-    /// The chat this round belongs to, nil outside a chat. The AnyRouter engine sends it as `session_id`, so the router
-    /// keeps the chat on the upstream whose prompt cache is warm (agent v2 U16).
+    /// The chat this round belongs to, nil outside a chat (a title, a summary, a compaction, a Shortcut). The AnyRouter
+    /// engine sends it as `session_id`, so the router keeps the chat on the upstream whose prompt cache is warm (agent v2
+    /// U16). A local MLX model keeps a session per id between turns (U14); a nil id always starts fresh. The chat's
+    /// `CloudCacheMiddleware` sets it on every request, local models included.
     var sessionID: UUID? = nil
     /// Mark the system text and the last message as prompt-cache breakpoints (Anthropic's `cache_control`, U16).
     var cacheBreakpoints = false

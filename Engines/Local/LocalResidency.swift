@@ -47,7 +47,13 @@ actor ResidentModels {
         var weights: any Sendable
     }
 
-    private var current: (id: String, key: Key, weights: any Sendable)?
+    private var current: (id: String, key: Key, weights: any Sendable)? {
+        didSet { kept = nil }
+    }
+    /// Something that belongs to the loaded weights and goes whenever they do: an unload, a memory warning, another
+    /// model, a download to the same place. An MLX chat session sits here, because its cache holds the chat read so far and
+    /// it keeps the weights alive.
+    private var kept: (any Sendable)?
     /// A load in progress. A second request for the same weights joins it instead of loading them twice.
     /// An unload clears it: the load still hands its weights to the caller that asked, but nothing keeps them.
     private var loading: (id: String, key: Key, serial: Int, task: Task<Loaded, Error>)?
@@ -86,6 +92,20 @@ actor ResidentModels {
             if loading?.serial == serial { loading = nil }
             throw error
         }
+    }
+
+    /// The kept value, taken out of its place. Nil when nothing is kept or it is not a `Value`. Keep it again when it is
+    /// still good.
+    func takeKept<Value: Sendable>(_ type: Value.Type) -> Value? {
+        defer { kept = nil }
+        return kept as? Value
+    }
+
+    /// Keeps `value` beside the weights of model `id`, in place of any other. Ignored when those are not the loaded
+    /// weights, for example after an unload while the turn ran.
+    func keep(_ value: any Sendable, forID id: String) {
+        guard current?.id == id else { return }
+        kept = value
     }
 
     /// Frees the weights, and drops a load in progress so that its weights are not kept.

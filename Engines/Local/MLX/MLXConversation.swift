@@ -17,3 +17,46 @@ struct MLXConversation: Equatable, Sendable {
             prompt: last.content)
     }
 }
+
+/// Whose kept `ChatSession` it is (agent v2 U14): the model and the chat. One model is resident at a time, so the app
+/// keeps one session, the most recent pair.
+struct MLXSessionKey: Hashable, Sendable {
+    var modelID: String
+    var sessionID: UUID
+}
+
+/// What a kept session has read: the system text, then every message in order, ending with its own last answer.
+struct MLXSessionLedger: Equatable, Sendable {
+    let key: MLXSessionKey
+    let instructions: String?
+    let messages: [PromptMessage]
+
+    /// The record after `conversation` was answered with `answer`, the text the session wrote.
+    init(key: MLXSessionKey, conversation: MLXConversation, answer: String) {
+        self.key = key
+        instructions = conversation.instructions
+        messages = conversation.history + [
+            PromptMessage(role: "user", content: conversation.prompt), PromptMessage(role: "assistant", content: answer),
+        ]
+    }
+
+    /// Whether `next` only adds its prompt to what the session has read. The history must match exactly, not as a
+    /// prefix: an edited or deleted message, a compaction, cleared tool results and a regenerated reply (the old history
+    /// without the reply) each change it, and the session would answer from a chat that no longer exists.
+    func extends(_ next: MLXConversation) -> Bool {
+        next.instructions == instructions && next.history == messages
+    }
+}
+
+/// Whether a request goes on in the kept session or starts a new one.
+enum MLXSessionPlan: Equatable, Sendable {
+    case fresh
+    /// Send only the request's prompt to the kept session.
+    case reuse
+
+    /// `key` is nil for a request outside a chat, which always starts fresh.
+    static func make(kept: MLXSessionLedger?, key: MLXSessionKey?, next: MLXConversation) -> MLXSessionPlan {
+        guard let kept, let key, kept.key == key, kept.extends(next) else { return .fresh }
+        return .reuse
+    }
+}

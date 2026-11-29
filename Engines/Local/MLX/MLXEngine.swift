@@ -59,39 +59,71 @@ final class MLXEngine: ModelProvider {
 
     fileprivate static func generate(
         _ container: ModelContainer, conversation: MLXConversation, params: GenerationParams, kvSize: Int,
+        chat: MLXSessionKey?, models: ResidentModels,
         into continuation: AsyncThrowingStream<ModelPart, Error>.Continuation
     ) async throws {
         let parameters = GenerateParameters(
             // The rolling KV cache is the chat's window (agent v2 U4): older tokens never rotate out before a compaction.
             maxTokens: params.maxTokens, maxKVSize: kvSize,
             temperature: Float(params.temperature), topP: Float(params.topP))
-        let history = conversation.history.map { turn in
-            Chat.Message(role: turn.role == "assistant" ? .assistant : .user, content: turn.content)
+        // A turn of a chat takes the kept session out for the turn and puts one back only when the turn ends cleanly, so a
+        // stopped or failed turn never leaves a session that has not read what its record says. A request outside a chat
+        // leaves the kept session alone.
+        var taken: MLXKeptSession?
+        if chat != nil { taken = await models.takeKept(MLXKeptSession.self) }
+        let session: ChatSession
+        if MLXSessionPlan.make(kept: taken?.ledger, key: chat, next: conversation) == .reuse, let reused = taken?.session {
+            session = reused
+            session.generateParameters = parameters
+        } else {
+            taken = nil // free the old cache before the new one fills memory
+            let history = conversation.history.map { turn in
+                Chat.Message(role: turn.role == "assistant" ? .assistant : .user, content: turn.content)
+            }
+            session = ChatSession(
+                container, instructions: conversation.instructions, history: history, generateParameters: parameters)
         }
-        let session = ChatSession(
-            container, instructions: conversation.instructions, history: history, generateParameters: parameters)
 
-        var usage: (prompt: Int, completion: Int)?
+        var usage: (prompt: Int, processed: Int, completion: Int)?
         var finishReason = "stop"
+        var answer = ""
+        // Whether the session recorded this turn as the plain text it streamed. Reasoning or a parsed tool call changes
+        // the message it records, and a cancelled turn records nothing.
+        var recorded = true
         for try await generation in session.streamDetails(to: conversation.prompt) {
             switch generation {
             case .chunk(let text):
+                answer += text
                 continuation.yield(.text(text))
             case .info(let info):
-                usage = (info.promptTokenCount, info.generationTokenCount)
+                // `promptTokenCount` is what this turn prefilled; the reused cache prefix is counted apart.
+                usage = (info.totalPromptTokenCount, info.promptTokenCount, info.generationTokenCount)
                 if case .length = info.stopReason { finishReason = "length" }
+                if case .cancelled = info.stopReason { recorded = false }
             default:
-                break // reasoning, tool calls and steering are not part of v1 chat
+                recorded = false // reasoning, tool calls and steering are not part of v1 chat
             }
         }
         // The consumer left: the stream above ended early, so do not report a normal finish.
         if Task.isCancelled { throw CancellationError() }
+        if let chat, recorded, !answer.isEmpty, usage != nil {
+            let ledger = MLXSessionLedger(key: chat, conversation: conversation, answer: answer)
+            await models.keep(MLXKeptSession(session: session, ledger: ledger), forID: chat.modelID)
+        }
         if let usage {
-            // A new ChatSession per reply runs the whole prompt, so all of it is decoded (agent v2 U1; U14 keeps one).
-            continuation.yield(.usage(Usage(input: usage.prompt, output: usage.completion, decoded: usage.prompt)))
+            // `decoded` is what the model ran this turn: the whole prompt for a new session, the new turn for a kept one
+            // (agent v2 U1 and U14).
+            continuation.yield(.usage(Usage(input: usage.prompt, output: usage.completion, decoded: usage.processed)))
         }
         continuation.yield(.finish(reason: finishReason))
     }
+}
+
+/// A `ChatSession` and what it has read, kept beside the loaded weights. `ChatSession` is not thread-safe: the
+/// generation gate lets one reply use it at a time, and it leaves its place while a reply does.
+struct MLXKeptSession: @unchecked Sendable {
+    let session: ChatSession
+    let ledger: MLXSessionLedger
 }
 
 /// One downloaded MLX model. Its loaded weights live in the engine's `LocalResidency`, shared by every reply, so this value
@@ -110,6 +142,7 @@ struct MLXChatModel: ChatModel {
         let (storage, residency, model) = (engine.storage, engine.residency, descriptor)
         return toolText.stream(request) { sent in
             let (prompt, params) = (sent.prompt, sent.settings)
+            let chat = sent.sessionID.map { MLXSessionKey(modelID: model.id, sessionID: $0) }
             return AsyncThrowingStream { continuation in
                 let task = Task.detached(priority: .userInitiated) {
                     await residency.gate.acquire()
@@ -126,7 +159,7 @@ struct MLXChatModel: ChatModel {
                         ) { try await loadModelContainer(from: directory, using: TransformersTokenizerLoader()) }
                         try await MLXEngine.generate(
                             container, conversation: conversation, params: params, kvSize: CompactionLogic.mlxKVSize(for: model),
-                            into: continuation)
+                            chat: chat, models: residency.models, into: continuation)
                         continuation.finish()
                     } catch is CancellationError {
                         continuation.finish()

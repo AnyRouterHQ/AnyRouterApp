@@ -119,7 +119,7 @@ struct LocalToolText: Sendable {
     private func plain(_ request: ModelRequest) -> ModelRequest {
         ModelRequest(
             prompt: ModelPrompt(system: request.prompt.system, messages: Self.rendered(request.prompt.messages, for: descriptor)),
-            settings: request.settings)
+            settings: request.settings, sessionID: request.sessionID)
     }
 
     /// The request of a round with tools.
@@ -138,6 +138,6 @@ struct LocalToolText: Sendable {
                 sent.append(ModelMessage(role: .user, content: Self.answerNow))
             }
         }
-        return ModelRequest(prompt: ModelPrompt(system: system, messages: sent), settings: params)
+        return ModelRequest(prompt: ModelPrompt(system: system, messages: sent), settings: params, sessionID: request.sessionID)
     }
 }
