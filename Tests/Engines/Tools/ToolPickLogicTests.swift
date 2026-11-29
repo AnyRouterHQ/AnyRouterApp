@@ -1,0 +1,84 @@
+import Foundation
+import Testing
+@testable import AnyRouter
+
+/// Agent v2 U23: a device model's four tool slots go to the tools a chat's question needs. Eight tools a device chat can
+/// have, a fixed case set in English and Vietnamese, and today's fixed four (the clock, the calculator, search and the
+/// page reader) as the baseline.
+struct ToolPickLogicTests {
+    private static func spec(_ name: String, _ description: String) -> ToolSpec {
+        ToolSpec(name: name, title: nil, description: description, schema: "{}", isReadOnly: true)
+    }
+
+    /// The built-in descriptions as the app ships them, and one plugin tool.
+    private let candidates = [
+        spec("current_date_time", "Get the current local date and time on this device. Call it without arguments unless the user names another time zone."),
+        spec("calculator", "Evaluate an arithmetic expression. Supports + - * / % ^, parentheses, sqrt, abs, round, floor, ceil, ln, exp, and the constants pi and e."),
+        spec("web_search", "Search the web. Returns the top results with titles, links and snippets."),
+        spec("fetch_url", "Fetch a web page over https and return its readable text. Use it to read a link the user gave you or a search result."),
+        spec("read_attachment", "Read the text of a file the user attached to this chat. Call it without a name to list the attachments."),
+        spec("ocr_image", "Read the text in a photo attached to this chat, with tables kept as rows. Call it without a name to read the newest photos."),
+        spec("decide", "Ask a decision model one question about a text and get a calibrated answer: yes or no, or one of the options you give, with probabilities. Use it to classify or judge a text, not to look things up."),
+        spec("weather_forecast", "Get the weather forecast for a city: temperature, rain and wind for the next days."),
+    ]
+
+    private let cases: [(question: String, tool: String)] = [
+        ("What day is it today?", "current_date_time"),
+        ("Hôm nay là ngày mấy?", "current_date_time"),
+        ("What time is it in Tokyo now?", "current_date_time"),
+        ("How many days until Tet?", "current_date_time"),
+        ("What is 18% of 2,450?", "calculator"),
+        ("Split a 1.2 million dong bill between 3 friends", "calculator"),
+        ("Convert 250 USD to VND at 25,400", "calculator"),
+        ("Latest news about the Hanoi metro", "web_search"),
+        ("Tin tức mới nhất về giá vàng", "web_search"),
+        ("Who won the AFF Cup final?", "web_search"),
+        ("Summarize https://example.com/blog/post", "fetch_url"),
+        ("Read this article for me: www.vnexpress.net/abc", "fetch_url"),
+        ("What does the PDF I attached say about refunds?", "read_attachment"),
+        ("Tóm tắt tài liệu đính kèm", "read_attachment"),
+        ("What's the total on this receipt photo?", "ocr_image"),
+        ("Đọc chữ trong ảnh chụp màn hình này", "ocr_image"),
+        ("Is this review positive or negative: the food was cold", "decide"),
+        ("Classify this email as spam or not", "decide"),
+        ("Will it rain in Da Lat this weekend?", "weather_forecast"),
+        ("Thời tiết Đà Lạt cuối tuần này thế nào?", "weather_forecast"),
+    ]
+
+    private func hits(_ shape: (String) -> [ToolSpec]) -> Int {
+        cases.filter { item in shape(item.question).contains { $0.name == item.tool } }.count
+    }
+
+    /// The picked four hold the right tool for at least 90% of the questions, and for more than today's fixed four.
+    @Test func thePickHoldsTheRightToolForNineInTenQuestions() {
+        let baseline = hits { _ in ToolProfile.compact.shaped(candidates) }
+        let picked = hits { ToolProfile.compact.shaped(candidates, pick: .fresh(question: $0)) }
+        #expect(baseline == 12, "today's fixed four: the clock, the calculator, search and the page reader")
+        #expect(Double(picked) >= 0.9 * Double(cases.count), "picked \(picked) of \(cases.count)")
+        #expect(picked > baseline)
+    }
+
+    @Test func atMostFourInTheFixedOrdersRanking() {
+        for item in cases {
+            let names = ToolPickLogic.pick(item.question, from: candidates, max: 4).map(\.name)
+            #expect(names.count == 4)
+            #expect(Set(names).count == 4)
+        }
+        let photo = ToolPickLogic.pick("What's the total on this receipt photo?", from: candidates, max: 4).map(\.name)
+        #expect(photo == ["current_date_time", "calculator", "web_search", "ocr_image"], "the clock, the calculator and search lead")
+    }
+
+    /// A question with nothing in common with any tool gets today's fixed four.
+    @Test func aQuestionWithNoToolWordsGetsTheFixedFour() {
+        let fixed = ToolProfile.compact.shaped(candidates).map(\.name)
+        #expect(ToolPickLogic.pick("Hi!", from: candidates, max: 4).map(\.name) == fixed)
+        #expect(ToolProfile.compact.shaped(candidates, pick: .fresh(question: "")).map(\.name) == fixed)
+    }
+
+    /// Between compactions the chat keeps the names it picked, so the tool list a model reads does not change.
+    @Test func aKeptPickListsTheSameToolsWhateverTheQuestion() {
+        let kept = ["read_attachment", "ocr_image", "decide", "weather_forecast"]
+        #expect(ToolProfile.compact.shaped(candidates, pick: .kept(kept)).map(\.name) == kept)
+        #expect(ToolProfile.full.shaped(candidates, pick: .kept(kept)) == candidates, "a cloud model keeps every tool")
+    }
+}

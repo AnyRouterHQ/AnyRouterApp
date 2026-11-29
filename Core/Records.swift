@@ -44,6 +44,10 @@ final class ThreadRecord {
     /// The names of the tools this chat offers, in the order its first message listed them; a tool added later joins at the
     /// end (agent v2 U7). The order a provider caches stays the same from message to message. A default keeps old stores working.
     var toolSnapshot: [String] = []
+    /// A device chat's picked tools (agent v2 U23), and how many compactions the chat had when they were picked: a
+    /// compaction starts the prompt over, so the next message picks again. Defaults keep old stores working.
+    var toolPick: [String] = []
+    var toolPickCompactions = 0
     @Relationship(deleteRule: .cascade, inverse: \MessageRecord.thread)
     var messages: [MessageRecord] = []
 

@@ -1,0 +1,59 @@
+import Foundation
+
+/// How a device chat's four tool slots are filled (agent v2 U23).
+enum ToolPick: Equatable, Sendable {
+    /// Pick now, for this question: the chat's first message, or the first after a compaction.
+    case fresh(question: String)
+    /// The names picked earlier in the chat, kept so the tool list a model reads stays the same.
+    case kept([String])
+}
+
+/// Picks the tools a device model gets in a chat (agent v2 U23). A device model has four tool slots, so the tools whose
+/// words best match the question take them, and the slots no tool's words fill go to the fixed order (`ToolProfile`):
+/// the clock, the calculator, search and a page reader. The chat keeps the pick until it compacts, which starts the
+/// prompt over anyway; picking per message would break the prompt cache every turn. Words only: no embeddings.
+enum ToolPickLogic {
+    /// Words that point at a kind of tool, by a part of its name, in English and Vietnamese, for questions that do not use
+    /// the tool's own words.
+    private static let hints: [(namePart: String, words: Set<String>)] = [
+        ("date", ["today", "date", "time", "day", "week", "month", "year", "tomorrow", "yesterday", "clock", "now", "hôm", "nay",
+                  "ngày", "giờ", "tuần", "tháng", "năm", "mai"]),
+        ("calculator", ["calculate", "sum", "plus", "minus", "times", "divided", "percent", "total", "split", "tip", "math",
+                        "cộng", "trừ", "nhân", "chia", "tính", "phần", "trăm", "tổng"]),
+        ("search", ["news", "latest", "search", "find", "look", "recent", "price", "who", "tin", "tức", "mới", "nhất", "tìm", "giá"]),
+        ("fetch", ["http", "https", "www", "link", "url", "page", "site", "website", "article", "trang", "web", "đường", "dẫn"]),
+        ("attachment", ["file", "attached", "attachment", "document", "pdf", "tệp", "tài", "liệu", "đính", "kèm"]),
+        ("ocr", ["photo", "picture", "image", "screenshot", "receipt", "scan", "ảnh", "hình", "chụp"]),
+        ("decide", ["classify", "judge", "positive", "negative", "sentiment", "spam", "decide", "category", "phân", "loại"]),
+    ]
+
+    /// Words too common to say which tool is meant.
+    private static let common: Set<String> = [
+        "the", "and", "for", "with", "this", "that", "what", "how", "you", "your", "are", "can", "use", "get", "give", "from",
+        "about", "into", "one", "out", "not", "but", "its", "have", "has", "was", "will", "user", "text", "chat", "call",
+        "tool", "when", "without", "name", "returns", "return", "của", "cho", "này", "không", "những", "với", "một", "các",
+    ]
+
+    /// At most `max` of `specs` for `question`, in the fixed order's ranking. With no word in common, the fixed order alone.
+    static func pick(_ question: String, from specs: [ToolSpec], max: Int) -> [ToolSpec] {
+        let asked = words(question)
+        let ranks = ToolProfile.ranks(of: specs.map(\.name))
+        let scores = specs.map { asked.intersection(vocabulary(of: $0)).count }
+        let byFit = specs.indices.sorted { (scores[$0], -ranks[$0], -$0) > (scores[$1], -ranks[$1], -$1) }
+        let chosen = Set(byFit.prefix(max))
+        return specs.indices.filter(chosen.contains).sorted { (ranks[$0], $0) < (ranks[$1], $1) }.map { specs[$0] }
+    }
+
+    /// A tool's own words, from its name and description, and the hint words of its kind.
+    private static func vocabulary(of spec: ToolSpec) -> Set<String> {
+        let name = spec.name.lowercased()
+        let hinted = hints.filter { name.contains($0.namePart) }.map(\.words)
+        return hinted.reduce(words(spec.name.replacingOccurrences(of: "_", with: " ") + " " + spec.description)) { $0.union($1) }
+    }
+
+    /// The lowercased words of `text` that can say something: three letters or more, or an accented word, and not common.
+    private static func words(_ text: String) -> Set<String> {
+        let split = text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return Set(split.filter { ($0.count >= 3 || $0.unicodeScalars.contains { $0.value > 0x7F }) && !common.contains($0) })
+    }
+}
