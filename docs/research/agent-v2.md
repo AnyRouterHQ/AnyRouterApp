@@ -161,6 +161,7 @@ Order follows the evidence. Measure first. Fix bugs and prefix breakers next, be
 - Files: Engines/Local/GGUF/PromptBuilder.swift:30-100, Jinja path in LlamaModel.swift:193-199.
 - Check: CI golden tests of the append law for the Gemma 4, Inkling, ChatML, Llama 3 and Qwen3 Jinja renders.
 - K3b2: Qwen3 and Qwen3.5 open a reply with an empty think block when thinking is off, and their templates write a past reply without it. The app writes each past reply after the text its prompt opened it with (JinjaChatTemplate.renderAsWritten), so their turns are pure appends too and a hybrid model keeps its memory. A reply that kept its reasoning inline still goes back without it.
+- K3b2 fix: LFM3 (convolutions and sliding-window attention) still read each turn whole, though its turns are pure appends. LlamaModel checked a resume against the sliding window, and the lowest position of a hybrid memory is its recurrent state's, so the check cleared the memory before every append. A hybrid model now skips that check (KVReuse.checkedWindow), as llama-server does. model-smoke logs the plan, the cell read from and the text around the first difference per turn.
 
 **U13 One identity per image.** Lane C, with B for cloud.
 - Shape: on ingest, store the exact scaled bytes per (attachment, side) with their sha256. The GGUF path calls mtmd_bitmap_set_id with that hash (5) [doc]. The ledger compares span ids. Cloud sends the same bytes every turn.

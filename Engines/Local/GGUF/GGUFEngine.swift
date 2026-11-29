@@ -73,6 +73,24 @@ final class GGUFEngine: ModelProvider {
         return llama.cacheKind
     }
 
+    /// For the smoke report: from now on each reply of this model records what it reused of the kept context. Loads the
+    /// model if it is not loaded. A new load records nothing.
+    func recordReuse(model: ModelDescriptor) async {
+        guard let manifest = storage.readManifest(entryID: model.id), let file = manifest.files.first,
+              let llama = try? await loadWeights(model.id, file: file.path, installedAt: manifest.completedAt)
+        else { return }
+        llama.recordsReuse = true
+    }
+
+    /// For the smoke report: what the last recorded reply reused of the kept context (`LlamaModel.reuseReport`). Nil when
+    /// no reply of the loaded weights was recorded.
+    func reuseReport(model: ModelDescriptor, withText: Bool) async -> String? {
+        guard let manifest = storage.readManifest(entryID: model.id), let file = manifest.files.first,
+              let llama = try? await loadWeights(model.id, file: file.path, installedAt: manifest.completedAt)
+        else { return nil }
+        return llama.reuseReport(withText: withText)
+    }
+
     /// Loads the weights ahead of the first message. No context is created, so it costs memory but no compute.
     /// Does nothing for a model that is not installed, and nothing while a generation is running: a warm-up never
     /// competes with a chat. A send that arrives during the warm-up waits at the gate, then finds the weights loaded.

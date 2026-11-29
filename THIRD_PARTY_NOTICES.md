@@ -12,7 +12,7 @@ The GGUF engine links the official llama.cpp xcframework (https://github.com/ggm
 
 `Tests/Engines/Local/Fixtures/stories260K.gguf` is the 260K-parameter TinyStories model from https://huggingface.co/ggml-org/tiny-llamas (Andrej Karpathy's llama2.c, MIT License). It is used only to smoke-test the llama.cpp integration.
 
-`Tests/Engines/Local/Fixtures/qwen3-chat-template.txt` is the chat template of Qwen/Qwen3-0.6B (https://huggingface.co/Qwen/Qwen3-0.6B), Apache License 2.0, used only to test that chat history renders as an append-only prefix. `Tests/Engines/Local/Fixtures/qwen3_5-chat-template.txt` is the chat template of the Qwen3.5 0.8B GGUF (Qwen team, Apache License 2.0), used for the same test.
+`Tests/Engines/Local/Fixtures/qwen3-chat-template.txt` is the chat template of Qwen/Qwen3-0.6B (https://huggingface.co/Qwen/Qwen3-0.6B), Apache License 2.0, used only to test that chat history renders as an append-only prefix. `Tests/Engines/Local/Fixtures/qwen3_5-chat-template.txt` is the chat template of the Qwen3.5 0.8B GGUF (Qwen team, Apache License 2.0), used for the same test. `Tests/Engines/Local/Fixtures/lfm3-chat-template.txt` is a short template written for this repository in the chat format of LiquidAI/LFM3-1.7B (https://huggingface.co/LiquidAI/LFM3-1.7B); the original is under the LFM Open License v1.0. It is used for the same test.
 
 ## MLX Swift and MLX Swift LM
 
