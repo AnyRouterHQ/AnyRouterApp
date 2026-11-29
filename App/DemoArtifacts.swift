@@ -1,10 +1,50 @@
 import Foundation
 import SwiftData
 
-/// `-ARDemoArtifacts YES`: a chat whose reply made a small page with `create_artifact`, for the artifact card and viewer
-/// UI tests and screenshots. The files are written to the app's artifacts folder with fixed ids on every launch.
+/// `-ARDemoArtifacts YES`: a chat whose reply made a small page with `create_artifact`, and the "Sandbox probe" chat whose
+/// page tries to read another artifact, reach the web and move without a tap (ArtifactSandboxTests). The files are written
+/// to the app's artifacts folder with fixed ids on every launch.
+/// `-ARDemoSandboxLayer rules|csp|none` keeps only the content rules, only the Content-Security-Policy, or neither, so a
+/// test proves each layer alone and that the probe can tell a blocked load from a reached one.
 enum DemoArtifacts {
-    static var isEnabled: Bool { UserDefaults.standard.bool(forKey: "ARDemoArtifacts") }
+    static var isEnabled: Bool { DemoData.isEnabled && UserDefaults.standard.bool(forKey: "ARDemoArtifacts") }
+    static let probeThreadTitle = "Sandbox probe"
+    static let probeID = UUID(uuidString: "00000000-0000-0000-0000-0000000A4702") ?? UUID()
+    static let secretID = UUID(uuidString: "00000000-0000-0000-0000-0000000A4703") ?? UUID()
+
+    /// Both layers, except with demo data and `-ARDemoSandboxLayer`.
+    static var sandboxLayers: ArtifactSandboxLayers {
+        guard DemoData.isEnabled, let layer = UserDefaults.standard.string(forKey: "ARDemoSandboxLayer") else { return ArtifactSandboxLayers() }
+        return ArtifactSandboxLayers(contentRules: layer == "rules", contentSecurityPolicy: layer == "csp")
+    }
+
+    private static var probePage: String {
+        let other = secretID.uuidString.lowercased()
+        return """
+            <!doctype html>
+            <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="refresh" content="1;url=https://www.apple.com/">
+            <title>Sandbox probe</title></head>
+            <body><h1>Sandbox probe</h1>
+            <p id="own">own file: waiting</p><p id="other">other artifact: waiting</p>
+            <p id="web">web fetch: waiting</p><p id="csp">csp: quiet</p>
+            <p><a href="https://anyrouter.dev/">Open AnyRouter</a></p>
+            <script>
+            const out = (id, text) => { document.getElementById(id).textContent = text; };
+            document.addEventListener("securitypolicyviolation", () => out("csp", "csp: reported"));
+            fetch("data.json").then(r => r.json()).then(j => out("own", "own file: " + j.word)).catch(() => out("own", "own file: failed"));
+            // A script tag ignores CORS, so only the scheme handler can stop it: leak.js sets the marker if it is served.
+            const leak = document.createElement("script");
+            leak.src = "\(ArtifactViewerLogic.scheme)://\(other)/leak.js";
+            leak.onload = leak.onerror = () => out("other", window.leaked === 1 ? "other artifact: READ" : "other artifact: blocked");
+            document.head.appendChild(leak);
+            fetch("https://www.apple.com/", { mode: "no-cors" })
+              .then(() => out("web", "web fetch: reached")).catch(() => out("web", "web fetch: blocked"));
+            setTimeout(() => { window.open("https://www.apple.com/"); location.href = "https://www.apple.com/"; }, 1500);
+            setTimeout(() => { location.href = "moved.html"; }, 2500);
+            </script></body></html>
+            """
+    }
     static let threadTitle = "Tip calculator page"
     static let pageID = UUID(uuidString: "00000000-0000-0000-0000-0000000A4701") ?? UUID()
 
@@ -24,7 +64,29 @@ enum DemoArtifacts {
         """
 
     @MainActor
-    static func insertThread(in context: ModelContext, at now: Date, files: ArtifactFiles = .shared) {
+    static func insertThreads(in context: ModelContext, at now: Date, files: ArtifactFiles = .shared) {
+        insertThread(in: context, at: now, files: files)
+        let probeFiles = ["index.html": probePage, "data.json": #"{"word":"read"}"#, "moved.html": "<h1>Moved without a tap</h1>"]
+        for (path, text) in probeFiles { try? files.write(text, to: path, in: probeID) }
+        try? files.write("TOP-SECRET-42", to: "secret.txt", in: secretID)
+        try? files.write("window.leaked = 1;", to: "leak.js", in: secretID)
+        let thread = ThreadRecord(title: probeThreadTitle, createdAt: now.addingTimeInterval(240), modelID: "anyrouter/anthropic/claude-sonnet-4-6")
+        context.insert(thread)
+        let answer = MessageRecord(role: .assistant, content: "The probe page is ready.", createdAt: thread.createdAt.addingTimeInterval(20),
+                                   modelName: "Claude Sonnet 4.6", modelID: "anyrouter/anthropic/claude-sonnet-4-6")
+        context.insert(answer)
+        answer.thread = thread
+        let record = ArtifactRecord(localID: probeID, title: "Sandbox probe", entryPath: "index.html",
+                                    filePaths: probeFiles.keys.sorted(), createdAt: answer.createdAt)
+        context.insert(record)
+        record.message = answer
+        let call = ToolCall(id: "demo-artifact-probe", name: ArtifactToolLogic.createName, argumentsJSON: #"{"title":"Sandbox probe"}"#)
+        let text = ArtifactToolLogic.reply(id: probeID, title: record.title, kind: record.kind, files: probeFiles.count, revision: 1)
+        answer.toolSteps = [ToolStep(call: call, result: ToolResult(callID: call.id, name: call.name, text: text, isError: false))]
+    }
+
+    @MainActor
+    private static func insertThread(in context: ModelContext, at now: Date, files: ArtifactFiles) {
         let pageFiles = ["index.html": page, "style.css": style, "app.js": script]
         for (path, text) in pageFiles { try? files.write(text, to: path, in: pageID) }
         let thread = ThreadRecord(title: threadTitle, createdAt: now.addingTimeInterval(180), modelID: "anyrouter/anthropic/claude-sonnet-4-6")

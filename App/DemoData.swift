@@ -202,7 +202,7 @@ enum DemoData {
         if tools { insertToolThread(in: context, at: now) }
         if sources { insertSourcesThread(in: context, at: now) }
         if parts { insertPartsThread(in: context, at: now) }
-        if DemoArtifacts.isEnabled { DemoArtifacts.insertThread(in: context, at: now) }
+        if DemoArtifacts.isEnabled { DemoArtifacts.insertThreads(in: context, at: now) }
         if longThreadMessages > 0 { insertLongThread(into: context, now: now) }
         if memories { try insertMemories(in: context) }
         try context.save()
