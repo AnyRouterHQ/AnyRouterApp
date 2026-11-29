@@ -13,10 +13,12 @@ struct ModelTitle: View {
     /// The model's logo before its name. The mini apps show it; the chat header does not.
     var brand: ModelBrand? = nil
     var identifier = "chat.model-title"
+    /// The chat header sits at the leading edge; the mini apps keep it centred.
+    var isLeading = false
     var action: () -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: isLeading ? .leading : .center, spacing: 0) {
             pill
             // Outside the button, so VoiceOver and the UI tests read it as its own text.
             if let tag {
@@ -27,7 +29,7 @@ struct ModelTitle: View {
 
     private var pill: some View {
         Button(action: action) {
-            VStack(spacing: 0) {
+            VStack(alignment: isLeading ? .leading : .center, spacing: 0) {
                 if let title {
                     Text(title)
                         .font(.headline)
@@ -66,7 +68,7 @@ struct ModelTitle: View {
             .minimumScaleFactor(0.8)
             .truncationMode(.middle)
             // The chevron hangs off the name's trailing edge without taking part in the layout, so the name is
-            // centred on the same axis as the title above it (operator: the subtitle looked indented).
+            // aligned with the title above it (operator: the subtitle looked indented).
             .overlay(alignment: .trailing) {
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))

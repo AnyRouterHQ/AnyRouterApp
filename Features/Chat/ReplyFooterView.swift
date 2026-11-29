@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// The quiet row under a finished reply: copy and regenerate, then one line of text ("Haiku 4.5 · $0.0012 · 42 tok/s"),
-/// then the sources the answer drew on. The line opens a sheet with every detail; the sources open a list. Read aloud and
-/// share live in the reply's long-press menu. What shows, and in which order, comes from `ReplyFooter`. The row stays one
+/// The quiet row under a finished reply: small icons (copy, share, read aloud, regenerate), then one line of text
+/// ("Haiku 4.5 · $0.0012 · 42 tok/s"), then the sources the answer drew on. The line opens a sheet with every detail; the
+/// sources open a list. The reply's long-press menu has Read Aloud and Copy Reply too. What shows, and in which order, comes from `ReplyFooter`. The row stays one
 /// line and scrolls sideways when it is wider than the screen.
 struct ReplyFooterRow: View {
     let message: MessageRecord
     let footer: ReplyFooter
     var onRegenerate: () -> Void
+
+    @Environment(AppState.self) private var app
 
     @State private var showsSources = false
     @State private var showsDetails = false
@@ -22,7 +24,7 @@ struct ReplyFooterRow: View {
                 sourcesButton
                 memoriesButton
             }
-            .imageScale(.medium)
+            .imageScale(.small)
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .sheet(isPresented: $showsSources) { SourcesSheet(sources: footer.sources) }
@@ -38,10 +40,38 @@ struct ReplyFooterRow: View {
             switch action {
             case .copy:
                 // The whole reply; a long press on the reply selects any part of it in place.
-                CopyButton(text: message.content, iconFont: .body)
+                CopyButton(text: message.content, iconFont: .footnote)
+                    .accessibilityIdentifier("reply.copy")
+            case .share:
+                ShareLink(item: message.content) {
+                    Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
+                        .font(.footnote)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .hoverEffect(.highlight)
+                .accessibilityLabel("Share")
+                .accessibilityIdentifier("reply.share")
+            case .readAloud:
+                let reading = app.speaker.speakingID == message.id
+                Button { app.speaker.toggle(messageID: message.id, text: message.content, hub: app.voice) } label: {
+                    Label(reading ? "Stop reading" : "Read aloud", systemImage: reading ? "stop.fill" : "speaker.wave.2")
+                        .labelStyle(.iconOnly)
+                        .font(.footnote)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .hoverEffect(.highlight)
+                .accessibilityLabel(reading ? "Stop reading" : "Read aloud")
+                .accessibilityIdentifier("reply.readAloud")
             case .regenerate:
                 Button(action: onRegenerate) {
                     Label("Regenerate", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
+                        .font(.footnote)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(.rect)
                 }

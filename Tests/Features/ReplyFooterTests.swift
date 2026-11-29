@@ -36,14 +36,14 @@ struct ReplyFooterTests {
         #expect(make(content: "") == nil)
     }
 
-    @Test func theRowHasCopyAndShareAndReadAloudLeaveIt() throws {
+    @Test func theRowHasCopyShareAndReadAloud() throws {
         let footer = try #require(make())
-        #expect(footer.actions == [.copy])
+        #expect(footer.actions == [.copy, .share, .readAloud])
     }
 
     @Test func regenerateComesLastAndOnlyWhenOffered() throws {
         let footer = try #require(make(regenerate: true))
-        #expect(footer.actions == [.copy, .regenerate])
+        #expect(footer.actions == [.copy, .share, .readAloud, .regenerate])
     }
 
     // MARK: Model label

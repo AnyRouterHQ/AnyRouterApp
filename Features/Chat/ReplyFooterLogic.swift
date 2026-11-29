@@ -24,8 +24,8 @@ struct FooterSummary: Equatable {
 /// What sits under a finished reply: which icon buttons, the one line of text, the sources the answer used, and the
 /// details a tap on that line opens. One pure function decides all of it, so visibility and order are tested without a view.
 struct ReplyFooter: Equatable {
-    /// In the order they are drawn. Share and Read Aloud live in the reply's long-press menu.
-    enum Action: Hashable, Sendable { case copy, regenerate }
+    /// In the order they are drawn.
+    enum Action: Hashable, Sendable { case copy, share, readAloud, regenerate }
 
     /// A page the reply drew on.
     struct Source: Equatable, Identifiable, Sendable {
@@ -92,7 +92,7 @@ struct ReplyFooter: Equatable {
         reasoningMs: Int? = nil
     ) -> ReplyFooter? {
         guard !isStreaming, !content.isEmpty else { return nil }
-        var actions: [Action] = [.copy]
+        var actions: [Action] = [.copy, .share, .readAloud]
         if showsRegenerate { actions.append(.regenerate) }
         let name = displayName(requestedName: requestedName, requestedID: requestedID, metadata: metadata)
         let label = name.map(ModelShortLabel.make).flatMap { $0.isEmpty ? nil : $0 }

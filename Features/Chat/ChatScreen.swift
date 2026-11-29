@@ -36,13 +36,15 @@ struct ChatScreen: View {
                         .accessibilityLabel("Menu")
                 }
             }
-            ToolbarItem(placement: .principal) {
+            // Leading, after the menu button: the title and the model name read from the left edge.
+            ToolbarItem(placement: .topBarLeading) {
                 ModelTitle(
                     name: chat?.model?.shortName,
                     title: ChatHeaderLogic.title(
                         chat?.thread?.title, hasReply: chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false),
                     tag: InstructionsLogic.headerTag(chat: chat?.chatInstructions),
-                    isLoading: models.isLoading
+                    isLoading: models.isLoading,
+                    isLeading: true
                 ) { shell.isModelPickerPresented = true }
                     // A popover under the title on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
                     .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {

@@ -458,7 +458,7 @@ final class ScreenshotTests: XCTestCase {
             let sources = app.buttons["reply.sources"].firstMatch
             XCTAssertTrue(sources.waitForExistence(timeout: 5))
             XCTAssertEqual(sources.label, "5 sources", "six results, one of them the same page twice")
-            XCTAssertFalse(app.buttons["reply.share"].exists, "share moved into the reply's long-press menu")
+            XCTAssertTrue(app.buttons["reply.share"].exists, "Share is an icon in the footer row")
             capture("reply-sources", appearance)
             sources.tap()
             XCTAssertTrue(app.navigationBars["Sources"].waitForExistence(timeout: 5))
