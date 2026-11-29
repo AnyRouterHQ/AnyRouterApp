@@ -951,7 +951,7 @@ final class ChatViewModel {
                 // Stopped by the user.
             } catch {
                 // Stop can also end the request with a URL error; only a reply the user did not stop has failed.
-                if !Task.isCancelled { failure = ReplyFailureLogic.classify(error) }
+                if !Task.isCancelled { failure = ReplyFailureLogic.classify(error, hasMemoryEntitlement: MemoryEntitlement.kernelEntitlementsForThisApp().map { $0.increasedMemory || $0.extendedAddressing }) }
             }
             if Self.isGone(assistant) || Self.isGone(thread) {
                 self?.abandon(replyID)

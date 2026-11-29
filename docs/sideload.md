@@ -61,7 +61,20 @@ Either key gives the large address space (up to 63 GiB), but keep both. The App 
 - Extended Virtual Addressing: `com.apple.developer.kernel.extended-virtual-addressing`
 - Increased Memory Limit: `com.apple.developer.kernel.increased-memory-limit`
 
-The `AnyRouter-debug-adhoc` IPA carries both. A re-signing tool that drops them is what breaks large models. To check an install, open Settings › Diagnostics: **Large address space** should say Yes, and **Largest file it can open** should be well above the size of the model file.
+The `AnyRouter-debug-adhoc` IPA carries both. A re-signing tool that drops them is what breaks large models. To check an install, open Settings › Diagnostics: **Large address space** should say Yes, and **Largest file it can open** should be well above the size of the model file. When a load fails with "mmap failed: Cannot allocate memory" on an install that has neither key, the reply says to re-sign with one of them.
+
+To check an IPA before you install it, unzip it and run this on `Payload/AnyRouter.app`:
+
+```sh
+codesign -d --entitlements :- AnyRouter.app
+```
+
+Look for `com.apple.developer.kernel.increased-memory-limit` and `com.apple.developer.kernel.extended-virtual-addressing`, each set to true. One is enough for the large address space; both is better.
+
+Two ways to install with the keys kept:
+
+- **A paid developer team.** Enable both capabilities on the App ID (Increased Memory Limit and Extended Virtual Addressing), then sign the IPA with a profile for that App ID.
+- **AltStore on a free Apple ID.** AltStore has an option to install with the increased memory limit; check AltStore's current docs for where it is and for whether it also adds Extended Virtual Addressing. A free Apple ID cannot enable capabilities on its App ID, so after installing, confirm in Diagnostics that **Large address space** says Yes.
 
 ## Extensions in the IPA
 

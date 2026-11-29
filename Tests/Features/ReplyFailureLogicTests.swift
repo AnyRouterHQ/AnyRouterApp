@@ -73,6 +73,28 @@ struct ReplyFailureLogicTests {
         #expect(failure == ReplyFailure(kind: .outOfCredits, detail: "Insufficient credits: 0.00 left"))
     }
 
+    @Test func aMapFailureOnAnInstallWithoutAMemoryEntitlementSaysHowToFixIt() {
+        let llama = "Could not load Inkling. llama.cpp said: error loading model: mmap failed: Cannot allocate memory"
+        let error = GGUFError.loadFailed(name: "Inkling", reason: "error loading model: mmap failed: Cannot allocate memory")
+        let fixed = ReplyFailureLogic.classify(error, hasMemoryEntitlement: false)
+        #expect(fixed.kind == .localNeedsMemoryCapability)
+        #expect(fixed.detail == llama)
+        #expect(ReplyFailureLogic.message(for: fixed.kind)
+            == "This install is missing the memory capability Inkling needs. Re-sign with Increased Memory Limit or Extended Virtual Addressing (Diagnostics › Large address space shows it).")
+        // Signed, or a signature that cannot be read: today's message.
+        #expect(ReplyFailureLogic.classify(error, hasMemoryEntitlement: true) == ReplyFailure(kind: .localLoadFailed, detail: llama))
+        #expect(ReplyFailureLogic.classify(error) == ReplyFailure(kind: .localLoadFailed, detail: llama))
+        // Another failure is never mistaken for it.
+        let other = GGUFError.loadFailed(name: "Inkling", reason: "unknown model architecture")
+        #expect(ReplyFailureLogic.classify(other, hasMemoryEntitlement: false).kind == .localLoadFailed)
+        #expect(ReplyFailureLogic.classify(URLError(.timedOut), hasMemoryEntitlement: false).kind == .timeout)
+        // The fix is in Settings or another model, never a retry; a cloud model can take over when offered.
+        #expect(ReplyFailureLogic.actions(for: .localNeedsMemoryCapability, canRetry: true).first == .openSettings)
+        #expect(ReplyFailureLogic.actions(for: .localNeedsMemoryCapability, canRetry: false, canAskCloud: true) == [.openSettings, .askCloudModel])
+        #expect(ReplyFailureLogic.plan(for: .localNeedsMemoryCapability, canRetry: true, canAskCloud: true).primary == .askCloudModel)
+        #expect(ReplyFailureLogic.plan(for: .localNeedsMemoryCapability, canRetry: true).primary == .openSettings)
+    }
+
     @Test func eachKindHasASentenceAndASymbolTheSystemKnows() {
         let sentences = ReplyFailure.Kind.allCases.map(ReplyFailureLogic.message)
         #expect(Set(sentences).count == ReplyFailure.Kind.allCases.count, "no two kinds read the same")
