@@ -4,8 +4,8 @@ import Testing
 
 private final class PromptTemplateFixtureAnchor {}
 
-/// The chat template of a model, as its tokenizer_config.json holds it (Qwen3 and Llama 3 Instruct). The GGUF file carries
-/// the same text, and it is what the app hands to `JinjaChatTemplate`.
+/// The chat template of a model, as its tokenizer_config.json holds it (Qwen3 and Llama 3 Instruct) or its GGUF file does
+/// (Qwen3.5 0.8B). The GGUF file carries the same text, and it is what the app hands to `JinjaChatTemplate`.
 private func templateFixture(_ name: String) -> String {
     guard let url = Bundle(for: PromptTemplateFixtureAnchor.self).url(forResource: name, withExtension: "txt"),
         let text = try? String(contentsOf: url, encoding: .utf8)
@@ -38,10 +38,10 @@ private struct ChatFormat {
     let sharedHead: String
     /// What the history writes after an answer. The model's end token is not decoded, so the cache stops before it.
     let turnEnd: String
-    /// False when the history writes a finished answer under a different header than the prompt opened it with.
-    var keepsTheOpening = true
     /// False when a chat that ends on an assistant message is written differently from the same chat with a user message after it.
     var stableAtAnAssistantEnd = true
+    /// False when the template refuses a chat with no user message, as Qwen3.5's does.
+    var rendersAChatWithoutAQuestion = true
 }
 
 private enum ChatFormats {
@@ -78,17 +78,29 @@ private enum ChatFormats {
             turnEnd: "<|end_message|><|content_model_end_sampling|>")
     }
 
-    /// Qwen3's own template, rendered the way the app renders it: thinking off.
-    static func qwen3() throws -> ChatFormat {
-        let template = try #require(JinjaChatTemplate(source: templateFixture("qwen3-chat-template")))
-        return ChatFormat(
-            name: "Qwen3 (Jinja)", render: { messages, opens in
-                template.render(messages, bos: nil, eos: "<|im_end|>", addGenerationPrompt: opens) ?? "<render failed>"
-            },
-            replyOpening: "<|im_start|>assistant\n<think>\n\n</think>\n\n", modelHeader: "",
-            answerHead: "<|im_start|>assistant\n", sharedHead: "<|im_start|>assistant\n", turnEnd: "<|im_end|>\n",
-            keepsTheOpening: false, stableAtAnAssistantEnd: false)
+    static let qwenOpening = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
+
+    /// The chat template of Qwen3, and of Qwen3.5 as its GGUF file carries it.
+    static func qwenTemplate(_ fixture: String) throws -> JinjaChatTemplate {
+        try #require(JinjaChatTemplate(source: templateFixture(fixture)))
     }
+
+    /// A Qwen template, rendered the way the app renders it: thinking off, each past reply after the empty think block the
+    /// prompt opened it with. A reply that kept its reasoning inline goes back without it, and without the block, so a
+    /// chat that ends on one is written differently once a question follows.
+    static func qwen(_ name: String, fixture: String) throws -> ChatFormat {
+        let template = try qwenTemplate(fixture)
+        return ChatFormat(
+            name: name, render: { messages, opens in
+                template.renderAsWritten(messages, bos: nil, eos: "<|im_end|>", addGenerationPrompt: opens) ?? "<render failed>"
+            },
+            replyOpening: qwenOpening, modelHeader: "", answerHead: qwenOpening, sharedHead: "<|im_start|>assistant\n",
+            turnEnd: "<|im_end|>\n", stableAtAnAssistantEnd: false, rendersAChatWithoutAQuestion: fixture == "qwen3-chat-template")
+    }
+
+    static func qwen3() throws -> ChatFormat { try qwen("Qwen3 (Jinja)", fixture: "qwen3-chat-template") }
+
+    static func qwen35() throws -> ChatFormat { try qwen("Qwen3.5 (Jinja)", fixture: "qwen3_5-chat-template") }
 
     private static let llama3Opening = "<|start_header_id|>assistant<|end_header_id|>\n\n"
 
@@ -115,7 +127,7 @@ private enum ChatFormats {
     }
 
     static func all() throws -> [ChatFormat] {
-        [chatML, gemma4, inkling, try qwen3(), try llama3(), llama3BuiltIn()]
+        [chatML, gemma4, inkling, try qwen3(), try qwen35(), try llama3(), llama3BuiltIn()]
     }
 }
 
@@ -149,7 +161,9 @@ struct AppendOnlyPromptTests {
         // The second chat keeps the reasoning inline in the reply, as the rounds of a tool run do.
         for chat in [Chats.make(), Chats.make(firstReply: Chats.reasoning + "It is 4.")] {
             for format in try ChatFormats.all() {
-                let counts = (0...chat.count).filter { format.stableAtAnAssistantEnd || $0 == 0 || chat[$0 - 1].role != .assistant }
+                let counts = (0...chat.count).filter {
+                    $0 == 0 ? format.rendersAChatWithoutAQuestion : format.stableAtAnAssistantEnd || chat[$0 - 1].role != .assistant
+                }
                 for (index, shorter) in counts.enumerated() {
                     let before = format.render(Chats.messages(chat, shorter), false)
                     for longer in counts[(index + 1)...] {
@@ -166,7 +180,7 @@ struct AppendOnlyPromptTests {
     @Test func aRequestOpensTheReplyWithTheTextTheFormatSays() throws {
         let chat = Chats.make()
         for format in try ChatFormats.all() {
-            for count in [0, 1, 3, 5] {
+            for count in [0, 1, 3, 5] where count > 0 || format.rendersAChatWithoutAQuestion {
                 let messages = Chats.messages(chat, count)
                 #expect(
                     format.render(messages, true) == format.render(messages, false) + format.replyOpening,
@@ -177,7 +191,7 @@ struct AppendOnlyPromptTests {
 
     @Test func aRequestPlusTheAnswerItGotIsTheStartOfTheNextRequest() throws {
         let chat = Chats.make()
-        for format in try ChatFormats.all() where format.keepsTheOpening {
+        for format in try ChatFormats.all() {
             for asked in [1, 3] {
                 let sent = format.render(Chats.messages(chat, asked), true) + format.modelHeader + chat[asked].content + format.turnEnd
                 let next = format.render(Chats.messages(chat, asked + 2), false)
@@ -202,28 +216,70 @@ struct AppendOnlyPromptTests {
         }
     }
 
-    /// Qwen3's own template, not the app's: with thinking off it opens the reply with an empty think block and then writes
-    /// a finished reply without one. The app does not change a model's template, so the cache keeps the prompt up to
-    /// the reply's header and the empty block and the answer are read again (a trim on a dense model, a reset elsewhere).
-    @Test func qwen3WritesAnEmptyThinkBlockToOpenAReplyAndNotInTheHistory() throws {
-        let qwen = try ChatFormats.qwen3()
+    /// Qwen's own template, with thinking off, opens a reply with an empty think block and writes a past reply without it,
+    /// so its next request splits from the request before plus the answer right after the reply header. A hybrid model
+    /// cannot trim there and reads the whole prompt again. The app writes the past reply after the block, as the model
+    /// wrote it, and the next request is a pure append (agent v2 K3b2).
+    @Test func qwenHistoryKeepsTheEmptyThinkBlockTheReplyWasOpenedWith() throws {
         let chat = Chats.make()
-        let asked = qwen.render(Chats.messages(chat, 1), false)
-        let opened = qwen.render(Chats.messages(chat, 1), true)
-        #expect(opened == asked + "<|im_start|>assistant\n<think>\n\n</think>\n\n")
-        let next = qwen.render(Chats.messages(chat, 3), false)
-        let sent = opened + chat[1].content
-        #expect(!isPrefix(sent, of: next))
-        #expect(commonBytes(sent, next) == (asked + "<|im_start|>assistant\n").utf8.count)
+        for fixture in ["qwen3-chat-template", "qwen3_5-chat-template"] {
+            let template = try ChatFormats.qwenTemplate(fixture)
+            let opened = try #require(template.renderAsWritten(Chats.messages(chat, 1), bos: nil, eos: nil))
+            #expect(opened.hasSuffix(ChatFormats.qwenOpening), "\(fixture)")
+            let sent = opened + chat[1].content + "<|im_end|>\n"
+            let next = try #require(template.renderAsWritten(Chats.messages(chat, 3), bos: nil, eos: nil))
+            #expect(isPrefix(sent, of: next), "\(fixture): splits at byte \(commonBytes(sent, next)) of \(sent.utf8.count)")
+            let own = try #require(template.render(Chats.messages(chat, 3), bos: nil, eos: nil))
+            let asked = try #require(template.render(Chats.messages(chat, 1), bos: nil, eos: nil, addGenerationPrompt: false))
+            #expect(commonBytes(sent, own) == (asked + "<|im_start|>assistant\n").utf8.count, "\(fixture): the template alone splits")
+            let emptyBlock = "<think>\n\n</think>\n\n"
+            #expect(
+                own.replacingOccurrences(of: emptyBlock, with: "") == next.replacingOccurrences(of: emptyBlock, with: ""),
+                "\(fixture): the empty think blocks are the only bytes the app adds")
+        }
     }
 
-    @Test func qwen3WritesTheLastReplyOfAChatWithAnEmptyThinkBlock() throws {
-        // A request never ends on an assistant message, so the app does not meet this. The template does it.
-        let qwen = try ChatFormats.qwen3()
+    @Test func qwenWritesTheLastReplyOfAChatAsTheHistoryLaterWritesIt() throws {
         let chat = Chats.make()
-        let ended = qwen.render(Chats.messages(chat, 2), false)
-        #expect(ended.hasSuffix("<|im_start|>assistant\n<think>\n\n</think>\n\nIt is 4.<|im_end|>\n"))
-        #expect(!isPrefix(ended, of: qwen.render(Chats.messages(chat, 3), false)))
+        for qwen in try [ChatFormats.qwen3(), ChatFormats.qwen35()] {
+            let ended = qwen.render(Chats.messages(chat, 2), false)
+            #expect(ended.hasSuffix(ChatFormats.qwenOpening + "It is 4.<|im_end|>\n"), "\(qwen.name)")
+            #expect(isPrefix(ended, of: qwen.render(Chats.messages(chat, 3), false)), "\(qwen.name)")
+        }
+    }
+
+    /// Turns 2 and 3 of a Qwen chat on a kept context, as `KVReuse` plans them. Each byte stands for a token: the cells hold
+    /// the prompt the model read and the answer it wrote, without the end token, which is sampled but not decoded.
+    @Test func aQwenChatPlansAnAppendOnItsSecondAndThirdTurn() throws {
+        func cells(_ text: String) -> KVLedger { KVLedger(tokens: text.utf8.map { Int32($0) }) }
+        let chat = Chats.make()
+        for fixture in ["qwen3-chat-template", "qwen3_5-chat-template"] {
+            let template = try ChatFormats.qwenTemplate(fixture)
+            let firstQuestion = try #require(template.render(Chats.messages(chat, 1), bos: nil, eos: nil, addGenerationPrompt: false))
+            let firstReplyHeader = (firstQuestion + "<|im_start|>assistant\n").utf8.count
+            for asked in [1, 3] {
+                let prompt = try #require(template.renderAsWritten(Chats.messages(chat, asked), bos: nil, eos: nil))
+                let cached = cells(prompt + chat[asked].content)
+                let next = try #require(template.renderAsWritten(Chats.messages(chat, asked + 2), bos: nil, eos: nil))
+                #expect(KVReuse.plan(cached: cached, next: cells(next)) == .append(from: cached.tokens.count), "\(fixture), turn \((asked + 3) / 2)")
+                // The template's own render goes back to the first reply's header: a reset on a hybrid model.
+                let own = try #require(template.render(Chats.messages(chat, asked + 2), bos: nil, eos: nil))
+                #expect(KVReuse.plan(cached: cached, next: cells(own)) == .trim(to: firstReplyHeader), "\(fixture), turn \((asked + 3) / 2)")
+            }
+        }
+    }
+
+    /// Templates that open a reply with their past-reply header keep their bytes.
+    @Test func aTemplateThatOpensAReplyWithItsHistoryHeaderIsUnchanged() throws {
+        let template = try #require(JinjaChatTemplate(source: templateFixture("llama3-chat-template")))
+        for chat in [Chats.make(), Chats.make(firstReply: Chats.reasoning + "It is 4.")] {
+            for count in 1...chat.count {
+                let messages = Chats.messages(chat, count)
+                #expect(
+                    template.renderAsWritten(messages, bos: "<|begin_of_text|>", eos: "<|eot_id|>")
+                        == template.render(messages, bos: "<|begin_of_text|>", eos: "<|eot_id|>"))
+            }
+        }
     }
 
     @Test func qwen3DropsTheReasoningOfAPastReplyAsTheAppsRuleSays() throws {
@@ -234,18 +290,18 @@ struct AppendOnlyPromptTests {
         #expect(next.contains("<|im_start|>assistant\nIt is 4.<|im_end|>\n"))
     }
 
-    /// Gemma 4's formatter and Llama 3's template trim each message, so an answer that ends in a line break is cut at
-    /// the break in the next prompt. ChatML and Inkling keep it. The cache stops where the text changes.
+    /// Gemma 4's formatter and the Llama 3 and Qwen3.5 templates trim each message, so an answer that ends in a line break
+    /// is cut at the break in the next prompt. ChatML, Inkling and Qwen3 keep it. The cache stops where the text changes.
     @Test func formatsThatTrimAMessageCutAnAnswerAtItsTrailingWhitespace() throws {
         let chat = Chats.make(firstReply: "It is 4.\n")
-        let trimming = try [ChatFormats.gemma4, ChatFormats.llama3()]
+        let trimming = try [ChatFormats.gemma4, ChatFormats.llama3(), ChatFormats.qwen35()]
         for format in trimming {
             let asked = format.render(Chats.messages(chat, 1), true)
             let next = format.render(Chats.messages(chat, 3), false)
             #expect(isPrefix(asked + format.modelHeader + "It is 4.", of: next), "\(format.name) keeps the answer up to the break")
             #expect(!isPrefix(asked + format.modelHeader + "It is 4.\n", of: next), "\(format.name) trims the break")
         }
-        for format in [ChatFormats.chatML, ChatFormats.inkling] {
+        for format in try [ChatFormats.chatML, ChatFormats.inkling, ChatFormats.qwen3()] {
             let sent = format.render(Chats.messages(chat, 1), true) + format.modelHeader + "It is 4.\n" + format.turnEnd
             #expect(isPrefix(sent, of: format.render(Chats.messages(chat, 3), false)), "\(format.name) keeps the break")
         }
