@@ -93,6 +93,14 @@ struct ArtifactStoreTests {
         #expect(try store().record(record.localID) === record)
     }
 
+    @Test func aStoreWithoutAClockStampsTheCurrentDate() throws {
+        let before = Date()
+        let store = ArtifactStore(context: context, files: files)
+        let record = try made(store)
+        let after = Date()
+        #expect(record.createdAt >= before && record.createdAt <= after)
+    }
+
     @Test func aCreateWhoseFilesCannotBeSavedLeavesNothing() throws {
         let blocked = makeTempDirectory().appending(path: "file")
         try Data("not a folder".utf8).write(to: blocked)
