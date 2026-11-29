@@ -36,26 +36,17 @@ struct ChatScreen: View {
                         .accessibilityLabel("Menu")
                 }
             }
-            // Leading, after the menu button: the title and the model name read from the left edge.
-            ToolbarItem(placement: .topBarLeading) {
-                ModelTitle(
-                    name: chat?.model?.shortName,
-                    title: ChatHeaderLogic.title(
-                        chat?.thread?.title, hasReply: chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false),
-                    tag: InstructionsLogic.headerTag(chat: chat?.chatInstructions),
-                    isLoading: models.isLoading,
-                    isLeading: true
-                ) { shell.isModelPickerPresented = true }
-                    // A popover under the title on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
-                    .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
-                        // Regular width shows a popover, which closes with a tap outside; compact shows a sheet.
-                        ModelPickerSheet(currentID: chat?.model?.id, showsClose: sizeClass != .regular) { chat?.choose($0) }
-                            .frame(minWidth: sizeClass == .regular ? 400 : nil, idealWidth: sizeClass == .regular ? 440 : nil,
-                                   minHeight: sizeClass == .regular ? 520 : nil, idealHeight: sizeClass == .regular ? 640 : nil)
-                    }
+            // A chat with a title reads from the leading edge, after the menu button. The start screen has only the model
+            // name: centred, in the whole space between the menu button and the right group. As a leading item there it
+            // got a narrow width and cut to "I… >" on an iPhone (operator).
+            if headerTitle != nil {
+                ToolbarItem(placement: .topBarLeading) { modelTitle(isLeading: true) }
+                    // Plain title and model name, no shared glass behind them (operator).
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
+                    .sharedBackgroundVisibility(.hidden)
             }
-            // Plain title and model name, no shared glass behind them (operator).
-            .sharedBackgroundVisibility(.hidden)
             // One group, so iOS 26 draws New chat and More in a single shared glass capsule.
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "square.and.pencil") }
@@ -117,6 +108,28 @@ struct ChatScreen: View {
         .sheet(isPresented: $showsInstructions) {
             ChatInstructionsSheet(current: chat?.chatInstructions, global: settings.systemPrompt) { chat?.setChatInstructions($0) }
         }
+    }
+
+    /// The chat's title once it has a reply (`ChatHeaderLogic.title`); nil on the start screen.
+    private var headerTitle: String? {
+        ChatHeaderLogic.title(chat?.thread?.title, hasReply: chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false)
+    }
+
+    private func modelTitle(isLeading: Bool) -> some View {
+        ModelTitle(
+            name: chat?.model?.shortName,
+            title: headerTitle,
+            tag: InstructionsLogic.headerTag(chat: chat?.chatInstructions),
+            isLoading: models.isLoading,
+            isLeading: isLeading
+        ) { shell.isModelPickerPresented = true }
+            // A popover under the title on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
+            .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
+                // Regular width shows a popover, which closes with a tap outside; compact shows a sheet.
+                ModelPickerSheet(currentID: chat?.model?.id, showsClose: sizeClass != .regular) { chat?.choose($0) }
+                    .frame(minWidth: sizeClass == .regular ? 400 : nil, idealWidth: sizeClass == .regular ? 440 : nil,
+                           minHeight: sizeClass == .regular ? 520 : nil, idealHeight: sizeClass == .regular ? 640 : nil)
+            }
     }
 
     /// Keeps the current model when it already shows the selected thread (a first send creates the thread itself).
