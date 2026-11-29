@@ -84,10 +84,14 @@ enum ArtifactToolLogic {
         return paths.sorted()
     }
 
-    /// What the model reads after a call. It starts "Artifact <id>", the id `update_artifact` takes.
+    /// Every successful call's answer starts with this and the artifact's id, which `update_artifact` takes and the reply's
+    /// card reads (`ArtifactCardLogic`).
+    static let resultPrefix = "Artifact "
+
+    /// What the model reads after a call.
     static func reply(id: UUID, title: String, kind: ArtifactKind, files: Int, revision: Int) -> String {
         let what = revision == 1 ? "made" : "updated to revision \(revision)"
-        return "Artifact \(id.uuidString) \(what): “\(title)”, \(kind.rawValue), \(files) \(files == 1 ? "file" : "files"). "
+        return "\(resultPrefix)\(id.uuidString) \(what): “\(title)”, \(kind.rawValue), \(files) \(files == 1 ? "file" : "files"). "
             + "The user opens it from a card in your reply. It stays on this device until they publish it."
     }
 }

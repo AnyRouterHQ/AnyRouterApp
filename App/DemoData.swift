@@ -7,6 +7,7 @@ import UIKit
 /// Optional flags: `-ARDemoParts YES` (a reply with reasoning, tools, files, a subagent and a compacted history), `-ARDemoSources YES` (a markdown reply that cites five pages), `-ARReplyTextStep -2...3`, `-ARReplyFont serif|rounded`, `-ARDemoSignedOut YES`, `-ARDemoOnboarding YES`, `-ARDemoTools YES` (a thread with a web search step), `-ARAppearance light|dark`.
 /// `-ARDemoKeepSettings YES` keeps settings from the previous launch, to test persistence.
 /// `-ARDemoMemories YES` seeds a few memories for Settings > Memory.
+/// `-ARDemoArtifacts YES` adds a chat whose reply made an artifact page (`DemoArtifacts`).
 /// `-ARDemoOffCatalog YES` puts a model the catalog dropped and an unfinished download in Local Models and Storage.
 /// `-ARDemoAwaySeconds N` records a trip to the background N seconds before launch.
 /// `-ARDemoApproval YES`: the demo cloud engine asks for one external tool (`send_note`) in its first round and answers with
@@ -201,6 +202,7 @@ enum DemoData {
         if tools { insertToolThread(in: context, at: now) }
         if sources { insertSourcesThread(in: context, at: now) }
         if parts { insertPartsThread(in: context, at: now) }
+        if DemoArtifacts.isEnabled { DemoArtifacts.insertThread(in: context, at: now) }
         if longThreadMessages > 0 { insertLongThread(into: context, now: now) }
         if memories { try insertMemories(in: context) }
         try context.save()

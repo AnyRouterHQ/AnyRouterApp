@@ -6,6 +6,8 @@ enum ReplyPart: Equatable, Identifiable {
     case toolStep([ToolStep])
     case subagent(Subagent)
     case text(String)
+    /// An artifact the reply saved, by its local id.
+    case artifact(UUID)
     case file(ChatAttachment)
     case image(ChatAttachment)
 
@@ -15,6 +17,7 @@ enum ReplyPart: Equatable, Identifiable {
         case .toolStep: "tools"
         case .subagent(let subagent): "subagent-\(subagent.id)"
         case .text: "text"
+        case .artifact(let id): "artifact-\(id)"
         case .file(let attachment): "file-\(attachment.id)"
         case .image(let attachment): "image-\(attachment.id)"
         }
@@ -22,7 +25,8 @@ enum ReplyPart: Equatable, Identifiable {
 }
 
 enum ReplyParts {
-    /// The parts of one reply: what the model thought, the tools it used, the subagents it started, its answer, then the files and photos it carries.
+    /// The parts of one reply: what the model thought, the tools it used, the subagents it started, its answer, the artifacts
+    /// it saved, then the files and photos it carries. A call that saved an artifact shows as its card, not on the tool line.
     /// Empty parts are left out.
     /// The model is still thinking while the reply streams and its reasoning has no end yet.
     static func make(
@@ -30,10 +34,11 @@ enum ReplyParts {
     ) -> [ReplyPart] {
         var parts: [ReplyPart] = []
         if let reasoning { parts.append(.reasoning(reasoning, isStreaming: isStreaming && reasoning.durationMs == nil)) }
-        let plain = steps.filter { !SubagentLogic.isSubagent($0) }
+        let plain = steps.filter { !SubagentLogic.isSubagent($0) && ArtifactCardLogic.artifactID(of: $0) == nil }
         if !plain.isEmpty { parts.append(.toolStep(plain)) }
         parts += steps.compactMap(SubagentLogic.make).map { .subagent($0) }
         if !content.isEmpty { parts.append(.text(content)) }
+        parts += ArtifactCardLogic.cards(steps).map { .artifact($0) }
         parts += attachments.map { $0.kind == .image ? .image($0) : .file($0) }
         return parts
     }
