@@ -64,6 +64,7 @@ struct PresetSkillTests {
 
     // MARK: - The send
 
+    @MainActor
     private struct Rig {
         let engine: ScriptedEngine
         let chat: ChatViewModel
