@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The tool calls of a reply, in order. While a call runs, or before the answer starts, every call is a row.
 /// Once the answer has started they fold into one sentence ("Searched the web and read 3 pages") that opens to the rows.
@@ -50,6 +51,7 @@ struct ToolStepRow: View {
     let step: ToolStep
     @State private var isOpen = false
     @Environment(AppState.self) private var app
+    @Environment(\.openURL) private var openURL
 
     /// The approval the app waits for on this call, if any.
     private var approval: ToolApprovalRequest? {
@@ -69,6 +71,16 @@ struct ToolStepRow: View {
             if let approval {
                 ToolApprovalCard(request: approval) { app.toolApprovals.resolveCurrent($0) }
                     .padding(.bottom, 8)
+            }
+            // Outside the details, so a refused call shows the way to its switch without a tap. `.photos` is not drawn yet.
+            if step.result?.display == .openSettings {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("tool.open-settings")
+                .padding(.bottom, 8)
             }
             if isOpen {
                 VStack(alignment: .leading, spacing: 8) {

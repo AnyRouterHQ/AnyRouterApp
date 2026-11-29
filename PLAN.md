@@ -240,7 +240,7 @@ Ids are stable. Delete a line when the task is done.
 - An in-app preview of the HTML that build-artifact returns is not built: the page arrives in a code block to copy or save.
 - L1 Live suite in `model-smoke.yml` and the on-device list: LA11 tool-calling prompts, memory recall on a device with Apple's contextual embeddings, the real Apple extraction call.
 - LA11 Tool-calling eval set (about 20 prompts per engine); no engine gets tools on by default without a pass.
-- LA2 `DevicePermission` broker and Settings > Integrations > "On this device" with per-tool switches; sensitive tools off by default.
+- LA2 Settings > Integrations > "On this device" with per-tool switches; sensitive tools off by default. The `DevicePermissionBroker` exists with a fake-only system seam; the live system and its usage strings come with the first device tool.
 - LA4 `calendar_search` and reminders search (EventKit, 20 results). LA5 `reminder_create` and event creation behind a confirmation card. LA6 `contacts_lookup`. LA7 `place_search` (MapKit) and `weather` (WeatherKit capability from the operator). LA8 `translate_text`.
 - LA9 Taint rule in `ExfiltrationGuard` (after a sensitive read, outbound tools ask for the rest of the turn), spotlighting of tool output, one-time notice when a sensitive result goes to a cloud model.
 - LA10 Tool selector by group; `AppleDynamicTool.maxTools` 8 to 4; result budget from `tokenCount(for:)` on 26.4 and later. The 4-tool cap and its order are in.

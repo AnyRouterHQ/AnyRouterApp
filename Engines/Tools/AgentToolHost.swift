@@ -17,6 +17,8 @@ struct AgentToolHost: ToolHost {
     private let builtInTimeout: Double
     private let searchTimeout: Double
     private let approver: (any ToolApproving)?
+    /// Asks iOS for a tool's device access; without it a tool that needs one is refused.
+    private let permissions: DevicePermissionBroker?
     private let exfiltration: ExfiltrationGuard
     private let profile: ToolProfile
     /// Every tool the host can run, including those the profile left out of `specs`: a call to one still gets the checks.
@@ -32,12 +34,14 @@ struct AgentToolHost: ToolHost {
         builtInTimeout: Double = AgentToolHost.builtInTimeout,
         searchTimeout: Double = 45,
         approver: (any ToolApproving)? = nil,
+        permissions: DevicePermissionBroker? = nil,
         exfiltration: ExfiltrationGuard = ExfiltrationGuard(userTexts: []),
         profile: ToolProfile = .full,
         pick: ToolPick? = nil
     ) {
         self.profile = profile
         self.approver = approver
+        self.permissions = permissions
         self.exfiltration = exfiltration
         self.builtIns = Dictionary(builtIns.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         self.search = search
@@ -106,6 +110,18 @@ struct AgentToolHost: ToolHost {
             serverName: onDevice ? "This device" : (mcp?.serverName(for: call.name) ?? "AnyRouter"), spec: spec, call: call, reason: reason, urls: urls)
     }
 
+    /// Asked before the tool's deadline starts, so the time the user takes on the card and the system prompt is not
+    /// counted. The card asks once per call, with no "Always allow": iOS remembers the answer.
+    private func deviceAccess(_ permission: DevicePermission, tool: any BuiltInTool, call: ToolCall) async -> DevicePermission.Status {
+        guard let permissions else { return .notDetermined }
+        let approver = self.approver
+        let request = ToolApprovalRequest(serverName: "This device", spec: tool.spec, call: call, reason: permission.askSentence)
+        return await permissions.status(of: permission) {
+            guard let approver else { return false }
+            return await approver.decide(request) != .deny
+        }
+    }
+
     private func run(_ call: ToolCall) async -> ToolResult {
         func result(_ text: String, error: Bool) -> ToolResult {
             ToolResult(callID: call.id, name: call.name, text: text, isError: error)
@@ -127,11 +143,24 @@ struct AgentToolHost: ToolHost {
             guard let arguments = MCPToolHost.arguments(from: call.argumentsJSON) else {
                 return result("The arguments are not a JSON object.", error: true)
             }
+            if let permission = tool.permission {
+                let status = await deviceAccess(permission, tool: tool, call: call)
+                if Task.isCancelled { return result("The tool call was cancelled.", error: true) }
+                switch status {
+                case .granted: break
+                case .notDetermined: return result(ToolResult.deniedText, error: true)
+                case .denied, .restricted:
+                    var refused = result(permission.deniedSentence, error: true)
+                    refused.display = .openSettings
+                    return refused
+                }
+            }
             let timeout = builtInTimeout
             do {
-                let answer = try await withDeadline(timeout) { try await tool.runCosted(arguments) }
+                let answer = try await withDeadline(timeout) { try await tool.runOutput(arguments) }
                 var done = result(MCPToolHost.clip(answer.text), error: false)
                 done.costUSD = answer.costUSD
+                done.display = answer.display
                 return done
             } catch is CancellationError {
                 return result("The tool call was cancelled.", error: true)
