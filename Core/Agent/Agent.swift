@@ -149,6 +149,20 @@ struct Agent: Sendable {
         }, onStop: {})
     }
 
+    /// Runs `calls` at the same time and gives their results in the calls' order (agent v2 U24).
+    private static func together(
+        _ calls: [ToolCall], scope: ToolRunScope, host: any ToolHost, emit: @escaping @Sendable (ModelPart) -> Void
+    ) async -> [ToolResult] {
+        await withTaskGroup(of: (Int, ToolResult).self) { group in
+            for (index, call) in calls.enumerated() {
+                group.addTask { (index, await scope.run(call, host: host, emit: emit)) }
+            }
+            var results: [Int: ToolResult] = [:]
+            for await (index, result) in group { results[index] = result }
+            return calls.indices.compactMap { results[$0] }
+        }
+    }
+
     /// The tool results of a run that goes on as a new turn, as the user message of that turn.
     static func continuationText(_ results: [ToolResult]) -> String {
         let lines = results.map { "\($0.name): \(ToolRunScope.modelText(for: $0))" }
@@ -226,19 +240,38 @@ struct Agent: Sendable {
                 guard let host else { break graph }
                 var round = proposed
                 var repeated = false
+                // Read calls in a row run together; a write, an external call, a repeat or a call the batch already holds
+                // waits for them, and every result keeps its call's place (agent v2 U24).
+                let reads = Set(host.specs.filter { $0.sideEffect == .read }.map(\.name))
+                var batch: [ToolCall] = []
+                func runBatch() async {
+                    for (call, result) in zip(batch, await Self.together(batch, scope: scope, host: host, emit: emit)) {
+                        if result.isError { failed.insert([call.name, call.argumentsJSON]) }
+                        round.results.append(result)
+                    }
+                    batch = []
+                }
                 // A resumed round already holds the results of the calls that ran before the app closed.
                 for call in round.calls.dropFirst(round.results.count) {
                     try Task.checkCancellation()
                     let key = [call.name, call.argumentsJSON]
+                    if failed.contains(key) || batch.contains(where: { [$0.name, $0.argumentsJSON] == key }) || !reads.contains(call.name) {
+                        await runBatch()
+                    }
                     if failed.contains(key) {
                         round.results.append(ToolResult(callID: call.id, name: call.name, text: Self.repeatedFailureText, isError: true))
                         repeated = true
+                        continue
+                    }
+                    if reads.contains(call.name) {
+                        batch.append(call)
                         continue
                     }
                     let result = await scope.run(call, host: host, emit: emit)
                     if result.isError { failed.insert(key) }
                     round.results.append(result)
                 }
+                await runBatch()
                 try Task.checkCancellation()
                 limit(AgentProgress(round: rounds.count, usage: usage, repeatedFailure: repeated))
                 rounds.append(preparer.finished(round, sent: sent))
