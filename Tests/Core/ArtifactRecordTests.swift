@@ -33,8 +33,8 @@ struct ArtifactPathsTests {
     }
 
     @Test func aPathHasAtMost200CharactersAndATextType() {
-        #expect(ArtifactPaths.problem(with: String(repeating: "a", count: 196) + ".md") == nil)
-        #expect(ArtifactPaths.problem(with: String(repeating: "a", count: 197) + ".md") != nil)
+        #expect(ArtifactPaths.problem(with: String(repeating: "a", count: 197) + ".md") == nil, "200 characters is the limit")
+        #expect(ArtifactPaths.problem(with: String(repeating: "a", count: 198) + ".md") != nil)
         #expect(ArtifactPaths.problem(with: "photo.png")?.contains("not a text file type") == true)
         #expect(ArtifactPaths.problem(with: "run") != nil)
     }
