@@ -173,22 +173,34 @@ final class GGUFModelSmokeTests: XCTestCase {
         if reported.completion >= 8 { SmokeReport.record("GGUF tokens/sec (decode)", String(format: "%.1f", perSecond)) }
     }
 
-    /// The eval prompt for a device run too: a photo of one flat color, asked for its name.
-    /// Agent v2 U1: decoded over prompt for each turn of a 3-turn chat. Every request prefills its whole prompt today, so
-    /// each turn reads 1.00; this is the baseline a kept context (U11) must bring to 0.35 or less on turns 2 and 3.
-    func testDecodedOverPromptForEachTurnOfAChat() async throws {
+    /// What a chat with tools off sends ahead of the turns: a short version of the app's system prompt, so a kept context
+    /// has a fixed prefix to reuse as it does in the app.
+    private static let chatSystemPrompt = """
+        You are a helpful assistant running on this iPhone, with no network. Answer in the language of the question. \
+        Keep answers short: one word when one word answers it, a sentence otherwise. Do not explain unless asked. \
+        Do not repeat the question. Do not add a greeting or a sign-off. When you do not know, say so in one sentence. \
+        Use plain text, no Markdown headings or tables. Numbers are digits. Names keep their usual spelling. \
+        When the person asks for a list, give at most five items, one per line. When a question has two readings, answer \
+        the more likely one. Be kind and direct.
+        """
+
+    /// Agent v2 U11: a kept context reads only what is new. For each turn of a 3-turn chat this records prompt tokens,
+    /// decoded tokens and decoded/prompt. A dense model must read 0.35 or less on turns 2 and 3. A sliding-window or hybrid
+    /// model is only recorded: a trim can fail on it, which reads the whole prompt again. Turn 3's greedy answer must
+    /// equal a cold run of the same prompt.
+    func testAKeptContextReadsOnlyWhatIsNew() async throws {
         let ctx = try await Self.makeContext()
+        let found = await ctx.engine.cacheKind(model: ctx.model)
+        let kind = try XCTUnwrap(found, "the model loads")
         var params = GenerationParams()
         params.temperature = 0
         params.maxTokens = 32
-        var messages: [ModelMessage] = []
-        var ratios: [String] = []
-        for question in ["Name a fruit.", "Name a color.", "Name an animal."] {
-            messages.append(ModelMessage(role: .user, content: question))
+        func turn(_ messages: [ModelMessage]) async throws -> (reply: String, prompt: Int, decoded: Int) {
+            let request = ModelRequest(prompt: ModelPrompt(system: Self.chatSystemPrompt, messages: messages), settings: params)
             var reply = ""
             var prompt = 0
             var decoded: Int?
-            for try await delta in ctx.engine.model(for: ctx.model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), settings: params)) {
+            for try await delta in ctx.engine.model(for: ctx.model).stream(request) {
                 switch delta {
                 case .text(let piece): reply += piece
                 case .usage(let usage):
@@ -197,15 +209,39 @@ final class GGUFModelSmokeTests: XCTestCase {
                 default: break
                 }
             }
-            let count = try XCTUnwrap(decoded, "the engine reports what it decoded")
-            XCTAssertGreaterThan(prompt, 0)
-            XCTAssertLessThanOrEqual(count, prompt)
-            ratios.append(String(format: "%.2f", Double(count) / Double(prompt)) + " (\(count)/\(prompt))")
-            messages.append(ModelMessage(role: .assistant, content: reply))
+            return (reply, prompt, try XCTUnwrap(decoded, "the engine reports what it decoded"))
         }
-        SmokeReport.record("GGUF decoded/prompt per turn", ratios.joined(separator: ", "))
+        var messages: [ModelMessage] = []
+        var rows: [String] = []
+        var last = ""
+        for (index, question) in ["Name a fruit.", "Name a color.", "Name an animal."].enumerated() {
+            messages.append(ModelMessage(role: .user, content: question))
+            let result = try await turn(messages)
+            let ratio = Double(result.decoded) / Double(max(1, result.prompt))
+            rows.append("turn \(index + 1): prompt \(result.prompt), decoded \(result.decoded), " + String(format: "%.2f", ratio))
+            XCTAssertLessThanOrEqual(result.decoded, result.prompt)
+            if index > 0, kind == .dense {
+                XCTAssertLessThanOrEqual(ratio, 0.35, "turn \(index + 1) of a dense model must reuse the kept context")
+            }
+            last = result.reply
+            if index < 2 { messages.append(ModelMessage(role: .assistant, content: result.reply)) }
+        }
+        SmokeReport.record("GGUF cache kind", kind.rawValue)
+        SmokeReport.record("GGUF decoded/prompt per turn", rows.joined(separator: "; "))
+        SmokeReport.record("App memory after turn 3", FitFormat.gigabytes(MemoryReading.footprintBytes()))
+
+        // The memory warning's unload frees the weights and their context, so this run starts cold.
+        await ctx.engine.unload()
+        let cold = try await turn(messages)
+        SmokeReport.record("App memory after the cold run", FitFormat.gigabytes(MemoryReading.footprintBytes()))
+        SmokeReport.record("GGUF cold run of turn 3", "prompt \(cold.prompt), decoded \(cold.decoded)")
+        XCTAssertEqual(cold.decoded, cold.prompt, "a cold run reads the whole prompt")
+        XCTAssertTrue(
+            cold.reply == last,
+            SmokeEnv.external ? "turn 3 and its cold run answer differently" : "turn 3 said \(last), the cold run \(cold.reply)")
     }
 
+    /// The eval prompt for a device run too: a photo of one flat color, asked for its name.
     func testNamesTheColorOfAPhoto() async throws {
         try XCTSkipUnless(SmokeEnv.mmprojFile != nil, "this model has no image projector")
         let ctx = try await Self.makeContext(withProjector: true)

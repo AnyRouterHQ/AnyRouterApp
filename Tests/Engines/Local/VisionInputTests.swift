@@ -114,14 +114,14 @@ struct VisionInputTests {
         #expect(VisionInput.imageSide(for: CatalogVision(mmprojFile: "m", mmprojSize: nil, imageSide: 100_000)) == 4096)
     }
 
-    private func jpeg(width: Int, height: Int) -> Data {
+    private func jpeg(width: Int, height: Int, color: UIColor = .blue) -> Data {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: {
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             return format
         }())
         return renderer.jpegData(withCompressionQuality: 0.9) { context in
-            UIColor.blue.setFill()
+            color.setFill()
             context.fill(CGRect(x: 0, y: 0, width: width, height: height))
         }
     }
@@ -134,7 +134,7 @@ struct VisionInputTests {
         bigPhoto.relativePath = try store.write(big, id: bigPhoto.id, fileExtension: "jpg")
         smallPhoto.relativePath = try store.write(small, id: smallPhoto.id, fileExtension: "jpg")
 
-        let scaled = try GGUFEngine.imageData([bigPhoto, smallPhoto], side: 768, store: store)
+        let scaled = try PhotoScaler().photos([bigPhoto, smallPhoto], side: 768, store: store).map(\.data)
         let bigSize = try #require(ImageProcessing.pixelSize(of: scaled[0]))
         #expect(max(bigSize.width, bigSize.height) == 768)
         #expect(bigSize.width == 768 && bigSize.height == 384, "the aspect ratio stays")
@@ -144,8 +144,46 @@ struct VisionInputTests {
 
     @Test func aPhotoThatCannotBeReadIsAClearError() {
         let store = AttachmentStore(root: makeTempDirectory())
-        #expect(throws: GGUFError.imageUnreadable) { try GGUFEngine.imageData([photo("gone.jpg")], side: 768, store: store) }
+        #expect(throws: GGUFError.imageUnreadable) { try PhotoScaler().photos([photo("gone.jpg")], side: 768, store: store) }
         #expect(GGUFError.imageUnreadable.errorDescription?.contains("photo") == true)
+    }
+
+    // MARK: Photo identity (agent v2 U13)
+
+    /// A tool run sends the same photo every round. The kept context reuses it only when its bytes, and so its id, are the
+    /// same, even after the file is gone from the store.
+    @Test func theSamePhotoGivesTheSameBytesAndIdEveryRound() throws {
+        let store = AttachmentStore(root: makeTempDirectory())
+        var red = photo("red.jpg")
+        red.relativePath = try store.write(jpeg(width: 900, height: 600), id: red.id, fileExtension: "jpg")
+        let scaler = PhotoScaler()
+        let first = try scaler.photos([red], side: 768, store: store)
+        store.remove(red)
+        let again = try scaler.photos([red], side: 768, store: store)
+        #expect(again == first)
+        #expect(first[0].id.count == 64 && first[0].id.allSatisfy(\.isHexDigit), "the id is the sha256 of the bytes")
+    }
+
+    @Test func twoDifferentPhotosOfTheSameSizeHaveDifferentIds() throws {
+        let store = AttachmentStore(root: makeTempDirectory())
+        var one = photo("one.jpg"), two = photo("two.jpg")
+        one.relativePath = try store.write(jpeg(width: 400, height: 400), id: one.id, fileExtension: "jpg")
+        two.relativePath = try store.write(jpeg(width: 400, height: 400, color: .red), id: two.id, fileExtension: "jpg")
+        let scaled = try PhotoScaler().photos([one, two], side: 768, store: store)
+        #expect(scaled[0].id != scaled[1].id)
+    }
+
+    /// The scaler keeps only the last request's photos, so its memory does not grow with a chat.
+    @Test func onlyTheLastRequestsPhotosAreKept() throws {
+        let store = AttachmentStore(root: makeTempDirectory())
+        var one = photo("one.jpg"), two = photo("two.jpg")
+        one.relativePath = try store.write(jpeg(width: 400, height: 400), id: one.id, fileExtension: "jpg")
+        two.relativePath = try store.write(jpeg(width: 400, height: 400), id: two.id, fileExtension: "jpg")
+        let scaler = PhotoScaler()
+        _ = try scaler.photos([one], side: 768, store: store)
+        _ = try scaler.photos([two], side: 768, store: store)
+        store.remove(one)
+        #expect(throws: GGUFError.imageUnreadable) { try scaler.photos([one], side: 768, store: store) }
     }
 
     // MARK: Memory

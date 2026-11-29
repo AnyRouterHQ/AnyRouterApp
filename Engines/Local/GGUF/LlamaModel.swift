@@ -5,15 +5,15 @@ import Metal
 struct LlamaResult: Sendable {
     var promptTokens: Int
     var completionTokens: Int
-    /// Prompt tokens this request actually ran through the model (agent v2 U1). Every request prefills its whole prompt
-    /// today, so it equals `promptTokens`; a kept context (U11) will make it smaller, and the ratio is the measure.
+    /// Prompt tokens this request actually ran through the model (agent v2 U1). The kept context (U11) already holds the
+    /// rest, so decoded over prompt is the measure of what it saved.
     var decodedTokens: Int
     /// "stop" when the model ended its answer, "length" when the token or context limit ended it.
     var finishReason: String
 }
 
-/// One loaded GGUF model (the weights). Contexts are made per request, so the model can stay loaded between chats.
-/// The llama.cpp calls here block, so call them off the main actor.
+/// One loaded GGUF model (the weights) and the context it keeps between replies. The context is freed with the weights.
+/// The llama.cpp calls here block, so call them off the main actor. Generations take turns at `GenerationGate`.
 final class LlamaModel: @unchecked Sendable {
     private static let backend: Void = {
         // No llama.cpp logging: it can echo prompt text.
@@ -27,6 +27,23 @@ final class LlamaModel: @unchecked Sendable {
     private let profile: ModelMemoryProfile
     /// The image reader, loaded the first time a photo comes in and kept while the weights are.
     private var vision: (path: String, session: VisionSession)?
+
+    /// How llama.cpp keeps a model's memory, which decides what a kept context can reuse. A dense model resumes anywhere.
+    /// A sliding-window model resumes only where its window is still held, and a recurrent or hybrid one only at the end,
+    /// so they read the whole prompt again more often.
+    enum CacheKind: String, Sendable { case dense, slidingWindow, hybrid }
+    let cacheKind: CacheKind
+    /// Positions a sliding-window layer looks back over; 0 when the model has none.
+    private let slidingWindow: Int
+
+    /// The context kept between replies, so a reply reads only what its memory does not hold yet (agent v2 U11).
+    private struct KeptContext {
+        let pointer: OpaquePointer
+        let shape: LlamaContextShape
+        /// Empty while a prompt is being read, so a reply cut short there starts over.
+        var ledger = KVLedger()
+    }
+    private var kept: KeptContext?
     let trainedContext: Int
     /// Context size chosen from the memory this device can give: the largest that fits. A generation lowers it when the
     /// system cannot allocate that much, so the next one starts from what worked.
@@ -99,6 +116,13 @@ final class LlamaModel: @unchecked Sendable {
         self.profile = profile
         self.trainedContext = Int(llama_model_n_ctx_train(model))
         self.contextSize = planned
+        let window = Int(llama_model_n_swa(model))
+        self.slidingWindow = window
+        if llama_model_is_recurrent(model) || llama_model_is_hybrid(model) {
+            self.cacheKind = .hybrid
+        } else {
+            self.cacheKind = window > 0 ? .slidingWindow : .dense
+        }
         self.loadPlan = "\(plan), \(planned)-token context" + (planning.doubted ? ", loaded although the fit estimate doubted it" : "")
         self.bosText = Self.specialPiece(llama_vocab_bos(vocab), vocab: vocab)
         self.eosText = Self.specialPiece(llama_vocab_eos(vocab), vocab: vocab)
@@ -139,7 +163,8 @@ final class LlamaModel: @unchecked Sendable {
     }
 
     deinit {
-        // The image reader points into the model: free it first.
+        // The context and the image reader point into the model: free them first.
+        dropContext()
         vision = nil
         llama_model_free(model)
     }
@@ -148,7 +173,7 @@ final class LlamaModel: @unchecked Sendable {
 
     /// Tokenizes `text` (one `VisionInput.defaultMarker` per photo) and the photos for this model, loading the projector
     /// at `projectorPath` first when it is not loaded. Throws when the projector does not fit next to the weights.
-    func prepareImages(text: String, images: [Data], projectorPath: String) throws -> PreparedVision {
+    func prepareImages(text: String, images: [ScaledPhoto], projectorPath: String) throws -> PreparedVision {
         #if targetEnvironment(simulator)
         let contextCap: Int? = nil
         #else
@@ -168,6 +193,8 @@ final class LlamaModel: @unchecked Sendable {
             session = loaded.session
         } else {
             vision = nil
+            // The kept context was sized without the projector: free it before the projector loads.
+            dropContext()
             session = try VisionSession(projectorPath: projectorPath, model: model)
             vision = (projectorPath, session)
         }
@@ -271,25 +298,22 @@ final class LlamaModel: @unchecked Sendable {
         onStep: ((ModelLoadTrace.Step, String?) -> Void)? = nil, emit: (String) -> Void
     ) throws -> LlamaResult {
         try generate(
-            promptSize: promptTokens.count, batch: 512, contextCap: nil, params: params, sampling: sampling,
+            KVLedger(tokens: promptTokens), resumableAt: nil, cap: nil, largestImage: nil, params: params, sampling: sampling,
             isCancelled: isCancelled, onStep: onStep, emit: emit
-        ) { context, batchSize in
+        ) { context, batchSize, start in
             // Prefill in n_batch sized chunks; only the last token produces logits.
             var tokens = promptTokens
-            var offset = 0
-            var decoded = 0
+            var offset = start
             while offset < tokens.count {
                 if isCancelled() { throw CancellationError() }
                 let count = min(batchSize, tokens.count - offset)
-                let start = offset
+                let first = offset
                 let status = tokens.withUnsafeMutableBufferPointer { buffer in
-                    llama_decode(context, llama_batch_get_one(buffer.baseAddress! + start, Int32(count)))
+                    llama_decode(context, llama_batch_get_one(buffer.baseAddress! + first, Int32(count)))
                 }
                 guard status == 0 else { throw GGUFError.decodeFailed(status) }
                 offset += count
-                decoded += count
             }
-            return decoded
         }
     }
 
@@ -299,55 +323,41 @@ final class LlamaModel: @unchecked Sendable {
         images prompt: PreparedVision, params: GenerationParams, sampling: CatalogSampling? = nil,
         isCancelled: () -> Bool, onStep: ((ModelLoadTrace.Step, String?) -> Void)? = nil, emit: (String) -> Void
     ) throws -> LlamaResult {
-        // A photo is read in one piece (up to a few hundred tokens), so the batch must hold it.
         try generate(
-            promptSize: prompt.tokenCount, batch: 1024, contextCap: prompt.contextCap, params: params, sampling: sampling,
-            isCancelled: isCancelled, onStep: onStep, emit: emit
-        ) { context, batchSize in
-            // mtmd evaluates every chunk, text and photos, so the whole prompt is decoded.
-            try prompt.evaluate(context: context, batchSize: batchSize)
-            return prompt.tokenCount
+            prompt.ledger, resumableAt: prompt.chunkStarts, cap: prompt.contextCap, largestImage: prompt.largestImage,
+            params: params, sampling: sampling, isCancelled: isCancelled, onStep: onStep, emit: emit
+        ) { context, batchSize, start in
+            try prompt.evaluate(context: context, batchSize: batchSize, from: start)
         }
     }
 
-    /// Creates the context, reads the prompt through `prefill`, then samples until the model stops. `promptSize` is the
-    /// number of positions the prompt takes, checked against the context before anything is allocated.
+    /// Reads the prompt into the kept context, from the first cell its memory does not hold, then samples until the model
+    /// stops. `prefill` reads the prompt from a cell on; `resumableAt`, when set, lists the cells it can start from.
     private func generate(
-        promptSize: Int, batch: Int, contextCap: Int?, params: GenerationParams, sampling: CatalogSampling?,
-        isCancelled: () -> Bool, onStep: ((ModelLoadTrace.Step, String?) -> Void)?, emit: (String) -> Void,
-        prefill: (OpaquePointer, Int) throws -> Int
+        _ next: KVLedger, resumableAt starts: [Int]?, cap: Int?, largestImage: Int?, params: GenerationParams,
+        sampling: CatalogSampling?, isCancelled: () -> Bool, onStep: ((ModelLoadTrace.Step, String?) -> Void)?,
+        emit: (String) -> Void, prefill: (_ context: OpaquePointer, _ batchSize: Int, _ start: Int) throws -> Void
     ) throws -> LlamaResult {
+        let promptSize = next.tokens.count
         guard promptSize < contextSize else {
             throw GGUFError.promptTooLong(tokens: promptSize, limit: contextSize)
         }
-        var contextParams = llama_context_default_params()
-        let threads = Int32(max(1, min(6, ProcessInfo.processInfo.activeProcessorCount - 2)))
-        contextParams.n_threads = threads
-        contextParams.n_threads_batch = threads
-        // Ask for the planned context. When the system cannot allocate that much, halve it until it can.
-        var attempt = min(contextSize, contextCap ?? contextSize)
-        let planned = attempt
-        var created: OpaquePointer?
-        while true {
-            contextParams.n_ctx = UInt32(attempt)
-            contextParams.n_batch = UInt32(min(batch, attempt))
-            contextParams.n_ubatch = UInt32(min(batch, attempt))
-            created = llama_init_from_model(model, contextParams)
-            if created != nil || attempt <= FitPlanner.minContext { break }
-            attempt = max(FitPlanner.minContext, attempt / 2 / FitPlanner.contextStep * FitPlanner.contextStep)
+        let (context, shape) = try keptContext(for: LlamaContextShape.make(planned: contextSize, cap: cap, largestImage: largestImage))
+        defer { if !shape.isKept { dropContext() } }
+        guard promptSize < shape.size else {
+            throw GGUFError.promptTooLong(tokens: promptSize, limit: shape.size)
         }
-        guard let context = created else { throw GGUFError.contextFailed }
-        defer { llama_free(context) }
-        // Remember a smaller context only when the system forced it, not when a cap for photos set it.
-        if attempt < planned { contextSize = attempt }
-        guard promptSize < attempt else {
-            throw GGUFError.promptTooLong(tokens: promptSize, limit: attempt)
-        }
-        onStep?(.contextReady, "\(attempt)-token context, \(promptSize)-token prompt")
+        let cached = kept?.ledger ?? KVLedger()
+        kept?.ledger = KVLedger()
+        let start = resume(context, plan: KVReuse.plan(cached: cached, next: next, resumableAt: starts), cached: cached)
+        onStep?(.contextReady, "\(shape.size)-token context, \(promptSize)-token prompt")
         let sampler = Self.makeSampler(params, topK: sampling?.topK ?? 40, minP: sampling?.minP ?? 0)
         defer { llama_sampler_free(sampler) }
 
-        let decoded = try prefill(context, Int(contextParams.n_batch))
+        try prefill(context, shape.batch, start)
+        // From here the memory holds the prompt and each answer token decoded so far.
+        var ledger = next
+        defer { kept?.ledger = ledger }
 
         var generated = 0
         var reason = "length"
@@ -379,7 +389,11 @@ final class LlamaModel: @unchecked Sendable {
                 llama_decode(context, llama_batch_get_one(pointer, 1))
             }
             if status == 1 { break } // no room left in the context
-            guard status == 0 else { throw GGUFError.decodeFailed(status) }
+            guard status == 0 else {
+                ledger = KVLedger()
+                throw GGUFError.decodeFailed(status)
+            }
+            ledger.tokens.append(token)
         }
         if let tail = accumulator.flush() { emit(tail) }
         if let onStep {
@@ -388,7 +402,61 @@ final class LlamaModel: @unchecked Sendable {
             let rate = generated > 1 && seconds > 0 ? String(format: ", %.2f tokens/s", Double(generated - 1) / seconds) : ""
             onStep(.finished, "\(generated) tokens\(rate)")
         }
-        return LlamaResult(promptTokens: promptSize, completionTokens: generated, decodedTokens: decoded, finishReason: reason)
+        return LlamaResult(
+            promptTokens: promptSize, completionTokens: generated, decodedTokens: promptSize - start, finishReason: reason)
+    }
+
+    /// The kept context when it serves `wanted`, else a new one. The old one is freed first, so two never take memory at
+    /// once. When the system cannot allocate the planned size, halve it until it can.
+    private func keptContext(for wanted: LlamaContextShape) throws -> (OpaquePointer, LlamaContextShape) {
+        if let kept, kept.shape.serves(wanted) { return (kept.pointer, kept.shape) }
+        dropContext()
+        var contextParams = llama_context_default_params()
+        let threads = Int32(max(1, min(6, ProcessInfo.processInfo.activeProcessorCount - 2)))
+        contextParams.n_threads = threads
+        contextParams.n_threads_batch = threads
+        var attempt = wanted
+        var created: OpaquePointer?
+        while true {
+            contextParams.n_ctx = UInt32(attempt.size)
+            contextParams.n_batch = UInt32(attempt.batch)
+            contextParams.n_ubatch = UInt32(attempt.batch)
+            created = llama_init_from_model(model, contextParams)
+            if created != nil || attempt.size <= FitPlanner.minContext { break }
+            attempt = attempt.halved()
+        }
+        guard let created else { throw GGUFError.contextFailed }
+        // Remember a smaller context only when the system forced it, not when a cap for photos set it.
+        if attempt.size < wanted.size { contextSize = attempt.size }
+        kept = KeptContext(pointer: created, shape: attempt)
+        return (created, attempt)
+    }
+
+    /// Puts the memory at the plan's reuse point and returns the first prompt cell still to read.
+    private func resume(_ context: OpaquePointer, plan: KVReuse.Plan, cached: KVLedger) -> Int {
+        let memory = llama_get_memory(context)
+        var start = 0
+        switch plan {
+        case .append(let from):
+            start = from
+        case .trim(let to):
+            // A recurrent or hybrid model cannot drop part of its state. It says so, and the prompt is read again.
+            if llama_memory_seq_rm(memory, 0, llama_pos(cached.position(at: to)), -1) { start = to }
+        case .reset:
+            break
+        }
+        // A sliding-window layer keeps only its last window, which the next token must still find (llama-server's check).
+        if start > 0, slidingWindow > 0,
+           Int(llama_memory_seq_pos_min(memory, 0)) > max(0, cached.position(at: start) - slidingWindow) {
+            start = 0
+        }
+        if start == 0 { llama_memory_clear(memory, true) }
+        return start
+    }
+
+    private func dropContext() {
+        if let kept { llama_free(kept.pointer) }
+        kept = nil
     }
 
     /// `topK` 0 and `minP` 0 leave those filters out.

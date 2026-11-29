@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-private final class FixtureAnchor {}
-
 struct LocalModelDescriptorsTests {
     private func install(_ entry: CatalogEntry, in storage: LocalModelStorage, path: String, bytes: String = "data") throws {
         let url = storage.partialFileURL(forEntryID: entry.id, path: path)
@@ -68,26 +66,12 @@ struct LocalModelDescriptorsTests {
 }
 
 struct GGUFEngineTests {
-    private let entry = CatalogEntry(
-        repo: "ggml-org/tiny-llamas", format: .gguf, file: "stories260K.gguf", title: "Tiny", quantization: "F32")
+    private let entry = tinyLlamaEntry()
 
     private func makeEngine(installFixture: Bool, loadLog: DiagnosticsStore? = nil) throws -> GGUFEngine {
         let storage = LocalModelStorage(root: makeTempDirectory())
-        if installFixture {
-            let source = try #require(
-                Bundle(for: FixtureAnchor.self).url(forResource: "stories260K", withExtension: "gguf"),
-                "fixture missing from the test bundle")
-            let target = storage.partialFileURL(forEntryID: entry.id, path: "stories260K.gguf")
-            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try FileManager.default.copyItem(at: source, to: target)
-            let size = try #require(try FileManager.default.attributesOfItem(atPath: target.path)[.size] as? NSNumber).int64Value
-            try ModelInstaller.verifyAndInstall(
-                DownloadJobRecord(entry: entry, files: [HFFile(path: "stories260K.gguf", size: size)]), storage: storage)
-        }
-        let catalog = CatalogService(
-            bundled: { CatalogDocument(schemaVersion: 1, updatedAt: nil, models: []) },
-            cacheDirectory: makeTempDirectory(), settings: { CatalogSettings() })
-        return GGUFEngine(storage: storage, catalog: catalog, loadLog: loadLog)
+        if installFixture { try installTinyLlama(in: storage) }
+        return GGUFEngine(storage: storage, catalog: emptyCatalogService(), loadLog: loadLog)
     }
 
     private func collect(_ engine: GGUFEngine, prompt: String, params: GenerationParams) async throws -> [ModelPart] {
@@ -174,6 +158,36 @@ struct GGUFEngineTests {
         #expect((usage.first?.0 ?? 0) > 0, "prompt tokens are counted")
         #expect((usage.first?.1 ?? 0) <= 12, "maxTokens is respected")
         #expect(!text(deltas).isEmpty || reason == "stop")
+    }
+
+    /// Agent v2 U11: the next turn reads only what the kept context does not hold, and answers as a cold context does.
+    /// After an unload, which the memory warning and the background unload call, the whole prompt is read again.
+    @Test(.timeLimit(.minutes(2)))
+    func aKeptContextReadsOnlyTheNewTurnAndAnswersAsAColdOne() async throws {
+        let engine = try makeEngine(installFixture: true)
+        var params = GenerationParams()
+        params.temperature = 0
+        params.maxTokens = 8
+        func turn(_ messages: [ModelMessage]) async throws -> (text: String, usage: Usage) {
+            let request = ModelRequest(prompt: ModelPrompt(system: "Tell a short story.", messages: messages), settings: params)
+            var parts: [ModelPart] = []
+            for try await part in engine.model(for: entry.descriptor(isInstalled: true)).stream(request) { parts.append(part) }
+            let usage = try #require(parts.lazy.compactMap { part -> Usage? in
+                if case .usage(let usage) = part { return usage } else { return nil }
+            }.first)
+            return (text(parts), usage)
+        }
+        var messages = [ModelMessage(role: .user, content: "Once upon a time")]
+        let first = try await turn(messages)
+        #expect(first.usage.decoded == first.usage.input, "nothing is kept before the first turn")
+        messages += [ModelMessage(role: .assistant, content: first.text), ModelMessage(role: .user, content: "The little girl")]
+        let warm = try await turn(messages)
+        let decoded = try #require(warm.usage.decoded)
+        #expect(decoded < warm.usage.input, "the first turn is still in the context")
+        await engine.unload()
+        let cold = try await turn(messages)
+        #expect(cold.usage.decoded == cold.usage.input, "the unload freed the context with the weights")
+        #expect(cold.text == warm.text)
     }
 
     @Test(.timeLimit(.minutes(2)))

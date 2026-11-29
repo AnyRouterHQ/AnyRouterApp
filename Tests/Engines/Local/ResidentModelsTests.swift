@@ -147,6 +147,48 @@ struct ResidentModelsTests {
     }
 }
 
+/// Agent v2 U11: a loaded GGUF model keeps its llama.cpp context between replies. The context belongs to the weights, so
+/// each way the weights are freed frees it too: the memory warning and the background unload (both call `unload()`), a
+/// delete, and another model loading.
+struct KeptContextLifetimeTests {
+    enum Free: Sendable, CaseIterable {
+        case unload, delete, otherModel
+    }
+
+    private struct NotLoadedAgain: Error {}
+
+    @Test(.timeLimit(.minutes(2)), arguments: Free.allCases)
+    func freeingTheWeightsFreesTheKeptContext(_ free: Free) async throws {
+        let storage = LocalModelStorage(root: makeTempDirectory())
+        try installTinyLlama(in: storage)
+        let entry = tinyLlamaEntry()
+        let residency = LocalResidency()
+        let engine = GGUFEngine(storage: storage, catalog: emptyCatalogService(), residency: residency)
+        var params = GenerationParams()
+        params.temperature = 0
+        params.maxTokens = 4
+        let request = ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "Hi")]), settings: params)
+        for try await _ in engine.model(for: entry.descriptor(isInstalled: true)).stream(request) {}
+
+        // The weights the cache holds now. A miss would call the load, which fails.
+        let manifest = try #require(storage.readManifest(entryID: entry.id))
+        weak var weights = try await residency.models.weights(
+            LlamaModel.self, at: storage.fileURL(forEntryID: entry.id, path: "stories260K.gguf").path, id: entry.id,
+            installedAt: manifest.completedAt, source: .gguf
+        ) { throw NotLoadedAgain() }
+        #expect(weights != nil)
+
+        switch free {
+        case .unload: await engine.unload()
+        case .delete: await engine.unload(modelID: entry.id)
+        case .otherModel: _ = try await residency.models.weights(String.self, at: "/mlx/other", id: "other", source: .mlx) { "other" }
+        }
+        // The reply's task lets go of the model just after its stream ends.
+        for _ in 0..<200 where weights != nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(weights == nil, "nothing holds the model, so its deinit freed the context")
+    }
+}
+
 struct GenerationGateTests {
     @Test func releaseHandsTheGateToTheNextWaiterWithoutFreeingIt() async {
         let gate = GenerationGate()

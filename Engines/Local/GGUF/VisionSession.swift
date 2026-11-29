@@ -7,9 +7,13 @@ final class PreparedVision: @unchecked Sendable {
     private let session: VisionSession
     private let chunks: OpaquePointer
     private let bitmaps: [OpaquePointer]
-    /// Tokens the prompt puts in the context: text tokens plus what the photos encode to. Not the position count: models
-    /// with M-RoPE (Qwen) give a photo far fewer positions than tokens, and the KV cache needs a cell per token.
-    let tokenCount: Int
+    /// The prompt cell by cell, each photo a span with its id: what the kept context compares with (agent v2 U11, U13).
+    /// A cell per token, not per position: models with M-RoPE (Qwen) give a photo far fewer positions than tokens.
+    let ledger: KVLedger
+    /// Where each chunk starts in `ledger`. mtmd reads a chunk whole, so the prompt can be read from these cells only.
+    let chunkStarts: [Int]
+    /// Cells of the largest photo: a photo is read in one batch.
+    let largestImage: Int
     /// The largest context that leaves room for the image reader, nil when nothing limits it.
     let contextCap: Int?
 
@@ -18,7 +22,27 @@ final class PreparedVision: @unchecked Sendable {
         self.chunks = chunks
         self.bitmaps = bitmaps
         self.contextCap = contextCap
-        self.tokenCount = Int(mtmd_helper_get_n_tokens(chunks))
+        var ledger = KVLedger()
+        var starts: [Int] = []
+        var largest = 0
+        for index in 0..<mtmd_input_chunks_size(chunks) {
+            let chunk = mtmd_input_chunks_get(chunks, index)
+            starts.append(ledger.tokens.count)
+            if mtmd_input_chunk_get_type(chunk) == MTMD_INPUT_CHUNK_TYPE_TEXT {
+                var count = 0
+                let tokens = mtmd_input_chunk_get_tokens_text(chunk, &count)
+                ledger.tokens += UnsafeBufferPointer(start: tokens, count: count)
+            } else {
+                let count = mtmd_input_chunk_get_n_tokens(chunk)
+                // A photo without an id must never match another, so it gets one of its own.
+                let id = mtmd_input_chunk_get_id(chunk).map { String(cString: $0) } ?? UUID().uuidString
+                ledger.append(image: id, count: count, nPos: Int(mtmd_input_chunk_get_n_pos(chunk)))
+                largest = max(largest, count)
+            }
+        }
+        self.ledger = ledger
+        self.chunkStarts = starts
+        self.largestImage = largest
     }
 
     deinit {
@@ -26,11 +50,18 @@ final class PreparedVision: @unchecked Sendable {
         for bitmap in bitmaps { mtmd_bitmap_free(bitmap) }
     }
 
-    /// Encodes the photos and decodes the whole prompt. Only the last position produces logits.
-    func evaluate(context llamaContext: OpaquePointer, batchSize: Int) throws {
-        var newPast: llama_pos = 0
-        let status = mtmd_helper_eval_chunks(session.context, llamaContext, chunks, 0, 0, Int32(batchSize), true, &newPast)
-        guard status == 0 else { throw GGUFError.imageEncodeFailed(status) }
+    /// Encodes the photos and decodes the prompt from cell `start`, one of `chunkStarts`. Only the last position produces
+    /// logits.
+    func evaluate(context llamaContext: OpaquePointer, batchSize: Int, from start: Int) throws {
+        var past = llama_pos(ledger.position(at: start))
+        for (index, chunkStart) in chunkStarts.enumerated() where chunkStart >= start {
+            var next: llama_pos = 0
+            let status = mtmd_helper_eval_chunk_single(
+                session.context, llamaContext, mtmd_input_chunks_get(chunks, index), past, 0, Int32(batchSize),
+                index == chunkStarts.count - 1, &next)
+            guard status == 0 else { throw GGUFError.imageEncodeFailed(status) }
+            past = next
+        }
     }
 }
 
@@ -57,10 +88,11 @@ final class VisionSession: @unchecked Sendable {
     }
 
     /// Reads the photos and tokenizes `text`, which holds one `marker` per photo.
-    func prepare(text: String, addSpecial: Bool, images: [Data], contextCap: Int?) throws -> PreparedVision {
+    func prepare(text: String, addSpecial: Bool, images: [ScaledPhoto], contextCap: Int?) throws -> PreparedVision {
         var bitmaps: [OpaquePointer] = []
         func release() { for bitmap in bitmaps { mtmd_bitmap_free(bitmap) } }
-        for data in images {
+        for photo in images {
+            let data = photo.data
             let made = data.withUnsafeBytes { raw -> mtmd_helper_bitmap_wrapper in
                 mtmd_helper_bitmap_init_from_buf(
                     context, raw.bindMemory(to: UInt8.self).baseAddress, data.count, false, mtmd_helper_init_opt_default())
@@ -69,6 +101,8 @@ final class VisionSession: @unchecked Sendable {
                 release()
                 throw GGUFError.imageUnreadable
             }
+            // The id tells this photo from any other with the same token count (agent v2 U13).
+            mtmd_bitmap_set_id(bitmap, photo.id)
             bitmaps.append(bitmap)
         }
         guard let chunks = mtmd_input_chunks_init() else {
