@@ -210,7 +210,9 @@ final class ToolRegistryTests: XCTestCase {
         let integrations = IntegrationsStore(
             defaults: defaults, credentials: FakeCredentialStore(),
             anyRouterToken: { "tok" }, session: MCPStubProtocol.session())
-        let registry = ToolRegistry(integrations: integrations, attachmentStore: store, defaults: defaults)
+        let photo = Data("receipt bytes".utf8)
+        let reader = ReceiptReader(photo: photo)
+        let registry = ToolRegistry(integrations: integrations, attachmentStore: store, imageReader: reader, defaults: defaults)
         let notes = ChatAttachment(id: UUID(), kind: .text, filename: "notes.txt", utType: "public.plain-text",
                                    byteCount: 4, relativePath: "t/notes.txt", extractedText: "milk")
         XCTAssertTrue(registry.tools.contains { $0.name == "ocr_image" }, "listed in Settings always")
@@ -218,15 +220,14 @@ final class ToolRegistryTests: XCTestCase {
             .specs.contains { $0.name == "ocr_image" }, "a chat with only a text file has no photo to read")
 
         let id = UUID()
-        let path = try store.write(try ocrReceiptFixture(), id: id, fileExtension: "png")
+        let path = try store.write(photo, id: id, fileExtension: "png")
         let receipt = ChatAttachment(id: id, kind: .image, filename: "receipt.png", utType: "public.png",
                                      byteCount: 1, relativePath: path, isOCR: true)
         let host = try XCTUnwrap(registry.makeHost(approver: NeverAsks(), context: ToolContext(attachments: [notes, receipt])))
         XCTAssertTrue(host.specs.contains { $0.name == "ocr_image" })
         let read = await host.execute(ToolCall(id: "1", name: "ocr_image", argumentsJSON: #"{"name":"RECEIPT.png"}"#))
         XCTAssertFalse(read.isError, read.text)
-        XCTAssertTrue(read.text.hasPrefix("[receipt.png]\n"), read.text)
-        XCTAssertTrue(read.text.contains("TOTAL") && read.text.contains("80,000"), read.text)
+        XCTAssertEqual(read.text, "[receipt.png]\nTOTAL 80,000", "the stored photo's bytes went to the reader")
 
         registry.setBuiltIn("ocr_image", enabled: false)
         XCTAssertFalse(registry.makeHost(approver: NeverAsks(), context: ToolContext(attachments: [receipt]))!
@@ -546,9 +547,9 @@ final class RegistryExfiltrationTests: XCTestCase {
     }
 }
 
-private final class OCRFixtureAnchor {}
-
-private func ocrReceiptFixture() throws -> Data {
-    let url = try XCTUnwrap(Bundle(for: OCRFixtureAnchor.self).url(forResource: "receipt", withExtension: "png"))
-    return try Data(contentsOf: url)
+/// Reads "TOTAL 80,000" from the stored photo's bytes and nothing from any other. Vision itself is read in
+/// ExtractSessionTests, with no tool deadline: on a CI Simulator it sometimes outlasted the host's 20 s.
+private struct ReceiptReader: ImageTextReading {
+    let photo: Data
+    func read(_ image: Data) async throws -> ImageText { ImageText(text: image == photo ? "TOTAL 80,000" : "") }
 }

@@ -31,6 +31,8 @@ final class ToolRegistry {
     private let builtIns: [any BuiltInTool]
     /// Where the chat's photos are stored, for `ocr_image`.
     private let attachmentStore: AttachmentStore
+    /// Reads the text in those photos, for `ocr_image`.
+    private let imageReader: any ImageTextReading
     /// The Decisions service behind the `decide` tool. Set once the AnyRouter engine exists.
     @ObservationIgnored var decisions: (any DecisionsService)?
     @ObservationIgnored private let defaults: UserDefaults
@@ -43,11 +45,13 @@ final class ToolRegistry {
         builtIns: [any BuiltInTool] = ToolRegistry.standardBuiltIns(),
         publicSources: [ToolSource] = [],
         attachmentStore: AttachmentStore = .shared,
+        imageReader: any ImageTextReading = VisionTextReader(),
         defaults: UserDefaults = .standard
     ) {
         self.integrations = integrations
         self.builtIns = builtIns
         self.attachmentStore = attachmentStore
+        self.imageReader = imageReader
         self.publicSources = publicSources
         self.defaults = defaults
         disabledBuiltIns = Set(defaults.stringArray(forKey: Self.disabledKey) ?? [])
@@ -249,7 +253,7 @@ final class ToolRegistry {
         // Ranks with the rest in a four-tool window: Apple and local models already get each photo's text in the message.
         let images = context.attachments.filter { $0.kind == .image }
         if deviceOn, !images.isEmpty || context.listsFileTools, isBuiltInEnabled(OCRImageTool.toolName) {
-            builtIns.append(OCRImageTool(images: images, store: attachmentStore))
+            builtIns.append(OCRImageTool(images: images, store: attachmentStore, reader: imageReader))
         }
         // Memory is not a plugin the user switches on here: the chat adds its tools when memory is on for it.
         if !only { builtIns += context.memoryTools }
