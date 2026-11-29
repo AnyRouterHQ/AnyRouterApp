@@ -58,7 +58,9 @@ struct ModelTitle: View {
     private var nameText: some View {
         Text(name ?? (isLoading ? "Loading…" : "Choose model"))
             .font(title == nil ? .headline : .caption)
-            .foregroundStyle(title == nil ? .primary : .secondary)
+            // Primary under the title too: secondary failed the contrast audit on the bar (AccessibilityAuditTests
+            // testChatWithAMessage, verify-ui 46175057758); the smaller size keeps the hierarchy.
+            .foregroundStyle(.primary)
             .lineLimit(1)
             // Shrinks a little first, so a long name stays readable at large text sizes, then cuts in the middle.
             .minimumScaleFactor(0.8)
