@@ -185,9 +185,9 @@ final class GGUFModelSmokeTests: XCTestCase {
         """
 
     /// Agent v2 U11: a kept context reads only what is new. For each turn of a 3-turn chat this records prompt tokens,
-    /// decoded tokens and decoded/prompt. A dense model must read 0.35 or less on turns 2 and 3. A sliding-window or hybrid
-    /// model is only recorded: a trim can fail on it, which reads the whole prompt again. Turn 3's greedy answer must
-    /// equal a cold run of the same prompt.
+    /// decoded tokens and decoded/prompt, and the reuse plan with the first cell the kept ledger and the prompt do not
+    /// share. A dense model must read 0.35 or less on turns 2 and 3, a hybrid one 0.5. A sliding-window model is only
+    /// recorded. Turn 3's greedy answer must equal a cold run of the same prompt.
     func testAKeptContextReadsOnlyWhatIsNew() async throws {
         let ctx = try await Self.makeContext()
         let found = await ctx.engine.cacheKind(model: ctx.model)
@@ -195,6 +195,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         var params = GenerationParams()
         params.temperature = 0
         params.maxTokens = 32
+        await ctx.engine.recordReuse(model: ctx.model)
         func turn(_ messages: [ModelMessage]) async throws -> (reply: String, prompt: Int, decoded: Int) {
             let request = ModelRequest(prompt: ModelPrompt(system: Self.chatSystemPrompt, messages: messages), settings: params)
             var reply = ""
@@ -213,23 +214,28 @@ final class GGUFModelSmokeTests: XCTestCase {
         }
         var messages: [ModelMessage] = []
         var rows: [String] = []
+        var reuses: [String] = []
         var last = ""
         for (index, question) in ["Name a fruit.", "Name a color.", "Name an animal."].enumerated() {
             messages.append(ModelMessage(role: .user, content: question))
             let result = try await turn(messages)
             let ratio = Double(result.decoded) / Double(max(1, result.prompt))
             rows.append("turn \(index + 1): prompt \(result.prompt), decoded \(result.decoded), " + String(format: "%.2f", ratio))
+            // A model given at run time may be private: the text around the split would show its prompt and answers.
+            let reuse = await ctx.engine.reuseReport(model: ctx.model, withText: !SmokeEnv.external) ?? "not recorded"
+            reuses.append("turn \(index + 1): " + reuse.replacingOccurrences(of: "\n", with: "\\n"))
             XCTAssertLessThanOrEqual(result.decoded, result.prompt)
             // A dense model trims to the shared prefix. A hybrid one keeps its memory only on a pure append (agent v2 K3b2),
             // which reads about 15 of 165 tokens here; anything else reads the whole prompt again, 1.0. 0.5 tells them apart.
             if index > 0, let bound = [LlamaModel.CacheKind.dense: 0.35, .hybrid: 0.5][kind] {
-                XCTAssertLessThanOrEqual(ratio, bound, "turn \(index + 1) of a \(kind.rawValue) model must reuse the kept context")
+                XCTAssertLessThanOrEqual(ratio, bound, "turn \(index + 1) of a \(kind.rawValue) model must reuse the kept context: \(reuses[index])")
             }
             last = result.reply
             if index < 2 { messages.append(ModelMessage(role: .assistant, content: result.reply)) }
         }
         SmokeReport.record("GGUF cache kind", kind.rawValue)
         SmokeReport.record("GGUF decoded/prompt per turn", rows.joined(separator: "; "))
+        SmokeReport.record("GGUF kept-context reuse per turn", reuses.joined(separator: " / "))
         SmokeReport.record("App memory after turn 3", FitFormat.gigabytes(MemoryReading.footprintBytes()))
 
         // The memory warning's unload frees the weights and their context, so this run starts cold.

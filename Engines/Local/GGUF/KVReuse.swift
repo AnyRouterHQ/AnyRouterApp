@@ -58,6 +58,16 @@ enum KVReuse {
         return shared == cached.tokens.count ? .append(from: shared) : .trim(to: shared)
     }
 
+    /// Positions `LlamaModel` checks a resume against: the model's sliding window, or 0 for a recurrent or hybrid model.
+    /// The lowest position a hybrid memory holds is its recurrent state's, the last one it read, not the start of its
+    /// window, so the check would clear the memory before every append. LFM3 (convolutions and sliding-window attention)
+    /// read each turn whole that way. A hybrid memory resumes only at its end or where llama.cpp can roll its recurrent
+    /// state back, a few cells inside its last batch, and its window still holds there. llama-server's `n_swa_reuse` makes
+    /// the same choice.
+    static func checkedWindow(_ window: Int, kind: LlamaModel.CacheKind) -> Int {
+        kind == .hybrid ? 0 : window
+    }
+
     /// Cells the two ledgers share from the start. A photo matches only a photo with the same id, count and positions, and
     /// the prefix never ends inside one.
     static func commonPrefix(_ a: KVLedger, _ b: KVLedger) -> Int {
