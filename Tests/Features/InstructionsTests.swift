@@ -100,7 +100,8 @@ struct ChatInstructionsTests {
         r.settings.systemPrompt = ""
         r.vm.input = "four"
         await r.vm.send()?.value
-        #expect(r.engine.systemPromptsSeen.seen == ["Global", "Chat rules", "Global", nil])
+        let base = AppPrompt.text
+        #expect(r.engine.systemPromptsSeen.seen == [base + "\n\nGlobal", base + "\n\nChat rules", base + "\n\nGlobal", base])
     }
 
     @Test func instructionsSetBeforeTheFirstSendAreSavedWithTheNewThread() async throws {
@@ -110,7 +111,7 @@ struct ChatInstructionsTests {
         r.vm.input = "hi"
         await r.vm.send()?.value
         #expect(r.vm.thread?.instructions == "Answer in French")
-        #expect(r.engine.systemPromptsSeen.seen == ["Answer in French"])
+        #expect(r.engine.systemPromptsSeen.seen == [AppPrompt.text + "\n\nAnswer in French"])
     }
 
     @Test func theOverrideComesBackWhenTheThreadIsOpenedAgain() async throws {
