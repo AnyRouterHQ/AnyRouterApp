@@ -6,16 +6,55 @@ import Jinja
 /// the wrong format for it.
 struct JinjaChatTemplate: @unchecked Sendable {
     private let template: Template
+    /// The header the template writes before a past reply, and the longer text its generation prompt opens a reply with.
+    /// Nil when the two are the same, as in most templates. Qwen3 and Qwen3.5 with thinking off open a reply with an empty
+    /// think block and write a past reply without it.
+    private let replyHead: (past: [UInt8], opened: [UInt8])?
 
     /// Nil when the template does not compile (syntax this engine does not support).
     init?(source: String) {
         guard let compiled = try? Template(source) else { return nil }
         template = compiled
+        replyHead = Self.replyHead(of: compiled)
     }
 
     /// The prompt text for the conversation, ending where the model's reply starts unless `addGenerationPrompt` is false.
     /// Nil when the template fails on it (for example it calls `raise_exception`) or renders nothing.
     func render(_ messages: [PromptMessage], bos: String?, eos: String?, addGenerationPrompt: Bool = true) -> String? {
+        Self.render(template, messages, bos: bos, eos: eos, addGenerationPrompt: addGenerationPrompt)
+    }
+
+    /// `render`, with each past reply after the text its prompt opened it with, as the model wrote it (agent v2 K3b2). The
+    /// next request is then the request before plus its answer, which a kept context reads as a pure append. A template
+    /// whose opening is its past-reply header gets the bytes of `render`. A reply that kept its reasoning inline goes
+    /// back as the template writes it, without the reasoning.
+    func renderAsWritten(_ messages: [PromptMessage], bos: String?, eos: String?, addGenerationPrompt: Bool = true) -> String? {
+        guard let whole = render(messages, bos: bos, eos: eos, addGenerationPrompt: addGenerationPrompt) else { return nil }
+        guard let replyHead else { return whole }
+        let text = Array(whole.utf8)
+        var written: [UInt8] = []
+        var copied = 0
+        for index in messages.indices.dropFirst()
+        where messages[index].role == "assistant" && !messages[index].content.contains("</think>") {
+            // The template writes a chat that ends before a reply as the start of the chat with it.
+            guard let before = render(Array(messages[..<index]), bos: bos, eos: eos, addGenerationPrompt: false),
+                  text.starts(with: before.utf8), before.utf8.count >= copied
+            else { return whole }
+            let start = before.utf8.count
+            let reply = text[start...]
+            // The template already opened this reply as the prompt did (the last reply of a chat, or a round of a tool run).
+            guard !reply.starts(with: replyHead.opened), reply.starts(with: replyHead.past) else { continue }
+            written.append(contentsOf: text[copied..<start])
+            written.append(contentsOf: replyHead.opened)
+            copied = start + replyHead.past.count
+        }
+        written.append(contentsOf: text[copied...])
+        return String(decoding: written, as: UTF8.self)
+    }
+
+    private static func render(
+        _ template: Template, _ messages: [PromptMessage], bos: String?, eos: String?, addGenerationPrompt: Bool
+    ) -> String? {
         do {
             let list = try messages.map { try Value(any: ["role": $0.role, "content": $0.content] as [String: Any]) }
             let context: [String: Value] = [
@@ -31,5 +70,23 @@ struct JinjaChatTemplate: @unchecked Sendable {
         } catch {
             return nil
         }
+    }
+
+    /// Reads the reply header from a one-question chat and the same chat answered and asked again. Nil unless the
+    /// opening is the past header plus more.
+    private static func replyHead(of template: Template) -> (past: [UInt8], opened: [UInt8])? {
+        let question = PromptMessage(role: "user", content: "u")
+        let marker = "\u{E000}"
+        let answered = [question, PromptMessage(role: "assistant", content: marker), question]
+        guard let asked = render(template, [question], bos: nil, eos: nil, addGenerationPrompt: false).map({ Array($0.utf8) }),
+              let opening = render(template, [question], bos: nil, eos: nil, addGenerationPrompt: true).map({ Array($0.utf8) }),
+              let next = render(template, answered, bos: nil, eos: nil, addGenerationPrompt: false).map({ Array($0.utf8) }),
+              opening.starts(with: asked), next.starts(with: asked),
+              let answer = next[asked.count...].firstRange(of: Array(marker.utf8))
+        else { return nil }
+        let past = Array(next[asked.count..<answer.lowerBound])
+        let opened = Array(opening[asked.count...])
+        guard !past.isEmpty, opened.count > past.count, opened.starts(with: past) else { return nil }
+        return (past, opened)
     }
 }

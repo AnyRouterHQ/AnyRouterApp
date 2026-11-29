@@ -213,7 +213,7 @@ final class LlamaModel: @unchecked Sendable {
     func format(_ messages: [PromptMessage]) -> (path: PromptPath, text: String) {
         if let template, Gemma4Formatter.matches(template: template) { return (.gemma4, Gemma4Formatter.format(messages)) }
         if let template, InklingFormatter.matches(template: template) { return (.inkling, InklingFormatter.format(messages)) }
-        if let rendered = jinja?.render(messages, bos: bosText, eos: eosText) { return (.jinja, rendered) }
+        if let rendered = jinja?.renderAsWritten(messages, bos: bosText, eos: eosText) { return (.jinja, rendered) }
         if let native = formatWithTemplate(messages) { return (.native, native) }
         return (.chatML, ChatMLFormatter.format(messages))
     }

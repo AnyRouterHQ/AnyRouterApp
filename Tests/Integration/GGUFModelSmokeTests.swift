@@ -220,8 +220,10 @@ final class GGUFModelSmokeTests: XCTestCase {
             let ratio = Double(result.decoded) / Double(max(1, result.prompt))
             rows.append("turn \(index + 1): prompt \(result.prompt), decoded \(result.decoded), " + String(format: "%.2f", ratio))
             XCTAssertLessThanOrEqual(result.decoded, result.prompt)
-            if index > 0, kind == .dense {
-                XCTAssertLessThanOrEqual(ratio, 0.35, "turn \(index + 1) of a dense model must reuse the kept context")
+            // A dense model trims to the shared prefix. A hybrid one keeps its memory only on a pure append (agent v2 K3b2),
+            // which reads about 15 of 165 tokens here; anything else reads the whole prompt again, 1.0. 0.5 tells them apart.
+            if index > 0, let bound = [LlamaModel.CacheKind.dense: 0.35, .hybrid: 0.5][kind] {
+                XCTAssertLessThanOrEqual(ratio, bound, "turn \(index + 1) of a \(kind.rawValue) model must reuse the kept context")
             }
             last = result.reply
             if index < 2 { messages.append(ModelMessage(role: .assistant, content: result.reply)) }

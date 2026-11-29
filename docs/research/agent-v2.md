@@ -160,6 +160,7 @@ Order follows the evidence. Measure first. Fix bugs and prefix breakers next, be
 - Rule for reasoning: past assistant turns render without reasoning, as Qwen3's template does (6) [doc]. A reply that had reasoning makes the next turn re-prefill from that reply's start, by trim on dense models and reset elsewhere. Thinking is off by default (F17), so this is rare.
 - Files: Engines/Local/GGUF/PromptBuilder.swift:30-100, Jinja path in LlamaModel.swift:193-199.
 - Check: CI golden tests of the append law for the Gemma 4, Inkling, ChatML, Llama 3 and Qwen3 Jinja renders.
+- K3b2: Qwen3 and Qwen3.5 open a reply with an empty think block when thinking is off, and their templates write a past reply without it. The app writes each past reply after the text its prompt opened it with (JinjaChatTemplate.renderAsWritten), so their turns are pure appends too and a hybrid model keeps its memory. A reply that kept its reasoning inline still goes back without it.
 
 **U13 One identity per image.** Lane C, with B for cloud.
 - Shape: on ingest, store the exact scaled bytes per (attachment, side) with their sha256. The GGUF path calls mtmd_bitmap_set_id with that hash (5) [doc]. The ledger compares span ids. Cloud sends the same bytes every turn.
