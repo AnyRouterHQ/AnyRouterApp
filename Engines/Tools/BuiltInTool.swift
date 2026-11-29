@@ -18,8 +18,9 @@ protocol BuiltInTool: Sendable {
     var undoesInsteadOfAsking: Bool { get }
     /// The source a reply shows for a call: this device, unless the tool sends its work to a service.
     var sourceID: String { get }
-    /// What the approval card says for a write or external call, in place of the general line.
-    var approvalNote: String? { get }
+    /// What the approval card says for this write or external call, in place of the general line: the call's own payload.
+    /// A call that cannot run throws its sentence here, so no card asks about it.
+    func approvalNote(for arguments: JSONValue) async throws -> String?
     /// Device data the tool needs iOS to allow first. The host asks before the tool's deadline starts.
     var permission: DevicePermission? { get }
     func run(_ arguments: JSONValue) async throws -> String
@@ -39,7 +40,7 @@ extension BuiltInTool {
     var sideEffect: ToolSideEffect { .read }
     var undoesInsteadOfAsking: Bool { false }
     var sourceID: String { ToolSourceCatalog.device.id }
-    var approvalNote: String? { nil }
+    func approvalNote(for arguments: JSONValue) async throws -> String? { nil }
     var permission: DevicePermission? { nil }
 
     func runOutput(_ arguments: JSONValue) async throws -> BuiltInOutput {

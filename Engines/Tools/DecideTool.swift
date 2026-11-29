@@ -24,7 +24,7 @@ struct DecideTool: BuiltInTool {
         sideEffect = onDevice ? .external : .read
     }
 
-    var approvalNote: String? {
+    func approvalNote(for arguments: JSONValue) async throws -> String? {
         sideEffect == .external
             ? "This chat's text goes to AnyRouter so a decision model can answer, and it uses your AnyRouter credits." : nil
     }

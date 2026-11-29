@@ -33,10 +33,11 @@ struct DecideCostTests {
         #expect(approver.requests.isEmpty)
     }
 
-    @Test func inADeviceChatItAsksEveryTimeAndNamesAnyRouterAndTheCredits() async {
+    @Test func inADeviceChatItAsksEveryTimeAndNamesAnyRouterAndTheCredits() async throws {
         let approver = Approver()
         let tool = DecideTool(service: Service(), onDevice: true)
-        #expect(tool.sideEffect == .external && DecideTool(service: Service()).approvalNote == nil)
+        let cloudNote = try await DecideTool(service: Service()).approvalNote(for: .object([:]))
+        #expect(tool.sideEffect == .external && cloudNote == nil)
         let host = AgentToolHost(builtIns: [tool], search: nil, mcp: nil, approver: approver)
         _ = await host.execute(call)
         _ = await host.execute(call)

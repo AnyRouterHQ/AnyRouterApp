@@ -72,12 +72,18 @@ struct AgentToolHost: ToolHost {
 
     func execute(_ call: ToolCall) async -> ToolResult {
         if unavailable.contains(call.name) { return ToolResult(callID: call.id, name: call.name, text: Self.offlineText, isError: true) }
-        if let request = approvalRequest(for: call) {
+        let request: ToolApprovalRequest?
+        do {
+            request = try await approvalRequest(for: call)
+        } catch {
+            return ToolResult(callID: call.id, name: call.name, text: error.localizedDescription, isError: true)
+        }
+        if let request {
             guard let approver, await approver.decide(request) != .deny else {
                 return ToolResult(callID: call.id, name: call.name, text: ToolResult.deniedText, isError: true)
             }
         }
-        var result = await run(call)
+        var result = await run(call, approved: request != nil)
         result.text = profile.clipped(result.text)
         return result
     }
@@ -85,10 +91,12 @@ struct AgentToolHost: ToolHost {
     /// A built-in write or external call, asked every time; or a call that needs no approval of its own but could carry
     /// chat text out: a URL the user never wrote, or a search that repeats a long passage of the chat. MCP tools that
     /// need approval already ask in `MCPToolHost`.
-    private func approvalRequest(for call: ToolCall) -> ToolApprovalRequest? {
+    private func approvalRequest(for call: ToolCall) async throws -> ToolApprovalRequest? {
         if let tool = builtIns[call.name], !tool.sideEffect.isRead, !tool.undoesInsteadOfAsking {
+            var note: String?
+            if let arguments = MCPToolHost.arguments(from: call.argumentsJSON) { note = try await tool.approvalNote(for: arguments) }
             // A reason keeps "Always allow" off the card and the dialog.
-            let reason = tool.approvalNote ?? (tool.sideEffect == .write ? "This changes data in the app." : "This sends something outside the app.")
+            let reason = note ?? (tool.sideEffect == .write ? "This changes data in the app." : "This sends something outside the app.")
             let receiver = tool.sourceID == ToolSourceCatalog.anyRouter.id ? "AnyRouter" : "This device"
             return ToolApprovalRequest(serverName: receiver, spec: tool.spec, call: call, reason: reason)
         }
@@ -111,18 +119,22 @@ struct AgentToolHost: ToolHost {
     }
 
     /// Asked before the tool's deadline starts, so the time the user takes on the card and the system prompt is not
-    /// counted. The card asks once per call, with no "Always allow": iOS remembers the answer.
-    private func deviceAccess(_ permission: DevicePermission, tool: any BuiltInTool, call: ToolCall) async -> DevicePermission.Status {
+    /// counted. The card asks once per call, with no "Always allow": iOS remembers the answer. A call the user just
+    /// allowed on its own card goes straight to the system prompt, so one call shows one card.
+    private func deviceAccess(
+        _ permission: DevicePermission, tool: any BuiltInTool, call: ToolCall, approved: Bool
+    ) async -> DevicePermission.Status {
         guard let permissions else { return .notDetermined }
         let approver = self.approver
         let request = ToolApprovalRequest(serverName: "This device", spec: tool.spec, call: call, reason: permission.askSentence)
         return await permissions.status(of: permission) {
+            if approved { return true }
             guard let approver else { return false }
             return await approver.decide(request) != .deny
         }
     }
 
-    private func run(_ call: ToolCall) async -> ToolResult {
+    private func run(_ call: ToolCall, approved: Bool) async -> ToolResult {
         func result(_ text: String, error: Bool) -> ToolResult {
             ToolResult(callID: call.id, name: call.name, text: text, isError: error)
         }
@@ -144,7 +156,7 @@ struct AgentToolHost: ToolHost {
                 return result("The arguments are not a JSON object.", error: true)
             }
             if let permission = tool.permission {
-                let status = await deviceAccess(permission, tool: tool, call: call)
+                let status = await deviceAccess(permission, tool: tool, call: call, approved: approved)
                 if Task.isCancelled { return result("The tool call was cancelled.", error: true) }
                 switch status {
                 case .granted: break

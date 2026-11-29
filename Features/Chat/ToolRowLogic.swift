@@ -114,6 +114,11 @@ enum ToolRowLogic {
         case "decide": return say("Asking a decision model", "Asked a decision model")
         case "delegate_task": return say("Handing a task to a helper", "Handed a task to a helper")
         case "propose_skill": return say("Proposing a skill", "Proposed a skill")
+        case "alarm_set":
+            let verb = say("Setting an alarm", "Set an alarm")
+            return text("time").map { "\(verb) for \(truncated($0))" } ?? verb
+        case "alarm_list": return say("Checking alarms", "Checked alarms")
+        case "alarm_cancel": return say("Cancelling an alarm", "Cancelled an alarm")
         default:
             if lowered.contains("search") {
                 let verb = say("Searching", "Searched")

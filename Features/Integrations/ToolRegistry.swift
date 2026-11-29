@@ -36,6 +36,8 @@ final class ToolRegistry {
     /// The Decisions service behind the `decide` tool. Set once the AnyRouter engine exists.
     @ObservationIgnored var decisions: (any DecisionsService)?
     @ObservationIgnored private let defaults: UserDefaults
+    /// Asks iOS for the device access a tool needs. Without it such a tool is refused.
+    private let permissions: DevicePermissionBroker?
     private(set) var disabledBuiltIns: Set<String>
     /// What the user chose per source. A source with no entry follows its default.
     private(set) var sourceChoices: [String: Bool]
@@ -46,7 +48,8 @@ final class ToolRegistry {
         publicSources: [ToolSource] = [],
         attachmentStore: AttachmentStore = .shared,
         imageReader: any ImageTextReading = VisionTextReader(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        permissions: DevicePermissionBroker? = nil
     ) {
         self.integrations = integrations
         self.builtIns = builtIns
@@ -54,6 +57,7 @@ final class ToolRegistry {
         self.imageReader = imageReader
         self.publicSources = publicSources
         self.defaults = defaults
+        self.permissions = permissions
         disabledBuiltIns = Set(defaults.stringArray(forKey: Self.disabledKey) ?? [])
         sourceChoices = defaults.dictionary(forKey: Self.sourceKey) as? [String: Bool] ?? [:]
     }
@@ -287,7 +291,7 @@ final class ToolRegistry {
         }
         return AgentToolHost(
             builtIns: builtIns, search: search, mcp: mcpHost, fetch: fetch, unavailable: offline,
-            approver: approver, exfiltration: ExfiltrationGuard(userTexts: context.userTexts),
+            approver: approver, permissions: permissions, exfiltration: ExfiltrationGuard(userTexts: context.userTexts),
             profile: ToolProfile.forModel(context.modelSource), pick: context.toolPick)
     }
 }
