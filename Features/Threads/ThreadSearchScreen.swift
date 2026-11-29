@@ -1,6 +1,9 @@
 import SwiftData
 import SwiftUI
 
+/// The one page the search screen pushes.
+private enum SearchRoute: Hashable { case archived }
+
 /// Full-screen chat search: the system search field on top, the conversation list below.
 /// Blank shows the latest chats; typing replaces them with matches and the text around each match.
 struct ThreadSearchScreen: View {
@@ -11,19 +14,21 @@ struct ThreadSearchScreen: View {
     /// True from the first frame, so the keyboard is up as soon as the screen is.
     @State private var isSearching = false
     @State private var editing = ThreadEditing()
+    /// Archived chats pushed over the list; ending the search on the way there must not close the screen.
+    @State private var path: [SearchRoute] = []
 
     private var archived: [ThreadRecord] { ThreadListLogic.archived(from: threads) }
     private var isBlank: Bool { query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
         let results = ThreadSearchLogic.results(in: threads, query: query)
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if isBlank {
                     Section("Recents") { rows(results) }
                     if !archived.isEmpty {
                         Section {
-                            NavigationLink { ArchivedChatsScreen() } label: {
+                            NavigationLink(value: SearchRoute.archived) {
                                 Label("Archived chats", systemImage: "archivebox").badge(archived.count)
                             }
                             .accessibilityIdentifier("search.archived")
@@ -39,12 +44,7 @@ struct ThreadSearchScreen: View {
             .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search chats")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    // Through the presenter, not `dismiss`: while the field is active, dismiss only ended the search and a
-                    // second tap closed the screen (verify-ui 46199284059). One tap ends editing and closes it.
-                    Button(role: .close) {
-                        isSearching = false
-                        shell.isSearchPresented = false
-                    }
+                    Button(role: .close) { shell.isSearchPresented = false }
                 }
             }
             .overlay {
@@ -57,8 +57,15 @@ struct ThreadSearchScreen: View {
                 }
             }
             .threadEditingDialogs($editing)
+            .navigationDestination(for: SearchRoute.self) { _ in ArchivedChatsScreen() }
         }
         .onAppear { isSearching = true }
+        // While the field is active the system shows its own × beside it in place of the toolbar, and that × only ended
+        // the search; the screen took a second tap (verify-ui 46208709025, PNGs before and after). Ending the search
+        // closes the screen, so the × beside the field closes it in one tap (manager).
+        .onChange(of: isSearching) { _, active in
+            if !active && path.isEmpty { shell.isSearchPresented = false }
+        }
     }
 
     private func rows(_ results: [ThreadSearchLogic.Hit]) -> some View {
