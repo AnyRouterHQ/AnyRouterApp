@@ -113,7 +113,9 @@ struct Agent: Sendable {
         self.request = request
         self.host = host
         self.stops = stops ?? [.steps(traits.maxToolRounds), .repeatedCall]
-        self.preparer = preparer ?? ChatStepPreparer(model: model, budget: traits.budget, request: request, host: host)
+        // The answer's reserve is this request's most output tokens (agent v2 U18).
+        let budget = traits.budget.map { ContextBudget(window: $0.window, onDevice: $0.onDevice, maxOutput: settings.maxTokens) }
+        self.preparer = preparer ?? ChatStepPreparer(model: model, budget: budget, request: request, host: host)
     }
 
     /// With `resume` the run goes on from where it stopped, at `act`, instead of asking the model first. A model that runs

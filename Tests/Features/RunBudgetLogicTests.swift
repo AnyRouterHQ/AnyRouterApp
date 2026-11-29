@@ -7,11 +7,6 @@ struct RunBudgetLogicTests {
         RunBudgetLogic.Result(name: name, argumentsJSON: arguments, text: text)
     }
 
-    @Test func theAnswerKeepsMoreRoomOnALargerWindow() {
-        #expect(RunBudgetLogic.reserve(window: 4096) == 700)
-        #expect(RunBudgetLogic.reserve(window: 8192) == 1024)
-    }
-
     @Test func aResultGetsAFixedCapOrAThirdOfWhatIsLeft() {
         #expect(RunBudgetLogic.resultCap(window: 4096, left: 3000) == 400)
         #expect(RunBudgetLogic.resultCap(window: 8192, left: 9000) == 800)
@@ -47,11 +42,6 @@ struct RunBudgetLogicTests {
             return asked > 1
         }
         #expect(once.flatMap { $0 }.map { $0.text.hasPrefix("[Result cleared") } == [true, false, false, false, false])
-    }
-
-    @Test func theBudgetIsTheWindowLessTheAnswersRoom() {
-        #expect(RunBudgetLogic.Budget(window: 8192, onDevice: true).limit == 7168)
-        #expect(RunBudgetLogic.Budget(window: 128_000, onDevice: false).limit == 126_976)
     }
 
     @Test func stubbingTakesTheOldestAndNeverTheNewestThree() {

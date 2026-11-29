@@ -296,16 +296,16 @@ final class ChatViewModel {
         return Task.isCancelled ? nil : CompactionLogic.cleanSummary(text)
     }
 
-    /// The chat is about to fill the model's window: what to fold first, so the reply has room.
-    /// `placeholder` is the reply being written: it is in the thread already, empty, and is not part of the chat yet.
+    /// The chat's request reached the model's trigger (agent v2 U18): what to fold first, so the reply has room. Nil without
+    /// a known window. `placeholder` is the reply being written: it is in the thread already, empty, and is not part of the
+    /// chat yet.
     private func automaticPlan(
-        thread: ThreadRecord, model: ModelDescriptor, used: Int, placeholder: UUID
+        thread: ThreadRecord, model: ModelDescriptor, used: Int, maxOutput: Int?, placeholder: UUID
     ) -> CompactionPlan? {
-        let window = CompactionLogic.window(for: model)
-        guard CompactionLogic.needsCompaction(used: used, window: window) else { return nil }
+        guard let budget = ContextBudget.of(model, maxOutput: maxOutput), used >= budget.trigger else { return nil }
         return CompactionLogic.plan(
             messages: thread.orderedMessages.filter { $0.id != placeholder }, compaction: thread.compactions.last,
-            window: window, keepRecent: CompactionLogic.keepRecentAutomatic)
+            window: budget.window, keepRecent: CompactionLogic.keepRecentAutomatic)
     }
 
     var canSend: Bool { phase == .idle && hasContent }
@@ -763,7 +763,7 @@ final class ChatViewModel {
         try? save(context)
         let params = settings.generationParams
         let system = prompt.systemPrompt
-        let autoPlan = resuming == nil ? automaticPlan(thread: thread, model: model, used: prompt.total, placeholder: assistant.id) : nil
+        let autoPlan = resuming == nil ? automaticPlan(thread: thread, model: model, used: prompt.total, maxOutput: params.maxTokens, placeholder: assistant.id) : nil
         compactionNote = nil
         var host: (any ToolHost)?
         offlineToolNote = nil

@@ -30,7 +30,7 @@ struct ModelRequest: Sendable {
 /// What the `Agent` needs to know of a model.
 struct ModelTraits: Sendable {
     /// The run's room for tool results; nil when the window is unknown and nothing is cut or cleared.
-    var budget: RunBudgetLogic.Budget? = nil
+    var budget: ContextBudget? = nil
     /// Most tool rounds of one reply. The round after the last has tools off.
     var maxToolRounds = 0
     /// The model runs its framework's own tool loop (Apple's): the Agent hands it the executor, asks once and passes on

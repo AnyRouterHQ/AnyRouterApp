@@ -71,8 +71,10 @@ struct CompactionChatTests {
         await vm.send()?.value
     }
 
-    /// 64 tokens (TokenCountLogic), so five of them fill most of a 400-token window.
+    /// 64 tokens (TokenCountLogic), 68 with its role. A 1,000-token Apple window keeps 500 for the answer and compacts at
+    /// 70% of the other 500, 350 (agent v2 U18): four questions and their replies stay under it, a fifth reaches it.
     private let long = String(repeating: "word ", count: 38)
+    private let smallWindow = 1_000
 
     // MARK: By hand
 
@@ -128,32 +130,33 @@ struct CompactionChatTests {
     // MARK: By itself
 
     @Test func aChatFarFromFullIsNeverCompacted() async throws {
-        let r = try await rig(window: 400)
+        let r = try await rig(window: smallWindow)
         for _ in 1...4 { await say(r.vm, long) }
         #expect(r.engine.log.calls.allSatisfy { !$0.isSummary })
         #expect(r.vm.compactions.isEmpty)
     }
 
     @Test func aChatThatFillsTheWindowIsShortenedBeforeTheReplyAndTheReplyStillComes() async throws {
-        let r = try await rig(window: 400)
+        let r = try await rig(window: smallWindow)
         for _ in 1...4 { await say(r.vm, long) }
         await say(r.vm, long)
         let calls = r.engine.log.calls
         #expect(calls.filter(\.isSummary).count == 1)
         let chatCall = try #require(calls.last)
         #expect(!chatCall.isSummary, "the summary comes first, then the reply")
-        #expect(chatCall.messages.first?.content.contains("They talked about actors.") == true)
+        let firstQuestion = try #require(chatCall.messages.first { $0.role == .user })
+        #expect(firstQuestion.content.contains("They talked about actors."), "the summary goes with the first kept question")
         #expect(chatCall.system?.contains("They talked about actors.") != true)
-        #expect(chatCall.messages.count == 5, "the last two exchanges and the new question")
+        #expect(chatCall.messages.count == 4, "the four newest messages: the new question and the three before it")
         let compaction = try #require(r.vm.compactions.first)
-        #expect(compaction.droppedCount == 4)
+        #expect(compaction.droppedCount == 5, "the five oldest fit the summarizer's half of the window")
         #expect(r.vm.messages.last?.content == "Reply.")
         #expect(r.vm.messages.count == 10)
         #expect(r.vm.compactionNote == nil)
     }
 
     @Test func ifTheSummaryFailsTheChatIsSentAsItIsWithANote() async throws {
-        let r = try await rig(window: 400, summary: nil)
+        let r = try await rig(window: smallWindow, summary: nil)
         for _ in 1...5 { await say(r.vm, long) }
         let chatCall = try #require(r.engine.log.calls.last)
         #expect(!chatCall.isSummary)

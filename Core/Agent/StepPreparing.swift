@@ -18,7 +18,7 @@ struct ChatStepPreparer: StepPreparing {
     static let recitesFromRound = 3
 
     let model: any ChatModel
-    let budget: RunBudgetLogic.Budget?
+    let budget: ContextBudget?
     /// The run's request without its rounds.
     let request: ModelRequest
     let host: (any ToolHost)?
@@ -64,7 +64,7 @@ struct ChatStepPreparer: StepPreparing {
     /// The rounds as the next request carries them. A device run clears old results until they fit; a cloud run
     /// stubs more only in large steps, starting from the `stubbed` it sent last.
     private static func cleared(
-        _ rounds: [AgentRound], stubbed: Int, budget: RunBudgetLogic.Budget, tokens: ([AgentRound]) -> Int
+        _ rounds: [AgentRound], stubbed: Int, budget: ContextBudget, tokens: ([AgentRound]) -> Int
     ) -> (rounds: [AgentRound], stubbed: Int) {
         let results = rounds.map { round in
             zip(round.calls, round.results).map { RunBudgetLogic.Result(name: $0.name, argumentsJSON: $0.argumentsJSON, text: $1.text) }

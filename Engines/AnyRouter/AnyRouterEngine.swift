@@ -276,7 +276,7 @@ struct AnyRouterModel: ChatModel {
     /// Cloud results are sent whole; old ones are cleared only in large steps, and only when the window is known.
     var traits: ModelTraits {
         ModelTraits(
-            budget: CompactionLogic.window(for: descriptor).map { RunBudgetLogic.Budget(window: $0, onDevice: false) },
+            budget: ContextBudget.of(descriptor),
             maxToolRounds: AnyRouterEngine.maxToolSteps, runsSubagents: true)
     }
 

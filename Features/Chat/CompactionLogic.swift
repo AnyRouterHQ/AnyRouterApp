@@ -22,8 +22,8 @@ struct CompactionPlan: Equatable {
 
 /// When to compact, what to fold and what to send afterwards. Pure: the chat only runs the summary request.
 enum CompactionLogic {
-    /// Compact when the chat uses this share of the model's window.
-    static let threshold = 0.8
+    /// The meter's needle points at full from this share of the window.
+    private static let fullNeedle = 0.8
     /// Messages kept as they are: two exchanges when the window is filling up, one when the reader asks.
     static let keepRecentAutomatic = 4
     static let keepRecentManual = 2
@@ -101,17 +101,12 @@ enum CompactionLogic {
             needle = "33percent"
         } else if fraction < 0.6 {
             needle = "50percent"
-        } else if fraction < threshold {
+        } else if fraction < fullNeedle {
             needle = "67percent"
         } else {
             needle = "100percent"
         }
         return (String(localized: "\(percent)% of context used"), "gauge.with.dots.needle.\(needle)")
-    }
-
-    static func needsCompaction(used: Int, window: Int?) -> Bool {
-        guard let window else { return false }
-        return Double(used) >= Double(window) * threshold
     }
 
     /// The oldest messages after the last compaction that fit the summarizer's share of the window (half of it), leaving

@@ -5,7 +5,7 @@ import UIKit
 @testable import AnyRouter
 
 struct CompactionLogicTests {
-    /// The meter says how full the window is, with the needle at full once compaction would start (80%).
+    /// The meter says how full the window is, with the needle at full from 80%.
     @Test func theContextMeterFollowsTheShareOfTheWindow() {
         #expect(CompactionLogic.contextFraction(used: 420, window: 1_000) == 0.42)
         #expect(CompactionLogic.contextFraction(used: 420, window: nil) == nil)
@@ -88,14 +88,6 @@ struct CompactionLogicTests {
         let context = CompactionLogic.context(messages: messages, compaction: compaction(endingAt: UUID()))
         #expect(context.summary == nil)
         #expect(context.messages == messages)
-    }
-
-    // MARK: When
-
-    @Test func compactionStartsAtEightyPercentOfTheWindow() {
-        #expect(CompactionLogic.needsCompaction(used: 80, window: 100))
-        #expect(!CompactionLogic.needsCompaction(used: 79, window: 100))
-        #expect(!CompactionLogic.needsCompaction(used: 1_000_000, window: nil), "no known window, no automatic compaction")
     }
 
     // MARK: What

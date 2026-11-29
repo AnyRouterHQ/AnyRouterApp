@@ -60,7 +60,7 @@ struct LocalToolModel: ChatModel {
     /// What the device runs, less room for the answer (agent design 3.4). The last round is asked to answer.
     var traits: ModelTraits {
         ModelTraits(
-            budget: RunBudgetLogic.Budget(window: CompactionLogic.window(for: descriptor) ?? 4096, onDevice: true),
+            budget: ContextBudget(window: CompactionLogic.window(for: descriptor) ?? 4096, onDevice: true),
             maxToolRounds: LocalToolEngine.maxRounds - 1)
     }
 

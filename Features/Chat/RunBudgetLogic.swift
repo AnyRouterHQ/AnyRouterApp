@@ -4,15 +4,6 @@ import Foundation
 /// has left, and when the next round would not fit, results older than the newest three become one-line stubs that keep
 /// the address, so the model can fetch it again. A cloud run only clears, in large steps.
 enum RunBudgetLogic {
-    /// The room one run has for its rounds: the window less the answer's reserve.
-    struct Budget: Equatable, Sendable {
-        let window: Int
-        /// A device model also cuts each new result to what is left; a cloud model only clears old results.
-        let onDevice: Bool
-
-        var limit: Int { window - RunBudgetLogic.reserve(window: window) }
-    }
-
     /// The fewest tokens one cloud clearing frees: each clearing breaks the provider's prompt cache from that point.
     static let cloudClearingStep = 8_000
 
@@ -25,9 +16,6 @@ enum RunBudgetLogic {
 
     /// Results never cleared: the newest few are what the model is working with.
     static let keptResults = 3
-
-    /// Tokens kept free for the answer (agent design 3.3).
-    static func reserve(window: Int) -> Int { window > 4096 ? 1024 : 700 }
 
     /// One new result may take the smaller of a fixed cap and a third of what is left.
     static func resultCap(window: Int, left: Int) -> Int {

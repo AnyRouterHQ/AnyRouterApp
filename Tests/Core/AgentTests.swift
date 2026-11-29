@@ -11,7 +11,7 @@ private final class ScriptedStep: ChatModel, @unchecked Sendable {
     private var asked: [(rounds: [AgentRound], toolsOn: Bool)] = []
     private var system: [String?] = []
 
-    init(_ scripts: [[ModelPart]], budget: RunBudgetLogic.Budget? = nil, rounds: Int = 0) {
+    init(_ scripts: [[ModelPart]], budget: ContextBudget? = nil, rounds: Int = 0) {
         self.scripts = scripts
         traits = ModelTraits(budget: budget, maxToolRounds: rounds)
     }
@@ -221,10 +221,10 @@ struct AgentTests {
     /// A device run cuts each new result to what is left and clears the oldest when the next round would not fit.
     @Test func aDeviceRunCutsNewResultsAndClearsOldOnes() async {
         let step = ScriptedStep([[.toolCall(call("p", "page")), .finish(reason: "tool_calls")]],
-                                budget: RunBudgetLogic.Budget(window: 4096, onDevice: true))
+                                budget: ContextBudget(window: 4096, onDevice: true))
         let host = LoopHost()
         _ = await collect(Agent(model: step, prompt: ModelPrompt(messages: []), host: host, stops: [.steps(5), .repeatedCall]).run())
-        let budget = RunBudgetLogic.Budget(window: 4096, onDevice: true)
+        let budget = ContextBudget(window: 4096, onDevice: true)
         for request in step.requests {
             #expect(step.tokens(request.rounds) <= budget.limit)
         }
@@ -236,7 +236,7 @@ struct AgentTests {
 
     /// A cloud run sends results whole and clears only when it frees at least 8,000 tokens (agent design 3.4).
     @Test func aCloudRunClearsOnlyInLargeSteps() async {
-        let budget = RunBudgetLogic.Budget(window: 20_000, onDevice: false)
+        let budget = ContextBudget(window: 20_000, onDevice: false)
         let step = ScriptedStep([[.toolCall(call("p", "page")), .finish(reason: "tool_calls")]], budget: budget)
         _ = await collect(Agent(model: step, prompt: ModelPrompt(messages: []), host: LoopHost(), stops: [.steps(5), .repeatedCall]).run())
         let cleared = step.requests.map { $0.rounds.flatMap(\.results).filter { $0.text.hasPrefix("[Result cleared") }.count }
@@ -409,7 +409,7 @@ struct AgentStopTests {
 struct ChatStepPreparerTests {
     private let question = ModelMessage(role: .user, content: "Look twice.")
 
-    private func make(budget: RunBudgetLogic.Budget? = nil) -> ChatStepPreparer {
+    private func make(budget: ContextBudget? = nil) -> ChatStepPreparer {
         let request = ModelRequest(prompt: ModelPrompt(messages: [question]), tools: RecitingHost().specs)
         return ChatStepPreparer(model: ScriptedStep([]), budget: budget, request: request, host: RecitingHost())
     }
@@ -441,9 +441,9 @@ struct ChatStepPreparerTests {
     @Test func aDeviceRoundCutsItsResultsAndACloudRoundKeepsThem() {
         let page = String(repeating: "x", count: 6_000)
         let round = AgentRound(text: "", calls: [call("p", "page")], results: [done("p", page)])
-        let device = make(budget: RunBudgetLogic.Budget(window: 4096, onDevice: true)).finished(round, sent: [])
+        let device = make(budget: ContextBudget(window: 4096, onDevice: true)).finished(round, sent: [])
         #expect(device.results[0].text.hasSuffix("[Cut to fit the model's window.]"))
-        #expect(make(budget: RunBudgetLogic.Budget(window: 4096, onDevice: false)).finished(round, sent: []) == round)
+        #expect(make(budget: ContextBudget(window: 4096, onDevice: false)).finished(round, sent: []) == round)
         #expect(make().finished(round, sent: []) == round)
     }
 

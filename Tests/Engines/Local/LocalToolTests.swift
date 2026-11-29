@@ -323,7 +323,7 @@ struct LocalToolEngineTests {
         let window = try #require(CompactionLogic.window(for: model))
         for (sent, system) in zip(rounds.messages, rounds.systemPrompts) {
             let used = sent.reduce(TokenCountLogic.estimate(system ?? "")) { $0 + TokenCountLogic.estimate($1.content) + PromptAssembler.perMessageTokens }
-            #expect(used <= window - RunBudgetLogic.reserve(window: window))
+            #expect(used <= ContextBudget(window: window, onDevice: true).limit)
         }
         #expect(rounds.messages.last?.last?.content.contains("[Cut to fit the model's window.]") == true)
     }
