@@ -28,8 +28,7 @@ struct SkillLogicTests {
     }
 
     @Test func everyBundledSkillHasANameDescriptionAndSteps() {
-        #expect(SkillLogic.bundled.count == 3)
-        #expect(Set(SkillLogic.bundled.map(\.id)).count == 3)
+        #expect(Set(SkillLogic.bundled.map(\.id)).count == SkillLogic.bundled.count)
         #expect(SkillLogic.bundled.allSatisfy { !$0.description.isEmpty && $0.body.contains("1.") && $0.source == .bundled })
     }
 }

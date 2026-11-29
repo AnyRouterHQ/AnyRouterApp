@@ -1,6 +1,7 @@
 [
   {
     "id": "write-professionally",
+    "skill": "text-polisher",
     "detail": "a clear, polished message",
     "title": "Write professionally",
     "prompt": "Rewrite the text below so it reads as professional, clear and friendly. Keep my meaning and every fact, name and date exactly. Use short paragraphs and plain words, no jargon. Give the rewritten text first, then one line on what you changed.\n\nText:\n[paste or type your text]",
@@ -25,6 +26,7 @@
   },
   {
     "id": "plan-day",
+    "skill": "day-planner",
     "detail": "a simple schedule with breaks",
     "title": "Plan my day",
     "prompt": "Plan my day. Here is what I need to do today: [your tasks, meetings and errands]. I start at [8:00] and want to finish by [18:00]. Put the hardest task when I am freshest, group small errands, and add short breaks and lunch. Answer with a time-blocked schedule as a simple list, then one tip to stay on track.",
@@ -33,6 +35,7 @@
   },
   {
     "id": "write-message",
+    "skill": "email-writer",
     "detail": "in your own tone",
     "title": "Write a message",
     "prompt": "Help me write a message. Ask me who it is for and what I want to say, then write a short draft I can send.",
@@ -66,6 +69,7 @@
   },
   {
     "id": "explain-simply",
+    "skill": "simple-explainer",
     "detail": "any topic, in plain words",
     "title": "Explain simply",
     "prompt": "Explain [a topic] in simple words, as if I am new to it. Start with a one-sentence summary, then an everyday analogy, then a short step-by-step explanation, and end with three common misunderstandings. No jargon; if you need a term, define it in a few words.",
@@ -74,6 +78,7 @@
   },
   {
     "id": "quiz-me",
+    "skill": "quiz-master",
     "detail": "on world geography",
     "title": "Quiz me",
     "prompt": "Quiz me on world geography. Ask one question at a time, wait for my answer, tell me if I was right, and raise the difficulty after every two correct answers.",
@@ -121,6 +126,7 @@
   },
   {
     "id": "translate",
+    "skill": "translate-text",
     "detail": "into the language you pick",
     "title": "Translate",
     "prompt": "Translate the text below into {language}. Keep the meaning, names and numbers. Give the translation only.\n\nText:\n",
@@ -178,6 +184,7 @@
   },
   {
     "id": "fix-english",
+    "skill": "text-polisher",
     "detail": "grammar, spelling and wording",
     "title": "Fix my English",
     "prompt": "Fix the grammar, spelling and wording of the text below. Keep my meaning and tone. Give the corrected text first, then a short list of what you changed.\n\nText:\n",
@@ -208,6 +215,7 @@
   },
   {
     "id": "summarize-link",
+    "skill": "read-link",
     "detail": "from a link you copied",
     "title": "Summarize a link",
     "prompt": "",
@@ -277,6 +285,7 @@
   },
   {
     "id": "trip-plan",
+    "skill": "trip-planner",
     "detail": "a relaxed city break for two",
     "title": "3-day trip",
     "prompt": "Plan a relaxed 3-day city trip for two people on a mid-range budget. Ask me for the city and interests first, then give a morning, afternoon and evening plan per day with rough costs.",
@@ -285,6 +294,7 @@
   },
   {
     "id": "meal-prep",
+    "skill": "meal-planner",
     "detail": "five vegetarian days",
     "title": "Meal prep",
     "prompt": "Create a 5-day vegetarian meal prep plan with about 100 g of protein per day. Include a shopping list grouped by aisle and simple reheating instructions.",
@@ -293,6 +303,7 @@
   },
   {
     "id": "decide",
+    "skill": "decision-helper",
     "detail": "pros, cons and a pick",
     "title": "Weigh a decision",
     "prompt": "Help me decide between two options. Ask me what they are and what matters most, then make a pros and cons table, score each option, and give a recommendation with the main risk.",
@@ -301,6 +312,7 @@
   },
   {
     "id": "explain-code",
+    "skill": "explain-code",
     "detail": "line by line, with its bugs",
     "title": "Explain this code",
     "prompt": "Explain what the code below does, line by line in plain language, then point out any bugs or edge cases.\n\nCode:\n",
@@ -309,6 +321,7 @@
   },
   {
     "id": "debug",
+    "skill": "debug-helper",
     "detail": "find the cause step by step",
     "title": "Debug with me",
     "prompt": "I have a bug. Ask me for the error message, the code and what I expected, then walk me through likely causes from most to least probable and how to check each one.",
@@ -325,6 +338,7 @@
   },
   {
     "id": "brainstorm",
+    "skill": "brainstorm-ideas",
     "detail": "ten ideas, from safe to bold",
     "title": "Brainstorm ideas",
     "prompt": "Brainstorm 10 ideas for [what you need ideas for]. Make them varied, from safe to bold. For each, give a one-line pitch and the first small step to try it. End by naming the two you would pick and why.",
@@ -333,6 +347,7 @@
   },
   {
     "id": "key-points",
+    "skill": "read-link",
     "detail": "of the page at a link",
     "title": "Key points",
     "prompt": "Open the page at the link below and list its key points, most important first, one line each.\n\nLink:\n",
@@ -341,6 +356,7 @@
   },
   {
     "id": "about-link",
+    "skill": "read-link",
     "detail": "in a few lines",
     "title": "What is this link about?",
     "prompt": "Open the page at the link below and tell me in a few lines what it is about and who it is for.\n\nLink:\n",
@@ -354,5 +370,23 @@
     "prompt": "Describe this image: what it shows, any text in it, and anything notable.",
     "category": "explore",
     "symbol": "eye"
+  },
+  {
+    "id": "analyze-this",
+    "skill": "analyze-content",
+    "detail": "claims, evidence and a verdict",
+    "title": "Analyze this",
+    "prompt": "Analyze the content below: its main claims, the evidence for each, its tone, and what it leaves out. End with a one-line verdict.\n\nContent (text or a link):\n",
+    "category": "explore",
+    "symbol": "magnifyingglass"
+  },
+  {
+    "id": "build-page",
+    "skill": "build-artifact",
+    "detail": "one HTML file you can open",
+    "title": "Build a page",
+    "prompt": "Build a small web page that does this: [what it should do]. Make it one self-contained HTML file that works well on a phone.",
+    "category": "code",
+    "symbol": "hammer"
   }
 ]

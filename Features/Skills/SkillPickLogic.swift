@@ -19,4 +19,18 @@ enum SkillPickLogic {
         .sorted { $0.shared != $1.shared ? $0.shared > $1.shared : $0.index < $1.index }
         return matches.map { SkillLogic.guidance($0.skill) }.first { TokenCountLogic.estimate($0) <= budget }
     }
+
+    /// The steps of the bundled skill a preset names, or nil when the name is unknown or its steps do not fit `budget`.
+    /// No word matching: the preset chose it.
+    static func preset(_ name: String?, budget: Int) -> String? {
+        guard let name, let skill = SkillLogic.bundled.first(where: { $0.name == name }) else { return nil }
+        let steps = SkillLogic.guidance(skill)
+        return TokenCountLogic.estimate(steps) <= budget ? steps : nil
+    }
+
+    /// The bundled skill whose steps a question was sent with, so a regenerated reply sends them again.
+    static func presetName(in injectedContext: String?) -> String? {
+        guard let injectedContext else { return nil }
+        return SkillLogic.bundled.first { injectedContext.contains("Skill \"\($0.name)\" (bundled)") }?.name
+    }
 }

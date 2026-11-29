@@ -26,9 +26,11 @@ struct PromptPreset: Identifiable, Codable, Hashable, Sendable {
     var onDevice = false
     /// The second line of a starter card, which reads on from the title ("Quiz me" / "on world geography").
     var detail = ""
+    /// The name of a bundled skill whose steps go with this preset's message, on every model source (see `SkillPickLogic.preset`).
+    var skill: String? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, prompt, category, symbol, options, offerOnPaste, action, onDevice, detail
+        case id, title, prompt, category, symbol, options, offerOnPaste, action, onDevice, detail, skill
     }
 
     /// The card's second line. A preset without one, such as the person's own, shows what it does or its prompt.
@@ -91,6 +93,7 @@ extension PromptPreset {
         action = try container.decodeIfPresent(PresetAction.self, forKey: .action)
         onDevice = try container.decodeIfPresent(Bool.self, forKey: .onDevice) ?? false
         detail = try container.decodeIfPresent(String.self, forKey: .detail) ?? ""
+        skill = try container.decodeIfPresent(String.self, forKey: .skill)
     }
 }
 

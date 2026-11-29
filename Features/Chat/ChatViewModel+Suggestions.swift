@@ -17,7 +17,7 @@ extension ChatViewModel {
     /// A phone use case that only needs the text on the clipboard. `readPhoto`, `askPhoto` and `goOffline` open a picker or a
     /// dialog, so the composer runs them. The clipboard is read here, in the person's own tap.
     @discardableResult
-    func run(_ action: PresetAction, clipboardText: () -> String) -> Task<Void, Never>? {
+    func run(_ action: PresetAction, skill: String? = nil, clipboardText: () -> String) -> Task<Void, Never>? {
         switch action {
         case .askClipboard:
             if let text = UseCaseLogic.clipboardQuestion(clipboardText()) { fill(text) } else { showError("Nothing copied yet.") }
@@ -25,6 +25,7 @@ extension ChatViewModel {
         case .summarizeLink:
             let request = UseCaseLogic.linkRequest(clipboardText())
             fill(request.text)
+            armSkill(skill)
             guard request.isReady else { return nil }
             guard supportsTools else {
                 showError(UseCaseLogic.cannotOpenLinks(model?.shortName ?? "This model"))

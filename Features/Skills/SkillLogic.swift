@@ -18,36 +18,9 @@ enum SkillLogic {
     static let readSkillName = "read_skill"
     static let readSkillDescription = "Read the full steps of one skill from the skills list, by its name."
     static let readSkillSchema = #"{"type":"object","properties":{"name":{"type":"string","description":"A name from the skills list"}},"required":["name"]}"#
+    /// The most a bundled skill's `guidance` may take, so a small model reads it whole (checked in tests).
+    static let maxGuidanceTokens = 150
     static let indexHeading = "Skills (read one with read_skill when the task matches it):"
-
-    /// The skills the app ships with.
-    static let bundled: [Skill] = [
-        Skill(
-            name: "trip-planner", description: "Plan a trip day by day with times, places and a budget.",
-            body: """
-                1. Ask for the dates, the city, who travels and the budget if they are missing; ask once, in one message.
-                2. Give one section per day: morning, afternoon, evening, each with a place, the time it takes and how to get there.
-                3. Keep travel between places short; group places by area.
-                4. End with a budget table (stay, food, transport, tickets) and three tips for the season.
-                """,
-            source: .bundled),
-        Skill(
-            name: "email-writer", description: "Write or reply to an email in the tone the user asks for.",
-            body: """
-                1. Find who it is to, what it must achieve, and the tone (polite, short, friendly, formal). Ask only if the goal is unclear.
-                2. Write a subject line, then the email: the point in the first two sentences, details after, one clear ask at the end.
-                3. Keep it under 150 words unless the user asks for more. Match the language the user wrote in.
-                """,
-            source: .bundled),
-        Skill(
-            name: "explain-code", description: "Explain what a piece of code does, step by step, and point out bugs.",
-            body: """
-                1. Say in one sentence what the code is for.
-                2. Walk through it in order, one short paragraph per block, quoting the lines you mean.
-                3. List bugs and risks with a fix for each, most serious first; say so when you find none.
-                """,
-            source: .bundled),
-    ]
 
     /// Names and descriptions, whole lines only, within `budget` tokens. Nil when no skill fits.
     static func index(_ skills: [Skill], budget: Int) -> String? {

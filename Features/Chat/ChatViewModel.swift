@@ -472,11 +472,13 @@ final class ChatViewModel {
         nextSendFromClipboard = false
         pending = []
         input = ""
+        let skill = presetSkill
+        presetSkill = nil
         let named = mentions
         mentions = []
         retriedAfterCompaction = false
         let memory = MemoryStore(context: context).remember(text, messageID: user.id, thread: thread, source: model.source, settings: settings)
-        return startStream(model: model, thread: thread, mentions: named, memory: memory)
+        return startStream(model: model, thread: thread, mentions: named, memory: memory, presetSkill: skill)
     }
 
     /// Keeps the typed message for when the reply ends (see ChatViewModel+Queue).
@@ -486,6 +488,7 @@ final class ChatViewModel {
         storeQueue(QueueLogic.enqueue(thread.queue, QueueItem(text: text, attachments: adopted)))
         pending = []
         input = ""
+        presetSkill = nil
     }
 
     func storeQueue(_ queue: MessageQueue) {
@@ -524,7 +527,14 @@ final class ChatViewModel {
     /// Text the app put in the composer itself (a preset, a Shortcut). The change that brings exactly this text is not a paste.
     @ObservationIgnored private var ownText: String?
 
+    /// The bundled skill the preset in the composer names. Its steps go with the next send, then it is gone; any other fill,
+    /// or an emptied composer, drops it.
+    @ObservationIgnored private var presetSkill: String?
+
+    func armSkill(_ name: String?) { presetSkill = name }
+
     func fill(_ text: String) {
+        presetSkill = nil
         input = text
         ownText = text
         pasteOffered = false
@@ -536,6 +546,7 @@ final class ChatViewModel {
     func inputChanged(from old: String, to new: String) {
         let own = ownText
         ownText = nil
+        if new.isEmpty { presetSkill = nil }
         pasteOffered = new != own && PasteOfferLogic.pastedText(from: old, to: new) != nil
     }
 
@@ -547,6 +558,7 @@ final class ChatViewModel {
             presetNeedingChoices = preset
         } else {
             fill(PasteOfferLogic.apply(preset, to: input))
+            armSkill(preset.skill)
         }
     }
 
@@ -562,6 +574,7 @@ final class ChatViewModel {
             return nil
         }
         fill(PasteOfferLogic.apply(preset, to: body))
+        armSkill(preset.skill)
         return send()
     }
 
@@ -576,6 +589,7 @@ final class ChatViewModel {
         }
         fill(ComposerSuggestionLogic.prefill(preset.prompt, into: input))
         placeholder = ComposerSuggestionLogic.placeholderRange(in: input)
+        armSkill(preset.skill)
     }
 
     /// The choices are made: the prompt for them plus the message goes out as one send.
@@ -583,6 +597,7 @@ final class ChatViewModel {
     func finishChoices(_ preset: PromptPreset, selection: PresetSelection, message: String) -> Task<Void, Never>? {
         presetNeedingChoices = nil
         fill(PresetOptionsLogic.composerText(preset, selection: selection, message: message))
+        armSkill(preset.skill)
         return send()
     }
 
@@ -599,6 +614,7 @@ final class ChatViewModel {
             return nil
         }
         fill(InboundChatLogic.composerText(preset: preset, text: request.text))
+        armSkill(preset?.skill)
         if request.startsVoice { voiceTick += 1 }
         return request.sendNow ? send() : nil
     }
@@ -607,6 +623,7 @@ final class ChatViewModel {
     func sendNow(_ preset: PromptPreset) -> Task<Void, Never>? {
         guard phase == .idle else { return nil }
         input = preset.resolvedPrompt
+        armSkill(preset.skill)
         return send()
     }
 
@@ -625,7 +642,9 @@ final class ChatViewModel {
             remove(last)
         }
         guard messages.last?.role == .user else { return nil }
-        return startStream(model: model, thread: thread, memory: memory)
+        // The question keeps the steps it was sent with, so a new reply gets them again.
+        let skill = SkillPickLogic.presetName(in: messages.last?.injectedContext)
+        return startStream(model: model, thread: thread, memory: memory, presetSkill: skill)
     }
 
     // MARK: - Private
@@ -693,7 +712,7 @@ final class ChatViewModel {
     /// when the app closed: it goes on in its own reply instead of a new one.
     private func startStream(
         model: ModelDescriptor, thread: ThreadRecord, mentions: [MentionItem] = [], memory: [MemoryUpdate] = [],
-        resuming: (reply: MessageRecord, run: AgentRunRecord)? = nil
+        presetSkill: String? = nil, resuming: (reply: MessageRecord, run: AgentRunRecord)? = nil
     ) -> Task<Void, Never> {
         phase = .streaming
         errorMessage = nil
@@ -719,11 +738,15 @@ final class ChatViewModel {
         let offered = offersSkills ? SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills()) : []
         let skills = offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil
         // A device engine has no `read_skill`: one matching skill's steps go in front of this question instead (unit K1).
-        let deviceSkill = model.source != .anyrouter && toolsEnabled && mentions.isEmpty ? deviceSkillSteps(for: thread, model: model) : nil
+        // A preset names its skill outright: it goes in for every model source and grants no tool.
+        let budget = PromptBudget.forModel(model)
+        let presetSteps = SkillPickLogic.preset(presetSkill, budget: model.source == .anyrouter ? budget.skills : budget.skillSteps)
+        let deviceSkill = presetSteps == nil && model.source != .anyrouter && toolsEnabled && mentions.isEmpty
+            ? deviceSkillSteps(for: thread, model: model) : nil
         // Written once per send and sent again as it is on every later turn. A resumed run keeps what its question was sent with.
         let question = thread.messages.filter { $0.role == .user }.max { $0.createdAt < $1.createdAt }
         if resuming == nil {
-            question?.injectedContext = PromptAssembler.injectedContext(recallBlock, deviceSkill, ComposerMention.hint(for: mentions))
+            question?.injectedContext = PromptAssembler.injectedContext(recallBlock, presetSteps ?? deviceSkill, ComposerMention.hint(for: mentions))
         }
         // What goes out is the summary of the folded part of the chat and the messages after it; a resumed reply is not
         // part of its own request.

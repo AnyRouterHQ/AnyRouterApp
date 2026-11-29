@@ -8,9 +8,10 @@ extension ChatViewModel {
         nextSendFromClipboard = true
         let task: Task<Void, Never>?
         if preset.action == .summarizeLink {
-            task = run(.summarizeLink, clipboardText: { text })
+            task = run(.summarizeLink, skill: preset.skill, clipboardText: { text })
         } else if let prompt = ClipboardQuickSend.prompt(preset, text: text, deviceLanguage: deviceLanguage) {
             fill(prompt)
+            armSkill(preset.skill)
             task = send()
         } else {
             task = nil
@@ -28,6 +29,7 @@ extension ChatViewModel {
             await finishIngesting()
             nextSendFromClipboard = true
             fill(preset.prompt)
+            armSkill(preset.skill)
             if let sent = send() { await sent.value } else { nextSendFromClipboard = false }
         }
     }

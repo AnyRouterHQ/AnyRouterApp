@@ -268,7 +268,7 @@ struct Composer: View {
         case .goOffline:
             goOffline()
         case .askClipboard, .summarizeLink:
-            model.run(action, clipboardText: clipboard)
+            model.run(action, skill: preset.skill, clipboardText: clipboard)
         }
     }
 
