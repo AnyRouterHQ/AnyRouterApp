@@ -168,7 +168,9 @@ struct AnyRouterToolLoopTests {
         #expect(messages.last?["content"] as? String == "result of web_search")
     }
 
-    @Test func textBeforeTheCallIsKeptAndSeveralCallsRunInOrder() async throws {
+    /// Two read calls of one round run together (agent v2 U24), so either may start first; the model reads their results
+    /// in the order it asked for them.
+    @Test func textBeforeTheCallIsKeptAndSeveralCallsAnswerInOrder() async throws {
         let seen = Seen()
         let counter = Counter()
         let api = StubbedAPI { request in
@@ -186,7 +188,8 @@ struct AnyRouterToolLoopTests {
         let host = ScriptedHost()
         let result = await collect(api, host: host)
 
-        #expect(host.calls.map(\.id) == ["c0", "c1"])
+        #expect(Set(host.calls.map(\.id)) == ["c0", "c1"])
+        #expect(host.calls.count == 2)
         #expect(result.deltas.first == .text("Let me check. "))
         let messages = try #require(seen.bodies[1]["messages"] as? [[String: Any]])
         #expect(messages.map { $0["role"] as? String } == ["user", "assistant", "tool", "tool"])
