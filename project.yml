@@ -109,8 +109,8 @@ targets:
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphoneos27*]": $(inherited) APPLE_PCC_SDK
         "SWIFT_ACTIVE_COMPILATION_CONDITIONS[sdk=iphonesimulator27*]": $(inherited) APPLE_PCC_SDK
         # The app's entitlements are committed files, chosen by AR_PCC_ENTITLEMENT in Config/Base.xcconfig (off by default):
-        # - increased-memory-limit and extended-virtual-addressing: llama.cpp maps a model file whole; without the second
-        #   the address space is capped (about 7.4 GiB on a phone with more than 3 GiB of RAM). Paid teams only: a free
+        # - increased-memory-limit and extended-virtual-addressing: llama.cpp maps a model file whole. Either one gives the
+        #   large address space; without both, the largest single file is about 5.4 GiB (inferred). Paid teams only: a free
         #   Apple ID drops both, and Settings › Diagnostics shows whether this install has them.
         # - the App Group: shares from the extension wait there for the app.
         # - AnyRouter-PCC.entitlements adds com.apple.developer.private-cloud-compute, which Apple grants per account.

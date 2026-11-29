@@ -6,7 +6,7 @@ CI uploads internal TestFlight builds. Xcode creates the certificate, App ID and
 
 1. In App Store Connect, Apps, New App: platform iOS, name **AnyRouter**, bundle ID `oneni.anyr.app` (register it under Identifiers first if it is not listed), any SKU.
 2. Users and Access, Integrations, App Store Connect API, create a key with role **App Manager**. Download the `.p8` once and note the Key ID and Issuer ID.
-3. The app uses the entitlement `com.apple.developer.kernel.increased-memory-limit`. With automatic signing and this key, Xcode enables the Increased Memory Limit capability on the App ID when it builds. If the archive step fails on it, enable the capability by hand on the App ID.
+3. The app uses two entitlements: `com.apple.developer.kernel.increased-memory-limit` and `com.apple.developer.kernel.extended-virtual-addressing`. With automatic signing and these keys, Xcode enables the Increased Memory Limit and Extended Virtual Addressing capabilities on the App ID when it builds. If the archive step fails on them, enable both capabilities by hand on the App ID. Either one gives the large address space, but keep both.
 4. The app embeds two extensions, `oneni.anyr.app.controls` (Control Center controls) and `oneni.anyr.app.share` (share sheet), and an App Group `group.oneni.anyr.app` shared by the app and the share extension. With automatic signing and the key above, Xcode registers the two App IDs and the group on the first archive. If the archive fails on them, register the group under Identifiers, App Groups, and enable App Groups on `oneni.anyr.app` and `oneni.anyr.app.share` by hand.
 
 ## 2. Repository secrets
