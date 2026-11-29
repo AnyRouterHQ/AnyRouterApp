@@ -17,15 +17,24 @@ enum ThreadActions {
         thread.titleSource = .user
     }
 
-    /// The thread's attachment files go with it.
-    static func delete(_ thread: ThreadRecord, in context: ModelContext, files: AttachmentStore = .shared) {
+    /// The thread's attachment files go with it, and so do its artifacts that were never published. A published one stays in
+    /// the Artifacts list: its page still exists on AnyRouter.
+    static func delete(_ thread: ThreadRecord, in context: ModelContext, files: AttachmentStore = .shared,
+                       artifacts: ArtifactFiles = .shared) {
         files.deleteThread(thread.id)
+        for artifact in thread.messages.flatMap(\.artifacts) where artifact.remoteID == nil {
+            artifacts.delete(artifact.localID)
+            context.delete(artifact)
+        }
         context.delete(thread)
     }
 
-    /// Removes every thread; messages go with them (cascade).
-    static func deleteAll(in context: ModelContext, files: AttachmentStore = .shared) {
+    /// Removes every thread; messages go with them (cascade). Every artifact on the device goes too; published ones still
+    /// exist on AnyRouter.
+    static func deleteAll(in context: ModelContext, files: AttachmentStore = .shared, artifacts: ArtifactFiles = .shared) {
         files.deleteAll()
+        artifacts.deleteAll()
+        try? context.delete(model: ArtifactRecord.self)
         try? context.delete(model: ThreadRecord.self)
     }
 }

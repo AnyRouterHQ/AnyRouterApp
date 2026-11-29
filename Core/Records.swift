@@ -128,6 +128,9 @@ final class MessageRecord {
     /// The rounds this reply's tool run sent in its last request, then its answer as a round without calls, as JSON
     /// (agent v2 U5b). The next turn on the same model sends them again. Nil for a reply without a run and for older ones.
     var sentRoundsData: Data? = nil
+    /// The artifacts this reply made. A deleted reply leaves them; `ThreadActions` decides what goes with a chat.
+    @Relationship(deleteRule: .nullify, inverse: \ArtifactRecord.message)
+    var artifacts: [ArtifactRecord] = []
 
     static let clipboardOrigin = "clipboard"
     var fromClipboard: Bool { origin == Self.clipboardOrigin }
@@ -209,7 +212,7 @@ extension ModelContainer {
         let configuration = storeURL.map { ModelConfiguration(url: $0) } ?? ModelConfiguration(isStoredInMemoryOnly: inMemory)
         return try ModelContainer(
             for: ThreadRecord.self, MessageRecord.self, DecisionRunRecord.self, MemoryRecord.self, AgentRunRecord.self, SkillRecord.self,
-            configurations: configuration
+            ArtifactRecord.self, configurations: configuration
         )
     }
 }
