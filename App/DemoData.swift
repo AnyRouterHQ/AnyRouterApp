@@ -800,12 +800,18 @@ struct DemoApprovalModel: ChatModel {
 
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         guard request.tools.contains(where: { $0.name == DemoSendNoteTool.toolName }) else { return base.stream(request) }
+        // `-ARDemoPublish YES` asks for `publish_artifact` on the demo page instead (DemoArtifacts).
+        let publishes = UserDefaults.standard.bool(forKey: "ARDemoPublish") && request.tools.contains { $0.name == ArtifactToolLogic.publishName }
+        let call = publishes
+            ? ToolCall(id: "demo-publish", name: ArtifactToolLogic.publishName,
+                       argumentsJSON: #"{"artifact_id":"\#(DemoArtifacts.pageID.uuidString)"}"#)
+            : ToolCall(id: "demo-note", name: DemoSendNoteTool.toolName, argumentsJSON: "{}")
         // The question is the last message until the run's first round comes back after it.
         let parts: [ModelPart]
         if let round = request.prompt.messages.last?.toolRounds?.last {
             parts = [.text("Result: " + (round.results.last?.text ?? "none")), .finish(reason: "stop")]
         } else {
-            parts = [.toolCall(ToolCall(id: "demo-note", name: DemoSendNoteTool.toolName, argumentsJSON: "{}")), .finish(reason: "tool_calls")]
+            parts = [.toolCall(call), .finish(reason: "tool_calls")]
         }
         return AsyncThrowingStream { continuation in
             for part in parts { continuation.yield(part) }

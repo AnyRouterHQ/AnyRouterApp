@@ -150,7 +150,8 @@ struct ChatScreen: View {
                                       isOn: { [app] in app.tools.canPreSearch(modelSource: $0) },
                                       search: { [app] query, context in
                                           await app.tools.preSearch(query: query, approver: app.toolApprovals, context: context)
-                                      }))
+                                      }),
+                                  artifacts: app.artifacts)
         model.onThreadCreated = { [shell] id in shell.selectedThreadID = id }
         // "Read replies aloud" reads the end of a reply from here, also when a queued message starts the next one at once.
         model.onReplyEnded = { [app] id, text in

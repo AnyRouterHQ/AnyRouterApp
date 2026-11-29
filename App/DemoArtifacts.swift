@@ -108,3 +108,30 @@ enum DemoArtifacts {
         answer.toolSteps = [ToolStep(call: call, result: ToolResult(callID: call.id, name: call.name, text: text, isError: false))]
     }
 }
+
+/// AnyRouter Artifacts for demo data: publishes in memory, so the publish approval and the viewer's menu run offline.
+final class DemoArtifactsService: ArtifactsService, @unchecked Sendable {
+    static let shared = DemoArtifactsService()
+    private let lock = NSLock()
+    private var versions: [String: Int] = [:]
+
+    func publish(title: String, entryPath: String, files: [String: Data]) async throws -> PublishedArtifact {
+        lock.withLock { versions["demoPublished1"] = 1 }
+        return PublishedArtifact(id: "demoPublished1", version: 1, visibility: .private)
+    }
+
+    func publishVersion(id: String, base: Int, files: [String: Data?]) async throws -> PublishedArtifact {
+        let next = lock.withLock { () -> Int in
+            versions[id, default: base] += 1
+            return versions[id, default: base]
+        }
+        return PublishedArtifact(id: id, version: next, visibility: .private)
+    }
+
+    func setVisibility(id: String, _ visibility: ArtifactVisibility) async throws {}
+    func list(cursor: String?, limit: Int) async throws -> ArtifactPage { ArtifactPage(items: [], nextCursor: nil) }
+    func artifact(id: String) async throws -> RemoteArtifact { RemoteArtifact(id: id, title: "Demo") }
+    func file(id: String, path: String) async throws -> Data { Data() }
+    func download(id: String) async throws -> Data { Data() }
+    func delete(id: String) async throws {}
+}

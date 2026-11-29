@@ -18,8 +18,12 @@ final class ArtifactStore {
         self.now = now
     }
 
-    /// The two tools a chat offers, both backed by this store.
-    var tools: [any BuiltInTool] { [CreateArtifactTool(store: self), UpdateArtifactTool(store: self)] }
+    /// The tools a chat offers: create and update, then publish when AnyRouter Artifacts is there.
+    func tools(publishing service: (any ArtifactsService)?) -> [any BuiltInTool] {
+        let local: [any BuiltInTool] = [CreateArtifactTool(store: self), UpdateArtifactTool(store: self)]
+        guard let service else { return local }
+        return local + [PublishArtifactTool(publisher: ArtifactPublisher(context: context, service: service, files: files))]
+    }
 
     func create(_ arguments: JSONValue) throws -> String {
         let draft = try ArtifactToolLogic.draft(from: arguments)

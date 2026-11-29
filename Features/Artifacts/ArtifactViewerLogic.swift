@@ -20,6 +20,15 @@ enum ArtifactViewerLogic {
         }
     }
 
+    /// The Visibility menu's words (https://anyrouter.dev/artifacts.md, Visibility).
+    static func label(for visibility: ArtifactVisibility) -> String {
+        switch visibility {
+        case .private: "Private"
+        case .unlisted: "Unlisted"
+        case .public: "Public"
+        }
+    }
+
     /// The scheme the viewer serves files under. Each artifact is its own origin: `ar-artifact://<local id>/<path>`.
     static let scheme = "ar-artifact"
 

@@ -5,6 +5,10 @@ import Foundation
 enum ArtifactToolLogic {
     static let createName = "create_artifact"
     static let updateName = "update_artifact"
+    static let publishName = "publish_artifact"
+    /// The AnyRouter MCP server's artifact tools. The app's own tools replace them: that publish takes a visibility and
+    /// `set_artifact_visibility` can make an artifact public, which in the app only the viewer's Visibility menu does.
+    static let mcpToolNames: Set<String> = ["publish_artifact", "list_artifacts", "get_artifact", "set_artifact_visibility", "delete_artifact"]
     /// "title: up to 120 characters" (POST /api/v1/artifacts).
     static let maxTitle = 120
 
@@ -18,6 +22,12 @@ enum ArtifactToolLogic {
         Change an artifact made earlier in this chat. files: each path gets its new text, null removes it, other files \
         stay. title and entry_path are optional.
         """
+    static let publishDescription = """
+        Publish an artifact made in this chat to AnyRouter, at https://anyrouter.dev/a/<id>. It is always private: only the \
+        user can open it until they choose Unlisted or Public in the artifact's viewer. Publishing again ships a new version \
+        at the same link. The user is asked every time.
+        """
+    static let publishSchema = ##"{"type":"object","properties":{"artifact_id":{"type":"string"}},"required":["artifact_id"]}"##
     static let createSchema = ##"{"type":"object","properties":{"title":{"type":"string","description":"Up to 120 characters."},"entry_path":{"type":"string","description":"The file shown, one of the files."},"files":{"type":"object","additionalProperties":{"type":"string"},"description":"Path to the file's text."}},"required":["title","entry_path","files"]}"##
     static let updateSchema = ##"{"type":"object","properties":{"artifact_id":{"type":"string"},"title":{"type":"string"},"entry_path":{"type":"string"},"files":{"type":"object","additionalProperties":{"type":["string","null"]},"description":"Path to the new text, or null to remove the file."}},"required":["artifact_id"]}"##
 
@@ -50,10 +60,15 @@ enum ArtifactToolLogic {
         return Draft(title: title, entryPath: entry, files: files)
     }
 
-    static func change(from arguments: JSONValue) throws -> Change {
+    static func artifactID(from arguments: JSONValue) throws -> UUID {
         guard let raw = arguments["artifact_id"]?.string, let id = UUID(uuidString: raw.trimmingCharacters(in: .whitespaces)) else {
             throw BuiltInToolError("Missing \"artifact_id\": the id create_artifact gave.")
         }
+        return id
+    }
+
+    static func change(from arguments: JSONValue) throws -> Change {
+        let id = try artifactID(from: arguments)
         var files: [String: String?] = [:]
         for (path, value) in arguments["files"]?.object ?? [:] {
             switch value {
@@ -87,6 +102,12 @@ enum ArtifactToolLogic {
     /// Every successful call's answer starts with this and the artifact's id, which `update_artifact` takes and the reply's
     /// card reads (`ArtifactCardLogic`).
     static let resultPrefix = "Artifact "
+
+    /// What the model reads after a publish.
+    static func publishedReply(_ published: PublishedArtifact) -> String {
+        "Published privately at https://anyrouter.dev/a/\(published.id), version \(published.version). Only the user can open it "
+            + "until they change who can see it in the artifact's viewer."
+    }
 
     /// What the model reads after a call.
     static func reply(id: UUID, title: String, kind: ArtifactKind, files: Int, revision: Int) -> String {

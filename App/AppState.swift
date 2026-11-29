@@ -57,8 +57,14 @@ final class AppState {
     let decisions: DecisionsStore
     /// The cloud image reader for Extract, given a file name; nil while signed out. Never handed to a tool.
     @ObservationIgnored var cloudOCR: (String?) -> (any ImageTextReading)? = { _ in nil }
-    /// The sign-in key, read only by the Skills page to sync the user's hub skills. Never handed to a model or a tool.
+    /// The sign-in key, read by the Skills page to sync the user's hub skills and by AnyRouter Artifacts. Never handed to a
+    /// model or a tool's text.
     @ObservationIgnored private(set) var tokens: (any TokenStoring)?
+
+    /// AnyRouter Artifacts with the sign-in key: `publish_artifact` and the artifact viewer's Publish and Visibility.
+    var artifacts: (any ArtifactsService)? {
+        DemoData.isEnabled ? DemoArtifactsService.shared : tokens.map { AnyRouterArtifacts(tokens: $0) }
+    }
     /// The one reporting door. Views and engines call this, never a vendor SDK.
     let telemetry: any Telemetry
     /// Saved crash, hang and metric payloads (Settings, Diagnostics).

@@ -257,6 +257,9 @@ final class ToolRegistry {
         }
         // Memory is not a plugin the user switches on here: the chat adds its tools when memory is on for it.
         if !only { builtIns += context.memoryTools }
+        if builtIns.contains(where: { $0.name == ArtifactToolLogic.createName }) {
+            mcpTools.removeAll { $0.server.id == MCPServer.anyRouter.id && ArtifactToolLogic.mcpToolNames.contains($0.tool.name) }
+        }
         // `decide` has its own switch under Tools > AnyRouter; outside a cloud chat it asks before the text leaves.
         if !only, isBuiltInEnabled(DecideTool.toolName), let decisions {
             builtIns.append(DecideTool(service: decisions, onDevice: context.modelSource != .anyrouter))

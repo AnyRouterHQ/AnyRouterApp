@@ -139,7 +139,7 @@ struct ArtifactStoreTests {
     /// The manager's rule: making or changing a local artifact never asks, whatever the approver would say.
     @Test func theToolsRunWithoutAskingThroughTheChatsToolHost() async throws {
         let store = store()
-        let tools = store.tools
+        let tools = store.tools(publishing: nil)
         #expect(tools.map(\.name) == ["create_artifact", "update_artifact"])
         #expect(tools.allSatisfy { $0.sideEffect == .write && $0.undoesInsteadOfAsking })
         let approver = ArtifactCountingApprover()

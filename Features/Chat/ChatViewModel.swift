@@ -89,6 +89,9 @@ final class ChatViewModel {
     @ObservationIgnored private var run: AgentRunRecord?
     /// Asks the user before a tool runs. The chat wraps it so a run that waits is saved (agent design 1.3).
     @ObservationIgnored private let approver: (any ToolApproving)?
+    /// AnyRouter Artifacts, for `publish_artifact` in cloud chats. Nil leaves that tool out. Set in init: a run that waits
+    /// for approval resumes from init and needs its tool.
+    @ObservationIgnored private let artifacts: (any ArtifactsService)?
 
     init(thread: ThreadRecord?, context: ModelContext, registry: ModelRegistry,
          settings: AppSettings, models: ModelStore,
@@ -97,6 +100,7 @@ final class ChatViewModel {
          isOnline: @escaping @MainActor () -> Bool = { true },
          skipsToolsOffline: @escaping @MainActor (ToolContext) -> Bool = { _ in false },
          webSearch: PreSearcher = .none,
+         artifacts: (any ArtifactsService)? = nil,
          attachments: AttachmentStore = .shared,
          save: @escaping (ModelContext) throws -> Void = { try $0.save() },
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
@@ -107,6 +111,7 @@ final class ChatViewModel {
         self.isOnline = isOnline
         self.skipsToolsOffline = skipsToolsOffline
         self.webSearch = webSearch
+        self.artifacts = artifacts
         self.attachmentStore = attachments
         self.thread = thread
         self.preferredModelID = thread?.modelID
@@ -792,7 +797,7 @@ final class ChatViewModel {
             // Cloud models keep working notes on the chat, which long runs repeat (agent design 4, unit G5).
             let notes = model.source == .anyrouter ? ChatNotes(context: context, thread: thread) : nil
             if let notes { toolContext.memoryTools.append(NotesTool(notes: notes)) }
-            if model.source == .anyrouter { toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools }
+            if model.source == .anyrouter { toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools(publishing: artifacts) }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             // A device model's few tool slots go to the tools the question needs, picked at the chat's first message and
             // again after a compaction, and kept in between (agent v2 U23).
