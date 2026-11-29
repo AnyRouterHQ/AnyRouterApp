@@ -210,12 +210,12 @@ struct PrefixStabilityTests {
     @Test func theForcedLastRoundOfALocalToolRunKeepsThePrefix() async throws {
         let rig = try await LocalPrefixRig.make(model: LocalPrefixRig.withTools)
         let call = ScriptedReply.call(name: "calculator", arguments: #"{"expression": "1 / 0"}"#)
-        rig.script.then(call, call, .text("It cannot be divided by zero."))
+        rig.script.then(call, call, call, .text("It cannot be divided by zero."))
         await rig.send("What is 1 / 0?")
         let requests = try rig.requests()
-        #expect(requests.count == 3)
+        #expect(requests.count == 4)
         let last = try #require(rig.prompts.entries.last)
-        #expect(last.messages.last?.content.hasSuffix(LocalToolText.answerNow) == true, "the third round is the forced one")
+        #expect(last.messages.last?.content.hasSuffix(LocalToolText.answerNow) == true, "the fourth round is the forced one")
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
