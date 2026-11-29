@@ -93,7 +93,10 @@ struct ChatInstructionsSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // Large only: with .medium too, the keyboard raised the sheet to large and the first tap on Done ended editing,
+        // the sheet dropped back to medium under the finger and Done never fired (verify-ui 46206321717, PNGs before and
+        // after the tap: no save, no dismiss).
+        .presentationDetents([.large])
     }
 
     private var footer: String {
