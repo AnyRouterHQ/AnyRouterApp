@@ -245,6 +245,13 @@ struct ToolChainTests {
         #expect(ToolRowLogic.title(for: finished("decide")) == "Asked a decision model")
         #expect(ToolRowLogic.title(for: finished("delegate_task", #"{"task":"x"}"#)) == "Handed a task to a helper")
         #expect(ToolRowLogic.title(for: finished("propose_skill")) == "Proposed a skill")
+        #expect(ToolRowLogic.title(for: running("alarm_set", #"{"time":"06:30","repeat":"weekdays"}"#)) == "Setting an alarm for 06:30")
+        #expect(ToolRowLogic.title(for: finished("alarm_set", #"{"time":"06:30"}"#)) == "Set an alarm for 06:30")
+        #expect(ToolRowLogic.title(for: finished("alarm_set")) == "Set an alarm")
+        #expect(ToolRowLogic.title(for: running("alarm_list")) == "Checking alarms")
+        #expect(ToolRowLogic.title(for: finished("alarm_list")) == "Checked alarms")
+        #expect(ToolRowLogic.title(for: finished("alarm_cancel", #"{"id":"3f2a9c1b"}"#)) == "Cancelled an alarm")
+        #expect(ToolRowLogic.title(for: running("alarm_cancel")) == "Cancelling an alarm")
     }
 
     @Test func aPostLinkNamesItsAuthor() {

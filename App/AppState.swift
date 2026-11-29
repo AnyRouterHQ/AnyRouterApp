@@ -74,7 +74,11 @@ final class AppState {
         let integrations = IntegrationsStore(anyRouterToken: { tokenStore.token() })
         self.integrations = integrations
         tokens = tokenStore
-        tools = ToolRegistry(integrations: integrations, publicSources: ToolSourceCatalog.publicSources)
+        tools = ToolRegistry(
+            integrations: integrations,
+            builtIns: ToolRegistry.standardBuiltIns() + AlarmTools(scheduler: AlarmKitScheduler(), log: DeviceAlarmLog()).all,
+            publicSources: ToolSourceCatalog.publicSources,
+            permissions: DevicePermissionBroker(system: SystemDevicePermissions()))
         if DemoData.isEnabled {
             telemetry = NoopTelemetry()
             let demo = DemoData.install(registry: registry)

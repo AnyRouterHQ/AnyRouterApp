@@ -76,6 +76,13 @@ struct ToolLook {
             return ToolLook(running: "Handing", done: "Handed", object: "a task to a helper")
         case "propose_skill":
             return ToolLook(running: "Proposing", done: "Proposed", object: "a skill")
+        case "alarm_set":
+            return ToolLook(
+                running: "Setting", done: "Set", object: "an alarm", argument: Argument(key: "time", shape: .named("an alarm for")))
+        case "alarm_list":
+            return ToolLook(running: "Checking", done: "Checked", object: "alarms")
+        case "alarm_cancel":
+            return ToolLook(running: "Cancelling", done: "Cancelled", object: "an alarm")
         default:
             return nil
         }
