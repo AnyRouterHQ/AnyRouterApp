@@ -792,6 +792,7 @@ final class ChatViewModel {
             // Cloud models keep working notes on the chat, which long runs repeat (agent design 4, unit G5).
             let notes = model.source == .anyrouter ? ChatNotes(context: context, thread: thread) : nil
             if let notes { toolContext.memoryTools.append(NotesTool(notes: notes)) }
+            if model.source == .anyrouter { toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             // A device model's few tool slots go to the tools the question needs, picked at the chat's first message and
             // again after a compaction, and kept in between (agent v2 U23).

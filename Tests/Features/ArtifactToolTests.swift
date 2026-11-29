@@ -1,0 +1,166 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import AnyRouter
+
+/// `create_artifact` and `update_artifact` save what a publish would accept (the public artifacts guide), and they never
+/// ask: a local artifact is app content that stays on the device.
+struct ArtifactToolLogicTests {
+    private func json(_ text: String) -> JSONValue { JSONValue.parse(text) ?? .null }
+
+    @Test func aDraftReadsTitleEntryAndFiles() throws {
+        let draft = try ArtifactToolLogic.draft(from: json(#"{"title":"  Chart  ","entry_path":"index.html","files":{"index.html":"<h1>Hi</h1>","app.js":"1"}}"#))
+        #expect(draft == ArtifactToolLogic.Draft(title: "Chart", entryPath: "index.html", files: ["index.html": "<h1>Hi</h1>", "app.js": "1"]))
+    }
+
+    @Test func aDraftThatAPublishWouldRefuseIsRefusedHere() {
+        let bad = [
+            #"{"entry_path":"index.html","files":{"index.html":"x"}}"#,
+            #"{"title":"   ","entry_path":"index.html","files":{"index.html":"x"}}"#,
+            #"{"title":"T","files":{"index.html":"x"}}"#,
+            #"{"title":"T","entry_path":"index.html","files":{}}"#,
+            #"{"title":"T","entry_path":"index.html","files":{"index.html":3}}"#,
+            #"{"title":"T","entry_path":"app.js","files":{"app.js":"x"}}"#,
+            #"{"title":"T","entry_path":"index.html","files":{"index.html":"x","../y.css":"y"}}"#,
+        ]
+        for text in bad { #expect(throws: BuiltInToolError.self, "\(text)") { try ArtifactToolLogic.draft(from: json(text)) } }
+    }
+
+    @Test func aLongTitleIsCutTo120Characters() throws {
+        #expect(try ArtifactToolLogic.cleanTitle(String(repeating: "a", count: 200)).count == 120)
+        #expect(throws: BuiltInToolError.self) { try ArtifactToolLogic.cleanTitle(nil) }
+    }
+
+    @Test func aChangeReadsNewTextRemovalsTitleAndEntry() throws {
+        let id = UUID()
+        let change = try ArtifactToolLogic.change(from: json(#"{"artifact_id":" \#(id.uuidString) ","files":{"a.md":"new","b.md":null},"title":"T2","entry_path":"a.md"}"#))
+        #expect(change == ArtifactToolLogic.Change(id: id, title: "T2", entryPath: "a.md", files: ["a.md": "new", "b.md": nil]))
+    }
+
+    @Test func aChangeNeedsAnIdTextOrNullAndSomethingToChange() {
+        let id = UUID().uuidString
+        let bad = [
+            #"{"files":{"a.md":"x"}}"#,
+            #"{"artifact_id":"nope","files":{"a.md":"x"}}"#,
+            #"{"artifact_id":"\#(id)","files":{"a.md":1}}"#,
+            #"{"artifact_id":"\#(id)"}"#,
+            #"{"artifact_id":"\#(id)","title":" "}"#,
+        ]
+        for text in bad { #expect(throws: BuiltInToolError.self, "\(text)") { try ArtifactToolLogic.change(from: json(text)) } }
+    }
+
+    @Test func anUpdateAddsReplacesAndRemovesPathsAndKeepsTheRest() {
+        let paths = ArtifactToolLogic.paths(["index.html", "app.js", "old.css"], applying: ["old.css": nil, "new.css": "x", "app.js": "y"])
+        #expect(paths == ["app.js", "index.html", "new.css"])
+    }
+
+    @Test func theReplyStartsWithTheIdUpdateTakes() {
+        let id = UUID()
+        let made = ArtifactToolLogic.reply(id: id, title: "Chart", kind: .page, files: 1, revision: 1)
+        #expect(made.hasPrefix("Artifact \(id.uuidString) made: “Chart”, page, 1 file."))
+        let updated = ArtifactToolLogic.reply(id: id, title: "Chart", kind: .page, files: 2, revision: 3)
+        #expect(updated.contains("updated to revision 3") && updated.contains("2 files"))
+    }
+}
+
+@MainActor
+struct ArtifactStoreTests {
+    private let context: ModelContext
+    private let files = ArtifactFiles(root: makeTempDirectory().appending(path: "Artifacts"))
+    private let date = Date(timeIntervalSince1970: 500)
+
+    init() throws { context = ModelContext(try ModelContainer.anyRouter(inMemory: true)) }
+
+    private func json(_ text: String) -> JSONValue { JSONValue.parse(text) ?? .null }
+
+    private func store(_ reply: MessageRecord? = nil, files: ArtifactFiles? = nil) -> ArtifactStore {
+        ArtifactStore(context: context, reply: reply, files: files ?? self.files, now: { self.date })
+    }
+
+    private func made(_ store: ArtifactStore) throws -> ArtifactRecord {
+        _ = try store.create(json(#"{"title":"Chart","entry_path":"index.html","files":{"index.html":"<h1>v1</h1>","app.js":"1","old.css":"a{}"}}"#))
+        return try #require(try context.fetch(FetchDescriptor<ArtifactRecord>()).first)
+    }
+
+    @Test func createSavesTheFilesAndARecordOnTheReply() throws {
+        let reply = MessageRecord(role: .assistant, content: "")
+        context.insert(reply)
+        let record = try made(store(reply))
+        #expect(record.title == "Chart" && record.entryPath == "index.html" && record.kind == .page)
+        #expect(record.filePaths == ["app.js", "index.html", "old.css"] && record.revision == 1 && record.createdAt == date)
+        #expect(record.message === reply && reply.artifacts.count == 1)
+        #expect(files.data(of: "index.html", in: record.localID) == Data("<h1>v1</h1>".utf8))
+        #expect(try store().record(record.localID) === record)
+    }
+
+    @Test func aCreateWhoseFilesCannotBeSavedLeavesNothing() throws {
+        let blocked = makeTempDirectory().appending(path: "file")
+        try Data("not a folder".utf8).write(to: blocked)
+        let store = store(files: ArtifactFiles(root: blocked))
+        #expect(throws: BuiltInToolError.self) {
+            try store.create(json(#"{"title":"T","entry_path":"index.html","files":{"index.html":"x"}}"#))
+        }
+        #expect(try context.fetch(FetchDescriptor<ArtifactRecord>()).isEmpty)
+    }
+
+    @Test func updateReplacesRemovesAndKeepsFilesAndCountsTheRevision() throws {
+        let store = store()
+        let record = try made(store)
+        let id = record.localID.uuidString
+        let text = try store.update(json(#"{"artifact_id":"\#(id)","title":"Chart 2","files":{"index.html":"<h1>v2</h1>","old.css":null}}"#))
+        #expect(text.contains("updated to revision 2"))
+        #expect(record.title == "Chart 2" && record.revision == 2 && record.filePaths == ["app.js", "index.html"])
+        #expect(files.data(of: "index.html", in: record.localID) == Data("<h1>v2</h1>".utf8))
+        #expect(files.data(of: "old.css", in: record.localID) == nil)
+        #expect(files.data(of: "app.js", in: record.localID) == Data("1".utf8))
+        _ = try store.update(json(#"{"artifact_id":"\#(id)","entry_path":"README.md","files":{"README.md":"# Hi"}}"#))
+        #expect(record.entryPath == "README.md" && record.kind == .markdown && record.revision == 3 && record.title == "Chart 2")
+    }
+
+    @Test func anUpdateThatBreaksTheFileSetOrNamesNoArtifactIsRefused() throws {
+        let store = store()
+        let record = try made(store)
+        let id = record.localID.uuidString
+        #expect(throws: BuiltInToolError.self) { try store.update(json(#"{"artifact_id":"\#(id)","files":{"index.html":null}}"#)) }
+        #expect(throws: BuiltInToolError.self) { try store.update(json(#"{"artifact_id":"\#(UUID().uuidString)","title":"x"}"#)) }
+        #expect(record.revision == 1 && record.filePaths.contains("index.html"))
+    }
+
+    @Test func anUpdateWhoseFileCannotBeWrittenThrows() throws {
+        let record = try made(store())
+        let blocked = makeTempDirectory().appending(path: "file")
+        try Data("not a folder".utf8).write(to: blocked)
+        let stuck = store(files: ArtifactFiles(root: blocked))
+        #expect(throws: (any Error).self) {
+            try stuck.update(json(#"{"artifact_id":"\#(record.localID.uuidString)","files":{"index.html":"v2"}}"#))
+        }
+    }
+
+    /// The manager's rule: making or changing a local artifact never asks, whatever the approver would say.
+    @Test func theToolsRunWithoutAskingThroughTheChatsToolHost() async throws {
+        let store = store()
+        let tools = store.tools
+        #expect(tools.map(\.name) == ["create_artifact", "update_artifact"])
+        #expect(tools.allSatisfy { $0.sideEffect == .write && $0.undoesInsteadOfAsking })
+        let approver = ArtifactCountingApprover()
+        let host = AgentToolHost(builtIns: tools, search: nil, mcp: nil, approver: approver)
+        let create = #"{"title":"Chart","entry_path":"index.html","files":{"index.html":"x"}}"#
+        let made = await host.execute(ToolCall(id: "c1", name: "create_artifact", argumentsJSON: create))
+        #expect(!made.isError && made.text.hasPrefix("Artifact "))
+        let record = try #require(try context.fetch(FetchDescriptor<ArtifactRecord>()).first)
+        let update = #"{"artifact_id":"\#(record.localID.uuidString)","title":"Chart 2"}"#
+        let changed = await host.execute(ToolCall(id: "c2", name: "update_artifact", argumentsJSON: update))
+        #expect(!changed.isError && record.title == "Chart 2")
+        #expect(approver.asked == 0)
+    }
+}
+
+private final class ArtifactCountingApprover: ToolApproving, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var asked: Int { lock.withLock { count } }
+    func decide(_ request: ToolApprovalRequest) async -> ToolDecision {
+        lock.withLock { count += 1 }
+        return .deny
+    }
+}
