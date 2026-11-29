@@ -157,8 +157,8 @@ enum CompactionLogic {
         var splitter = ReasoningSplitter()
         var text = ""
         do {
+            // A stopped task ends the stream; the check after the loop drops what came before.
             for try await part in model.stream(ModelRequest(prompt: ModelPrompt(system: ask.system, messages: ask.messages), settings: settings)) {
-                if Task.isCancelled { return nil }
                 if case .text(let piece) = part { text += splitter.feed(piece).text }
             }
         } catch {
