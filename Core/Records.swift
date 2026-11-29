@@ -128,6 +128,7 @@ final class MessageRecord {
     /// (agent v2 U5b). The next turn on the same model sends them again. Nil for a reply without a run and for older ones.
     var sentRoundsData: Data? = nil
     @Transient private var blobCache = DecodedBlobs()
+    var writtenText: String? = nil
     /// The artifacts this reply made. A deleted reply leaves them; `ThreadActions` decides what goes with a chat.
     @Relationship(deleteRule: .nullify, inverse: \ArtifactRecord.message)
     var artifacts: [ArtifactRecord] = []

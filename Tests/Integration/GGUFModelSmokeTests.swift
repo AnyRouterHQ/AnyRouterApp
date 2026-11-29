@@ -215,12 +215,15 @@ final class GGUFModelSmokeTests: XCTestCase {
             let reuse = await ctx.engine.reuseReport(model: ctx.model, withText: !SmokeEnv.external) ?? "not recorded"
             reuses.append("turn \(index + 1): " + reuse.replacingOccurrences(of: "\n", with: "\\n"))
             XCTAssertLessThanOrEqual(result.decoded, result.prompt)
-            let checked = kind == .dense ? index > 0 : index == 1
-            if checked, let bound = [LlamaModel.CacheKind.dense: 0.35, .hybrid: 0.5][kind] {
+            if index > 0, let bound = [LlamaModel.CacheKind.dense: 0.35, .hybrid: 0.5][kind] {
                 XCTAssertLessThanOrEqual(ratio, bound, "turn \(index + 1) of a \(kind.rawValue) model must reuse the kept context: \(reuses[index])")
             }
             last = result.reply
-            if index < 2 { messages.append(ModelMessage(role: .assistant, content: result.reply)) }
+            if index < 2 {
+                var reply = ModelMessage(role: .assistant, content: ReasoningSplitter.answer(result.reply))
+                reply.written = result.reply
+                messages.append(reply)
+            }
         }
         SmokeReport.record("GGUF cache kind", kind.rawValue)
         SmokeReport.record("GGUF decoded/prompt per turn", rows.joined(separator: "; "))

@@ -786,6 +786,8 @@ final class ChatViewModel {
             pending.start()
             defer { pending.stop() }
             var splitter = ReasoningSplitter()
+            // The last round's text as the model generated it, which a local model reads again next turn (agent v2 K3b4).
+            var written = ""
             var thoughts = ReasoningRecorder()
             var thoughtsShownAt: TimeInterval?
             @MainActor func showThoughts(_ piece: String) {
@@ -813,6 +815,7 @@ final class ChatViewModel {
                         self.loadingModelName = nil
                         showThoughts(piece)
                     case .text(let piece):
+                        written += piece
                         let split = splitter.feed(piece)
                         if !split.reasoning.isEmpty {
                             self.loadingModelName = nil
@@ -829,6 +832,7 @@ final class ChatViewModel {
                         pending.add(split.text)
                     case .toolCall(let call):
                         endThoughts()
+                        written = ""
                         let step = ToolStep(call: call, result: nil, sourceID: tools?.sourceID(forTool: call.name))
                         assistant.toolSteps = AgentRunLogic.adding(step, to: assistant.toolSteps)
                         toolStarts[call.id] = clock()
@@ -867,6 +871,7 @@ final class ChatViewModel {
             pending.flush()
             endThoughts()
             if thoughts.trace != nil { assistant.reasoning = thoughts.trace }
+            if [.gguf, .mlx].contains(source), assistant.toolSteps.isEmpty, !written.isEmpty { assistant.writtenText = written }
             if !assistant.content.isEmpty || !assistant.toolSteps.isEmpty || assistant.reasoning != nil {
                 assistant.metadata = Self.finalMetadata(
                     reported, tokens: tokens, model: model, ttftMs: ttftMs,
@@ -927,9 +932,13 @@ final class ChatViewModel {
     func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ModelMessage] {
         var steps: [UUID: [ToolStep]] = [:]
         var sent: [UUID: [AgentRound]] = [:]
+        var written: [UUID: String] = [:]
         for message in thread.messages {
             steps[message.id] = message.toolSteps
-            if message.modelID == model.id { sent[message.id] = message.sentRounds }
+            if message.modelID == model.id {
+                sent[message.id] = message.sentRounds
+                written[message.id] = message.writtenText
+            }
         }
         let scopes = MemoryStore(context: context).items.map { (id: $0.id, scope: $0.scope) }
         let memoryOn = settings.useMemory && !thread.memoryOff
@@ -938,7 +947,11 @@ final class ChatViewModel {
                 reply.memoryHits, scopes: scopes, memoryOn: memoryOn, toCloud: OfflineLogic.needsNetwork(model),
                 deviceMemoriesInCloud: settings.deviceMemoriesInCloudChats)
         }
-        return ToolDigestLogic.turns(thread.orderedMessages, steps: steps, sent: sent).map { PromptAssembler.sent($0, context: contexts[$0.id]) }
+        return ToolDigestLogic.turns(thread.orderedMessages, steps: steps, sent: sent).map { message -> ModelMessage in
+            var turn = PromptAssembler.sent(message, context: contexts[message.id])
+            if turn.parts.allSatisfy(\.isText) { turn.written = written[message.id] }
+            return turn
+        }
     }
 
     /// A deleted record (or one whose context is gone) must not be read or written: SwiftData traps on it.

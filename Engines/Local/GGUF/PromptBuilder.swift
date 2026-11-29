@@ -3,6 +3,8 @@ import Foundation
 struct PromptMessage: Equatable, Sendable {
     var role: String
     var content: String
+    /// An earlier reply as the model generated it (`ModelMessage.written`); a template writes it in place of `content`.
+    var written: String? = nil
 }
 
 enum PromptBuilder {
@@ -17,7 +19,7 @@ enum PromptBuilder {
     static func promptMessages(from messages: [ModelMessage], systemPrompt: String?) -> [PromptMessage] {
         // Local models read attached files as text; photos arrive as the text OCR found in them.
         var result = messages.map {
-            PromptMessage(role: $0.role.rawValue, content: AttachmentPrompt.text(for: $0, sendsImages: false))
+            PromptMessage(role: $0.role.rawValue, content: AttachmentPrompt.text(for: $0, sendsImages: false), written: $0.written)
         }
         if let systemPrompt, !systemPrompt.isEmpty, result.first?.role != "system" {
             result.insert(PromptMessage(role: "system", content: systemPrompt), at: 0)
