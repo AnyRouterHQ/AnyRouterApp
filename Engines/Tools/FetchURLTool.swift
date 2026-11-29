@@ -22,7 +22,17 @@ struct FetchURLTool: BuiltInTool {
         case .success(let value): url = value
         case .failure(let problem): throw BuiltInToolError(problem.message)
         }
-        var request = URLRequest(url: url, timeoutInterval: timeout)
+        // The data-out check ran on the URL the model gave; only now is an x.com post swapped for its oEmbed address.
+        var fetchURL = url
+        var isPost = false
+        switch XPostLogic.route(for: url) {
+        case .notX: break
+        case .needsBrowser: throw BuiltInToolError(XPostLogic.needsBrowserMessage)
+        case .post(let oEmbed):
+            fetchURL = oEmbed
+            isPost = true
+        }
+        var request = URLRequest(url: fetchURL, timeoutInterval: timeout)
         request.setValue("text/html, text/plain, application/json;q=0.9, */*;q=0.1", forHTTPHeaderField: "Accept")
         request.setValue("AnyRouter for iOS", forHTTPHeaderField: "User-Agent")
 
@@ -36,7 +46,9 @@ struct FetchURLTool: BuiltInTool {
         }
         let (bytes, response) = fetched
         guard let http = response as? HTTPURLResponse else { throw BuiltInToolError("Not an HTTP answer.") }
-        guard (200..<300).contains(http.statusCode) else { throw BuiltInToolError("The page answered HTTP \(http.statusCode).") }
+        guard (200..<300).contains(http.statusCode) else {
+            throw BuiltInToolError(isPost ? XPostLogic.unavailableMessage : "The page answered HTTP \(http.statusCode).")
+        }
         let type = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
         guard type.isEmpty || type.contains("text/") || type.contains("json") || type.contains("xml") else {
             throw BuiltInToolError("Cannot read this content type: \(type).")
@@ -50,6 +62,12 @@ struct FetchURLTool: BuiltInTool {
             data = data.prefix(maxBytes)
             truncated = true
             return false
+        }
+        if isPost {
+            guard let post = XPostLogic.text(fromOEmbed: data, source: url.absoluteString) else {
+                throw BuiltInToolError(XPostLogic.unavailableMessage)
+            }
+            return post
         }
         let body = String(decoding: data, as: UTF8.self)
         let isHTML = type.contains("html") || (type.isEmpty && body.lowercased().contains("<html"))
