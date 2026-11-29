@@ -94,6 +94,11 @@ private func call(_ id: String, _ name: String = "look", _ arguments: String = "
     ToolCall(id: id, name: name, argumentsJSON: arguments)
 }
 
+/// Rounds that each ask for a different page, so no call repeats (agent v2 U21); the last one plays from then on.
+private func pages(_ count: Int = 5) -> [[ModelPart]] {
+    (1...count).map { [.toolCall(call("p\($0)", "page", #"{"page":\#($0)}"#)), .finish(reason: "tool_calls")] }
+}
+
 private func collect(_ stream: AsyncThrowingStream<ModelPart, Error>) async -> (deltas: [ModelPart], error: Error?) {
     var deltas: [ModelPart] = []
     do {
@@ -181,24 +186,48 @@ struct AgentTests {
         #expect(step.requests[1].rounds.first?.text == "Looking.<call>")
     }
 
-    /// Agent design E5: the error reaches the model; the same failing call is not run again, and the model answers
-    /// without tools. A failing call with other arguments still runs.
-    @Test func aRepeatedFailingCallIsNotRunAgainAndTheNextRoundAnswers() async {
+    /// Agent design E5 with agent v2 U21: the error reaches the model and a failing call with other arguments still runs.
+    /// The same call again, its keys in another order, does not run: it gets the earlier error with a note. A third time
+    /// it gets no result, and the next round answers without tools.
+    @Test func aRepeatedFailingCallGetsItsEarlierErrorThenTheRunAnswers() async {
         let step = ScriptedStep([
-            [.toolCall(call("a", "boom", #"{"x":1}"#)), .finish(reason: "tool_calls")],
-            [.toolCall(call("b", "boom", #"{"x":2}"#)), .finish(reason: "tool_calls")],
-            [.toolCall(call("c", "boom", #"{"x":1}"#)), .finish(reason: "tool_calls")],
+            [.toolCall(call("a", "boom", #"{"x":1,"y":"z"}"#)), .finish(reason: "tool_calls")],
+            [.toolCall(call("b", "boom", #"{"x":2,"y":"z"}"#)), .finish(reason: "tool_calls")],
+            [.toolCall(call("c", "boom", #"{ "y": "z", "x": 1 }"#)), .finish(reason: "tool_calls")],
+            [.toolCall(call("d", "boom", #"{"y":"z","x":1}"#)), .finish(reason: "tool_calls")],
             [.text("It failed."), .finish(reason: "stop")],
         ])
         let host = LoopHost()
         let run = await collect(Agent(model: step, prompt: ModelPrompt(messages: []), host: host, stops: [.steps(8), .repeatedCall]).run())
         #expect(host.calls.map(\.id) == ["a", "b"])
-        #expect(step.requests.map(\.toolsOn) == [true, true, true, false])
-        let last = step.requests[3].rounds
+        #expect(step.requests.map(\.toolsOn) == [true, true, true, true, false])
+        let last = step.requests[4].rounds
         #expect(last[0].results.first?.text == "boom failed", "the error text is in the next request")
-        #expect(last[2].results == [ToolResult(callID: "c", name: "boom", text: Agent.repeatedFailureText, isError: true)])
-        #expect(run.deltas.filter { if case .toolCall = $0 { true } else { false } }.count == 2, "the repeat is not shown as run")
+        #expect(last[2].results == [ToolResult(callID: "c", name: "boom", text: "boom failed" + Agent.repeatedCallNote, isError: true)])
+        #expect(last[3].results == [ToolResult(callID: "d", name: "boom", text: Agent.thirdCallText, isError: true)])
+        #expect(run.deltas.filter { if case .toolCall = $0 { true } else { false } }.count == 2, "a repeat is not shown as run")
         #expect(run.deltas.last == .finish(reason: "stop"))
+    }
+
+    /// Agent v2 U21: a call that worked, made again, gets its earlier result with a note instead of running twice; the
+    /// third time stops the run, which answers with what it has.
+    @Test func aRepeatedSuccessfulCallRunsOnceAndTheThirdStopsTheRun() async {
+        let step = ScriptedStep([
+            [.toolCall(call("a", "look", #"{"city":"Hue","days":2}"#)), .finish(reason: "tool_calls")],
+            [.toolCall(call("b", "look", #"{"days":2,"city":"Hue"}"#)), .finish(reason: "tool_calls")],
+            [.toolCall(call("c", "look", #"{"city":"Hue","days":2}"#)), .finish(reason: "tool_calls")],
+            [.text("Two days in Hue."), .finish(reason: "stop")],
+        ])
+        let host = LoopHost()
+        let run = await collect(Agent(model: step, prompt: ModelPrompt(messages: []), host: host, stops: [.steps(8), .repeatedCall]).run())
+        #expect(host.calls.map(\.id) == ["a"], "the tool runs once")
+        #expect(step.requests.map(\.toolsOn) == [true, true, true, false])
+        let last = step.requests[3].rounds.map(\.results)
+        let first = #"saw {"city":"Hue","days":2}"#
+        #expect(last[0] == [ToolResult(callID: "a", name: "look", text: first, isError: false)])
+        #expect(last[1] == [ToolResult(callID: "b", name: "look", text: first + Agent.repeatedCallNote, isError: false)])
+        #expect(last[2] == [ToolResult(callID: "c", name: "look", text: Agent.thirdCallText, isError: true)])
+        #expect(run.deltas.contains(.text("Two days in Hue.")))
     }
 
     @Test func aFailedRequestEndsTheStreamWithItsError() async {
@@ -220,8 +249,7 @@ struct AgentTests {
 
     /// A device run cuts each new result to what is left and clears the oldest when the next round would not fit.
     @Test func aDeviceRunCutsNewResultsAndClearsOldOnes() async {
-        let step = ScriptedStep([[.toolCall(call("p", "page")), .finish(reason: "tool_calls")]],
-                                budget: ContextBudget(window: 4096, onDevice: true))
+        let step = ScriptedStep(pages(), budget: ContextBudget(window: 4096, onDevice: true))
         let host = LoopHost()
         _ = await collect(Agent(model: step, prompt: ModelPrompt(messages: []), host: host, stops: [.steps(5), .repeatedCall]).run())
         let budget = ContextBudget(window: 4096, onDevice: true)
@@ -237,7 +265,7 @@ struct AgentTests {
     /// A cloud run sends results whole and clears only when it frees at least 8,000 tokens (agent design 3.4).
     @Test func aCloudRunClearsOnlyInLargeSteps() async {
         let budget = ContextBudget(window: 20_000, onDevice: false)
-        let step = ScriptedStep([[.toolCall(call("p", "page")), .finish(reason: "tool_calls")]], budget: budget)
+        let step = ScriptedStep(pages(), budget: budget)
         _ = await collect(Agent(model: step, prompt: ModelPrompt(messages: []), host: LoopHost(), stops: [.steps(5), .repeatedCall]).run())
         let cleared = step.requests.map { $0.rounds.flatMap(\.results).filter { $0.text.hasPrefix("[Result cleared") }.count }
         #expect(cleared == [0, 0, 0, 0, 0, 2], "four pages over the limit cannot free 8,000 tokens; five can")
@@ -355,7 +383,7 @@ struct AgentStopTests {
         #expect(budget.maxRounds(AgentProgress(round: 1, usage: Usage(input: 60, output: 30))) == nil)
         #expect(budget.maxRounds(AgentProgress(round: 1, usage: Usage(input: 60, output: 40))) == 2, "the round that reaches it is the last with tools")
         #expect(StopCondition.repeatedCall.maxRounds(AgentProgress(round: 2)) == nil)
-        #expect(StopCondition.repeatedCall.maxRounds(AgentProgress(round: 2, repeatedFailure: true)) == 3)
+        #expect(StopCondition.repeatedCall.maxRounds(AgentProgress(round: 2, repeatedCall: true)) == 3)
     }
 
     @Test func withoutStopsTheModelsOwnLimitHolds() async {
