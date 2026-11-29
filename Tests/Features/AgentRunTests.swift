@@ -99,7 +99,7 @@ struct AgentResumeRuleTests {
         #expect(settled[2].result?.text == ToolRowLogic.unfinishedText, "a call whose class is unknown counts as a write")
         #expect(settled[3] == steps[3], "an approved read runs again instead")
         #expect(settled[4] == steps[4] && settled[5] == steps[5] && settled[6] == steps[6])
-        #expect(ToolRowLogic.title(for: settled[0]) == "Used send_write may not have finished")
+        #expect(ToolRowLogic.title(for: settled[0]) == "Used send write may not have finished")
     }
 
     @Test func approvedCallsWithNoResultRunWithoutAskingAgain() {

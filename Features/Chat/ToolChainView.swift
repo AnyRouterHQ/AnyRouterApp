@@ -64,7 +64,7 @@ struct ToolStepRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { isOpen.toggle() } label: { label }
                 .buttonStyle(.plain)
-                .accessibilityHint(isOpen ? "Hides the arguments and result" : "Shows the arguments and result")
+                .accessibilityHint(isOpen ? "Hides the result and arguments" : "Shows the result and arguments")
                 .accessibilityIdentifier("tool.row")
             if let approval {
                 ToolApprovalCard(request: approval) { app.toolApprovals.resolveCurrent($0) }
@@ -72,10 +72,10 @@ struct ToolStepRow: View {
             }
             if isOpen {
                 VStack(alignment: .leading, spacing: 8) {
-                    ToolDetailText(title: "Arguments", text: ToolRowLogic.prettyJSON(step.call.argumentsJSON))
                     if let result = step.result {
-                        ToolDetailText(title: "Result", text: ToolRowLogic.clipped(result.text))
+                        ToolDetailText(title: "Result", text: ToolRowLogic.displayResult(result.text))
                     }
+                    ToolDetailText(title: "Arguments", text: ToolRowLogic.prettyJSON(step.call.argumentsJSON))
                 }
                 .padding(.top, 4)
             }
@@ -90,14 +90,17 @@ struct ToolStepRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(row.name).font(.footnote.weight(.medium))
                 if let summary = row.summary {
-                    Text(summary).font(.caption).lineLimit(1)
+                    Text(summary).font(.caption).lineLimit(1).truncationMode(.middle)
+                }
+                if let hint = row.resultHint {
+                    Text(hint).font(.caption).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
                 }
             }
         }
         // One element that reads the full sentence, so VoiceOver and the UI tests get the same words as before.
         .accessibilityElement(children: .combine)
         .accessibilityLabel(row.title)
-        .accessibilityValue(status.accessibilityText)
+        .accessibilityValue(row.resultHint.map { "\(status.accessibilityText). \($0)" } ?? status.accessibilityText)
     }
 }
 

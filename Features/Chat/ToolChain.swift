@@ -9,6 +9,8 @@ struct ToolChain: Equatable {
         let icon: ToolSource.Icon
         let name: String
         let summary: String?
+        /// One line about the result of a finished call ("3 results"), when the result shows it.
+        let resultHint: String?
         /// The full sentence ("Searched the web for “swift 7”"), read by VoiceOver.
         let title: String
         let status: TraceStatus
@@ -24,7 +26,7 @@ struct ToolChain: Equatable {
         rows = steps.map { step in
             Row(id: step.id, icon: ToolRowLogic.icon(for: step.call.name, sourceID: step.sourceID),
                 name: ToolRowLogic.displayName(for: step.call.name), summary: ToolRowLogic.summary(for: step.call),
-                title: ToolRowLogic.title(for: step), status: ToolRowLogic.status(of: step))
+                resultHint: ToolRowLogic.resultHint(for: step), title: ToolRowLogic.title(for: step), status: ToolRowLogic.status(of: step))
         }
         let running = rows.contains { $0.status == .running }
         isCollapsed = answerStarted && !running && !rows.isEmpty

@@ -228,4 +228,91 @@ struct ToolChainTests {
         #expect(summary?.hasSuffix("…") == true)
         #expect((summary?.count ?? 0) <= ToolRowLogic.maxTitleArgument + 1)
     }
+
+    // MARK: Row wording, result hints, and the unchanged digest
+
+    private func finished(_ name: String, _ args: String = "{}", text: String = "ok", source: String? = nil) -> ToolStep {
+        ToolStep(call: ToolCall(id: "1", name: name, argumentsJSON: args),
+                 result: ToolResult(callID: "1", name: name, text: text, isError: false), sourceID: source)
+    }
+
+    private func running(_ name: String, _ args: String = "{}") -> ToolStep {
+        ToolStep(call: ToolCall(id: "1", name: name, argumentsJSON: args), result: nil)
+    }
+
+    @Test func theAppsOwnToolsGetASentenceEach() {
+        #expect(ToolRowLogic.title(for: running("read_skill", #"{"name":"trip-planner"}"#)) == "Reading the skill trip-planner")
+        #expect(ToolRowLogic.title(for: finished("read_skill", #"{"name":"trip-planner"}"#)) == "Used the skill trip-planner")
+        #expect(ToolRowLogic.title(for: finished("memory", #"{"action":"add","text":"x"}"#)) == "Saved a memory")
+        #expect(ToolRowLogic.title(for: finished("memory", #"{"action":"search","query":"x"}"#)) == "Searched your memories")
+        #expect(ToolRowLogic.title(for: finished("memory", #"{"action":"remove","id":"1"}"#)) == "Forgot a memory")
+        #expect(ToolRowLogic.title(for: finished("search_chats", #"{"query":"visa"}"#)) == "Searched your chats for “visa”")
+        #expect(ToolRowLogic.title(for: running("search_chats", #"{"query":"visa"}"#)) == "Searching your chats for “visa”")
+        #expect(ToolRowLogic.title(for: finished("notes", #"{"items":["a"]}"#)) == "Wrote a note")
+        #expect(ToolRowLogic.title(for: finished("decide")) == "Asked a decision model")
+        #expect(ToolRowLogic.title(for: finished("delegate_task", #"{"task":"x"}"#)) == "Handed a task to a helper")
+        #expect(ToolRowLogic.title(for: finished("propose_skill")) == "Proposed a skill")
+    }
+
+    @Test func aPostLinkNamesItsAuthor() {
+        let post = #"{"url":"https://x.com/swiftlang/status/123?s=20"}"#
+        #expect(ToolRowLogic.title(for: finished("fetch_url", post)) == "Read a post by @swiftlang")
+        #expect(ToolRowLogic.title(for: running("fetch_url", post)) == "Reading a post by @swiftlang")
+        #expect(ToolRowLogic.title(for: finished("fetch_url", #"{"url":"https://x.com/swiftlang"}"#)) == "Read x.com/swiftlang")
+    }
+
+    @Test func mcpToolsAreSpelledOutWithoutTheServerName() {
+        #expect(ToolRowLogic.title(for: finished("firecrawl_scrape")) == "Scraped a page")
+        #expect(ToolRowLogic.title(for: running("firecrawl_scrape")) == "Scraping a page")
+        #expect(ToolRowLogic.title(for: finished("firecrawl_search", #"{"query":"swift"}"#)) == "Searched the web for “swift”")
+        #expect(ToolRowLogic.title(for: finished("firecrawl_extract_data")) == "Used extract data")
+        #expect(ToolRowLogic.title(for: finished("acme_get_invoice", source: "acme")) == "Used get invoice")
+        #expect(ToolRowLogic.title(for: finished("get_invoice", source: "acme")) == "Used get invoice")
+    }
+
+    /// The digest is part of every later request (agent v2 U10): the new row wording must never reach it.
+    @Test func theDigestKeepsTheOldWordsForTheNewlyPhrasedTools() {
+        let steps = [finished("read_skill", #"{"name":"trip-planner"}"#), finished("memory", #"{"action":"add"}"#),
+                     finished("search_chats", #"{"query":"visa"}"#)]
+        #expect(ToolDigestLogic.digest(steps) == "[Tools: Used read_skill; Used memory; Used search_chats]")
+        let more = [finished("notes"), finished("decide"), finished("delegate_task")]
+        #expect(ToolDigestLogic.digest(more) == "[Tools: Used notes; Used decide; Used delegate_task]")
+        #expect(ToolDigestLogic.digest([finished("propose_skill"), finished("firecrawl_scrape"), finished("firecrawl_extract_data")])
+                == "[Tools: Used propose_skill; Used firecrawl_scrape; Used firecrawl_extract_data]")
+        #expect(ToolDigestLogic.digest([finished("fetch_url", #"{"url":"https://x.com/swiftlang/status/123"}"#)])
+                == "[Tools: Read x.com/swiftlang/status/123]")
+        #expect(ToolRowLogic.digestTitle(for: running("read_skill")) == "Using read_skill")
+    }
+
+    @Test func aFinishedCallShowsAHintWhereTheResultSaysItForSure() {
+        let page = "URL: https://example.com/a\nTitle: Typed throws\n\nBody"
+        #expect(ToolRowLogic.resultHint(for: finished("fetch_url", text: page)) == "example.com · Typed throws")
+        #expect(ToolRowLogic.resultHint(for: finished("fetch_url", text: "URL: https://example.com/a\n\nBody")) == nil)
+        let results = "1. A https://a.example/x\n2. B https://b.example/y (see https://a.example/x)"
+        #expect(ToolRowLogic.resultHint(for: finished("web_search", text: results)) == "2 results")
+        #expect(ToolRowLogic.resultHint(for: finished("web_search", text: "https://a.example/x")) == "1 result")
+        #expect(ToolRowLogic.resultHint(for: finished("web_search", text: "nothing")) == nil)
+        #expect(ToolRowLogic.resultHint(for: finished("calculator", text: "4")) == "= 4")
+        #expect(ToolRowLogic.resultHint(for: running("calculator")) == nil)
+        let failed = ToolStep(call: ToolCall(id: "1", name: "calculator", argumentsJSON: "{}"),
+                              result: ToolResult(callID: "1", name: "calculator", text: "Division by zero.", isError: true))
+        #expect(ToolRowLogic.resultHint(for: failed) == nil)
+        #expect(ToolChain(steps: [finished("calculator", text: "4")], answerStarted: false).rows[0].resultHint == "= 4")
+    }
+
+    @Test func aJSONResultIsIndentedAndOtherTextIsNot() {
+        #expect(ToolRowLogic.displayResult(#"{"b":1,"a":[2]}"#).contains("\n"))
+        #expect(ToolRowLogic.displayResult(#"{"b":1,"a":[2]}"#).hasPrefix("{\n"))
+        #expect(ToolRowLogic.displayResult("1.5e+20") == "1.5e+20")
+        #expect(ToolRowLogic.displayResult("plain text") == "plain text")
+    }
+
+    @Test func aLongLinkKeepsItsEndInTheRow() {
+        let url = "https://example.com/" + String(repeating: "a", count: 80) + "/final-page"
+        let summary = ToolRowLogic.summary(for: ToolCall(id: "1", name: "fetch_url", argumentsJSON: "{\"url\":\"\(url)\"}"))
+        #expect(summary?.count == ToolRowLogic.maxTitleArgument)
+        #expect(summary?.hasPrefix("example.com/") == true)
+        #expect(summary?.hasSuffix("final-page") == true)
+        #expect(summary?.contains("…") == true)
+    }
 }

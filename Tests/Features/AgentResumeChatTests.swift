@@ -189,7 +189,7 @@ struct AgentResumeChatTests {
         #expect(runs.value == 0)
         #expect(center.pending == nil && after.vm.phase == .idle, "nothing goes on by itself")
         #expect(reply.toolSteps.first?.result?.text == ToolRowLogic.unfinishedText)
-        #expect(ToolRowLogic.title(for: reply.toolSteps[0]) == "Used send_note may not have finished")
+        #expect(ToolRowLogic.title(for: reply.toolSteps[0]) == "Used send note may not have finished")
         #expect(try storedRuns(after.context).first?.status == .interrupted)
     }
 

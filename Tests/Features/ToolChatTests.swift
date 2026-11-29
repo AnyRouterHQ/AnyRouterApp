@@ -30,8 +30,8 @@ struct ToolRowLogicTests {
     @Test func otherSearchToolsAndUnknownToolsGetGenericTitles() {
         #expect(ToolRowLogic.title(for: step("firecrawl_search")) == "Searching the web")
         #expect(ToolRowLogic.title(for: step("firecrawl_search", result: done("firecrawl_search"))) == "Searched the web")
-        #expect(ToolRowLogic.title(for: step("list_models")) == "Using list_models")
-        #expect(ToolRowLogic.title(for: step("list_models", result: done("list_models"))) == "Used list_models")
+        #expect(ToolRowLogic.title(for: step("list_models")) == "Using list models")
+        #expect(ToolRowLogic.title(for: step("list_models", result: done("list_models"))) == "Used list models")
     }
 
     @Test func missingOrBadArgumentsFallBackToShortTitles() {
@@ -53,7 +53,7 @@ struct ToolRowLogicTests {
     @Test func failedAndCancelledStepsSaySo() {
         let failed = args("web_search", #"{"query":"x"}"#, result: done("web_search", isError: true))
         #expect(ToolRowLogic.title(for: failed) == "Searched the web for “x” failed")
-        #expect(ToolRowLogic.title(for: step("list_models", result: done("list_models", isError: true))) == "Used list_models failed")
+        #expect(ToolRowLogic.title(for: step("list_models", result: done("list_models", isError: true))) == "Used list models failed")
         let cancelled = step("web_search", result: done("web_search", isError: true, text: ToolRowLogic.cancelledText))
         #expect(ToolRowLogic.status(of: cancelled) == .cancelled)
         #expect(ToolRowLogic.title(for: cancelled) == "Searched the web cancelled")

@@ -9,7 +9,7 @@ enum ToolDigestLogic {
 
     static func digest(_ steps: [ToolStep]) -> String? {
         guard !steps.isEmpty else { return nil }
-        var parts = steps.prefix(maxCalls).map { ToolRowLogic.title(for: $0, showsCost: false) }
+        var parts = steps.prefix(maxCalls).map { ToolRowLogic.digestTitle(for: $0) }
         if steps.count > maxCalls { parts.append("and \(steps.count - maxCalls) more") }
         return "[Tools: " + parts.joined(separator: "; ") + "]"
     }
