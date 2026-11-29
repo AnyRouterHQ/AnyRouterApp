@@ -242,7 +242,7 @@ struct PrefixStabilityTests {
         let requests = try rig.requests()
         #expect(requests.count == 3)
         let last = try #require(rig.prompts.entries.last)
-        #expect(last.messages.last?.content.hasSuffix(LocalToolModel.answerNow) == true, "the third round is the forced one")
+        #expect(last.messages.last?.content.hasSuffix(LocalToolText.answerNow) == true, "the third round is the forced one")
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
@@ -415,8 +415,8 @@ private struct LocalPrompt: Sendable {
     let messages: [ModelMessage]
 }
 
-/// A GGUF engine that writes what the script says and records every prompt it gets. The app wraps it in
-/// `LocalToolEngine` as it does llama.cpp, so the tool rounds and the forced last round are the app's own.
+/// A GGUF engine that writes what the script says and records every prompt it gets. `TextToolsEngine` gives it the tool
+/// text the llama.cpp model writes itself, so the tool rounds and the forced last round are the app's own.
 private struct PromptRecordingEngine: ModelProvider {
     let models: [ModelDescriptor]
     let prompts: RequestLog<LocalPrompt>
@@ -462,7 +462,7 @@ private struct LocalPrefixRig {
         let script = ReplyScript()
         let registry = ModelRegistry()
         let base = PromptRecordingEngine(models: [withTools, withoutTools], prompts: prompts, script: script)
-        registry.register(LocalToolEngine(wrapping: base, isEnabled: { true }))
+        registry.register(TextToolsEngine(wrapping: base, isEnabled: { true }))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
         let connection = OnlineSwitch()

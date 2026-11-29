@@ -13,13 +13,20 @@ final class GGUFEngine: ModelProvider {
     fileprivate let loadLog: DiagnosticsStore?
     /// A load the warm-up started, by model id: the first reply after it adds its steps to the same record.
     fileprivate let warmedTraces = Mutex<[String: ModelLoadRecorder]>([:])
+    /// The person's switch for tools on this engine's models: with it on, a model whose family has a tool format lists
+    /// `.tools` and writes and reads the tool text itself.
+    fileprivate let isToolsEnabled: @Sendable () -> Bool
+    fileprivate let makeID: @Sendable () -> String
     /// One generation at a time, shared with the other local engines. Internal so tests can hold it.
     var gate: GenerationGate { residency.gate }
 
     /// Pass one `LocalResidency` to every local engine of the app. Without it the engine keeps its own.
     init(storage: LocalModelStorage = LocalModelStorage(), catalog: CatalogService = CatalogService(),
          telemetry: any Telemetry = NoopTelemetry(), residency: LocalResidency? = nil,
-         attachments: AttachmentStore = .shared, loadLog: DiagnosticsStore? = nil) {
+         attachments: AttachmentStore = .shared, loadLog: DiagnosticsStore? = nil,
+         isToolsEnabled: @escaping @Sendable () -> Bool = { false }, makeID: @escaping @Sendable () -> String = { UUID().uuidString }) {
+        self.isToolsEnabled = isToolsEnabled
+        self.makeID = makeID
         self.storage = storage
         self.attachments = attachments
         self.loadLog = loadLog
@@ -29,7 +36,7 @@ final class GGUFEngine: ModelProvider {
 
     func availableModels() async throws -> [ModelDescriptor] {
         let entries = (try? await catalog.entries()) ?? []
-        return LocalModelDescriptors.installed(format: .gguf, storage: storage, catalog: entries)
+        return LocalToolText.listed(LocalModelDescriptors.installed(format: .gguf, storage: storage, catalog: entries), enabled: isToolsEnabled())
     }
 
     /// Frees the loaded weights, e.g. on a memory warning.
@@ -175,51 +182,60 @@ struct LlamaChatModel: ChatModel {
     let engine: GGUFEngine
     let descriptor: ModelDescriptor
 
+    private var toolText: LocalToolText { LocalToolText(descriptor: descriptor, isEnabled: engine.isToolsEnabled, makeID: engine.makeID) }
+
+    var traits: ModelTraits { toolText.traits }
+
+    func countTokens(_ request: ModelRequest) -> Int { toolText.countTokens(request) }
+
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
-        let (engine, model, prompt, params) = (self.engine, descriptor, request.prompt, request.settings)
+        let (engine, model) = (self.engine, descriptor)
         let (storage, residency) = (engine.storage, engine.residency)
-        return AsyncThrowingStream { continuation in
-            let task = Task.detached(priority: .userInitiated) {
-                await residency.gate.acquire()
-                // Steps of this reply are recorded only when it loaded the weights, or follows the warm-up that did.
-                var steps: ModelLoadRecorder?
-                do {
-                    // Stop pressed while this waited its turn: do not load a model for a reply nobody reads.
-                    try Task.checkCancellation()
-                    guard let manifest = storage.readManifest(entryID: model.id), let file = manifest.files.first else {
-                        throw GGUFError.modelNotInstalled(model.id)
-                    }
-                    let warmed = engine.warmedTraces.withLock { $0.removeValue(forKey: model.id) }
-                    let trace = warmed ?? engine.loadLog.map { ModelLoadRecorder(store: $0, model: file.path) }
-                    let llama = try await engine.loadWeights(model.id, file: file.path, installedAt: manifest.completedAt, trace: trace)
-                    steps = trace?.isOpen == true ? trace : nil
-                    let sampling = (try? await engine.catalog.entries())?.first(where: { $0.id == model.id })?.sampling
-                    let tuned = sampling.map { $0.applied(to: params) } ?? params
-                    let result: LlamaResult
-                    if let images = await engine.imageInput(model: model, messages: prompt.messages, from: params.imagesFrom) {
-                        result = try GGUFEngine.runWithImages(
-                            llama, prompt: prompt, params: tuned, sampling: sampling, input: images, store: engine.attachments,
-                            trace: steps
-                        ) { continuation.yield(.text($0)) }
-                    } else {
-                        result = try GGUFEngine.run(llama, prompt: prompt, params: tuned, sampling: sampling, trace: steps) {
-                            continuation.yield(.text($0))
+        return toolText.stream(request) { sent in
+            let (prompt, params) = (sent.prompt, sent.settings)
+            return AsyncThrowingStream { continuation in
+                let task = Task.detached(priority: .userInitiated) {
+                    await residency.gate.acquire()
+                    // Steps of this reply are recorded only when it loaded the weights, or follows the warm-up that did.
+                    var steps: ModelLoadRecorder?
+                    do {
+                        // Stop pressed while this waited its turn: do not load a model for a reply nobody reads.
+                        try Task.checkCancellation()
+                        guard let manifest = storage.readManifest(entryID: model.id), let file = manifest.files.first else {
+                            throw GGUFError.modelNotInstalled(model.id)
                         }
+                        let warmed = engine.warmedTraces.withLock { $0.removeValue(forKey: model.id) }
+                        let trace = warmed ?? engine.loadLog.map { ModelLoadRecorder(store: $0, model: file.path) }
+                        let llama = try await engine.loadWeights(model.id, file: file.path, installedAt: manifest.completedAt, trace: trace)
+                        steps = trace?.isOpen == true ? trace : nil
+                        let sampling = (try? await engine.catalog.entries())?.first(where: { $0.id == model.id })?.sampling
+                        let tuned = sampling.map { $0.applied(to: params) } ?? params
+                        let result: LlamaResult
+                        if let images = await engine.imageInput(model: model, messages: prompt.messages, from: params.imagesFrom) {
+                            result = try GGUFEngine.runWithImages(
+                                llama, prompt: prompt, params: tuned, sampling: sampling, input: images, store: engine.attachments,
+                                trace: steps
+                            ) { continuation.yield(.text($0)) }
+                        } else {
+                            result = try GGUFEngine.run(llama, prompt: prompt, params: tuned, sampling: sampling, trace: steps) {
+                                continuation.yield(.text($0))
+                            }
+                        }
+                        continuation.yield(
+                            .usage(Usage(input: result.promptTokens, output: result.completionTokens, decoded: result.decodedTokens)))
+                        continuation.yield(.finish(reason: result.finishReason))
+                        continuation.finish()
+                    } catch is CancellationError {
+                        steps?.mark(.stopped)
+                        continuation.finish()
+                    } catch {
+                        if steps?.isOpen == true { steps?.mark(.failed, note: error.localizedDescription) }
+                        continuation.finish(throwing: error)
                     }
-                    continuation.yield(
-                        .usage(Usage(input: result.promptTokens, output: result.completionTokens, decoded: result.decodedTokens)))
-                    continuation.yield(.finish(reason: result.finishReason))
-                    continuation.finish()
-                } catch is CancellationError {
-                    steps?.mark(.stopped)
-                    continuation.finish()
-                } catch {
-                    if steps?.isOpen == true { steps?.mark(.failed, note: error.localizedDescription) }
-                    continuation.finish(throwing: error)
+                    await residency.gate.release()
                 }
-                await residency.gate.release()
+                continuation.onTermination = { _ in task.cancel() }
             }
-            continuation.onTermination = { _ in task.cancel() }
         }
     }
 }

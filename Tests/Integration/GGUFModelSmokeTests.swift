@@ -24,7 +24,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         }
     }
 
-    static func makeContext(withProjector: Bool = false) async throws -> Context {
+    static func makeContext(withProjector: Bool = false, toolsOn: Bool = false) async throws -> Context {
         let path = SmokeEnv.ggufPath
         try XCTSkipUnless(path != nil, "ANYROUTER_SMOKE_GGUF_PATH is not set. The real-model test runs only in model-smoke.yml.")
         let sha = try XCTUnwrap(SmokeEnv.ggufSHA256, "ANYROUTER_SMOKE_GGUF_SHA256 is required with the path")
@@ -75,7 +75,7 @@ final class GGUFModelSmokeTests: XCTestCase {
         let catalog = CatalogService(
             bundled: { document }, cacheDirectory: makeTempDirectory(), settings: { CatalogSettings() })
         let attachments = AttachmentStore(root: makeTempDirectory())
-        let engine = GGUFEngine(storage: storage, catalog: catalog, attachments: attachments)
+        let engine = GGUFEngine(storage: storage, catalog: catalog, attachments: attachments, isToolsEnabled: { toolsOn })
         let models = try await engine.availableModels()
         let model = try XCTUnwrap(models.first { $0.id == entry.id }, "engine must list the installed catalog model")
         XCTAssertTrue(model.isInstalled)

@@ -242,8 +242,7 @@ final class AgentEvalSupportTests: XCTestCase {
         let item = try caseNamed("calc-times-en")
         let call = "<tool_call>\n{\"name\": \"calculator\", \"arguments\": {\"expression\": \"17 * 23\"}}\n</tool_call>"
         let counter = EvalRoundCounter()
-        let base = EvalCountingEngine(base: ScriptedEvalEngine(replies: [call, "It is 391."]), counter: counter)
-        let engine = LocalToolEngine(wrapping: base, isEnabled: { true })
+        let engine = EvalCountingEngine(base: TextToolsEngine(wrapping: ScriptedEvalEngine(replies: [call, "It is 391."]), isEnabled: { true }), counter: counter)
         let outcome = await AgentToolEvalRunner.run(item, engine: engine, model: qwen, rounds: counter, approver: EvalApprover())
         XCTAssertNil(outcome.failure)
         XCTAssertEqual(outcome.calls.map(\.name), ["calculator"])
@@ -255,7 +254,7 @@ final class AgentEvalSupportTests: XCTestCase {
 
         let plain = try caseNamed("none-cats-en")
         let quiet = await AgentToolEvalRunner.run(
-            plain, engine: LocalToolEngine(wrapping: EvalCountingEngine(base: ScriptedEvalEngine(replies: ["Cats purr."]), counter: counter), isEnabled: { true }),
+            plain, engine: EvalCountingEngine(base: TextToolsEngine(wrapping: ScriptedEvalEngine(replies: ["Cats purr."]), isEnabled: { true }), counter: counter),
             model: qwen, rounds: counter, approver: EvalApprover())
         XCTAssertEqual(quiet.rounds, 1, "the counter starts again for each case")
         XCTAssertTrue(AgentEvalScoring.score(plain, quiet, includeAnswer: false).answerPassed)

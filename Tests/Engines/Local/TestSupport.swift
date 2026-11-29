@@ -32,3 +32,11 @@ func sampleGGUF(repo: String = "org/model-GGUF", file: String = "model-Q4_K_M.gg
 func sampleMLX(repo: String = "org/model-4bit", order: Int? = nil, title: String = "Model MLX") -> CatalogEntry {
     CatalogEntry(repo: repo, format: .mlx, title: title, sizeBytes: 2_000, order: order)
 }
+
+/// Installs `entry` with one small placeholder file, enough for the engine to list it.
+func installPlaceholder(_ entry: CatalogEntry, path: String, in storage: LocalModelStorage) throws {
+    let url = storage.partialFileURL(forEntryID: entry.id, path: path)
+    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data("data".utf8).write(to: url)
+    try ModelInstaller.verifyAndInstall(DownloadJobRecord(entry: entry, files: [HFFile(path: path, size: 4)]), storage: storage)
+}

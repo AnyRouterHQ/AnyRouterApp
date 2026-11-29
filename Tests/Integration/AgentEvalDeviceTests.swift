@@ -56,11 +56,11 @@ final class AgentEvalDeviceTests: XCTestCase {
     func testInstalledMLXModelRunsTheToolSet() async throws {
         try requireOptIn()
         guard case .available = MLXEngine.availability else { throw XCTSkip("MLX needs a device with a GPU, not the Simulator.") }
-        let mlx = MLXEngine()
+        let mlx = MLXEngine(isToolsEnabled: { true })
         let installed = try await mlx.availableModels().filter { $0.isInstalled && LocalToolFormat.detect(for: $0) != nil }
         let model = try XCTUnwrap(installed.first, "no installed MLX model has a tool format (Qwen, Gemma or Llama 3)")
         let counter = EvalRoundCounter()
-        let engine = LocalToolEngine(wrapping: EvalCountingEngine(base: mlx, counter: counter), isEnabled: { true })
+        let engine = EvalCountingEngine(base: mlx, counter: counter)
         let result = try await AgentToolEvalRunner.runSet(
             try AgentEvalFixtures.toolCases(), engine: engine, model: model, rounds: counter, label: "MLX, \(model.displayName)", section: "toolsMLX")
         XCTAssertFalse(result.cases.isEmpty, "no case ran inside the time cap")

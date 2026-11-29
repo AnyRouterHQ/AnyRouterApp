@@ -49,7 +49,7 @@ private let resumeQwen = ModelDescriptor(
     id: "gguf/unsloth/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen 3.5 4B", contextLength: nil,
     capabilities: [.chat], sizeBytes: nil, isInstalled: true)
 
-/// A llama.cpp engine that only writes text. `LocalToolEngine` around it gives it the app's tool loop.
+/// A llama.cpp engine that only writes text. `TextToolsEngine` around it gives it the tool text the real model writes itself.
 private struct LocalTextEngine: ModelProvider {
     let source = ModelSource.gguf
     let script: LocalReplies
@@ -88,7 +88,7 @@ struct LocalResumeChatTests {
     ) async throws -> (vm: ChatViewModel, context: ModelContext, script: LocalReplies) {
         let script = LocalReplies(replies)
         let registry = ModelRegistry()
-        registry.register(LocalToolEngine(wrapping: LocalTextEngine(script: script), isEnabled: { true }, makeID: { "c1" }))
+        registry.register(TextToolsEngine(wrapping: LocalTextEngine(script: script), isEnabled: { true }, makeID: { "c1" }))
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
         let context = ModelContext(try ModelContainer.anyRouter(storeURL: url))

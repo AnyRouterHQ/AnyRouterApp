@@ -99,7 +99,7 @@ enum AgentEvalHost {
 
 // MARK: Counting rounds
 
-/// Counts generations of the engine under the tool loop: one per round.
+/// Counts generations of the engine the tool loop runs on: one per round.
 final class EvalRoundCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var value = 0
@@ -109,6 +109,8 @@ final class EvalRoundCounter: @unchecked Sendable {
     func reset() { lock.withLock { value = 0 } }
 }
 
+/// An engine that counts each round its models are asked for and passes everything else on: the request, the traits and the
+/// token count are the inner model's own.
 struct EvalCountingEngine: ModelProvider {
     let base: any ModelProvider
     let counter: EvalRoundCounter
@@ -118,10 +120,22 @@ struct EvalCountingEngine: ModelProvider {
     func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
 
     func model(for model: ModelDescriptor) -> any ChatModel {
-        ScriptedModel(model) { request in
-            counter.increment()
-            return base.model(for: model).stream(ModelRequest(prompt: request.prompt, settings: request.settings))
-        }
+        EvalCountingModel(base: base.model(for: model), counter: counter)
+    }
+}
+
+struct EvalCountingModel: ChatModel {
+    let base: any ChatModel
+    let counter: EvalRoundCounter
+
+    var descriptor: ModelDescriptor { base.descriptor }
+    var traits: ModelTraits { base.traits }
+
+    func countTokens(_ request: ModelRequest) -> Int { base.countTokens(request) }
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        counter.increment()
+        return base.stream(request)
     }
 }
 
@@ -290,7 +304,7 @@ struct AgentToolSection: Codable, Equatable, Sendable {
 }
 
 enum AgentToolEvalRunner {
-    /// One prompt through `engine` (a `LocalToolEngine` or Apple's engine) with the four tools.
+    /// One prompt through `engine` (an on-device engine with tools on, or Apple's engine) with the four tools.
     static func run(
         _ item: AgentToolCase, engine: any ModelProvider, model: ModelDescriptor, rounds: EvalRoundCounter?, approver: EvalApprover
     ) async -> AgentToolOutcome {
