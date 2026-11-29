@@ -57,9 +57,15 @@ class Rubric(unittest.TestCase):
         self.assertIn("Liquid Glass", text)
 
     def test_every_owner_row_points_at_real_files(self):
-        for _pattern, owner in ux.load_owners():
-            for name in owner["files"]:
-                self.assertTrue((ux.ROOT / name).exists(), name)
+        self.assertTrue(ux.load_owners(), "load_owners raises, naming the file, when a row points at a missing one")
+
+    def test_a_stale_owner_row_is_reported_by_name(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            owners = Path(tmp) / "ux-owners.json"
+            owners.write_text(json.dumps({"owners": [{"match": "decisions", "lane": "x", "files": ["Gone.swift"]}]}))
+            with self.assertRaises(ValueError) as caught:
+                ux.load_owners(owners, root=tmp)
+        self.assertIn("Gone.swift (match 'decisions')", str(caught.exception))
 
     def test_screens_find_their_owner(self):
         owners = ux.load_owners()

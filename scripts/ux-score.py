@@ -62,8 +62,15 @@ def load_rubric(path=RUBRIC_PATH):
     return version, criteria, judged, text
 
 
-def load_owners(path=OWNERS_PATH):
-    return [(re.compile(o["match"]), o) for o in json.loads(Path(path).read_text())["owners"]]
+def load_owners(path=OWNERS_PATH, root=ROOT):
+    """The owner rows. A row that names a missing file fails here by name: native_hits skips missing files, so a stale
+    row after a rename would score the screen on fewer files without a word (UX score run 46211335311)."""
+    rows = json.loads(Path(path).read_text())["owners"]
+    stale = [f"{name} (match {row['match']!r})" for row in rows for name in row["files"] if not (Path(root) / name).exists()]
+    if stale:
+        raise ValueError(f"{Path(path).name} names files that do not exist: {', '.join(stale)}. "
+                         "Update the row after a rename or a delete.")
+    return [(re.compile(row["match"]), row) for row in rows]
 
 
 def owner_of(owners, screen):
