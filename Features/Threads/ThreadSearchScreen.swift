@@ -8,6 +8,7 @@ private enum SearchRoute: Hashable { case archived }
 /// Blank shows the latest chats; typing replaces them with matches and the text around each match.
 struct ThreadSearchScreen: View {
     @Environment(ShellModel.self) private var shell
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
 
     @State private var query = ""
@@ -60,11 +61,12 @@ struct ThreadSearchScreen: View {
             .navigationDestination(for: SearchRoute.self) { _ in ArchivedChatsScreen() }
         }
         .onAppear { isSearching = true }
-        // While the field is active the system shows its own × beside it in place of the toolbar, and that × only ended
-        // the search; the screen took a second tap (verify-ui 46208709025, PNGs before and after). Ending the search
-        // closes the screen, so the × beside the field closes it in one tap (manager).
+        // On iPhone, while the field is active the system shows its own × beside it in place of the toolbar, and that ×
+        // only ended the search; the screen took a second tap (verify-ui 46208709025, PNGs before and after). There,
+        // ending the search closes the screen (manager). Not in a regular-width sheet: on both iPads a scroll ended the
+        // search and closed the screen, and Archived chats broke (verify-ui 46222433788).
         .onChange(of: isSearching) { _, active in
-            if !active && path.isEmpty { shell.isSearchPresented = false }
+            if !active && path.isEmpty && sizeClass == .compact { shell.isSearchPresented = false }
         }
     }
 
