@@ -3,7 +3,7 @@ import Foundation
 /// The parts of one request (agent design 3.2). Instructions and the profile are the stable start of every request;
 /// the summary and the turns come after them and change. Each question's context is part of its turn (agent v2 U6).
 enum PromptSection: String, CaseIterable, Sendable {
-    case instructions, profile, skills, summary, turns
+    case base, instructions, profile, skills, summary, turns
 }
 
 /// Tokens the sections with a cap may take on one model (agent design 3.3). The turns take what is left.
@@ -29,15 +29,15 @@ struct PromptBudget: Equatable, Sendable {
 /// One request as the engine gets it, and the tokens each section took: the context meter and the compaction trigger
 /// read `total`.
 struct AssembledPrompt: Equatable, Sendable {
-    var systemPrompt: String?
+    var systemPrompt: String
     var messages: [ModelMessage]
     var used: [PromptSection: Int]
 
     var total: Int { used.values.reduce(0, +) }
 }
 
-/// Builds every chat request from its sections, in one order. The system message holds only what rarely changes, so a
-/// compaction no longer rewrites it. The summary and each question's context are merged into user messages, never added
+/// Builds every chat request from its sections, in one order. The system message holds only what rarely changes, the
+/// app's base prompt first (agent v2 U22), so a compaction no longer rewrites it. The summary and each question's context are merged into user messages, never added
 /// as messages of their own, so roles still alternate for chat templates that require it.
 enum PromptAssembler {
     static let summaryHeading = "Earlier in this conversation (older messages were shortened into this summary):"
@@ -47,20 +47,21 @@ enum PromptAssembler {
     static func assemble(
         instructions: String?, profile: String?, skills: String? = nil, summary: String?, turns: [ModelMessage]
     ) -> AssembledPrompt {
-        let system = [instructions, profile, skills].compactMap { $0 }.joined(separator: "\n\n")
+        let system = [AppPrompt.text, instructions, profile, skills].compactMap { $0 }.joined(separator: "\n\n")
         let summaryText = summary.map { summaryHeading + "\n" + $0 }
         var messages = turns
         if let summaryText, let first = messages.firstIndex(where: { $0.role == .user }) {
             messages[first].content = summaryText + "\n\n" + messages[first].content
         }
         let used: [PromptSection: Int] = [
+            .base: TokenCountLogic.estimate(AppPrompt.text),
             .instructions: tokens(instructions),
             .profile: tokens(profile),
             .skills: tokens(skills),
             .summary: tokens(summaryText),
             .turns: turns.reduce(0) { $0 + TokenCountLogic.estimate($1) + perMessageTokens },
         ]
-        return AssembledPrompt(systemPrompt: system.isEmpty ? nil : system, messages: messages, used: used)
+        return AssembledPrompt(systemPrompt: system, messages: messages, used: used)
     }
 
     /// What goes in front of a question (agent v2 U6), in one order: web results, recalled memories, a device skill's

@@ -71,10 +71,11 @@ struct CompactionChatTests {
         await vm.send()?.value
     }
 
-    /// 64 tokens (TokenCountLogic), 68 with its role. A 1,000-token Apple window keeps 500 for the answer and compacts at
-    /// 70% of the other 500, 350 (agent v2 U18): four questions and their replies stay under it, a fifth reaches it.
+    /// 64 tokens (TokenCountLogic), 68 with its role. A 1,300-token Apple window keeps 650 for the answer and compacts at
+    /// 70% of the other 650, 455 (agent v2 U18). With the base prompt's 122 (U22), four questions and their replies stay
+    /// under it (412) and a fifth reaches it (486).
     private let long = String(repeating: "word ", count: 38)
-    private let smallWindow = 1_000
+    private let smallWindow = 1_300
 
     // MARK: By hand
 
