@@ -27,8 +27,26 @@ struct JinjaChatTemplate: @unchecked Sendable {
     /// `render`, with each past reply after the text its prompt opened it with, as the model wrote it (agent v2 K3b2). The
     /// next request is then the request before plus its answer, which a kept context reads as a pure append. A template
     /// whose opening is its past-reply header gets the bytes of `render`. A reply that kept its reasoning inline goes
-    /// back as the template writes it, without the reasoning.
+    /// back as the template writes it, without the reasoning. A reply with its `written` text goes back as those bytes,
+    /// whatever the template would cut from it (agent v2 K3b4): LFM 3 can write a second `</think>` its template drops.
     func renderAsWritten(_ messages: [PromptMessage], bos: String?, eos: String?, addGenerationPrompt: Bool = true) -> String? {
+        // Each written reply renders as a marker the template has no reason to touch, then the marker becomes the bytes.
+        var marked = messages
+        var markers: [(marker: String, text: String)] = []
+        for index in marked.indices where marked[index].role == "assistant" {
+            guard let written = marked[index].written else { continue }
+            let marker = "\u{E000}\(index)\u{E001}"
+            marked[index].content = marker
+            markers.append((marker, written))
+        }
+        if !markers.isEmpty, let rendered = withOpenedHeads(marked, bos: bos, eos: eos, addGenerationPrompt: addGenerationPrompt),
+            markers.allSatisfy({ rendered.components(separatedBy: $0.marker).count == 2 }) {
+            return markers.reduce(rendered) { $0.replacingOccurrences(of: $1.marker, with: $1.text) }
+        }
+        return withOpenedHeads(messages, bos: bos, eos: eos, addGenerationPrompt: addGenerationPrompt)
+    }
+
+    private func withOpenedHeads(_ messages: [PromptMessage], bos: String?, eos: String?, addGenerationPrompt: Bool) -> String? {
         guard let whole = render(messages, bos: bos, eos: eos, addGenerationPrompt: addGenerationPrompt) else { return nil }
         guard let replyHead else { return whole }
         let text = Array(whole.utf8)

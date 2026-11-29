@@ -227,15 +227,17 @@ final class GGUFModelSmokeTests: XCTestCase {
             XCTAssertLessThanOrEqual(result.decoded, result.prompt)
             // A dense model trims to the shared prefix. A hybrid one keeps its memory only on a pure append (agent v2 K3b2),
             // which reads about 15 of 165 tokens here; anything else reads the whole prompt again, 1.0. 0.5 tells them apart.
-            // Turn 3 of a hybrid model is only recorded for now: when the model writes a stray tag the saved answer drops
-            // (LFM 3 writes a second `</think>`), the kept tokens no longer match the next prompt. Replaying each local
-            // reply's raw text (the K3b4 follow-up) brings turn 3 back into this check.
-            let checked = kind == .dense ? index > 0 : index == 1
-            if checked, let bound = [LlamaModel.CacheKind.dense: 0.35, .hybrid: 0.5][kind] {
+            // Each reply goes back as the model wrote it (K3b4), so a stray tag (LFM 3 writes a second `</think>`) is kept.
+            if index > 0, let bound = [LlamaModel.CacheKind.dense: 0.35, .hybrid: 0.5][kind] {
                 XCTAssertLessThanOrEqual(ratio, bound, "turn \(index + 1) of a \(kind.rawValue) model must reuse the kept context: \(reuses[index])")
             }
             last = result.reply
-            if index < 2 { messages.append(ModelMessage(role: .assistant, content: result.reply)) }
+            if index < 2 {
+                // As the chat saves a local reply: the answer shown, and the text the model wrote for the next turn.
+                var reply = ModelMessage(role: .assistant, content: ReasoningSplitter.answer(result.reply))
+                reply.written = result.reply
+                messages.append(reply)
+            }
         }
         SmokeReport.record("GGUF cache kind", kind.rawValue)
         SmokeReport.record("GGUF decoded/prompt per turn", rows.joined(separator: "; "))

@@ -43,6 +43,10 @@ struct ModelMessage: Identifiable, Hashable, Codable, Sendable {
     var role: Role
     var parts: [Part]
     var createdAt: Date
+    /// A local reply's text exactly as the model generated it, set only on a request to the model that wrote it (agent v2
+    /// K3b4). The engine writes it back byte for byte, so its kept context reads the next turn as an append; `content`
+    /// stays the answer the chat shows.
+    var written: String? = nil
 
     init(id: UUID = UUID(), role: Role, parts: [Part], createdAt: Date = Date()) {
         self.id = id

@@ -237,6 +237,20 @@ struct AppendOnlyPromptTests {
         }
     }
 
+    /// Agent v2 K3b4: a local reply goes back as the model generated it. LFM 3 can write a second `</think>` after the one
+    /// its prompt opened with; its template would cut the reply there, so the next request would no longer start with the
+    /// kept one and a hybrid model would read the chat again from the start.
+    @Test func aReplyGoesBackAsTheModelWroteItStrayTagIncluded() throws {
+        let raw = "</think>It is 4.\n"
+        var chat = Chats.make(firstReply: ReasoningSplitter.answer(raw))
+        chat[1].written = raw
+        for format in [try ChatFormats.lfm3(), try ChatFormats.qwen3(), try ChatFormats.qwen35()] {
+            let sent = format.render(Chats.messages(chat, 1), true) + format.modelHeader + raw + format.turnEnd
+            let next = format.render(Chats.messages(chat, 3), false)
+            #expect(isPrefix(sent, of: next), "\(format.name): the next request splits at byte \(commonBytes(sent, next)) of \(sent.utf8.count)")
+        }
+    }
+
     /// Qwen's own template, with thinking off, opens a reply with an empty think block and writes a past reply without it,
     /// so its next request splits from the request before plus the answer right after the reply header. A hybrid model
     /// cannot trim there and reads the whole prompt again. The app writes the past reply after the block, as the model

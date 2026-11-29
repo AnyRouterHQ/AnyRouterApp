@@ -128,6 +128,9 @@ final class MessageRecord {
     /// The rounds this reply's tool run sent in its last request, then its answer as a round without calls, as JSON
     /// (agent v2 U5b). The next turn on the same model sends them again. Nil for a reply without a run and for older ones.
     var sentRoundsData: Data? = nil
+    /// A local reply without tool calls as its model generated it, before reasoning and stray tags were cut (agent v2
+    /// K3b4). The next turn on the same model sends it in place of the answer. Nil for other replies and older ones.
+    var writtenText: String? = nil
     /// The artifacts this reply made. A deleted reply leaves them; `ThreadActions` decides what goes with a chat.
     @Relationship(deleteRule: .nullify, inverse: \ArtifactRecord.message)
     var artifacts: [ArtifactRecord] = []
