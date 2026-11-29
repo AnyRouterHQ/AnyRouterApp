@@ -128,17 +128,21 @@ struct PrefixStabilityTests {
     }
 
     /// "Don't use memory in this chat" applies from the next request to what earlier questions recalled too (agent
-    /// design E8).
+    /// design E8): no later request carries the recalled text, while the request already sent stays as it was. A
+    /// privacy regression of U6 (fixed in f0b8fe5) replayed the stored recall after memory was turned off.
     @Test func memoryTurnedOffForTheChatLeavesEarlierRecallsOut() async throws {
         let rig = try await CloudPrefixRig.make()
         try rig.store.add("My dog is called Mochi", kind: .fact)
         await rig.send("What treats can Mochi eat?")
+        let sentBefore = rig.bodies.entries
         rig.vm.setMemoryOff(true)
         await rig.send("Thanks")
+        await rig.send("And one more question")
         let bodies = rig.bodies.entries.map { String(decoding: $0, as: UTF8.self) }
-        #expect(bodies.count == 2)
+        #expect(bodies.count == 3)
+        #expect(Array(rig.bodies.entries.prefix(sentBefore.count)) == sentBefore, "what was sent before stays as it was")
         #expect(bodies.first?.contains("My dog is called Mochi") == true)
-        #expect(bodies.last?.contains("My dog is called Mochi") == false)
+        #expect(bodies.dropFirst().allSatisfy { !$0.contains("My dog is called Mochi") }, "no later request carries the recall")
     }
 
     /// The attachment tools are listed from the first message, since the tools come before everything else a provider
