@@ -8,6 +8,7 @@ enum ToolRowLogic {
     static let unfinishedText = "This may not have finished. Check, then try again."
     /// Longest result text a row shows.
     static let maxResultCharacters = 2_000
+    private static let link = try! NSRegularExpression(pattern: #"https?://[^\s)\]>"']+"#)
 
     static func status(of step: ToolStep) -> TraceStatus {
         guard let result = step.result else { return .running }
@@ -158,9 +159,8 @@ enum ToolRowLogic {
             let host = lines.first(where: { $0.hasPrefix("URL: ") }).flatMap { URL(string: String($0.dropFirst(5)))?.host() }
             return middleTruncated(host.map { "\($0) · \(title)" } ?? title, limit: 80)
         case "web_search":
-            let links = try? NSRegularExpression(pattern: #"https?://[^\s)\]>"']+"#)
             let range = NSRange(text.startIndex..., in: text)
-            let count = Set((links?.matches(in: text, range: range) ?? []).compactMap { Range($0.range, in: text).map { String(text[$0]) } }).count
+            let count = Set(link.matches(in: text, range: range).compactMap { Range($0.range, in: text).map { String(text[$0]) } }).count
             return count == 0 ? nil : count == 1 ? "1 result" : "\(count) results"
         case "calculator":
             let value = text.trimmingCharacters(in: .whitespacesAndNewlines)

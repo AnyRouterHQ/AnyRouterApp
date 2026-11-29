@@ -6,7 +6,6 @@ Engines/AnyRouter/ModelsResponse.swift 120 121
 Engines/Local/Catalog/HuggingFaceAPI.swift 265 266
 Features/Attachments/AttachmentLogic.swift 56 57
 Features/Chat/ChatViewModel.swift 418 419
-Features/Chat/ToolRowLogic.swift 85 86
 Features/Hub/FamilyLogic.swift 222 227
 Features/ModelPicker/ModelDetailLogic.swift 67 68
 Features/Presets/PresetStore.swift 79 80

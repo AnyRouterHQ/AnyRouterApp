@@ -315,4 +315,25 @@ struct ToolChainTests {
         #expect(summary?.hasSuffix("final-page") == true)
         #expect(summary?.contains("…") == true)
     }
+
+    @Test func aRowWithoutItsMainArgumentStillReadsAsASentence() {
+        #expect(ToolRowLogic.title(for: finished("search_chats")) == "Searched your chats")
+        #expect(ToolRowLogic.title(for: running("search_chats")) == "Searching your chats")
+        #expect(ToolRowLogic.title(for: finished("fetch_url")) == "Read a page")
+        #expect(ToolRowLogic.digestTitle(for: finished("fetch_url")) == "Read a page")
+        #expect(ToolDigestLogic.digest([finished("fetch_url")]) == "[Tools: Read a page]")
+    }
+
+    @Test func onlyAPostLinkWithAValidHandleNamesAnAuthor() {
+        let handle = #"{"url":"https://twitter.com/swift_lang2/status/9"}"#
+        #expect(ToolRowLogic.title(for: finished("fetch_url", handle)) == "Read a post by @swift_lang2")
+        let notAHandle = #"{"url":"https://x.com/swift.lang/status/9"}"#
+        #expect(ToolRowLogic.title(for: finished("fetch_url", notAHandle)) == "Read x.com/swift.lang/status/9")
+        let webLink = #"{"url":"https://x.com/i/status/9"}"#
+        #expect(ToolRowLogic.title(for: finished("fetch_url", webLink)) == "Read x.com/i/status/9")
+    }
+
+    @Test func aPageWithATitleButNoAddressHintsTheTitleAlone() {
+        #expect(ToolRowLogic.resultHint(for: finished("fetch_url", text: "Title: Typed throws\n\nBody")) == "Typed throws")
+    }
 }
