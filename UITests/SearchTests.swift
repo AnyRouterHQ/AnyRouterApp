@@ -54,9 +54,12 @@ final class SearchTests: XCTestCase {
                       "the search screen is gone; Close buttons: \(closes)")
     }
 
-    /// Ending the search closes the screen (e743b2c), so a scroll that puts the keyboard down must not end it.
-    func testScrollingTheListKeepsTheScreen() {
+    /// On iPhone ending the search closes the screen (e743b2c, c62c662), so a scroll that puts the keyboard down must not
+    /// end it. iPhone only, like the rule: in an iPad sheet an inactive search field leaves the tree, so its absence
+    /// says nothing there (verify-ui 46225799425).
+    func testScrollingTheListKeepsTheScreen() throws {
         let app = launch()
+        try skipUnlessCompact(app)
         _ = openSearch(app)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rust or Go")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -66,8 +69,9 @@ final class SearchTests: XCTestCase {
     }
 
     /// Nor may a row's Rename alert, cancelled.
-    func testRenameCancelledKeepsTheScreen() {
+    func testRenameCancelledKeepsTheScreen() throws {
         let app = launch()
+        try skipUnlessCompact(app)
         _ = openSearch(app)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rust or Go")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -87,6 +91,10 @@ final class SearchTests: XCTestCase {
         let field = openSearch(app)
         field.typeText("qqqzzz")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No Results")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    private func skipUnlessCompact(_ app: XCUIApplication) throws {
+        if app.windows.firstMatch.frame.width > 600 { throw XCTSkip("the close-on-search-end rule is iPhone only") }
     }
 
     /// A PNG in the verify-ui evidence (SCREENSHOT_DIR/search): what one tap on Close did, as the app showed it.
