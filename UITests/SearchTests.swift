@@ -54,6 +54,34 @@ final class SearchTests: XCTestCase {
                       "the search screen is gone; Close buttons: \(closes)")
     }
 
+    /// Ending the search closes the screen (e743b2c), so a scroll that puts the keyboard down must not end it.
+    func testScrollingTheListKeepsTheScreen() {
+        let app = launch()
+        _ = openSearch(app)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rust or Go")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.swipeUp()
+        sleep(1)
+        XCTAssertTrue(app.searchFields.firstMatch.exists, "the search screen is still there after a scroll")
+    }
+
+    /// Nor may a row's Rename alert, cancelled.
+    func testRenameCancelledKeepsTheScreen() {
+        let app = launch()
+        _ = openSearch(app)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rust or Go")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.press(forDuration: 1.0)
+        let rename = app.buttons["Rename"]
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "the row's menu offers Rename")
+        rename.tap()
+        let cancel = app.alerts.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "the Rename alert shows")
+        cancel.tap()
+        sleep(1)
+        XCTAssertTrue(app.searchFields.firstMatch.exists, "the search screen is still there after Rename, Cancel")
+    }
+
     func testNoMatchShowsTheSystemEmptyState() {
         let app = launch()
         let field = openSearch(app)
