@@ -239,7 +239,7 @@ final class ChatViewModel {
             contextFraction = nil
             return
         }
-        let live = CompactionLogic.context(messages: Self.turns(of: thread, for: model), compaction: thread.compactions.last)
+        let live = CompactionLogic.context(messages: turns(of: thread, for: model), compaction: thread.compactions.last)
         let prompt = PromptAssembler.assemble(
             instructions: InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt),
             profile: memoryProfile(for: thread, model: model), summary: live.summary, turns: live.messages)
@@ -743,7 +743,7 @@ final class ChatViewModel {
         }
         // What goes out is the summary of the folded part of the chat and the messages after it; a resumed reply is not
         // part of its own request.
-        let live = CompactionLogic.context(messages: Self.turns(of: thread, for: model).filter { $0.id != replyID }, compaction: thread.compactions.last)
+        let live = CompactionLogic.context(messages: turns(of: thread, for: model).filter { $0.id != replyID }, compaction: thread.compactions.last)
         let prompt = PromptAssembler.assemble(
             instructions: instructions, profile: profile, skills: skills, summary: live.summary, turns: live.messages)
         let history = prompt.messages
@@ -844,10 +844,13 @@ final class ChatViewModel {
                 }
                 // The request as the chat is saved now. The system message stays as it was: a summary goes with the first
                 // kept question.
-                let rebuilt = CompactionLogic.context(
-                    messages: Self.turns(of: thread, for: model).filter { $0.id != assistant.id }, compaction: thread.compactions.last)
-                let sent = PromptAssembler.assemble(
-                    instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary, turns: rebuilt.messages).messages
+                var sent = history
+                if let self {
+                    let rebuilt = CompactionLogic.context(
+                        messages: self.turns(of: thread, for: model).filter { $0.id != assistant.id }, compaction: thread.compactions.last)
+                    sent = PromptAssembler.assemble(
+                        instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary, turns: rebuilt.messages).messages
+                }
                 stream = chatModel.stream(ModelRequest(prompt: ModelPrompt(system: system, messages: sent), tools: tools, settings: params))
             }
             var failure: ReplyFailure?
@@ -1063,14 +1066,22 @@ final class ChatViewModel {
     /// The chat as `model` reads it: each question starts with the context it was sent with (agent v2 U6). A reply whose
     /// tool run this model made goes back as the rounds that run sent (agent v2 U5b); any other reply that used tools ends
     /// with its tool digest (agent design 3.4).
-    static func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ModelMessage] {
+    func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ModelMessage] {
         var steps: [UUID: [ToolStep]] = [:]
         var sent: [UUID: [AgentRound]] = [:]
         for message in thread.messages {
             steps[message.id] = message.toolSteps
             if message.modelID == model.id { sent[message.id] = message.sentRounds }
         }
-        let contexts = PromptAssembler.replayed(thread.messages.sorted { $0.createdAt < $1.createdAt }, for: model.id)
+        // A question's recalled memories go again only while memory may still reach this model: a switch turned off applies
+        // from the next request (agent design E8).
+        let scopes = MemoryStore(context: context).items.map { (id: $0.id, scope: $0.scope) }
+        let memoryOn = settings.useMemory && !thread.memoryOff
+        let contexts = PromptAssembler.replayed(thread.messages.sorted { $0.createdAt < $1.createdAt }, for: model.id) { reply in
+            MemoryRecallLogic.mayResend(
+                reply.memoryHits, scopes: scopes, memoryOn: memoryOn, toCloud: MemoryProfileLogic.isCloud(model),
+                deviceMemoriesInCloud: settings.deviceMemoriesInCloudChats)
+        }
         return ToolDigestLogic.turns(thread.orderedMessages, steps: steps, sent: sent).map { PromptAssembler.sent($0, context: contexts[$0.id]) }
     }
 

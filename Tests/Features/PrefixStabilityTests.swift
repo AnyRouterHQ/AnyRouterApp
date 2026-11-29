@@ -127,6 +127,20 @@ struct PrefixStabilityTests {
         #expect(bodies.last?.contains("My dog is called Mochi") == false)
     }
 
+    /// "Don't use memory in this chat" applies from the next request to what earlier questions recalled too (agent
+    /// design E8).
+    @Test func memoryTurnedOffForTheChatLeavesEarlierRecallsOut() async throws {
+        let rig = try await CloudPrefixRig.make()
+        try rig.store.add("My dog is called Mochi", kind: .fact)
+        await rig.send("What treats can Mochi eat?")
+        rig.vm.setMemoryOff(true)
+        await rig.send("Thanks")
+        let bodies = rig.bodies.entries.map { String(decoding: $0, as: UTF8.self) }
+        #expect(bodies.count == 2)
+        #expect(bodies.first?.contains("My dog is called Mochi") == true)
+        #expect(bodies.last?.contains("My dog is called Mochi") == false)
+    }
+
     /// The attachment tools are listed from the first message, since the tools come before everything else a provider
     /// caches (U7).
     @Test func aPhotoInTheSecondTurnKeepsTheToolList() async throws {

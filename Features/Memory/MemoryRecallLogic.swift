@@ -88,6 +88,18 @@ enum MemoryRecallLogic {
     }
 
     /// The recalled items as the text that goes in front of the question, for this request only. Nil without hits.
+    /// Whether a question's stored recall (agent v2 U6) may be sent again: memory is still on for the chat and every item
+    /// it recalled still exists and may reach this model. A switch turned off applies from the next request (E8, E10).
+    static func mayResend(
+        _ hits: [MemoryHit], scopes: [(id: UUID, scope: MemoryScope)], memoryOn: Bool, toCloud: Bool, deviceMemoriesInCloud: Bool
+    ) -> Bool {
+        guard !hits.isEmpty else { return true }
+        let scopeOf = Dictionary(scopes.map { ($0.id, $0.scope) }, uniquingKeysWith: { first, _ in first })
+        return memoryOn && hits.allSatisfy { hit in
+            scopeOf[hit.memoryID].map { MemoryProfileLogic.allows($0, toCloud: toCloud, deviceMemoriesInCloud: deviceMemoriesInCloud) } ?? false
+        }
+    }
+
     static func block(_ hits: [Hit]) -> String? {
         hits.isEmpty ? nil : ([heading] + hits.map { "- " + $0.candidate.text }).joined(separator: "\n")
     }

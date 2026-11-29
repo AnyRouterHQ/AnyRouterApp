@@ -80,14 +80,15 @@ enum PromptAssembler {
 
     /// The stored context of each question that this model may read again, by message id. A question's context goes only
     /// to the model that answered it: what a device model was given (device-only memories, a device skill) must not reach a
-    /// cloud model after a switch, and a switch starts every cache over anyway. A question with no reply yet keeps its own.
+    /// cloud model after a switch, and a switch starts every cache over anyway. `keeps` is asked about that reply too: its
+    /// recalled memories must still be allowed (agent design E8). A question with no reply yet keeps its own.
     /// `records` are in the order they were written.
-    static func replayed(_ records: [MessageRecord], for modelID: String) -> [UUID: String] {
+    static func replayed(_ records: [MessageRecord], for modelID: String, keeping keeps: (MessageRecord) -> Bool) -> [UUID: String] {
         var contexts: [UUID: String] = [:]
         for (index, record) in records.enumerated() {
             guard record.role == .user, let context = record.injectedContext else { continue }
-            let answer = records.dropFirst(index + 1).first
-            if answer?.role != .assistant || answer?.modelID == modelID { contexts[record.id] = context }
+            guard let answer = records.dropFirst(index + 1).first, answer.role == .assistant else { contexts[record.id] = context; continue }
+            if answer.modelID == modelID, keeps(answer) { contexts[record.id] = context }
         }
         return contexts
     }

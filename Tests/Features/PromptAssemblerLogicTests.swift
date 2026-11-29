@@ -58,8 +58,10 @@ struct PromptAssemblerLogicTests {
         let asked = record(.user, 6, context: "Newest")
         let records = [local, record(.assistant, 1, model: "gguf/a"), plain, record(.assistant, 3, model: "gguf/a"),
                        cloud, record(.assistant, 5, model: "anyrouter/b"), asked]
-        #expect(PromptAssembler.replayed(records, for: "anyrouter/b") == [cloud.id: "Cloud memories", asked.id: "Newest"])
-        #expect(PromptAssembler.replayed(records, for: "gguf/a") == [local.id: "Device memories", asked.id: "Newest"])
+        #expect(PromptAssembler.replayed(records, for: "anyrouter/b") { _ in true } == [cloud.id: "Cloud memories", asked.id: "Newest"])
+        #expect(PromptAssembler.replayed(records, for: "gguf/a") { _ in true } == [local.id: "Device memories", asked.id: "Newest"])
+        #expect(PromptAssembler.replayed(records, for: "anyrouter/b") { _ in false } == [asked.id: "Newest"],
+                "a reply whose memories may no longer go leaves its question's context out")
     }
 
     @Test func theReportCountsEverySectionAndTheirSum() {

@@ -66,4 +66,24 @@ struct MemoryRecallLogicTests {
         #expect(MemoryRecallLogic.usedLabel(1) == "Used 1 memory")
         #expect(MemoryRecallLogic.usedLabel(3) == "Used 3 memories")
     }
+
+    /// A question's stored recall goes again only while every item it recalled may still reach this model (agent design
+    /// E8): memory on for the chat, the item still there, and a device-only item to a cloud model only with the switch on.
+    @Test func aStoredRecallIsSentAgainOnlyWhileItsItemsAreStillAllowed() {
+        let shared = UUID(), local = UUID()
+        let scopes: [(id: UUID, scope: MemoryScope)] = [(shared, .everywhere), (local, .deviceOnly), (local, .everywhere)]
+        func may(_ ids: [UUID], memoryOn: Bool = true, toCloud: Bool = true, deviceInCloud: Bool = false) -> Bool {
+            MemoryRecallLogic.mayResend(
+                ids.map { MemoryHit(memoryID: $0, text: "x") }, scopes: scopes, memoryOn: memoryOn, toCloud: toCloud,
+                deviceMemoriesInCloud: deviceInCloud)
+        }
+        #expect(may([]), "nothing was recalled")
+        #expect(may([], memoryOn: false))
+        #expect(may([shared]))
+        #expect(!may([shared], memoryOn: false), "memory turned off for the chat or in Settings")
+        #expect(!may([shared, local]), "a device-only item to a cloud model with the switch off")
+        #expect(may([shared, local], deviceInCloud: true))
+        #expect(may([local], toCloud: false))
+        #expect(!may([UUID()]), "an item no longer in memory")
+    }
 }
