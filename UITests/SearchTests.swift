@@ -45,7 +45,10 @@ final class SearchTests: XCTestCase {
         // field stayed after the tap).
         let closes = app.buttons.matching(NSPredicate(format: "label == %@", "Close")).allElementsBoundByIndex
             .map { "\($0.frame)" }
+        evidence(app, "search-1-before-close")
         app.buttons["Close"].firstMatch.tap()
+        sleep(1)
+        evidence(app, "search-2-after-close")
         XCTAssertTrue(app.buttons["sidebar.search"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 5),
                       "the search screen is gone; Close buttons: \(closes)")
@@ -56,5 +59,13 @@ final class SearchTests: XCTestCase {
         let field = openSearch(app)
         field.typeText("qqqzzz")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No Results")).firstMatch.waitForExistence(timeout: 5))
+    }
+
+    /// A PNG in the verify-ui evidence (SCREENSHOT_DIR/search): what one tap on Close did, as the app showed it.
+    private func evidence(_ app: XCUIApplication, _ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+        let folder = URL(fileURLWithPath: dir).appendingPathComponent("search")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? app.screenshot().pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
     }
 }
