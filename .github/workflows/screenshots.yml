@@ -10,6 +10,10 @@ on:
         description: "Comma list of ScreenshotTests methods (for example testSidebarWithoutPins,testThreadMenu). Empty captures the whole class, which no longer fits one shard's time limit."
         required: false
         default: ""
+      small_iphone:
+        description: "Also capture on the smallest iPhone simulator the runner has (iPhone 16e, else iPhone SE)"
+        type: boolean
+        default: false
   schedule:
     - cron: "41 2 * * *"
 
@@ -90,10 +94,8 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        include:
-          - { device: iphone, prefix: "iPhone 1", pro: true }
-          - { device: ipad-pro, prefix: "iPad Pro 13", pro: false }
-          - { device: ipad-mini, prefix: "iPad mini", pro: false }
+        # The smallest iPhone only on request: a header that fits a 17 Pro can still cut on the narrowest screen.
+        include: ${{ fromJSON(inputs.small_iphone && '[{"device":"iphone","prefix":"iPhone 1","pro":true},{"device":"iphone-small","prefix":"iPhone 16e|iPhone SE","pro":false},{"device":"ipad-pro","prefix":"iPad Pro 13","pro":false},{"device":"ipad-mini","prefix":"iPad mini","pro":false}]' || '[{"device":"iphone","prefix":"iPhone 1","pro":true},{"device":"ipad-pro","prefix":"iPad Pro 13","pro":false},{"device":"ipad-mini","prefix":"iPad mini","pro":false}]') }}
     steps:
       - name: Select Xcode 26
         run: |
@@ -115,19 +117,20 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json, os, subprocess
           data = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"]))["devices"]
-          prefix, pro = os.environ["PREFIX"], os.environ["PRO"] == "true"
-          for runtime in sorted(data, reverse=True):
-              if "iOS" not in runtime:
-                  continue
-              names = [d for d in data[runtime] if d["isAvailable"] and d["name"].startswith(prefix)]
-              if pro:
-                  names = [d for d in names if "Pro" in d["name"] and "Max" not in d["name"]]
-              names.sort(key=lambda d: d["name"], reverse=True)
-              if names:
-                  print("SIM_UDID=" + names[0]["udid"])
-                  print("SIM_NAME=" + names[0]["name"].replace(" ", "-"))
-                  raise SystemExit(0)
-          raise SystemExit("no simulator for " + prefix)
+          prefixes, pro = os.environ["PREFIX"].split("|"), os.environ["PRO"] == "true"
+          for prefix in prefixes:
+              for runtime in sorted(data, reverse=True):
+                  if "iOS" not in runtime:
+                      continue
+                  names = [d for d in data[runtime] if d["isAvailable"] and d["name"].startswith(prefix)]
+                  if pro:
+                      names = [d for d in names if "Pro" in d["name"] and "Max" not in d["name"]]
+                  names.sort(key=lambda d: d["name"], reverse=True)
+                  if names:
+                      print("SIM_UDID=" + names[0]["udid"])
+                      print("SIM_NAME=" + names[0]["name"].replace(" ", "-"))
+                      raise SystemExit(0)
+          raise SystemExit("no simulator for " + os.environ["PREFIX"])
           PY
 
       - name: Capture

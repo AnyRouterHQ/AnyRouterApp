@@ -719,6 +719,22 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// The start screen with a long local model name picked: the full name, centred, with its chevron (operator: a phone
+    /// showed "I… >" left of centre).
+    func testEmptyChatLongModelName() {
+        forEachAppearance(extra: ["-ARDemoTooBigInstalled", "YES"]) { app, appearance in
+            openPickerOnLocal(app)
+            let row = app.buttons["model-row.gguf/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"]
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            row.tap()
+            let title = app.buttons["Model"]
+            XCTAssertTrue(title.waitForExistence(timeout: 5))
+            XCTAssertTrue((title.value as? String ?? "").contains("Llama 3.1"), "the long model is picked: \(String(describing: title.value))")
+            XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 5), "still the start screen")
+            capture("empty-chat-long-model", appearance)
+        }
+    }
+
     /// Apple Intelligence on Private Cloud Compute, ready: a row of the Local tab with its 32K context.
     func testModelPickerPCC() {
         forEachAppearance(extra: ["-ARDemoPCC", "available"]) { app, appearance in
