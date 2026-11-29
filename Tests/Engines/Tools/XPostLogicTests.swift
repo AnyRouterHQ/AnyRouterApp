@@ -25,7 +25,10 @@ struct XPostLogicTests {
     }
 
     @Test func onlyThePostIdLeavesTheDevice() {
-        guard case .post(let url) = route("https://x.com/someone/status/20?s=46&secret=1") else { return Issue.record("not a post") }
+        guard case .post(let url) = route("https://x.com/someone/status/20?s=46&secret=1") else {
+            Issue.record("not a post")
+            return
+        }
         let sent = url.absoluteString
         #expect(!sent.contains("someone"))
         #expect(!sent.contains("secret"))
