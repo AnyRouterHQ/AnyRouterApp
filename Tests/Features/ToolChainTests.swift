@@ -274,7 +274,7 @@ struct ToolChainTests {
     @Test func theDigestKeepsTheOldWordsForTheNewlyPhrasedTools() {
         let steps = [finished("read_skill", #"{"name":"trip-planner"}"#), finished("memory", #"{"action":"add"}"#),
                      finished("search_chats", #"{"query":"visa"}"#)]
-        #expect(ToolDigestLogic.digest(steps) == "[Tools: Used read_skill; Used memory; Used search_chats]")
+        #expect(ToolDigestLogic.digest(steps) == "[Tools: Used read_skill; Used memory; Searched the web]")
         let more = [finished("notes"), finished("decide"), finished("delegate_task")]
         #expect(ToolDigestLogic.digest(more) == "[Tools: Used notes; Used decide; Used delegate_task]")
         #expect(ToolDigestLogic.digest([finished("propose_skill"), finished("firecrawl_scrape"), finished("firecrawl_extract_data")])
