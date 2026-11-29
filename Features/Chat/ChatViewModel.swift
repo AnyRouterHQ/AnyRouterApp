@@ -767,7 +767,8 @@ final class ChatViewModel {
         compactionNote = nil
         var host: (any ToolHost)?
         offlineToolNote = nil
-        let chatModel = registry.model(for: model)
+        // Each round of the reply, and of a subagent it starts, carries the chat's id for the provider's cache (agent v2 U16).
+        let chatModel = registry.model(for: model).using(CloudCacheMiddleware(sessionID: thread.id))
         if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains(.tools) {
             var toolContext = Self.toolContext(for: thread, modelSource: model.source)
             toolContext.forcedSourceIDs = ComposerMention.forcedSourceIDs(of: mentions)

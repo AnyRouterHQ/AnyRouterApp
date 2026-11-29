@@ -150,7 +150,9 @@ struct AnyRouterEngine: ModelProvider {
         prompt: ModelPrompt,
         params: GenerationParams,
         tools: [ToolSpec] = [],
-        toolChoice: ToolChoice = .auto
+        toolChoice: ToolChoice = .auto,
+        sessionID: UUID? = nil,
+        cacheBreakpoints: Bool = false
     ) throws -> URLRequest {
         var wire: [[String: Any]] = []
         if let system = prompt.system, !system.isEmpty {
@@ -158,6 +160,7 @@ struct AnyRouterEngine: ModelProvider {
         }
         let sendsImages = model.supportsVision
         wire += prompt.messages.flatMap { Self.wireMessages($0, sendsImages: sendsImages, store: attachments) }
+        if cacheBreakpoints { wire = Self.markingBreakpoints(wire) }
 
         var body: [String: Any] = [
             "model": Self.wireModelID(model.id),
@@ -168,6 +171,7 @@ struct AnyRouterEngine: ModelProvider {
             "top_p": params.topP,
         ]
         if let max = params.maxTokens { body["max_tokens"] = max }
+        if let sessionID { body["session_id"] = sessionID.uuidString }
         if !tools.isEmpty {
             body["tools"] = tools.map(Self.wireTool)
             body["tool_choice"] = toolChoice == .auto ? "auto" : "none"
@@ -182,6 +186,31 @@ struct AnyRouterEngine: ModelProvider {
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
         applyHeaders(&request, key: key)
         return request
+    }
+
+    /// Anthropic's prompt-cache breakpoints (agent v2 U16): the system text and the last message become text parts, and
+    /// the last part of each gets `cache_control`. A message with no text is left as it is, since Anthropic refuses
+    /// `cache_control` on an empty text block.
+    static func markingBreakpoints(_ wire: [[String: Any]]) -> [[String: Any]] {
+        var marked = wire
+        if let system = marked.firstIndex(where: { $0["role"] as? String == "system" }) {
+            marked[system] = marking(marked[system])
+        }
+        if let last = marked.indices.last { marked[last] = marking(marked[last]) }
+        return marked
+    }
+
+    private static func marking(_ message: [String: Any]) -> [String: Any] {
+        var parts: [[String: Any]]
+        switch message["content"] {
+        case let text as String where !text.isEmpty: parts = [["type": "text", "text": text]]
+        case let existing as [[String: Any]] where !existing.isEmpty: parts = existing
+        default: return message
+        }
+        parts[parts.count - 1]["cache_control"] = ["type": "ephemeral"]
+        var marked = message
+        marked["content"] = parts
+        return marked
     }
 
     /// A message as the API reads it. A reply sent with its run (agent v2 U5b) is each round exactly as the run sent it,
@@ -263,7 +292,7 @@ struct AnyRouterModel: ChatModel {
                     guard let key = engine.tokens.token() else { throw AnyRouterError.signedOut }
                     let urlRequest = try engine.makeChatRequest(
                         key: key, model: descriptor, prompt: request.prompt, params: request.settings, tools: request.tools,
-                        toolChoice: request.toolChoice)
+                        toolChoice: request.toolChoice, sessionID: request.sessionID, cacheBreakpoints: request.cacheBreakpoints)
                     try await engine.streamRound(urlRequest) { _ = continuation.yield($0) }
                     continuation.finish()
                 } catch {

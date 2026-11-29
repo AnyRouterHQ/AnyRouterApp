@@ -199,6 +199,22 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
+    /// Every request of a cloud chat, a tool round's included, carries the chat's id as `session_id`, so the router sends
+    /// the next one to the upstream whose cache is warm (U16). Cache breakpoints stay off until the live check passes,
+    /// even for an Anthropic model.
+    @Test func everyRequestOfAChatCarriesItsIDAsTheSession() async throws {
+        let rig = try await CloudPrefixRig.make(modelID: "anthropic/claude-sonnet-4-6")
+        rig.script.then(.call(name: "calculator", arguments: #"{"expression":"2 + 2"}"#), .text("4."))
+        await rig.send("What is 2 + 2?")
+        await rig.send("Thanks")
+        let threadID = try #require(rig.vm.thread?.id.uuidString)
+        let bodies = rig.bodies.entries
+        let sessions = bodies.map { (try? JSONSerialization.jsonObject(with: $0) as? [String: Any])?["session_id"] as? String }
+        #expect(sessions == [threadID, threadID, threadID])
+        #expect(!bodies.contains { String(decoding: $0, as: UTF8.self).contains("cache_control") })
+        #expect(PrefixProbe.breaks(try rig.requests()).isEmpty)
+    }
+
     // MARK: Local chats
 
     /// A local model reads its tools in the system prompt. Offline, the web tools stay listed and answer that they are not
@@ -357,8 +373,8 @@ private struct CloudPrefixRig {
     let temp: TempAttachments
     var store: MemoryStore { MemoryStore(context: context) }
 
-    static func make() async throws -> CloudPrefixRig {
-        let catalog = #"{"data":[{"id":"test/model","name":"Test","category":"text","capabilities":["chat","function-calling"],"#
+    static func make(modelID: String = "test/model") async throws -> CloudPrefixRig {
+        let catalog = #"{"data":[{"id":"\#(modelID)","name":"Test","category":"text","capabilities":["chat","function-calling"],"#
             + #""architecture":{"input_modalities":["text","image"],"output_modalities":["text"]}}]}"#
         let bodies = RequestLog<Data>()
         let script = ReplyScript()
@@ -378,7 +394,7 @@ private struct CloudPrefixRig {
             thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()), models: models,
             toolHost: { tools.makeHost(approver: $0.approver ?? AllowsEveryCall(), context: $0) },
             isOnline: { true }, attachments: temp.store)
-        vm.choose(try #require(models.models.first { $0.id == "anyrouter/test/model" }))
+        vm.choose(try #require(models.models.first { $0.id == "anyrouter/" + modelID }))
         return CloudPrefixRig(vm: vm, context: context, bodies: bodies, script: script, temp: temp)
     }
 

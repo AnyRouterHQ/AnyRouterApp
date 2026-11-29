@@ -20,6 +20,11 @@ struct ModelRequest: Sendable {
     var settings = GenerationParams()
     /// Runs the calls of a model that keeps its framework's own tool loop (`ModelTraits.runsTools`); nil for the rest.
     var executor: (any ToolHost)? = nil
+    /// The chat this round belongs to, nil outside a chat. The AnyRouter engine sends it as `session_id`, so the router
+    /// keeps the chat on the upstream whose prompt cache is warm (agent v2 U16).
+    var sessionID: UUID? = nil
+    /// Mark the system text and the last message as prompt-cache breakpoints (Anthropic's `cache_control`, U16).
+    var cacheBreakpoints = false
 }
 
 /// What the `Agent` needs to know of a model.
