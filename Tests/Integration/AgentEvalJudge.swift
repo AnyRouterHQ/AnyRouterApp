@@ -143,15 +143,23 @@ enum AgentEvalJudge {
 
     // MARK: Transport
 
+    /// One judge call. It skips AnyRouter's response cache, so each run is a fresh verdict, never the answer to an
+    /// identical earlier call (agent v2 U16).
+    static func request(base: String, key: String, body: Data) throws -> URLRequest {
+        guard let url = URL(string: base + "/chat/completions") else { throw AgentJudgeError.badBase(base) }
+        var request = URLRequest(url: url, timeoutInterval: 180)
+        request.httpMethod = "POST"
+        request.httpBody = body
+        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("true", forHTTPHeaderField: "cf-aig-skip-cache")
+        return request
+    }
+
     /// Not run in CI: it needs the secret and the network. Retries a busy or failing server three times.
     static func httpTransport(base: String, key: String) -> AgentJudgeTransport {
         { body in
-            guard let url = URL(string: base + "/chat/completions") else { throw AgentJudgeError.badBase(base) }
-            var request = URLRequest(url: url, timeoutInterval: 180)
-            request.httpMethod = "POST"
-            request.httpBody = body
-            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let request = try Self.request(base: base, key: key, body: body)
             var last = "no answer"
             for attempt in 0..<3 {
                 do {

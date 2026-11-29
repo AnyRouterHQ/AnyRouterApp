@@ -412,7 +412,8 @@ def http_transport(base, key):
     def call(payload):
         request = urllib.request.Request(
             base + "/chat/completions", data=json.dumps(payload).encode(),
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+            # A judge must score the screenshots it was sent, never a cached answer (agent v2 U16).
+            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", "cf-aig-skip-cache": "true"})
         last = None
         for attempt in range(4):
             try:

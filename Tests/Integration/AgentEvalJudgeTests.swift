@@ -71,6 +71,14 @@ final class AgentEvalJudgeTests: XCTestCase {
         XCTAssertEqual(JudgeStubs.userContent(body), "hello")
     }
 
+    /// Two runs of one reply send the same body; the second must still be a fresh verdict, not the first one cached.
+    func testEachCallSkipsTheResponseCache() throws {
+        let request = try AgentEvalJudge.request(base: "https://example.test/api/v1", key: "k", body: Data("{}".utf8))
+        XCTAssertEqual(request.url?.absoluteString, "https://example.test/api/v1/chat/completions")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "cf-aig-skip-cache"), "true")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer k")
+    }
+
     func testTheSecondRunAsksForTheCriteriaInTheOtherOrder() {
         let first = AgentEvalJudge.userPrompt(question: "Q", shown: ["A"], right: "R", reply: "ANS", reversed: false)
         let second = AgentEvalJudge.userPrompt(question: "Q", shown: ["A"], right: "R", reply: "ANS", reversed: true)
