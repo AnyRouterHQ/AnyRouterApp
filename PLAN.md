@@ -232,6 +232,7 @@ Ids are stable. Delete a line when the task is done.
 - [x] U7 Agent v2 one tool list per chat (`ThreadRecord.toolSnapshot`, new tools at the end): offline keeps web tools listed ("Not available: offline"), cloud chats list the file tools from the first message, an @mention in a tools-on chat adds and keeps the skills index (03f8566, bec0aeb).
 - [x] U8 Agent v2 profile snapshot holds each item's text: an edit applies from the next chat; Forget, Delete and the scope switches still apply now (35eba14).
 - [x] U10 Agent v2 fixed bytes: the chat request body and its tool schemas go out with sorted keys (golden test), and the tool digest is fixed English without cost (cd54aab).
+- [x] U1 Agent v2 cloud usage: cached_tokens and cache_creation_input_tokens read into Usage (0 when absent), usage.cost when present, Cached, Cache write and Cost in reply details (821138f, 0f66f20).
 - T7 Local GGUF and MLX tool calling beyond Qwen, Llama 3 and Gemma: chat-template tool rendering and parsing per family. Until then `WebGrounding` covers search.
 - Open from the loop: `decide` runs without asking and has no switch; Deny on resume and local resume are untested; "Remember this" on the user's own bubble; editing a stored skill.
 
