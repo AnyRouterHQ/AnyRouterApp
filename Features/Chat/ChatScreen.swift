@@ -15,6 +15,8 @@ struct ChatScreen: View {
 
     @State private var chat: ChatViewModel?
     @State private var showsInstructions = false
+    /// The screen's width, for the leading title's widest size.
+    @State private var width: CGFloat = 0
     @State private var showsRename = false
     @State private var renameText = ""
 
@@ -28,6 +30,7 @@ struct ChatScreen: View {
                 Color.clear
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .toolbar {
             // The regular-width split view supplies its own sidebar toggle when the column is collapsed.
             if sizeClass == .compact {
@@ -40,7 +43,15 @@ struct ChatScreen: View {
             // name: centred, in the whole space between the menu button and the right group. As a leading item there it
             // got a narrow width and cut to "I… >" on an iPhone (operator).
             if headerTitle != nil {
-                ToolbarItem(placement: .topBarLeading) { modelTitle(isLeading: true) }
+                ToolbarItem(placement: .topBarLeading) {
+                    // A leading toolbar item gets squeezed to almost nothing ("E… >" on an iPhone 16e, screenshots
+                    // 46238887309), so it takes its own width, up to the space between the menu button and the right
+                    // group: 190 pt less than the screen, measured on that PNG (menu ends at 60 pt, the group starts at
+                    // 271 of 390).
+                    modelTitle(isLeading: true)
+                        .frame(maxWidth: max(120, width - 190), alignment: .leading)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
                     // Plain title and model name, no shared glass behind them (operator).
                     .sharedBackgroundVisibility(.hidden)
             } else {
