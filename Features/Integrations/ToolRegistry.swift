@@ -288,6 +288,6 @@ final class ToolRegistry {
         return AgentToolHost(
             builtIns: builtIns, search: search, mcp: mcpHost, fetch: fetch, unavailable: offline,
             approver: approver, exfiltration: ExfiltrationGuard(userTexts: context.userTexts),
-            profile: ToolProfile.forModel(context.modelSource))
+            profile: ToolProfile.forModel(context.modelSource), pick: context.toolPick)
     }
 }
