@@ -266,6 +266,63 @@ struct KeptWithWeightsTests {
     }
 }
 
+/// A model file is mapped whole, so the next load needs the address space the last model held. Its weights and what was
+/// kept beside them (the GGUF context lives in the weights, the MLX session sits in `kept` and holds them) are gone before
+/// the next load opens its file, whichever engine that load belongs to.
+struct LoadOrderTests {
+    enum Next: Sendable, CaseIterable {
+        case sameEngine, otherEngine
+    }
+
+    private final class Names: @unchecked Sendable {
+        private let lock = NSLock()
+        private var names: [String] = []
+        func add(_ name: String) { lock.withLock { names.append(name) } }
+        var all: [String] { lock.withLock { names } }
+    }
+
+    private final class Weights: Sendable {
+        let name: String
+        let freed: Names
+        init(name: String, freed: Names) {
+            self.name = name
+            self.freed = freed
+        }
+        deinit { freed.add(name) }
+    }
+
+    private struct Session: Sendable { let weights: Weights }
+
+    private func loadAndKeep(_ name: String, in residency: LocalResidency, freed: Names) async throws {
+        let weights = try await residency.models.weights(Weights.self, at: "/models/\(name)", id: name, source: .gguf) {
+            Weights(name: name, freed: freed)
+        }
+        await residency.models.keep(Session(weights: weights), forID: name)
+    }
+
+    @Test(arguments: Next.allCases)
+    func theLastModelAndWhatWasKeptAreFreedBeforeTheNextFileOpens(_ next: Next) async throws {
+        let residency = LocalResidency()
+        let freed = Names()
+        try await loadAndKeep("a", in: residency, freed: freed)
+        #expect(freed.all.isEmpty, "the session keeps the weights alive between turns")
+        let freedAtLoad = Names()
+        switch next {
+        case .sameEngine:
+            _ = try await residency.models.weights(Weights.self, at: "/models/b", id: "b", source: .gguf) {
+                freed.all.forEach(freedAtLoad.add)
+                return Weights(name: "b", freed: freed)
+            }
+        case .otherEngine:
+            _ = try await residency.models.weights(String.self, at: "/mlx/b", id: "b", source: .mlx) {
+                freed.all.forEach(freedAtLoad.add)
+                return "b"
+            }
+        }
+        #expect(freedAtLoad.all == ["a"], "model a and its session were freed before model b's file opened")
+    }
+}
+
 struct GenerationGateTests {
     @Test func releaseHandsTheGateToTheNextWaiterWithoutFreeingIt() async {
         let gate = GenerationGate()
