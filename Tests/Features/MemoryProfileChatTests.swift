@@ -63,7 +63,7 @@ struct MemoryProfileChatTests {
         vm.setMemoryOff(false)
         await send(vm, "again")
         #expect(r.prompts.count == 2)
-        #expect(r.prompts[0] == nil)
+        #expect(r.prompts[0] == AppPrompt.text, "only the base prompt")
         #expect(r.prompts[1]?.contains("Answer in Vietnamese.") == true)
     }
 
@@ -72,7 +72,7 @@ struct MemoryProfileChatTests {
         try r.store.add("Answer in Vietnamese.", kind: .preference)
         r.settings.useMemory = false
         await send(r.chat(), "hi")
-        #expect(r.prompts == [nil])
+        #expect(r.prompts == [AppPrompt.text])
     }
 
     @Test func aCloudModelGetsOnDeviceMemoriesOnlyWithTheSwitchOn() async throws {
@@ -111,7 +111,7 @@ struct MemoryProfileChatTests {
         try r.store.delete(record)
         await send(vm, "again")
         #expect(r.prompts.count == 2)
-        #expect(r.prompts[0] != nil)
-        #expect(r.prompts[1] == nil)
+        #expect(r.prompts[0] != AppPrompt.text)
+        #expect(r.prompts[1] == AppPrompt.text)
     }
 }

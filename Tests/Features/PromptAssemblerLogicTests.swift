@@ -8,15 +8,19 @@ struct PromptAssemblerLogicTests {
         ModelMessage(role: .user, content: "Question 5"),
     ]
 
-    @Test func theSystemMessageHoldsInstructionsThenProfileAndNothingThatChanges() {
+    /// The app's base prompt comes first (agent v2 U22), then the instructions, the profile and the skills index.
+    @Test func theSystemMessageHoldsTheBaseThenInstructionsThenProfileAndNothingThatChanges() {
+        let base = AppPrompt.text + "\n\n"
         let plain = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", summary: nil, turns: turns)
         let later = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", summary: "S", turns: turns)
-        #expect(plain.systemPrompt == "Be brief.\n\nP")
+        #expect(plain.systemPrompt == base + "Be brief.\n\nP")
         #expect(later.systemPrompt == plain.systemPrompt, "a summary or a recall never changes the start of the request")
-        #expect(PromptAssembler.assemble(instructions: nil, profile: "P", summary: nil, turns: turns).systemPrompt == "P")
-        #expect(PromptAssembler.assemble(instructions: nil, profile: nil, summary: nil, turns: turns).systemPrompt == nil)
+        #expect(PromptAssembler.assemble(instructions: nil, profile: "P", summary: nil, turns: turns).systemPrompt == base + "P")
+        let bare = PromptAssembler.assemble(instructions: nil, profile: nil, summary: nil, turns: turns)
+        #expect(bare.systemPrompt == AppPrompt.text, "a chat with nothing of its own still starts with the base prompt")
+        #expect(bare.used[.base] == TokenCountLogic.estimate(AppPrompt.text))
         let withSkills = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", skills: "S", summary: nil, turns: turns)
-        #expect(withSkills.systemPrompt == "Be brief.\n\nP\n\nS")
+        #expect(withSkills.systemPrompt == base + "Be brief.\n\nP\n\nS")
         #expect(withSkills.used[.skills] == TokenCountLogic.estimate("S"))
     }
 
