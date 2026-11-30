@@ -30,10 +30,10 @@ struct ReplyFailure: Codable, Equatable, Sendable {
 /// Engine errors in, one plain sentence and one action out. The raw text is kept as the detail.
 enum ReplyFailureLogic {
     /// `hasMemoryEntitlement`: whether this install is signed with either memory entitlement, nil when its signature
-    /// cannot be read. Only read when the error is the address-space failure.
-    static func classify(_ error: any Error, hasMemoryEntitlement: @autoclosure () -> Bool? = nil) -> ReplyFailure {
+    /// cannot be read. Consulted only when the error is the address-space failure.
+    static func classify(_ error: any Error, hasMemoryEntitlement: Bool? = nil) -> ReplyFailure {
         let text = error.localizedDescription
-        let missing = missingMemoryCapability(errorText: text, hasMemoryEntitlement: isAddressSpaceFailure(text) ? hasMemoryEntitlement() : nil)
+        let missing = missingMemoryCapability(errorText: text, hasMemoryEntitlement: isAddressSpaceFailure(text) ? hasMemoryEntitlement : nil)
         return ReplyFailure(kind: missing ? .localNeedsMemoryCapability : kind(of: error), detail: text)
     }
 
