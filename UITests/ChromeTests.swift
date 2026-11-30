@@ -35,6 +35,8 @@ final class ChromeTests: XCTestCase {
         let app = launch()
         let newChat = app.descendants(matching: .any)["chat.new"]
         XCTAssertTrue(newChat.waitForExistence(timeout: 15), "a conversation offers New chat at the top right")
+        XCTAssertTrue(app.descendants(matching: .any)["download.banner"].waitForExistence(timeout: 5), "demo keeps a download on screen")
+        XCTAssertTrue(newChat.isHittable, "the download banner must not cover New chat")
         newChat.tap()
         XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 10), "New chat opens the start screen")
         XCTAssertFalse(newChat.exists, "the start screen has no conversation to leave")
