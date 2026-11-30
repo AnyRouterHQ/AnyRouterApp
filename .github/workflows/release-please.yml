@@ -45,3 +45,20 @@ jobs:
             *) echo "Refusing to upload $TAG. Only v0.1.x tags ship."; exit 1 ;;
           esac
           gh workflow run testflight.yml --ref "$TAG"
+
+      - name: Note the release
+        if: steps.release.outputs.release_created == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.release.outputs.tag_name }}
+
+      - name: Comment on the release
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          SHA: ${{ github.sha }}
+          PHASE: started
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/workflows/testflight.yml
+        run: bash .github/scripts/testflight-report.sh

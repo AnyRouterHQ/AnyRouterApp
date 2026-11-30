@@ -5,7 +5,7 @@
   "include-component-in-tag": false,
   "include-v-in-tag": true,
   "pull-request-title-pattern": "chore(main): release ${version}",
-  "pull-request-footer": "Merging this pull request creates the v0.1.x tag and uploads that build to TestFlight. Leave this pull request for the operator.",
+  "pull-request-footer": "Merging this pull request creates the v0.1.x tag and uploads that build to TestFlight. The GitHub release for the tag keeps this changelog. When the upload finishes, that release and this pull request get the build number, the TestFlight status, and links to the run, the docs, and App Store Connect. Leave this pull request for the operator.",
   "changelog-sections": [
     { "type": "feat", "section": "Features" },
     { "type": "fix", "section": "Bug Fixes" },

@@ -35,6 +35,8 @@ gh workflow run testflight.yml --ref v0.1.1
 
 The build number is this workflow's run number, so a retry of the same version is still a newer build. The job archives, uploads straight to App Store Connect, and keeps the dSYMs as an artifact. `ITSAppUsesNonExemptEncryption` is set to NO, so there is no export-compliance prompt. Testers are emailed when a release uploads, not on every green commit.
 
+When the upload starts, and again when it finishes, the workflow writes a TestFlight section on the GitHub release for that tag and comments the same note on the merged release pull request. The note has the status, the build number, the commit, the changelog, and links to the workflow run, the release, TestFlight in App Store Connect, and this doc. A retry replaces the section on the release and adds another comment on the pull request.
+
 ## 4. Install
 
 1. In App Store Connect, Users and Access, add yourself (or any teammate) with a role that allows TestFlight. Then in the app's TestFlight tab, create an **Internal Testing** group and add the person.
