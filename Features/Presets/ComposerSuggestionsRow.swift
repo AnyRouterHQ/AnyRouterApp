@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// Width of a starter card at an accessibility size. A horizontal scroll proposes an unbounded width, so an
+/// unlimited line stays one line and the last word is cut at the screen edge.
+enum StarterCardLayout {
+    static let accessibilityWidth: CGFloat = 300
+
+    static func textWidth(isAccessibilitySize: Bool) -> CGFloat? {
+        isAccessibilitySize ? accessibilityWidth : nil
+    }
+}
+
 /// The one row above the composer: on an empty chat, two-line cards; in a chat with messages or for a paste, one-line chips.
 /// Both are glass like the controls beside the field. More is the last item of the row, in the same shape, so nothing
 /// floats over a card. What shows, and in what order, is decided by `ComposerSuggestionLogic`.
@@ -93,6 +103,7 @@ struct ComposerSuggestionsRow: View {
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(width: StarterCardLayout.textWidth(isAccessibilitySize: typeSize.isAccessibilitySize), alignment: .leading)
             .frame(minHeight: cardLabelHeight)
         }
         .buttonStyle(.glass)
@@ -136,6 +147,7 @@ struct ComposerSuggestionsRow: View {
                 }
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(width: StarterCardLayout.textWidth(isAccessibilitySize: typeSize.isAccessibilitySize), alignment: .leading)
                 .frame(minHeight: cardLabelHeight)
             } else {
                 chipLabel("More", "ellipsis")
