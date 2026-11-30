@@ -2,8 +2,8 @@ name: iOS 27 SDK build
 
 # Compiles the app with Xcode 27 (iOS 27 SDK) for a device, unsigned, no tests. Only an iOS 27 SDK build compiles the
 # Apple Intelligence on Private Cloud Compute code (APPLE_PCC_SDK in project.yml), so this keeps it from rotting while
-# CI, the Device IPA and TestFlight stay on Xcode 26. Compile only: the PCC logic is unit-tested in CI through a stub.
-# Moving the shipped builds to Xcode 27 waits for the Private Cloud Compute entitlement (PLAN.md, docs/testflight.md).
+# CI and the Device IPA stay on Xcode 26. TestFlight archives with Xcode 27 so the upload meets ITMS-90725.
+# Compile only: the PCC logic is unit-tested in CI through a stub.
 
 on:
   workflow_dispatch:
