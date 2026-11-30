@@ -109,7 +109,10 @@ struct HubScreen: View {
                 }
             }
             if !downloading.isEmpty {
-                Section("Downloading") { ForEach(downloading) { entry in row(entry) } }
+                Section("Downloading") {
+                    ForEach(downloading) { entry in row(entry) }
+                    UseAppWhileDownloading()
+                }
             }
             if !recommended.isEmpty {
                 Section("Recommended for this \(device)") {

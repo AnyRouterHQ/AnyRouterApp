@@ -45,7 +45,10 @@ struct LocalModelsScreen: View {
             systemSection
             featuredSection
             if !downloading.isEmpty {
-                Section("Downloading") { ForEach(downloading) { installedRow($0) } }
+                Section("Downloading") {
+                    ForEach(downloading) { installedRow($0) }
+                    UseAppWhileDownloading()
+                }
             }
             if !installed.isEmpty {
                 Section("Installed") { ForEach(installed) { installedRow($0) } }

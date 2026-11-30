@@ -83,6 +83,17 @@ struct ShellModelTests {
         #expect(!shell.isHubPresented)
     }
 
+    @Test func useTheAppClosesTheSheetsOverTheChat() {
+        let shell = ShellModel()
+        shell.isHubPresented = true
+        shell.isSettingsPresented = true
+        shell.isModelPickerPresented = true
+        shell.useTheApp()
+        #expect(!shell.isHubPresented)
+        #expect(!shell.isSettingsPresented)
+        #expect(!shell.isModelPickerPresented)
+    }
+
     @Test func settingsCanOpenOnAPageAndAnotherOpenForgetsIt() {
         let shell = ShellModel()
         shell.presentSettings(closeSidebar: false, destination: .presets)

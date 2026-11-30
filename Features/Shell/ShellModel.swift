@@ -81,6 +81,16 @@ final class ShellModel {
         if closeSidebar { isSidebarOpen = false }
     }
 
+    /// Closes the sheets over the chat. A model download is a background session, so it keeps going.
+    func useTheApp() {
+        isHubPresented = false
+        isSettingsPresented = false
+        isAppsPresented = false
+        isExtractPresented = false
+        isModelPickerPresented = false
+        isSearchPresented = false
+    }
+
     func open(_ route: Route, closeSidebar: Bool) {
         isHubPresented = route == .hub
         isAppsPresented = route == .apps
