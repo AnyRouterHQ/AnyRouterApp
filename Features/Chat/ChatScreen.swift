@@ -311,6 +311,8 @@ private struct ChatContent: View {
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
+            .accessibilityLabel(HomeLogic.greeting)
+            .accessibilityValue(tip ?? subtitle)
             .accessibilityHint("Shows a tip")
             .accessibilityIdentifier("home.greeting")
             HStack(spacing: 6) {

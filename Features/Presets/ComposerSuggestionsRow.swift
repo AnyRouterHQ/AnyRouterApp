@@ -90,7 +90,7 @@ struct ComposerSuggestionsRow: View {
                 // Primary, set apart by weight: secondary text on glass failed the contrast audit (verify-ui 46031167020).
                 Text(preset.cardDetail).font(.subheadline)
             }
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
             .frame(minHeight: cardLabelHeight)
@@ -134,7 +134,7 @@ struct ComposerSuggestionsRow: View {
                     Label("More", systemImage: "ellipsis").font(.subheadline.weight(.semibold))
                     Text("All presets").font(.subheadline)
                 }
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: cardLabelHeight)
             } else {
