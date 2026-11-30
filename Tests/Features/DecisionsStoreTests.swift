@@ -89,6 +89,23 @@ struct DecisionsStoreTests {
         #expect(store.models.decisionLoadFailure == nil)
     }
 
+    @Test func pickToolAsksTheDecisionModelAndReturnsItsChoice() async {
+        let service = FakeDecisionsService()
+        service.outcome = .success(DecisionResult(
+            model: "anyrouter/decision",
+            answers: [DecisionAnswer(
+                id: "tool", prompt: "Which one tool",
+                outcome: .answered(.init(headline: "calculator", probability: 0.8, options: [.init(label: "calculator", probability: 0.8)])),
+                citations: [])],
+            inputTokens: 1, outputTokens: 1, cost: 0, refusal: nil, latency: 0))
+        let store = newStore(service)
+        await store.loadModels()
+        #expect(await store.pickTool(question: "Hi", names: []) == nil)
+        let headline = await store.pickTool(question: "What is 2 + 2?", names: ["calculator", "web_search"])
+        #expect(headline == "calculator")
+        #expect(service.requests.first?.state == "What is 2 + 2?")
+    }
+
     @Test func aFailedModelListIsReportedAndRunAsksForAModel() async {
         let service = FakeDecisionsService()
         service.models = .failure(TestFailure(message: "offline"))

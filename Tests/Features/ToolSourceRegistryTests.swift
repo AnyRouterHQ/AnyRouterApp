@@ -88,7 +88,7 @@ final class ToolSourceRegistryTests: XCTestCase {
         let registry = makeRegistry(defaults: defaults)
         XCTAssertTrue(registry.isOn(ToolSourceCatalog.deepWiki), "never chosen, so it follows the new default")
         XCTAssertFalse(registry.isOn(ToolSourceCatalog.microsoftLearn), "turned off by the person, so it stays off")
-        XCTAssertEqual(names(registry, .anyrouter), ["fetch_url", "current_date_time"] + exa + ["ask_wiki_question"])
+        XCTAssertEqual(names(registry, .anyrouter), ["fetch_url", "current_date_time", "workspace_list", "workspace_read", "workspace_write", "workspace_eval"] + exa + ["ask_wiki_question"])
     }
 
     // MARK: Named with @
