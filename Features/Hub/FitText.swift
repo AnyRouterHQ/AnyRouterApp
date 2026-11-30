@@ -59,7 +59,7 @@ enum FitText {
     }
 
     /// What gives a larger address space.
-    static let addressSpaceFix = "A build signed with the extended address space entitlement can open more."
+    static let addressSpaceFix = "A build signed with either memory entitlement (extended virtual addressing or increased memory limit) can open more."
 
     /// Shown once in Local Models when the increased memory limit is not signed into this install.
     static func memoryLimitNote(entitlementSigned: Bool?) -> String? {

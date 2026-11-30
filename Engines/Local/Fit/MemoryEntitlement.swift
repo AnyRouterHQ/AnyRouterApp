@@ -81,6 +81,12 @@ enum MemoryEntitlement {
         return ((all[key] as? Bool) == true, (all[extendedAddressingKey] as? Bool) == true)
     }
 
+    /// Nil when the signature cannot be read. True when either kernel entitlement is on the install.
+    static func allowsLargeMapping(_ signed: (increasedMemory: Bool, extendedAddressing: Bool)?) -> Bool? {
+        guard let signed else { return nil }
+        return signed.increasedMemory || signed.extendedAddressing
+    }
+
     private static func littleEndian32(_ data: Data, _ offset: Int) -> UInt32 {
         data.withUnsafeBytes { UInt32(littleEndian: $0.loadUnaligned(fromByteOffset: data.startIndex + offset, as: UInt32.self)) }
     }

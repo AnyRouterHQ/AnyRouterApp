@@ -18,6 +18,14 @@ struct DiagnosticsSettings: View {
         }
     }
 
+    private func yesNo(_ value: Bool?) -> String {
+        switch value {
+        case true?: "Yes"
+        case false?: "No"
+        case nil: "Unknown"
+        }
+    }
+
     private func reload() async {
         stalls = MainThreadWatchdog.shared.recent
         exits = appState.diagnostics.lastExitCounts()
@@ -34,11 +42,12 @@ struct DiagnosticsSettings: View {
                 LabeledContent("Installed RAM", value: gigabytes(memory?.physicalBytes ?? 0))
                 LabeledContent("Increased memory limit", value: signedText(memory?.entitlementSigned))
                 LabeledContent("Extended address space", value: signedText(memory?.extendedAddressingSigned))
+                LabeledContent("Large address space", value: yesNo(memory?.largeAddressSpace))
                 LabeledContent("Largest file it can open", value: memory?.mappableBytes.map(FitFormat.gigabytes) ?? "Not measured")
             } header: {
                 Text("Memory")
             } footer: {
-                Text("Read from this device just now. The budget is the limit minus 0.3 GB for the app itself; model fit checks use it. A model file must fit the largest file it can open.")
+                Text("Read from this device just now. The budget is the limit minus 0.3 GB for the app itself; model fit checks use it. A model file must fit the largest file it can open. Either entitlement gives the large address space.")
             }
             if let checks = memory?.modelChecks, !checks.isEmpty {
                 Section {

@@ -4,7 +4,7 @@ import Foundation
 struct ReplyFailure: Codable, Equatable, Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case offline, timeout, signedOut, outOfCredits, rateLimited, modelUnavailable, contextTooLong
-        case toolFailed, localOutOfMemory, localLoadFailed, cancelled, unknown
+        case toolFailed, localOutOfMemory, localLoadFailed, localNeedsMemoryCapability, cancelled, unknown
         /// Set when a reply starts and cleared when it ends: still there after a launch, the app closed while it was written.
         case interrupted
 
@@ -29,8 +29,23 @@ struct ReplyFailure: Codable, Equatable, Sendable {
 
 /// Engine errors in, one plain sentence and one action out. The raw text is kept as the detail.
 enum ReplyFailureLogic {
-    static func classify(_ error: any Error) -> ReplyFailure {
-        ReplyFailure(kind: kind(of: error), detail: error.localizedDescription)
+    /// `hasMemoryEntitlement`: whether this install is signed with either memory entitlement, nil when its signature
+    /// cannot be read. Consulted only when the error is the address-space failure.
+    static func classify(_ error: any Error, hasMemoryEntitlement: Bool? = nil) -> ReplyFailure {
+        let text = error.localizedDescription
+        let missing = missingMemoryCapability(errorText: text, hasMemoryEntitlement: isAddressSpaceFailure(text) ? hasMemoryEntitlement : nil)
+        return ReplyFailure(kind: missing ? .localNeedsMemoryCapability : kind(of: error), detail: text)
+    }
+
+    /// llama.cpp could not map the model file into the address space.
+    static func isAddressSpaceFailure(_ text: String) -> Bool {
+        text.localizedCaseInsensitiveContains("mmap failed: Cannot allocate memory")
+    }
+
+    /// A load that fails to map the file, on an install signed with neither memory entitlement. Re-signing fixes it.
+    /// An install whose signature cannot be read (nil) keeps the usual message.
+    static func missingMemoryCapability(errorText: String, hasMemoryEntitlement: Bool?) -> Bool {
+        isAddressSpaceFailure(errorText) && hasMemoryEntitlement == false
     }
 
     static func kind(of error: any Error) -> ReplyFailure.Kind {
@@ -59,6 +74,8 @@ enum ReplyFailureLogic {
         case .toolFailed: String(localized: "A tool the model used stopped working.")
         case .localOutOfMemory: String(localized: "The model needs more memory than this device has free.")
         case .localLoadFailed: String(localized: "The model on this device couldn't load.")
+        case .localNeedsMemoryCapability:
+            String(localized: "This install is missing the memory capability Inkling needs. Re-sign with Increased Memory Limit or Extended Virtual Addressing (Diagnostics › Large address space shows it).")
         case .cancelled: String(localized: "The reply stopped before it finished.")
         case .unknown: String(localized: "Something went wrong with this reply.")
         case .interrupted: String(localized: "The reply stopped when the app closed.")
@@ -76,7 +93,7 @@ enum ReplyFailureLogic {
         case .contextTooLong: "text.badge.xmark"
         case .toolFailed: "wrench.and.screwdriver"
         case .localOutOfMemory: "memorychip"
-        case .localLoadFailed: "iphone.slash"
+        case .localLoadFailed, .localNeedsMemoryCapability: "iphone.slash"
         case .cancelled: "stop.circle"
         case .unknown: "exclamationmark.triangle"
         case .interrupted: "arrow.clockwise.circle"
@@ -87,7 +104,7 @@ enum ReplyFailureLogic {
     /// model that could not answer (too long a chat, too little memory, not loaded) can hand the question to a cloud
     /// model when `canAskCloud`; the app never does that by itself.
     static func actions(for kind: ReplyFailure.Kind, canRetry: Bool, canAskCloud: Bool = false) -> [ReplyFailure.Action] {
-        let escalates = canAskCloud && [.contextTooLong, .localOutOfMemory, .localLoadFailed, .modelUnavailable].contains(kind)
+        let escalates = canAskCloud && [.contextTooLong, .localOutOfMemory, .localLoadFailed, .localNeedsMemoryCapability, .modelUnavailable].contains(kind)
         return fixes(for: kind, canRetry: canRetry) + (escalates ? [.askCloudModel] : [])
     }
 
@@ -100,7 +117,7 @@ enum ReplyFailureLogic {
 
     static func plan(for kind: ReplyFailure.Kind, canRetry: Bool, canAskCloud: Bool = false) -> ActionPlan {
         let all = actions(for: kind, canRetry: canRetry, canAskCloud: canAskCloud)
-        let primary = [.localLoadFailed, .localOutOfMemory].contains(kind) && all.contains(.askCloudModel) ? .askCloudModel : all.first
+        let primary = [.localLoadFailed, .localNeedsMemoryCapability, .localOutOfMemory].contains(kind) && all.contains(.askCloudModel) ? .askCloudModel : all.first
         return ActionPlan(primary: primary, more: all.filter { $0 != primary })
     }
 
@@ -109,7 +126,7 @@ enum ReplyFailureLogic {
         case .signedOut: .signIn
         case .outOfCredits, .modelUnavailable, .localOutOfMemory: .chooseModel
         case .contextTooLong: .shortenChat
-        case .localLoadFailed: .openSettings
+        case .localLoadFailed, .localNeedsMemoryCapability: .openSettings
         case .offline, .timeout, .rateLimited, .toolFailed, .cancelled, .unknown, .interrupted: .retry
         }
         guard canRetry else { return primary == .retry ? [] : [primary] }

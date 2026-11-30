@@ -94,4 +94,11 @@ struct MemoryEntitlementTests {
         // The Simulator's test host is not signed with entitlements: unknown, never a guess.
         _ = MemoryEntitlement.kernelEntitlementsForThisApp()
     }
+
+    @Test func eitherKernelEntitlementAllowsALargeMapping() {
+        #expect(MemoryEntitlement.allowsLargeMapping(nil) == nil)
+        #expect(MemoryEntitlement.allowsLargeMapping((increasedMemory: false, extendedAddressing: false)) == false)
+        #expect(MemoryEntitlement.allowsLargeMapping((increasedMemory: true, extendedAddressing: false)) == true)
+        #expect(MemoryEntitlement.allowsLargeMapping((increasedMemory: false, extendedAddressing: true)) == true)
+    }
 }
