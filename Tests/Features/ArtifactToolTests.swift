@@ -93,6 +93,14 @@ struct ArtifactStoreTests {
         #expect(try store().record(record.localID) === record)
     }
 
+    @Test func aStoreWithoutAClockStampsTheCurrentDate() throws {
+        let before = Date()
+        let store = ArtifactStore(context: context, files: files)
+        let record = try made(store)
+        let after = Date()
+        #expect(record.createdAt >= before && record.createdAt <= after)
+    }
+
     @Test func aCreateWhoseFilesCannotBeSavedLeavesNothing() throws {
         let blocked = makeTempDirectory().appending(path: "file")
         try Data("not a folder".utf8).write(to: blocked)
@@ -113,7 +121,7 @@ struct ArtifactStoreTests {
         #expect(files.data(of: "index.html", in: record.localID) == Data("<h1>v2</h1>".utf8))
         #expect(files.data(of: "old.css", in: record.localID) == nil)
         #expect(files.data(of: "app.js", in: record.localID) == Data("1".utf8))
-        _ = try store.update(json(#"{"artifact_id":"\#(id)","entry_path":"README.md","files":{"README.md":"# Hi"}}"#))
+        _ = try store.update(json(##"{"artifact_id":"\##(id)","entry_path":"README.md","files":{"README.md":"# Hi"}}"##))
         #expect(record.entryPath == "README.md" && record.kind == .markdown && record.revision == 3 && record.title == "Chart 2")
     }
 

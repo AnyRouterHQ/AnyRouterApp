@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-11-29",
   "families": [
     {
       "id": "gemma-4",
@@ -608,6 +608,42 @@
           },
           "createdAt": "2026-11-28",
           "updatedAt": "2026-11-28"
+        }
+      ]
+    },
+    {
+      "id": "gemma-4-heretic",
+      "name": "Gemma 4 E2B Heretic",
+      "publisher": "Community",
+      "line": "gemma-heretic",
+      "logo": "gemma",
+      "summary": "A community build of Gemma 4 E2B with its safety training removed. It may answer requests the original model would refuse. Text only, and experimental.",
+      "website": "https://huggingface.co/deadbydawn101/gemma-4-E2B-Heretic-Uncensored-mlx-4bit",
+      "tags": [
+        "multilingual"
+      ],
+      "badges": [
+        "experimental"
+      ],
+      "status": "current",
+      "order": 9,
+      "variants": [
+        {
+          "repo": "deadbydawn101/gemma-4-E2B-Heretic-Uncensored-mlx-4bit",
+          "engine": "mlx",
+          "params": "E2B",
+          "quant": "4-bit",
+          "sizeBytes": 3613522285,
+          "contextLength": 131072,
+          "license": "apache-2.0",
+          "revision": "cde01efcb11f8a12e88a953b752fc16062aa1486",
+          "memory": {
+            "fullKVBytesPerToken": 6144,
+            "windowKVBytesPerToken": 12288,
+            "windowTokens": 512
+          },
+          "createdAt": "2026-11-29",
+          "updatedAt": "2026-11-29"
         }
       ]
     }
