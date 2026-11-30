@@ -133,7 +133,9 @@ struct OfflineTests {
         registry.setBuiltIn("fetch_url", enabled: false)
         for source in registry.publicSources { registry.setSource(source, on: false) }
         #expect(!registry.skipsOffline(ToolContext(modelSource: .apple, isOffline: true)))
-        #expect(names(registry, offline: true) == ["current_date_time", "calculator"])
+        // Search and the page reader are off, so the four-tool window keeps the clock, the calculator,
+        // and the first two workspace tools. Those do not use the network.
+        #expect(names(registry, offline: true) == ["current_date_time", "calculator", "workspace_list", "workspace_read"])
     }
 
     @Test func offlineWithNothingOnTheDeviceStillListsTheWebTools() {
