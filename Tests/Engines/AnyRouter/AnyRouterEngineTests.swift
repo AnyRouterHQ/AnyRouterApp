@@ -255,6 +255,30 @@ struct AnyRouterRequestTests {
         }
     }
 
+    /// Device tools D1: a result's display is for the row. A reply sent again with its run is the same bytes with or
+    /// without it, so the prompt cache keeps its prefix.
+    @Test func whatARowShowsNeverReachesTheBody() throws {
+        let engine = AnyRouterEngine(tokens: FakeTokens("k"))
+        let question = ModelMessage(role: .user, content: "Show my beach photos")
+        let thanks = ModelMessage(role: .user, content: "Thanks")
+        let replyID = UUID()
+        let call = ToolCall(id: "c1", name: "photos", argumentsJSON: #"{"query":"beach"}"#)
+        func body(_ display: ToolDisplay?) throws -> String {
+            let result = ToolResult(callID: "c1", name: "photos", text: "Found 2 photos.", isError: false, display: display)
+            let rounds = [AgentRound(text: "", calls: [call], results: [result]), AgentRound(text: "Here they are.", calls: [], results: [])]
+            let reply = ModelMessage(id: replyID, replaying: rounds, createdAt: question.createdAt)
+            let request = try engine.makeChatRequest(
+                key: "k", model: model, prompt: ModelPrompt(system: "Be brief.", messages: [question, reply, thanks]), params: GenerationParams())
+            return String(decoding: try #require(request.httpBody), as: UTF8.self)
+        }
+        let plain = try body(nil)
+        #expect(plain.contains("Found 2 photos."))
+        let withPhotos = try body(.photos(["A1B2/L0/001"]))
+        let withSettings = try body(.openSettings)
+        #expect(withPhotos == plain)
+        #expect(withSettings == plain)
+    }
+
     @Test func modelIDWithoutOurPrefixPassesThrough() {
         #expect(AnyRouterEngine.wireModelID("openai/mini") == "openai/mini")
         #expect(AnyRouterEngine.wireModelID("anyrouter/openai/mini") == "openai/mini")

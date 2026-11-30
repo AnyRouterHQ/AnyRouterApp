@@ -29,11 +29,11 @@ struct DecideTool: BuiltInTool {
             ? "This chat's text goes to AnyRouter so a decision model can answer, and it uses your AnyRouter credits." : nil
     }
 
-    func run(_ arguments: JSONValue) async throws -> String { try await runCosted(arguments).text }
+    func run(_ arguments: JSONValue) async throws -> String { try await runOutput(arguments).text }
 
-    func runCosted(_ arguments: JSONValue) async throws -> (text: String, costUSD: Decimal?) {
+    func runOutput(_ arguments: JSONValue) async throws -> BuiltInOutput {
         let result = try await service.run(Self.request(from: arguments))
-        return (Self.render(result), result.cost.map { Decimal($0) })
+        return BuiltInOutput(text: Self.render(result), costUSD: result.cost.map { Decimal($0) })
     }
 
     static func request(from arguments: JSONValue) throws -> DecisionRequest {
