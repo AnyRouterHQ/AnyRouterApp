@@ -32,7 +32,13 @@ jobs:
 
       - name: Select Xcode 26
         run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          # 26.6's Simulator SDK has a Network.tbd that tapi rejects ("Got empty plain scalar").
+          # 26.5 is on the same runner and links. The device job below stays on the newest Xcode.
+          if [ -d /Applications/Xcode_26.5.app ]; then
+            XCODE=/Applications/Xcode_26.5.app
+          else
+            XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          fi
           if [ -z "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls /Applications | grep -i xcode; exit 1; fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
