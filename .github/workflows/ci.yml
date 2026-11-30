@@ -22,6 +22,7 @@ concurrency:
 
 permissions:
   contents: read
+  statuses: write
 
 jobs:
   build-test:
@@ -85,7 +86,8 @@ jobs:
             -derivedDataPath DerivedData \
             -clonedSourcePackagesDirPath SourcePackages \
             -enableCodeCoverage YES \
-            CODE_SIGNING_ALLOWED=NO | tee build.log | tail -n 200
+            -showBuildTimingSummary \
+            CODE_SIGNING_ALLOWED=NO | tee build.log | tail -n 80
 
       - name: Build errors
         if: failure()
@@ -151,6 +153,8 @@ jobs:
   device-build:
     runs-on: macos-26
     timeout-minutes: 30
+    env:
+      SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
     steps:
       - uses: actions/checkout@v7
 
@@ -187,7 +191,63 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath DerivedDataDevice \
             -clonedSourcePackagesDirPath SourcePackages \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee device-build.log | tail -n 100
+            -showBuildTimingSummary \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            SENTRY_DSN="$SENTRY_DSN" \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} AR_GIT_COMMIT="${GITHUB_SHA::7}" | tee device-build.log | tail -n 80
+
+      - name: Package IPAs
+        run: |
+          set -euo pipefail
+          APP=DerivedDataDevice/Build/Products/Debug-iphoneos/AnyRouter.app
+          test -d "$APP"
+          rm -rf Payload AnyRouter-debug-unsigned.ipa Signed AnyRouter-debug-adhoc.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry AnyRouter-debug-unsigned.ipa Payload
+          ls -la Payload/AnyRouter.app/Frameworks
+          test -d Payload/AnyRouter.app/Frameworks/llama.framework
+          mkdir Signed
+          cp -R Payload Signed/
+          SIGNED=Signed/Payload/AnyRouter.app
+          find "$SIGNED" -depth \( -name '*.framework' -o -name '*.dylib' \) -print0 | while IFS= read -r -d '' item; do
+            codesign --force --sign - --timestamp=none "$item"
+          done
+          for appex in "$SIGNED"/PlugIns/*.appex; do
+            name=$(basename "$appex" .appex)
+            if [ "$name" = "AnyRouterShare" ]; then
+              codesign --force --sign - --timestamp=none --entitlements Share/AnyRouterShare.entitlements "$appex"
+            else
+              codesign --force --sign - --timestamp=none "$appex"
+            fi
+          done
+          codesign --force --sign - --timestamp=none --entitlements App/AnyRouter.entitlements "$SIGNED"
+          codesign --verify --strict "$SIGNED"
+          (cd Signed && zip -qry ../AnyRouter-debug-adhoc.ipa Payload)
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: AnyRouter-debug-unsigned
+          path: AnyRouter-debug-unsigned.ipa
+          retention-days: 14
+
+      - name: Upload ad-hoc IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: AnyRouter-debug-adhoc
+          path: AnyRouter-debug-adhoc.ipa
+          retention-days: 14
+
+      - name: Mark the commit
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          URL="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ "${{ job.status }}" = "success" ]; then STATE=success; DESC="Phone IPAs built"; else STATE=failure; DESC="Phone build failed, see the run summary"; fi
+          gh api "repos/${{ github.repository }}/statuses/${{ github.sha }}" -f state="$STATE" -f context="Device IPA" \
+            -f description="$DESC" -f target_url="$URL" > /dev/null || echo "could not set the commit status"
 
       - name: Device build errors
         if: failure()

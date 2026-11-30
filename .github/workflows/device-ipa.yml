@@ -1,13 +1,10 @@
 name: Device IPA
 
+# Manual rebuild only. A push to main packages the same IPAs in ci.yml's device-build job,
+# in parallel with the simulator tests, from the device compile that job already did.
+
 on:
   workflow_dispatch:
-  # After every finished main CI run except cancelled ones: a failing unit test must not block the phone build.
-  # Revisit "success only" once main has been green for a day.
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
 
 concurrency:
   group: device-ipa-main

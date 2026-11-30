@@ -4,8 +4,8 @@ CI builds an unsigned debug IPA you can install on your own iPhone or iPad with 
 
 ## Get the IPA
 
-1. Open the **Device IPA** workflow in the Actions tab. It runs on every push to `main`, or press **Run workflow**.
-2. Open a green run and download the artifact **AnyRouter-debug-unsigned** (kept 14 days). Unzip it to get `AnyRouter-debug-unsigned.ipa`.
+1. Open the **CI** workflow in the Actions tab. The `device-build` job packages the IPA while the simulator tests run, so you do not wait for those tests.
+2. Open a run whose `device-build` job is green and download **AnyRouter-debug-unsigned** (kept 14 days). Unzip it to get `AnyRouter-debug-unsigned.ipa`. The **Device IPA** workflow is only a manual rebuild.
 
 Or with the CLI: `gh run download --name AnyRouter-debug-unsigned`.
 
