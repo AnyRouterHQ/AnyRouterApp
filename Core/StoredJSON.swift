@@ -7,7 +7,7 @@ final class DecodedBlobs {
 
 enum StoredJSON {
     /// How many times a blob was actually decoded. Tests reset it.
-    static var decodes = 0
+    nonisolated(unsafe) static var decodes = 0
 
     static func value<T: Decodable>(_ type: T.Type, data: Data?, cache: DecodedBlobs, key: String) -> T? {
         guard let data else {
