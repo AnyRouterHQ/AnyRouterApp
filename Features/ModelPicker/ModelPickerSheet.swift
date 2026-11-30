@@ -39,11 +39,11 @@ struct ModelRowView: View {
                 }
                 // The most informative line that fits, so a narrow row loses the usage first.
                 ViewThatFits(in: .horizontal) {
-                    detailLine(usage: row.usage?.weeklySummary)
-                    detailLine(usage: row.usage?.summary)
-                    detailLine(usage: nil)
+                    detailLine(usage: row.usage?.weeklySummary, layout: layout)
+                    detailLine(usage: row.usage?.summary, layout: layout)
+                    detailLine(usage: nil, layout: layout)
                 }
-                if let note = row.note { Text(note).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                if let note = row.note { Text(note).font(.footnote).foregroundStyle(.secondary).lineLimit(layout.detailLineLimit) }
             }
             if isCurrent { currentMark }
         }
@@ -113,20 +113,20 @@ struct ModelRowView: View {
         }
     }
 
-    private func detailLine(usage: String?) -> some View {
+    private func detailLine(usage: String?, layout: RowLayout) -> some View {
         HStack(spacing: 6) {
             if row.isFree, let badge = row.details.first { freeBadge(badge) }
             let rest = row.detailsAfterBadge
             // The separator is part of the text after it: on its own, a 4 pt "·" failed the contrast audit
             // (AccessibilityAuditTests.testModelPicker, verify-ui 46175057758).
-            if !rest.isEmpty { Text(row.isFree ? "· \(rest)" : rest).lineLimit(1) }
+            if !rest.isEmpty { Text(row.isFree ? "· \(rest)" : rest).lineLimit(layout.detailLineLimit) }
             capabilityIcons
             Spacer(minLength: 0)
-            if let usage { Text(usage).lineLimit(1) }
+            if let usage { Text(usage).lineLimit(layout.detailLineLimit) }
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
-        .lineLimit(1)
+        .lineLimit(layout.detailLineLimit)
     }
 }
 

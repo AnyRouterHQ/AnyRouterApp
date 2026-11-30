@@ -90,8 +90,8 @@ struct ChatScreen: View {
                 }
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("chat.more")
-                // The start screen has no conversation to leave, so New chat lives only in the sidebar there.
-                if chat?.thread != nil {
+                // The launcher has nothing to leave. New chat appears once a message exists.
+                if chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true {
                     Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
                         .accessibilityLabel("New chat")
                         .accessibilityIdentifier("chat.new")
@@ -175,6 +175,13 @@ struct ChatScreen: View {
         model.generatesTitles = true
         model.embedder = OnDeviceEmbedder.shared
         model.subagentsEnabled = { [app] in app.tools.isBuiltInEnabled(SubagentLogic.toolName) }
+        model.toolRouter = { [app] question, names in
+            guard app.account.state.isSignedIn else { return nil }
+            guard let headline = await app.decisions.pickTool(question: question, names: names) else { return nil }
+            if headline.compare(ToolSidecar.none, options: .caseInsensitive) == .orderedSame { return [] }
+            let chosen = names.filter { $0.compare(headline, options: .caseInsensitive) == .orderedSame }
+            return chosen.isEmpty ? nil : chosen
+        }
         model.extractor = AppleMemoryExtractor()
         Task { _ = await OnDeviceEmbedder.shared.prepare() }
         if DemoData.attachesSampleFile, thread == nil { model.attachFiles([DemoData.sampleAttachmentURL()]) }
@@ -304,6 +311,8 @@ private struct ChatContent: View {
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
+            .accessibilityLabel(HomeLogic.greeting)
+            .accessibilityValue(tip ?? subtitle)
             .accessibilityHint("Shows a tip")
             .accessibilityIdentifier("home.greeting")
             HStack(spacing: 6) {

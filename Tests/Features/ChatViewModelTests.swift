@@ -3,6 +3,22 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
+private struct TwoToolHost: ToolHost {
+    var specs: [ToolSpec] = [
+        ToolSpec(name: "calculator", title: nil, description: "math", schema: "{}", isReadOnly: true),
+        ToolSpec(name: "web_search", title: nil, description: "web", schema: "{}", isReadOnly: true),
+    ]
+
+    func execute(_ call: ToolCall) async -> ToolResult {
+        ToolResult(callID: call.id, name: call.name, text: "", isError: false)
+    }
+
+    func sourceID(forTool name: String) -> String? { nil }
+    func willRun(_ text: String, calls: [ToolCall]) async {}
+    func recitation() async -> String? { nil }
+    func runEnded(sending rounds: [AgentRound]) async {}
+}
+
 @MainActor
 struct ChatViewModelTests {
     private struct Rig {
@@ -34,6 +50,21 @@ struct ChatViewModelTests {
         var engine = ScriptedEngine(models: [testModel(id: "a"), testModel(id: "b")])
         engine.numberedReplies = true
         return engine
+    }
+
+    @Test func severalToolMatchesCanBeNarrowedBeforeTheReply() async throws {
+        let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
+        let registry = ModelRegistry()
+        registry.register(ScriptedEngine(chunks: ["4"]))
+        let models = ModelStore(registry: registry, defaults: testDefaults())
+        await models.refresh()
+        let vm = ChatViewModel(
+            thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()),
+            models: models, toolHost: { _ in TwoToolHost() })
+        vm.toolRouter = { _, names in names.contains("calculator") ? ["calculator"] : nil }
+        vm.input = "What is 2 + 2?"
+        await vm.send()?.value
+        #expect(vm.messages.contains { $0.role == .assistant && $0.content == "4" })
     }
 
     @Test func sendStreamsReplyIntoNewThread() async throws {

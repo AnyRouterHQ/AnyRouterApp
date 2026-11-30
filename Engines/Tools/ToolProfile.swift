@@ -33,15 +33,20 @@ struct ToolProfile: Equatable, Sendable {
     /// A device chat's `pick` fills the slots by the question instead, or keeps the names it picked (agent v2 U23).
     func shaped(_ specs: [ToolSpec], pick: ToolPick? = nil) -> [ToolSpec] {
         var list = specs
-        if list.count > maxTools {
+        // A small model applies the pick even when every tool already fits. Otherwise Apple's four
+        // tools are all sent for a greeting. A cloud model (no cap) keeps the whole list.
+        if maxTools != Int.max, let pick {
             switch pick {
-            case .kept(let names)?: list = specs.filter { names.contains($0.name) }
-            case .fresh(let question)?: list = ToolPickLogic.pick(question, from: specs, max: maxTools)
-            case nil:
-                let ranks = Self.ranks(of: list.map(\.name))
-                let order = list.indices.sorted { ranks[$0] != ranks[$1] ? ranks[$0] < ranks[$1] : $0 < $1 }
-                list = order.prefix(maxTools).map { list[$0] }
+            case .kept(let names):
+                let allowed = Set(names)
+                list = specs.filter { allowed.contains($0.name) }
+            case .fresh(let question):
+                list = ToolPickLogic.pick(question, from: specs, max: maxTools)
             }
+        } else if list.count > maxTools {
+            let ranks = Self.ranks(of: list.map(\.name))
+            let order = list.indices.sorted { ranks[$0] != ranks[$1] ? ranks[$0] < ranks[$1] : $0 < $1 }
+            list = order.prefix(maxTools).map { list[$0] }
         }
         guard let limit = maxDescriptionCharacters else { return list }
         return list.map { spec in

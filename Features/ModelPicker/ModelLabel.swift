@@ -54,6 +54,7 @@ struct ModelLabel: View {
 
     @ScaledMetric(relativeTo: .body) private var rowSize: CGFloat = 22
     @ScaledMetric(relativeTo: .footnote) private var inlineSize: CGFloat = 13
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(name: String, brand: ModelBrand, style: Style = .row) {
         self.name = name
@@ -68,7 +69,7 @@ struct ModelLabel: View {
     var body: some View {
         HStack(spacing: style == .row ? 12 : 6) {
             ModelLogo(brand: brand, size: size)
-            Text(name).font(font).lineLimit(1)
+            Text(name).font(font).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         }
     }
 

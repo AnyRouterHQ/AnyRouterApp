@@ -165,6 +165,47 @@ struct FamilyLogicTests {
         #expect(try recommended(.gb16, .increased) == ["gemma-4": "E4B/gguf", "qwen-3-5": "4B/gguf", "inkling-2": "26B/gguf", "lfm-3-vl": "2B/gguf", "lfm-3": "1.7B/gguf", "minicpm-5": "2B/gguf", "gemma-4-heretic": "E2B/mlx"])
     }
 
+    /// Both Inkling files are 26B GGUF. The recommendation has to name the file.
+    @Test func inklingRecommendsTheFileThatRunsWell() throws {
+        let models = try BundledCatalog.load().models.filter { $0.familyID == "inkling-2" }
+        let smaller = try #require(models.first { $0.file?.contains("IQ1_S") == true })
+        let closer = try #require(models.first { $0.file?.contains("IQ2_XXS") == true })
+        let wide = DeviceClass.gb16.memory(.increased)
+        #expect(try inklingFile(on: wide)?.contains("IQ2_XXS-Q2") == true)
+        var budget = wide.budgetBytes
+        var narrow: DeviceMemory?
+        while budget > DeviceMemory.appBaselineBytes {
+            let memory = DeviceMemory(budgetBytes: budget, physicalBytes: wide.physicalBytes)
+            let smallWell = smaller.memoryProfile.map { FitPlanner.estimate($0, memory: memory).verdict == .runsWell } ?? false
+            let closerWell = closer.memoryProfile.map { FitPlanner.estimate($0, memory: memory).verdict == .runsWell } ?? false
+            if smallWell && !closerWell {
+                narrow = memory
+                break
+            }
+            budget -= 50_000_000
+        }
+        let onlySmaller = try #require(narrow)
+        #expect(try inklingFile(on: onlySmaller)?.contains("IQ1_S") == true)
+    }
+
+    private func inklingFile(on memory: DeviceMemory) throws -> String? {
+        let entries = try BundledCatalog.load().models.filter { $0.familyID == "inkling-2" }.map { model -> LocalModelEntry in
+            let fit: ModelFit
+            switch model.memoryProfile.map({ FitPlanner.estimate($0, memory: memory) })?.verdict {
+            case .runsWell?: fit = .fits
+            case .tight?, .streamed?: fit = .tight
+            case .wontFit?: fit = .wontFit
+            case nil: fit = .unknown
+            }
+            return LocalModelEntry(
+                descriptor: model.descriptor(isInstalled: false), summary: "", tags: [], fit: fit, isUserAdded: false,
+                badges: [], familyID: model.familyID, familyName: model.familyName, parameters: model.parameters,
+                parameterBillions: FamilyLogic.billions(of: model.parameters), isDeprecated: false)
+        }
+        let family = try #require(FamilyLogic.families(from: entries).first { $0.id == "inkling-2" })
+        return FamilyLogic.recommendedVariantID(in: family)
+    }
+
     // MARK: Short list
 
     @Test func theShortListHasTopPicksFirstThenTheBiggerModelAndHonorsTheLimit() {

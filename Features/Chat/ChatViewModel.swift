@@ -80,6 +80,8 @@ final class ChatViewModel {
     @ObservationIgnored var embedder: OnDeviceEmbedder?
     /// Settings › Integrations › AnyRouter › Subagents. Read at each send, so the switch applies to the next reply.
     @ObservationIgnored var subagentsEnabled: @MainActor () -> Bool = { true }
+    /// Narrows several matches for a small model. Nil keeps the word pick. Empty means no tools.
+    @ObservationIgnored var toolRouter: (@MainActor (String, [String]) async -> [String]?)?
     /// Apple's on-device model for finding what the user says about themselves after a reply (unit M6). The chat screen sets
     /// it; without it nothing is extracted.
     @ObservationIgnored var extractor: (any MemoryExtracting)?
@@ -478,7 +480,15 @@ final class ChatViewModel {
         mentions = []
         retriedAfterCompaction = false
         let memory = MemoryStore(context: context).remember(text, messageID: user.id, thread: thread, source: model.source, settings: settings)
-        return startStream(model: model, thread: thread, mentions: named, memory: memory, presetSkill: skill)
+        guard toolRouter != nil else {
+            return startStream(model: model, thread: thread, mentions: named, memory: memory, presetSkill: skill)
+        }
+        return Task { @MainActor in
+            let routed = await self.routedToolNames(model: model, question: text)
+            await self.startStream(
+                model: model, thread: thread, mentions: named, memory: memory, presetSkill: skill, routedNames: routed
+            ).value
+        }
     }
 
     /// Keeps the typed message for when the reply ends (see ChatViewModel+Queue).
@@ -710,9 +720,21 @@ final class ChatViewModel {
 
     /// `memory` is what the user's message saved; its rows lead the reply. `resuming` is a run that waited for the user
     /// when the app closed: it goes on in its own reply instead of a new one.
+    /// When several tools match, the decision-model sidecar may keep one or none. Nil keeps the word pick.
+    private func routedToolNames(model: ModelDescriptor, question: String) async -> [String]? {
+        guard model.source != .anyrouter, let router = toolRouter else { return nil }
+        var probe = ToolContext()
+        probe.modelSource = model.source
+        probe.contextLength = model.contextLength
+        probe.toolPick = .fresh(question: question)
+        guard let host = toolHost(probe), host.specs.count >= 2 else { return nil }
+        return await router(question, host.specs.map(\.name))
+    }
+
     private func startStream(
         model: ModelDescriptor, thread: ThreadRecord, mentions: [MentionItem] = [], memory: [MemoryUpdate] = [],
-        presetSkill: String? = nil, resuming: (reply: MessageRecord, run: AgentRunRecord)? = nil
+        presetSkill: String? = nil, resuming: (reply: MessageRecord, run: AgentRunRecord)? = nil,
+        routedNames: [String]? = nil
     ) -> Task<Void, Never> {
         phase = .streaming
         errorMessage = nil
@@ -796,10 +818,15 @@ final class ChatViewModel {
             if model.source == .anyrouter { toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             // A device model's few tool slots go to the tools the question needs, picked at the chat's first message and
-            // again after a compaction, and kept in between (agent v2 U23).
+            // again after a compaction, and kept in between (agent v2 U23). Several matches can be narrowed by the
+            // decision-model sidecar. No match means no tools.
             let picksAgain = thread.toolPick.isEmpty || thread.toolPickCompactions != thread.compactions.count
             if model.source != .anyrouter, let asked = question?.content {
-                toolContext.toolPick = picksAgain ? .fresh(question: asked) : .kept(thread.toolPick)
+                if picksAgain, let routedNames {
+                    toolContext.toolPick = .kept(routedNames)
+                } else {
+                    toolContext.toolPick = picksAgain ? .fresh(question: asked) : .kept(thread.toolPick)
+                }
             }
             let runID = run.id
             // Cloud models may hand a research task to a subagent on the same model (PLAN D28 S1).

@@ -15,15 +15,16 @@ enum ToolPickLogic {
     /// Words that point at a kind of tool, by a part of its name, in English and Vietnamese, for questions that do not use
     /// the tool's own words.
     private static let hints: [(namePart: String, words: Set<String>)] = [
-        ("date", ["today", "date", "time", "day", "week", "month", "year", "tomorrow", "yesterday", "clock", "now", "hôm", "nay",
+        ("date", ["today", "date", "time", "day", "days", "week", "month", "year", "tomorrow", "yesterday", "clock", "hôm", "nay",
                   "ngày", "giờ", "tuần", "tháng", "năm", "mai"]),
-        ("calculator", ["calculate", "sum", "plus", "minus", "times", "divided", "percent", "total", "split", "tip", "math",
+        ("calculator", ["calculate", "sum", "plus", "minus", "times", "divided", "percent", "total", "split", "tip", "math", "convert",
                         "cộng", "trừ", "nhân", "chia", "tính", "phần", "trăm", "tổng"]),
-        ("search", ["news", "latest", "search", "find", "look", "recent", "price", "who", "tin", "tức", "mới", "nhất", "tìm", "giá"]),
+        ("search", ["news", "latest", "search", "recent", "price", "won", "tin", "tức", "mới", "nhất", "tìm", "giá"]),
         ("fetch", ["http", "https", "www", "link", "url", "page", "site", "website", "article", "trang", "web", "đường", "dẫn"]),
         ("attachment", ["file", "attached", "attachment", "document", "pdf", "tệp", "tài", "liệu", "đính", "kèm"]),
         ("ocr", ["photo", "picture", "image", "screenshot", "receipt", "scan", "ảnh", "hình", "chụp"]),
         ("decide", ["classify", "judge", "positive", "negative", "sentiment", "spam", "decide", "category", "phân", "loại"]),
+        ("weather", ["rain", "forecast", "weather", "temperature", "wind", "thời", "tiết", "mưa", "nắng", "gió"]),
         ("workspace", ["file", "folder", "workspace", "directory", "tệp", "thư"]),
         ("eval", ["javascript", "script", "eval"]),
     ]
@@ -46,16 +47,21 @@ enum ToolPickLogic {
         return specs.indices.filter(chosen.contains).sorted { (ranks[$0], $0) < (ranks[$1], $1) }.map { specs[$0] }
     }
 
-    /// A tool's own words, from its name and description, and the hint words of its kind.
+    /// The tool's name and the hint words of its kind. The description is left out: a shared word such as
+    /// "text" or "write" was enough to load an unrelated tool for a simple question.
     private static func vocabulary(of spec: ToolSpec) -> Set<String> {
         let name = spec.name.lowercased()
-        let hinted = hints.filter { name.contains($0.namePart) }.map(\.words)
-        return hinted.reduce(words(spec.name.replacingOccurrences(of: "_", with: " ") + " " + spec.description)) { $0.union($1) }
+        let hinted = hints.filter { name.contains($0.namePart) }.flatMap(\.words)
+        return words(name.replacingOccurrences(of: "_", with: " ")).union(hinted)
     }
 
     /// The lowercased words of `text` that can say something: three letters or more, or an accented word, and not common.
     private static func words(_ text: String) -> Set<String> {
         let split = text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
-        return Set(split.filter { ($0.count >= 3 || $0.unicodeScalars.contains { $0.value > 0x7F }) && !common.contains($0) })
+        var found = Set(split.filter { ($0.count >= 3 || $0.unicodeScalars.contains { $0.value > 0x7F }) && !common.contains($0) })
+        // "18%" and "2 + 2" share no word with the calculator. The sign is the word.
+        if text.contains("%") { found.insert("percent") }
+        if text.contains(where: \.isNumber), text.contains(where: { "+-*/".contains($0) }) { found.insert("calculate") }
+        return found
     }
 }
