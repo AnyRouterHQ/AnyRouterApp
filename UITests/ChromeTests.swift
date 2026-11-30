@@ -31,6 +31,16 @@ final class ChromeTests: XCTestCase {
         XCTAssertEqual(labels, ["Menu", "Model", "More", "New chat"], "the sidebar, the title, the more menu and new chat; nothing else")
     }
 
+    func testStartScreenHidesNewChatButKeepsMore() {
+        let app = launch()
+        let newChat = app.descendants(matching: .any)["chat.new"]
+        XCTAssertTrue(newChat.waitForExistence(timeout: 15), "a conversation offers New chat at the top right")
+        newChat.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 10), "New chat opens the start screen")
+        XCTAssertFalse(newChat.exists, "the start screen has no conversation to leave")
+        XCTAssertTrue(app.descendants(matching: .any)["chat.more"].exists, "the conversation's More stays on the start screen")
+    }
+
     func testRoundButtonGoesVoiceThenSendThenStop() {
         let app = launch(stream: true)
         let input = app.descendants(matching: .any)["composer.input"]

@@ -33,8 +33,36 @@ final class LlamaModel: @unchecked Sendable {
     /// so they read the whole prompt again more often.
     enum CacheKind: String, Sendable { case dense, slidingWindow, hybrid }
     let cacheKind: CacheKind
-    /// Positions a sliding-window layer looks back over; 0 when the model has none.
+    /// Positions the resume check looks back over: the sliding window of a model that has one, 0 for a dense or hybrid model
+    /// (`KVReuse.checkedWindow`).
     private let slidingWindow: Int
+    /// What each reply reused of the kept context, recorded only while `recordsReuse` is on (the model-smoke test).
+    private struct ReuseRecord {
+        static let span = 6
+        let plan: KVReuse.Plan
+        /// The first prompt cell read. The window check or a failed trim can move it back to 0.
+        let start: Int
+        let shared: Int
+        let cachedCount: Int
+        /// Up to `span` cells before `shared`, which the kept ledger and the prompt share, and up to `span` after it in each.
+        let common: [llama_token]
+        let cachedAfter: [llama_token]
+        let nextAfter: [llama_token]
+
+        init(plan: KVReuse.Plan, start: Int, cached: KVLedger, next: KVLedger) {
+            let shared = KVReuse.commonPrefix(cached, next)
+            self.plan = plan
+            self.start = start
+            self.shared = shared
+            cachedCount = cached.tokens.count
+            common = Array(next.tokens[max(0, shared - Self.span)..<shared])
+            cachedAfter = Array(cached.tokens[shared..<min(cached.tokens.count, shared + Self.span)])
+            nextAfter = Array(next.tokens[shared..<min(next.tokens.count, shared + Self.span)])
+        }
+    }
+    /// Off in the app: a reply then records nothing.
+    var recordsReuse = false
+    private var lastReuse: ReuseRecord?
 
     /// The context kept between replies, so a reply reads only what its memory does not hold yet (agent v2 U11).
     private struct KeptContext {
@@ -117,12 +145,10 @@ final class LlamaModel: @unchecked Sendable {
         self.trainedContext = Int(llama_model_n_ctx_train(model))
         self.contextSize = planned
         let window = Int(llama_model_n_swa(model))
-        self.slidingWindow = window
-        if llama_model_is_recurrent(model) || llama_model_is_hybrid(model) {
-            self.cacheKind = .hybrid
-        } else {
-            self.cacheKind = window > 0 ? .slidingWindow : .dense
-        }
+        let kind: CacheKind = llama_model_is_recurrent(model) || llama_model_is_hybrid(model)
+            ? .hybrid : window > 0 ? .slidingWindow : .dense
+        self.cacheKind = kind
+        self.slidingWindow = KVReuse.checkedWindow(window, kind: kind)
         self.loadPlan = "\(plan), \(planned)-token context" + (planning.doubted ? ", loaded although the fit estimate doubted it" : "")
         self.bosText = Self.specialPiece(llama_vocab_bos(vocab), vocab: vocab)
         self.eosText = Self.specialPiece(llama_vocab_eos(vocab), vocab: vocab)
@@ -230,6 +256,20 @@ final class LlamaModel: @unchecked Sendable {
         }.joined(separator: "; ")
     }
 
+    /// For the smoke report: what the last reply reused of the kept context. With `withText`, the text of the cells around
+    /// the first one the kept ledger and the prompt do not share. Nil before a reply that `recordsReuse` recorded.
+    func reuseReport(withText: Bool) -> String? {
+        guard let record = lastReuse else { return nil }
+        var line = "\(record.plan), read from cell \(record.start), shares \(record.shared) of \(record.cachedCount) kept cells"
+        if record.shared == record.cachedCount { line += " (the kept ledger is a prefix of the prompt)" }
+        guard withText else { return line }
+        func text(_ tokens: [llama_token]) -> String {
+            String(decoding: tokens.flatMap { $0 == KVLedger.imageCell ? Array("[photo]".utf8) : pieceBytes($0, special: true) }, as: UTF8.self)
+        }
+        let common = text(record.common)
+        return line + "; kept …\(common)|\(text(record.cachedAfter))…; prompt …\(common)|\(text(record.nextAfter))…"
+    }
+
     private func formatWithTemplate(_ messages: [PromptMessage]) -> String? {
         guard let template else { return nil }
         return Self.applyBuiltInTemplate(template, to: messages, addGenerationPrompt: true)
@@ -278,14 +318,14 @@ final class LlamaModel: @unchecked Sendable {
         return Array(tokens.prefix(Int(count)))
     }
 
-    private func pieceBytes(_ token: llama_token) -> [UInt8] {
+    private func pieceBytes(_ token: llama_token, special: Bool = false) -> [UInt8] {
         var capacity: Int32 = 64
         var buffer = [CChar](repeating: 0, count: Int(capacity))
-        var count = llama_token_to_piece(vocab, token, &buffer, capacity, 0, false)
+        var count = llama_token_to_piece(vocab, token, &buffer, capacity, 0, special)
         if count < 0 {
             capacity = -count
             buffer = [CChar](repeating: 0, count: Int(capacity))
-            count = llama_token_to_piece(vocab, token, &buffer, capacity, 0, false)
+            count = llama_token_to_piece(vocab, token, &buffer, capacity, 0, special)
         }
         return buffer.prefix(max(0, Int(count))).map { UInt8(bitPattern: $0) }
     }
@@ -349,7 +389,9 @@ final class LlamaModel: @unchecked Sendable {
         }
         let cached = kept?.ledger ?? KVLedger()
         kept?.ledger = KVLedger()
-        let start = resume(context, plan: KVReuse.plan(cached: cached, next: next, resumableAt: starts), cached: cached)
+        let plan = KVReuse.plan(cached: cached, next: next, resumableAt: starts)
+        let start = resume(context, plan: plan, cached: cached)
+        if recordsReuse { lastReuse = ReuseRecord(plan: plan, start: start, cached: cached, next: next) }
         onStep?(.contextReady, "\(shape.size)-token context, \(promptSize)-token prompt")
         let sampler = Self.makeSampler(params, topK: sampling?.topK ?? 40, minP: sampling?.minP ?? 0)
         defer { llama_sampler_free(sampler) }
