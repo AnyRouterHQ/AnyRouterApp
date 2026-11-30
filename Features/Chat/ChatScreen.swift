@@ -48,9 +48,12 @@ struct ChatScreen: View {
                     // 46238887309), so it takes its own width, up to the space between the menu button and the right
                     // group: 190 pt less than the screen, measured on that PNG (menu ends at 60 pt, the group starts at
                     // 271 of 390).
+                    // Cap after the ideal width. The other order let a large title push New chat off the trailing edge.
                     modelTitle(isLeading: true)
-                        .frame(maxWidth: max(120, width - 190), alignment: .leading)
                         .fixedSize(horizontal: true, vertical: false)
+                        .frame(
+                            maxWidth: max(80, width - (showsNewChat ? 260 : 190)),
+                            alignment: .leading)
                 }
                     // Plain title and model name, no shared glass behind them (operator).
                     .sharedBackgroundVisibility(.hidden)
@@ -60,7 +63,12 @@ struct ChatScreen: View {
             }
             // One item, so a large text size cannot drop New chat and keep only More.
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 12) {
+                HStack(spacing: 4) {
+                    if showsNewChat {
+                        Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
+                            .accessibilityLabel("New chat")
+                            .accessibilityIdentifier("chat.new")
+                    }
                     Menu {
                         Button("Rename", systemImage: "pencil") {
                             renameText = chat?.thread?.title ?? ""
@@ -91,11 +99,6 @@ struct ChatScreen: View {
                     }
                     .accessibilityLabel("More")
                     .accessibilityIdentifier("chat.more")
-                    if chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true {
-                        Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("New chat")
-                            .accessibilityIdentifier("chat.new")
-                    }
                 }
                 .fixedSize()
             }
@@ -125,6 +128,11 @@ struct ChatScreen: View {
         .sheet(isPresented: $showsInstructions) {
             ChatInstructionsSheet(current: chat?.chatInstructions, global: settings.systemPrompt) { chat?.setChatInstructions($0) }
         }
+    }
+
+    /// The launcher has nothing to leave. New chat appears once a message exists.
+    private var showsNewChat: Bool {
+        chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true
     }
 
     /// The chat's title once it has a reply (`ChatHeaderLogic.title`); nil on the start screen.
