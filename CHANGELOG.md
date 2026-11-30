@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.3](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.2...v0.1.3) (2026-11-30)
+
+
+### Features
+
+* **local:** offer the 2-bit Inkling file beside the 1-bit one ([d971631](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d971631e1e5b9e49595833f630cfad49e1d5e8b6))
+
+
+### Bug Fixes
+
+* **app:** decode once, refresh on return, wrap large text ([f391d95](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f391d950f06eb21856f7b7e319207e1347f9248a))
+
 ## [0.1.2](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.1...v0.1.2) (2026-11-30)
 
 
