@@ -16,6 +16,7 @@ struct ModelTitle: View {
     /// The chat header sits at the leading edge; the mini apps keep it centred.
     var isLeading = false
     var action: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: isLeading ? .leading : .center, spacing: 0) {
@@ -63,10 +64,9 @@ struct ModelTitle: View {
             // Primary under the title too: secondary failed the contrast audit on the bar (AccessibilityAuditTests
             // testChatWithAMessage, verify-ui 46175057758); the smaller size keeps the hierarchy.
             .foregroundStyle(.primary)
-            .lineLimit(1)
-            // Shrinks a little first, so a long name stays readable at large text sizes, then cuts in the middle.
-            .minimumScaleFactor(0.8)
-            .truncationMode(.middle)
+            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+            .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.8)
+            .truncationMode(typeSize.isAccessibilitySize ? .tail : .middle)
             // The chevron hangs off the name's trailing edge without taking part in the layout, so the name is
             // aligned with the title above it (operator: the subtitle looked indented).
             .overlay(alignment: .trailing) {

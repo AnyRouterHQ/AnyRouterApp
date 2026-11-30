@@ -34,6 +34,11 @@ struct RootView: View {
                 appState.memory.scene(sceneID, inBackground: phase == .background)
                 if phase == .background { appState.settings.lastBackgroundedAt = .now }
                 if phase == .active, launchHandled { openNewChatAfterTimeAway() }
+                if CloudListRefresh.shouldRefresh(
+                    phase: phase, launchHandled: launchHandled, signedIn: appState.account.state.isSignedIn
+                ) {
+                    Task { await appState.models.refresh() }
+                }
                 // A scene connected after launch has no override or tap recognizer yet.
                 if phase == .active {
                     WindowAppearance.apply(appState.settings.appearance)

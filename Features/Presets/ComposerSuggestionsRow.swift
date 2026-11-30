@@ -15,6 +15,7 @@ struct ComposerSuggestionsRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var chipLabelHeight: CGFloat = 24
     @ScaledMetric(relativeTo: .subheadline) private var chipSymbolSide: CGFloat = 20
     @ScaledMetric(relativeTo: .subheadline) private var cardLabelHeight: CGFloat = 40
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -63,7 +64,7 @@ struct ComposerSuggestionsRow: View {
             Text(title)
         }
         .font(.subheadline)
-        .lineLimit(1)
+        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
         .truncationMode(.tail)
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: chipLabelHeight)

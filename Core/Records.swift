@@ -28,6 +28,8 @@ final class ThreadRecord {
     var instructions: String?
     /// Stretches of this chat folded into summaries, as JSON. The messages stay. Optional so existing stores migrate.
     var compactionData: Data?
+    /// Decoded JSON for this thread, kept while the stored bytes do not change.
+    @Transient private var blobCache = DecodedBlobs()
     /// Messages typed while a reply streamed, as JSON (`MessageQueue`). Optional so existing stores migrate.
     var queueData: Data?
     /// `TitleSource` raw value. Optional so existing stores migrate; a chat stored before titles had a source counts as the user's.
@@ -67,22 +69,22 @@ final class ThreadRecord {
     }
 
     var queue: MessageQueue {
-        get { queueData.flatMap { try? JSONDecoder().decode(MessageQueue.self, from: $0) } ?? MessageQueue() }
+        get { StoredJSON.value(MessageQueue.self, data: queueData, cache: blobCache, key: "queue") ?? MessageQueue() }
         set { queueData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
     var notes: [String] {
-        get { notesData.flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? [] }
+        get { StoredJSON.value([String].self, data: notesData, cache: blobCache, key: "notes") ?? [] }
         set { notesData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
     var profileSnapshot: [MemoryProfileLogic.Frozen]? {
-        get { profileSnapshotData.flatMap { try? JSONDecoder().decode([MemoryProfileLogic.Frozen].self, from: $0) } }
+        get { StoredJSON.value([MemoryProfileLogic.Frozen].self, data: profileSnapshotData, cache: blobCache, key: "profile") }
         set { profileSnapshotData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
     var compactions: [Compaction] {
-        get { compactionData.flatMap { try? JSONDecoder().decode([Compaction].self, from: $0) } ?? [] }
+        get { StoredJSON.value([Compaction].self, data: compactionData, cache: blobCache, key: "compactions") ?? [] }
         set { compactionData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
@@ -128,6 +130,8 @@ final class MessageRecord {
     /// The rounds this reply's tool run sent in its last request, then its answer as a round without calls, as JSON
     /// (agent v2 U5b). The next turn on the same model sends them again. Nil for a reply without a run and for older ones.
     var sentRoundsData: Data? = nil
+    /// Decoded JSON for this message, kept while the stored bytes do not change.
+    @Transient private var blobCache = DecodedBlobs()
     /// The artifacts this reply made. A deleted reply leaves them; `ThreadActions` decides what goes with a chat.
     @Relationship(deleteRule: .nullify, inverse: \ArtifactRecord.message)
     var artifacts: [ArtifactRecord] = []
@@ -156,48 +160,48 @@ final class MessageRecord {
     }
 
     var attachments: [ChatAttachment] {
-        get { attachmentsData.flatMap { try? JSONDecoder().decode([ChatAttachment].self, from: $0) } ?? [] }
+        get { StoredJSON.value([ChatAttachment].self, data: attachmentsData, cache: blobCache, key: "attachments") ?? [] }
         set { attachmentsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
     var metadata: ResponseMetadata? {
-        get { metadataData.flatMap { try? JSONDecoder().decode(ResponseMetadata.self, from: $0) } }
+        get { StoredJSON.value(ResponseMetadata.self, data: metadataData, cache: blobCache, key: "metadata") }
         set { metadataData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
     var reasoning: ReasoningTrace? {
-        get { reasoningData.flatMap { try? JSONDecoder().decode(ReasoningTrace.self, from: $0) } }
+        get { StoredJSON.value(ReasoningTrace.self, data: reasoningData, cache: blobCache, key: "reasoning") }
         set { reasoningData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
     /// Nil for every reply that finished, without decoding anything.
     var failure: ReplyFailure? {
-        get { failureData.flatMap { try? JSONDecoder().decode(ReplyFailure.self, from: $0) } }
+        get { StoredJSON.value(ReplyFailure.self, data: failureData, cache: blobCache, key: "failure") }
         set { failureData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
     var memoryHits: [MemoryHit] {
-        get { memoryHitsData.flatMap { try? JSONDecoder().decode([MemoryHit].self, from: $0) } ?? [] }
+        get { StoredJSON.value([MemoryHit].self, data: memoryHitsData, cache: blobCache, key: "memoryHits") ?? [] }
         set { memoryHitsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
     var skillProposals: [SkillProposal] {
-        get { skillProposalsData.flatMap { try? JSONDecoder().decode([SkillProposal].self, from: $0) } ?? [] }
+        get { StoredJSON.value([SkillProposal].self, data: skillProposalsData, cache: blobCache, key: "skills") ?? [] }
         set { skillProposalsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
     var memoryUpdates: [MemoryUpdate] {
-        get { memoryUpdatesData.flatMap { try? JSONDecoder().decode([MemoryUpdate].self, from: $0) } ?? [] }
+        get { StoredJSON.value([MemoryUpdate].self, data: memoryUpdatesData, cache: blobCache, key: "memoryUpdates") ?? [] }
         set { memoryUpdatesData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
     var toolSteps: [ToolStep] {
-        get { toolTraceData.flatMap { try? JSONDecoder().decode([ToolStep].self, from: $0) } ?? [] }
+        get { StoredJSON.value([ToolStep].self, data: toolTraceData, cache: blobCache, key: "tools") ?? [] }
         set { toolTraceData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
     var sentRounds: [AgentRound] {
-        get { sentRoundsData.flatMap { try? JSONDecoder().decode([AgentRound].self, from: $0) } ?? [] }
+        get { StoredJSON.value([AgentRound].self, data: sentRoundsData, cache: blobCache, key: "rounds") ?? [] }
         set { sentRoundsData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 
