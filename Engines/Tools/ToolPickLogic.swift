@@ -8,10 +8,9 @@ enum ToolPick: Equatable, Sendable {
     case kept([String])
 }
 
-/// Picks the tools a device model gets in a chat (agent v2 U23). A device model has four tool slots, so the tools whose
-/// words best match the question take them, and the slots no tool's words fill go to the fixed order (`ToolProfile`):
-/// the clock, the calculator, search and a page reader. The chat keeps the pick until it compacts, which starts the
-/// prompt over anyway; picking per message would break the prompt cache every turn. Words only: no embeddings.
+/// Picks the tools a device model gets in a chat (agent v2 U23). Only tools whose words match the question take a
+/// slot. A slot the question did not earn stays empty, so a small model is not handed search or a page reader for a
+/// greeting. The chat keeps the pick until it compacts, which starts the prompt over anyway. Words only: no embeddings.
 enum ToolPickLogic {
     /// Words that point at a kind of tool, by a part of its name, in English and Vietnamese, for questions that do not use
     /// the tool's own words.
@@ -25,6 +24,8 @@ enum ToolPickLogic {
         ("attachment", ["file", "attached", "attachment", "document", "pdf", "tệp", "tài", "liệu", "đính", "kèm"]),
         ("ocr", ["photo", "picture", "image", "screenshot", "receipt", "scan", "ảnh", "hình", "chụp"]),
         ("decide", ["classify", "judge", "positive", "negative", "sentiment", "spam", "decide", "category", "phân", "loại"]),
+        ("workspace", ["file", "folder", "workspace", "directory", "tệp", "thư"]),
+        ("eval", ["javascript", "script", "eval"]),
     ]
 
     /// Words too common to say which tool is meant.
@@ -34,12 +35,13 @@ enum ToolPickLogic {
         "tool", "when", "without", "name", "returns", "return", "của", "cho", "này", "không", "những", "với", "một", "các",
     ]
 
-    /// At most `max` of `specs` for `question`, in the fixed order's ranking. With no word in common, the fixed order alone.
+    /// At most `max` of the tools that share a word with `question`, in the fixed order's ranking. None when nothing matches.
     static func pick(_ question: String, from specs: [ToolSpec], max: Int) -> [ToolSpec] {
         let asked = words(question)
         let ranks = ToolProfile.ranks(of: specs.map(\.name))
         let scores = specs.map { asked.intersection(vocabulary(of: $0)).count }
-        let byFit = specs.indices.sorted { (scores[$0], -ranks[$0], -$0) > (scores[$1], -ranks[$1], -$1) }
+        let fitting = specs.indices.filter { scores[$0] > 0 }
+        let byFit = fitting.sorted { (scores[$0], -ranks[$0], -$0) > (scores[$1], -ranks[$1], -$1) }
         let chosen = Set(byFit.prefix(max))
         return specs.indices.filter(chosen.contains).sorted { (ranks[$0], $0) < (ranks[$1], $1) }.map { specs[$0] }
     }

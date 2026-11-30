@@ -90,6 +90,8 @@ struct ToolProfileTests {
     @Test func modelSourceChoosesTheProfile() {
         #expect(ToolProfile.forModel(.apple) == .apple)
         #expect(ToolProfile.forModel(.gguf) == .compact)
+        #expect(ToolProfile.forModel(.gguf, contextLength: 32_768) == .roomy)
+        #expect(ToolProfile.forModel(.gguf, contextLength: 8_192) == .compact)
         #expect(ToolProfile.forModel(.mlx) == .compact)
         #expect(ToolProfile.forModel(.anyrouter) == .full)
         #expect(ToolProfile.forModel(nil) == .full)

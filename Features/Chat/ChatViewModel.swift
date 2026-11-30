@@ -778,6 +778,7 @@ final class ChatViewModel {
         let chatModel = registry.model(for: model).using(CloudCacheMiddleware(sessionID: thread.id))
         if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains(.tools) {
             var toolContext = Self.toolContext(for: thread, modelSource: model.source)
+            toolContext.contextLength = model.contextLength
             toolContext.forcedSourceIDs = ComposerMention.forcedSourceIDs(of: mentions)
             toolContext.onlyForced = !toolsEnabled
             toolContext.listsFileTools = model.source == .anyrouter

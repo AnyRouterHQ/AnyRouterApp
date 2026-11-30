@@ -15,10 +15,13 @@ struct ToolProfile: Equatable, Sendable {
     /// handful of tools. The date tool and the calculator stay in the first four (see `priority`).
     static let apple = ToolProfile(maxTools: 4, maxResultCharacters: 6_000, maxDescriptionCharacters: 160)
 
-    static func forModel(_ source: ModelSource?) -> ToolProfile {
+    /// A local model with a long window can hold more tool text than a 4,096-token phone model.
+    static let roomy = ToolProfile(maxTools: 8, maxResultCharacters: 12_000, maxDescriptionCharacters: 320)
+
+    static func forModel(_ source: ModelSource?, contextLength: Int? = nil) -> ToolProfile {
         switch source {
         case .apple: .apple
-        case .gguf, .mlx: .compact
+        case .gguf, .mlx: (contextLength ?? 0) >= 32_768 ? .roomy : .compact
         case .anyrouter, nil: .full
         }
     }

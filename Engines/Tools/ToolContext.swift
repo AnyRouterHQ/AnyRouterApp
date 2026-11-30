@@ -7,6 +7,8 @@ struct ToolContext: Sendable {
     var userTexts: [String] = []
     /// The model that will use the tools. Sets what is on by default and how much tool text it is given.
     var modelSource: ModelSource?
+    /// The model's window. A long local window may be offered more tools than a 4,096-token one.
+    var contextLength: Int?
     /// The device has no connection: web tools stay listed and answer that they are not available (agent v2 U7).
     var isOffline = false
     /// Sources the user named with @ for this message: on whatever their switch says.

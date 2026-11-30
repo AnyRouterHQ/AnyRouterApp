@@ -58,21 +58,20 @@ struct ToolPickLogicTests {
         #expect(picked > baseline)
     }
 
-    @Test func atMostFourInTheFixedOrdersRanking() {
+    @Test func atMostFourAndOnlyToolsTheQuestionNames() {
         for item in cases {
             let names = ToolPickLogic.pick(item.question, from: candidates, max: 4).map(\.name)
-            #expect(names.count == 4)
-            #expect(Set(names).count == 4)
+            #expect(names.count <= 4)
+            #expect(Set(names).count == names.count)
         }
         let photo = ToolPickLogic.pick("What's the total on this receipt photo?", from: candidates, max: 4).map(\.name)
-        #expect(photo == ["current_date_time", "calculator", "web_search", "ocr_image"], "the clock, the calculator and search lead")
+        #expect(photo.contains("calculator") && photo.contains("ocr_image"))
+        #expect(!photo.contains("web_search"))
     }
 
-    /// A question with nothing in common with any tool gets today's fixed four.
-    @Test func aQuestionWithNoToolWordsGetsTheFixedFour() {
-        let fixed = ToolProfile.compact.shaped(candidates).map(\.name)
-        #expect(ToolPickLogic.pick("Hi!", from: candidates, max: 4).map(\.name) == fixed)
-        #expect(ToolProfile.compact.shaped(candidates, pick: .fresh(question: "")).map(\.name) == fixed)
+    @Test func aGreetingGetsNoTools() {
+        #expect(ToolPickLogic.pick("Hi!", from: candidates, max: 4).isEmpty)
+        #expect(ToolProfile.compact.shaped(candidates, pick: .fresh(question: "")).isEmpty)
     }
 
     /// Between compactions the chat keeps the names it picked, so the tool list a model reads does not change.

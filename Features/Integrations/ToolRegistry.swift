@@ -59,7 +59,8 @@ final class ToolRegistry {
     }
 
     static func standardBuiltIns(session: URLSession = .shared) -> [any BuiltInTool] {
-        [FetchURLTool(session: session), CurrentDateTimeTool(), CalculatorTool()]
+        [FetchURLTool(session: session), CurrentDateTimeTool(), CalculatorTool(),
+         WorkspaceListTool(), WorkspaceReadTool(), WorkspaceWriteTool(), WorkspaceEvalTool()]
     }
 
     // MARK: Switches
@@ -288,6 +289,6 @@ final class ToolRegistry {
         return AgentToolHost(
             builtIns: builtIns, search: search, mcp: mcpHost, fetch: fetch, unavailable: offline,
             approver: approver, exfiltration: ExfiltrationGuard(userTexts: context.userTexts),
-            profile: ToolProfile.forModel(context.modelSource), pick: context.toolPick)
+            profile: ToolProfile.forModel(context.modelSource, contextLength: context.contextLength), pick: context.toolPick)
     }
 }
