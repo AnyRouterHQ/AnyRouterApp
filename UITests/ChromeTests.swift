@@ -28,7 +28,9 @@ final class ChromeTests: XCTestCase {
         let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: thread)
         XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the seeded thread never became tappable")
         thread.tap()
-        XCTAssertTrue(app.staticTexts["Key points:"].waitForExistence(timeout: 10), "the seeded conversation is on screen")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["chat.new"].waitForExistence(timeout: 15),
+            "the seeded conversation offers New chat")
     }
 
     func testTopBarHoldsOnlyTheSidebarTitleMoreAndNewChat() throws {

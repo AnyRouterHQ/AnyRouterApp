@@ -58,7 +58,6 @@ struct ChatScreen: View {
                 ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
                     .sharedBackgroundVisibility(.hidden)
             }
-            // One group, so iOS 26 draws More and New chat in a single shared glass capsule.
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
                     Button("Rename", systemImage: "pencil") {
@@ -90,8 +89,10 @@ struct ChatScreen: View {
                 }
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("chat.more")
-                // The launcher has nothing to leave. New chat appears once a message exists.
-                if chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true {
+            }
+            // Its own item. Inside the More group, a large text size keeps only the ellipsis.
+            if chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
                         .accessibilityLabel("New chat")
                         .accessibilityIdentifier("chat.new")
