@@ -21,6 +21,7 @@ private struct MiddlewareModel: ChatModel {
     var traits: ModelTraits { base.traits }
 
     func countTokens(_ request: ModelRequest) -> Int { base.countTokens(request) }
+    func prewarm(chat: UUID) async { await base.prewarm(chat: chat) }
 
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         base.stream(middleware.prepare(request, for: descriptor))

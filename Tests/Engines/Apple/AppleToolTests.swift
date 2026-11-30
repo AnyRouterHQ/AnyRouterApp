@@ -126,6 +126,28 @@ final class AppleToolRunTests: XCTestCase {
         XCTAssertEqual(ToolRunScope.modelText(for: long), long.text)
     }
 
+    /// A kept session's tools are made once. Each turn points them at its own host and stream, or a tool called on turn 2
+    /// would run on turn 1's host and report to a stream that has ended.
+    func testARouteFollowsTheTurnItWasLastBoundTo() async {
+        let first = LockedBox<[ModelPart]>([])
+        let second = LockedBox<[ModelPart]>([])
+        let route = AppleToolRoute()
+        route.bind(host: FakeHost { call in ToolResult(callID: call.id, name: call.name, text: "one", isError: false) },
+                   scope: ToolRunScope(), emit: { first.value += [$0] })
+        let firstText = await route.run(name: "t", argumentsJSON: "{}")
+        route.bind(host: FakeHost { call in ToolResult(callID: call.id, name: call.name, text: "two", isError: false) },
+                   scope: ToolRunScope(), emit: { second.value += [$0] })
+        let secondText = await route.run(name: "t", argumentsJSON: "{}")
+        XCTAssertEqual([firstText, secondText], ["one", "two"])
+        XCTAssertEqual(first.value.count, 2, "turn 1 saw only its own call and result")
+        XCTAssertEqual(second.value.count, 2, "turn 2 saw only its own call and result")
+    }
+
+    func testAnUnboundRouteAnswersWithAnError() async {
+        let text = await AppleToolRoute().run(name: "t", argumentsJSON: "{}")
+        XCTAssertTrue(text.hasPrefix("Error:"))
+    }
+
     func testFreshIDsByDefault() async {
         let ids = LockedBox<[String]>([])
         let host = FakeHost { call in
@@ -194,10 +216,13 @@ final class AppleToolRunTests: XCTestCase {
             ToolResult(callID: call.id, name: call.name, text: "ok:" + call.argumentsJSON, isError: false)
         }
         let seen = LockedBox<[ModelPart]>([])
-        XCTAssertEqual(AppleDynamicTool.make(specs: specs, host: host, scope: ToolRunScope(), emit: { _ in }).count, 12)
+        let quiet = AppleToolRoute()
+        quiet.bind(host: host, scope: ToolRunScope(), emit: { _ in })
+        XCTAssertEqual(AppleDynamicTool.make(specs: specs, route: quiet).count, 12)
         let shaped = ToolProfile.apple.shaped(specs)
-        let tools = AppleDynamicTool.make(
-            specs: shaped, host: host, scope: ToolRunScope(), emit: { seen.value += [$0] })
+        let route = AppleToolRoute()
+        route.bind(host: host, scope: ToolRunScope(), emit: { seen.value += [$0] })
+        let tools = AppleDynamicTool.make(specs: shaped, route: route)
         XCTAssertEqual(tools.map(\.name), (0..<4).map { "t\($0)" })
         XCTAssertEqual(tools[0].description, "tool 0")
         let text = await tools[0].invoke(#"{"q":"a"}"#)

@@ -39,6 +39,16 @@ final class AppleEngineTests: XCTestCase {
         XCTAssertEqual(built.prompt, "User: 2+2?\n\nAssistant: 4\n\nUser: and 3+3?")
     }
 
+    func testSplitKeepsTheHistoryApartFromTheQuestion() throws {
+        let conversation = try ApplePrompt.split(ModelPrompt(
+            system: "Be brief.", messages: [message(.user, " 2+2? "), message(.assistant, "4"), message(.user, "and 3+3?")]))
+        XCTAssertEqual(conversation, ApplePrompt.Conversation(
+            instructions: "Be brief.",
+            history: [ApplePrompt.Turn(isUser: true, text: "2+2?"), ApplePrompt.Turn(isUser: false, text: "4")],
+            question: "and 3+3?"))
+        XCTAssertEqual(conversation.transcript, "User: 2+2?\n\nAssistant: 4\n\nUser: and 3+3?")
+    }
+
     func testRequiresTrailingUserMessage() {
         XCTAssertThrowsError(try ApplePrompt.build(ModelPrompt(messages: [message(.assistant, "x")])))
         XCTAssertThrowsError(try ApplePrompt.build(ModelPrompt(messages: [])))

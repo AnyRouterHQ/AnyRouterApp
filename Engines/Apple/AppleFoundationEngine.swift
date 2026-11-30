@@ -11,6 +11,11 @@ struct AppleFoundationEngine: ModelProvider {
     /// The on-device model's window as the system reports it (4,096 on iOS 26; more on newer devices with iOS 27).
     /// Back-deployed to 26.0. Tests pass a size.
     var onDeviceContextSize: @Sendable () -> Int = { SystemLanguageModel.default.contextSize }
+    /// Whether an on-device chat keeps its session between turns (agent v2 U15). The device A/B in
+    /// `AppleSessionDeviceTests` decides it: a "drop" verdict turns this one switch off, and every turn then starts a new session.
+    static let reusesSessions = true
+    /// The kept session of the latest chat. It lives with the engine, which outlives a reply; each model value shares it.
+    var sessions = AppleSessionKeeper<AppleKeptSession>(reuses: AppleFoundationEngine.reusesSessions)
 
     enum Failure: LocalizedError {
         case unavailable(String)
@@ -68,7 +73,7 @@ struct AppleFoundationEngine: ModelProvider {
     }
 
     func model(for descriptor: ModelDescriptor) -> any ChatModel {
-        AppleChatModel(descriptor: descriptor, pcc: pcc)
+        AppleChatModel(descriptor: descriptor, pcc: pcc, sessions: sessions)
     }
 
     /// A session on Private Cloud Compute. Only an iOS 27 SDK build can make one; any other build never gets here,
@@ -91,13 +96,32 @@ struct AppleFoundationEngine: ModelProvider {
     }
 }
 
+/// A session and the route its tools call through, kept between the turns of a chat. `LanguageModelSession` is not known to be
+/// `Sendable`; the keeper hands it to one turn at a time.
+struct AppleKeptSession: @unchecked Sendable {
+    let session: LanguageModelSession
+    let route: AppleToolRoute
+}
+
 /// One Apple model: the on-device one, or Private Cloud Compute's. The framework runs its own tool loop, with the
-/// request's executor.
+/// request's executor. Only the on-device model keeps its session and prewarms; Private Cloud Compute always starts new.
 struct AppleChatModel: ChatModel {
     let descriptor: ModelDescriptor
     let pcc: any ApplePCCProbing
+    let sessions: AppleSessionKeeper<AppleKeptSession>
 
     var traits: ModelTraits { ModelTraits(runsTools: true) }
+
+    /// Loads the model for the chat's next turn: the kept session's resources when the chat has one, else a bare session's,
+    /// since the instructions and tools of the turn are not known yet.
+    func prewarm(chat: UUID) async {
+        guard descriptor.id == AppleFoundationEngine.modelID, AppleFoundationEngine.unavailabilityNote() == nil else { return }
+        if let kept = await sessions.session(for: chat) {
+            kept.session.prewarm(promptPrefix: nil)
+        } else {
+            LanguageModelSession().prewarm(promptPrefix: nil)
+        }
+    }
 
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         AsyncThrowingStream { continuation in
@@ -113,25 +137,38 @@ struct AppleChatModel: ChatModel {
                     } else if let note = AppleFoundationEngine.unavailabilityNote() {
                         throw AppleFoundationEngine.Failure.unavailable(note)
                     }
-                    let built: ApplePrompt.Built
+                    let conversation: ApplePrompt.Conversation
                     do {
-                        built = try ApplePrompt.build(request.prompt)
+                        conversation = try ApplePrompt.split(request.prompt)
                     } catch {
                         throw AppleFoundationEngine.Failure.emptyPrompt
                     }
+                    var route = AppleToolRoute()
                     var offered: [any Tool] = []
-                    if let host = request.executor {
-                        offered = AppleDynamicTool.make(
-                            specs: request.tools, host: host, scope: scope,
-                            emit: { delta in _ = continuation.yield(delta) })
-                    }
-                    let instructions = AppleToolGuidance.instructions(base: built.instructions, offeringTools: !offered.isEmpty)
+                    if request.executor != nil { offered = AppleDynamicTool.make(specs: request.tools, route: route) }
+                    let instructions = AppleToolGuidance.instructions(base: conversation.instructions, offeringTools: !offered.isEmpty)
                     let session: LanguageModelSession
+                    var prompt = conversation.transcript
+                    var key: AppleSessionKey?
                     if onCloud {
                         session = try AppleFoundationEngine.cloudSession(tools: offered, instructions: instructions)
                     } else {
-                        session = instructions.map { LanguageModelSession(tools: offered, instructions: $0) }
-                            ?? LanguageModelSession(tools: offered)
+                        key = request.sessionID.map {
+                            AppleSessionKey(sessionID: $0, instructions: instructions, tools: request.executor == nil ? [] : request.tools)
+                        }
+                        if let kept = await sessions.take(key: key, next: conversation) {
+                            // The session has read the chat up to here: it gets the question alone, and its tools now
+                            // call this turn's host.
+                            session = kept.session
+                            route = kept.route
+                            prompt = conversation.question
+                        } else {
+                            session = instructions.map { LanguageModelSession(tools: offered, instructions: $0) }
+                                ?? LanguageModelSession(tools: offered)
+                        }
+                    }
+                    if let host = request.executor {
+                        route.bind(host: host, scope: scope, emit: { delta in _ = continuation.yield(delta) })
                     }
                     let options = GenerationOptions(
                         sampling: .random(probabilityThreshold: request.settings.topP),
@@ -140,16 +177,30 @@ struct AppleChatModel: ChatModel {
                     )
                     var tracker = SnapshotDeltaTracker()
                     var seenCalls = 0
-                    for try await snapshot in session.streamResponse(to: built.prompt, options: options) {
+                    var answer = ""
+                    var written = ""
+                    for try await snapshot in session.streamResponse(to: prompt, options: options) {
                         try Task.checkCancellation()
+                        written = snapshot.content
                         let finished = scope.finishedCalls
                         if finished != seenCalls {
                             seenCalls = finished
                             tracker.markToolBoundary()
                         }
                         if let delta = tracker.delta(for: snapshot.content) {
+                            answer += delta
                             continuation.yield(.text(delta))
                         }
+                    }
+                    // Kept before the stream finishes, so the next turn finds it. A failed turn threw before this line, and a stopped
+                    // one gets no ledger. Either way the session was taken out of the slot at the start, so it is gone.
+                    if let key {
+                        // The tracker drops text the model rewrote, so the app may hold less than the session wrote: not kept then.
+                        let stored = answer.trimmingCharacters(in: .whitespacesAndNewlines) == written.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let ledger = AppleSessionLedger(
+                            key: key, after: conversation, answer: answer, completed: stored && !Task.isCancelled,
+                            toolCalls: scope.finishedCalls)
+                        await sessions.keep(AppleKeptSession(session: session, route: route), ledger: ledger)
                     }
                     continuation.yield(.finish(reason: "stop"))
                     continuation.finish()

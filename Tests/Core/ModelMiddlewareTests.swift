@@ -37,6 +37,24 @@ private struct RecordingModel: ChatModel {
     }
 }
 
+private final class PrewarmedChats: @unchecked Sendable {
+    private let lock = NSLock()
+    private var raw: [UUID] = []
+    var chats: [UUID] { lock.withLock { raw } }
+    func add(_ chat: UUID) { lock.withLock { raw.append(chat) } }
+}
+
+private struct CountingPrewarm: ChatModel {
+    let descriptor = testModel()
+    let log = PrewarmedChats()
+
+    func prewarm(chat: UUID) async { log.add(chat) }
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        AsyncThrowingStream { $0.finish() }
+    }
+}
+
 struct ModelMiddlewareTests {
     private let request = ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "hi")]))
 
@@ -49,6 +67,17 @@ struct ModelMiddlewareTests {
         #expect(wrapped.traits.maxToolRounds == 7)
         #expect(wrapped.traits.runsSubagents)
         #expect(wrapped.countTokens(request) == 10)
+    }
+
+    /// A model with nothing to warm does nothing, and a wrapper passes a prewarm on to the model it wraps.
+    @Test func aPrewarmReachesTheWrappedModel() async {
+        let base = RecordingModel(seen: SeenRequests())
+        await base.prewarm(chat: UUID())
+        let counting = CountingPrewarm()
+        let wrapped = counting.using(MarksCloudRequests(session: UUID()))
+        let chat = UUID()
+        await wrapped.prewarm(chat: chat)
+        #expect(counting.log.chats == [chat])
     }
 
     @Test func eachRequestGoesThroughTheMiddlewareAndTheCallersRequestStaysAsItWas() async throws {
