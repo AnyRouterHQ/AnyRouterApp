@@ -34,6 +34,8 @@ struct DeviceClassTests {
         let expected: [DeviceClass: (standard: Int64, increased: Int64)] = [
             .gb4: (1_500_000_000, 2_500_000_000), .gb6: (2_500_000_000, 3_900_000_000), .gb8: (3_100_000_000, 5_300_000_000),
             .gb12: (3_200_000_000, 8_100_000_000), .gb16: (4_200_000_000, 10_900_000_000),
+            .gb24: (4_700_000_000, 16_500_000_000), .gb32: (5_200_000_000, 22_100_000_000),
+            .gb48: (5_700_000_000, 33_300_000_000), .gb64: (6_200_000_000, 44_500_000_000),
         ]
         for (deviceClass, budgets) in expected {
             #expect(deviceClass.memory(.standard).budgetBytes == budgets.standard, "\(deviceClass) standard")
@@ -47,8 +49,11 @@ struct DeviceClassTests {
         #expect(DeviceClass.nearest(physicalBytes: 7_500_000_000) == .gb8)
         #expect(DeviceClass.nearest(physicalBytes: 11_300_000_000) == .gb12)
         #expect(DeviceClass.nearest(physicalBytes: 15_000_000_000) == .gb16)
+        #expect(DeviceClass.nearest(physicalBytes: 22_000_000_000) == .gb24)
+        #expect(DeviceClass.nearest(physicalBytes: 31_000_000_000) == .gb32)
+        #expect(DeviceClass.nearest(physicalBytes: 47_000_000_000) == .gb48)
+        #expect(DeviceClass.nearest(physicalBytes: 64_000_000_000) == .gb64)
         #expect(DeviceClass.nearest(physicalBytes: 0) == .gb4)
-        #expect(DeviceClass.nearest(physicalBytes: 64_000_000_000) == .gb16)
     }
 
     // MARK: The catalog on each class

@@ -79,11 +79,22 @@ struct StreamedFitTests {
 
     @Test func aFileNoDeviceCanCacheGivesNoRAMToAskFor() {
         var huge = inkling
-        huge.fileBytes = 20_000_000_000
+        huge.fileBytes = 80_000_000_000
         #expect(FitPlanner.streamingClass(huge) == nil)
-        let estimate = FitPlanner.estimate(huge, memory: DeviceClass.gb16.memory(.standard))
+        let estimate = FitPlanner.estimate(huge, memory: DeviceClass.gb64.memory(.increased))
         #expect(estimate.verdict == .wontFit)
         #expect(estimate.streamsOn == nil)
+    }
+
+    @Test func aTwentyGigabyteFileStreamsOnA24GBDeviceAndNotOn16() {
+        var large = inkling
+        large.fileBytes = 20_000_000_000
+        #expect(FitPlanner.streamingClass(large) == .gb24)
+        let small = FitPlanner.estimate(large, memory: DeviceClass.gb16.memory(.increased))
+        #expect(small.verdict == .wontFit)
+        #expect(small.streamsOn == .gb24)
+        let big = FitPlanner.estimate(large, memory: DeviceClass.gb24.memory(.increased))
+        #expect(big.streamsFromStorage)
     }
 
     @Test func aDenseModelNeverStreams() {
