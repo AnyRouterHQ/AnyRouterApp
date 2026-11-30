@@ -16,21 +16,24 @@ gh secret set APPLE_TEAM_ID --body "<your team id>"
 gh secret set ASC_KEY_ID --body "<key id>"
 gh secret set ASC_ISSUER_ID --body "<issuer id>"
 base64 -i AuthKey_XXXXXX.p8 | gh secret set ASC_KEY_P8_BASE64
+# Linux: base64 -w0 AuthKey_XXXXXX.p8 | gh secret set ASC_KEY_P8_BASE64
 ```
 
 Never commit these values. If any secret is missing, the workflow skips and lists what is missing in the job summary.
 
-## 3. Run the workflow
+## 3. When a build uploads
 
-The **CI** workflow builds and tests every pull request and every push to `main`. TestFlight starts when that CI run on `main` succeeds. A pull request does not upload. If another `main` commit goes green while an upload is still running, the older upload is cancelled and the newer commit is the one that ships.
+CI builds and tests every push to `main`. That does not upload. release-please reads conventional commits on `main` and opens one pull request, `chore(main): release 0.1.x`, with the changelog and the new marketing version in `Config/Base.xcconfig`. `feat` and `fix` each move the patch number, so the line stays `0.1.x`. `ci`, `docs`, `chore`, `test`, `perf`, and `refactor` do not open a release by themselves.
 
-Run **TestFlight** from the Actions tab when you want a build without waiting for `main`. A version tag also uploads:
+The operator merges that pull request. Agents do not, and CI does not. The merge creates the tag `v0.1.x`. The release-please job then starts TestFlight for that tag. A tag push from the Actions token does not start a second upload. A tag outside `v0.1.*` is refused before the Mac runner starts.
+
+To retry a tag that already exists, run TestFlight with that tag selected:
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+gh workflow run testflight.yml --ref v0.1.1
 ```
 
-The build number is this workflow's run number, so every upload is higher than the last. The job archives, uploads straight to App Store Connect, and keeps the dSYMs as an artifact. `ITSAppUsesNonExemptEncryption` is set to NO, so there is no export-compliance prompt. In the Internal group, leave automatic notification off while `main` uploads often, or testers get an email for every green commit.
+The build number is this workflow's run number, so a retry of the same version is still a newer build. The job archives, uploads straight to App Store Connect, and keeps the dSYMs as an artifact. `ITSAppUsesNonExemptEncryption` is set to NO, so there is no export-compliance prompt. Testers are emailed when a release uploads, not on every green commit.
 
 ## 4. Install
 

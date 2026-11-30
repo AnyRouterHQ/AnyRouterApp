@@ -76,7 +76,7 @@ git push origin HEAD:main            # retry pull --rebase + push if rejected
 - **Runner budget:** the org has 5 macOS runners. `main` CI comes first. Don't dispatch CI, screenshots, perf or verify runs on your own branches to check work; push to main and read its build. Dispatch perf/screenshots/verify on main only when you need their output, one at a time.
 - **Red main:** if the build on your commit fails, fixing it is your first job, as a new commit. Never revert someone else's work without telling the manager.
 - **Review:** a reviewer agent reads commits since the `review/last` tag, pushes fix commits, then moves the tag. Don't wait for review.
-- **Releases:** production builds come from tags (`v0.1.0`), which run the TestFlight workflow. Only the operator decides when to tag.
+- **Releases:** `feat` and `fix` commits on `main` make release-please open `chore(main): release 0.1.x`. The version stays on `0.1.x` (`always-bump-patch`). Do not merge that pull request and do not push the tag. The operator merges it. The merge tags `v0.1.x`, and that tag uploads to TestFlight. A green CI run does not upload. `ci`, `docs`, `chore`, `test`, `perf`, and `refactor` do not open a release on their own; they ride along in the next one. Squash titles must stay conventional commits, or release-please ignores them.
 - Commits: `type(scope): subject`, simple English. Scopes: `app`, `core`, `design`, `ui`, `auth`, `remote`, `apple`, `local`, `mcp`, `ci`, `docs`.
 - Never force-push `main`. Never rewrite published history.
 

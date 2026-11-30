@@ -1,0 +1,46 @@
+name: Release Please
+
+# feat and fix commits on main open one pull request:
+# chore(main): release 0.1.x. always-bump-patch keeps the line on 0.1.
+# A person merges it. This job then tags v0.1.x and dispatches TestFlight.
+# The tag push does not start TestFlight by itself: GITHUB_TOKEN events do not
+# start other workflows. Do not merge the release pull request from CI.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: release-please-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          config-file: .github/release-please-config.json
+          manifest-file: .github/.release-please-manifest.json
+
+      - name: Upload the tag to TestFlight
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          case "$TAG" in
+            v0.1.*) ;;
+            *) echo "Refusing to upload $TAG. Only v0.1.x tags ship."; exit 1 ;;
+          esac
+          gh workflow run testflight.yml --ref "$TAG"

@@ -1,28 +1,43 @@
 name: TestFlight
 
+# A v0.1.x tag uploads. A green CI run on main does not.
+# release-please creates the tag with GITHUB_TOKEN, which does not start this
+# workflow, then dispatches it. A person can also push the tag, or run this
+# workflow from the Actions tab with that tag selected.
+
 on:
   workflow_dispatch:
   push:
-    tags: ["v*"]
-  # CI already builds and tests every pull request and every push to main.
-  # Upload only after that CI succeeds on main. A pull request never uploads.
-  workflow_run:
-    workflows: ["CI"]
-    types: [completed]
-    branches: [main]
+    tags: ["v0.1.*"]
 
 concurrency:
-  # A newer green main commit replaces an upload that has not finished.
-  # A tag or a manual run keeps its own slot.
-  group: testflight-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
+  group: testflight-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Accept only a v0.1 tag
+        run: |
+          case "$GITHUB_REF_NAME" in
+            v0.1.*) echo "Uploading $GITHUB_REF_NAME" ;;
+            *)
+              {
+                echo "## TestFlight upload refused"
+                echo
+                echo "Got \`$GITHUB_REF_NAME\`. Only a v0.1.x tag uploads."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+              ;;
+          esac
+
   testflight:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    needs: gate
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -31,7 +46,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
       SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-      UPLOAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      UPLOAD_SHA: ${{ github.sha }}
     steps:
       - name: Check secrets
         id: secrets
