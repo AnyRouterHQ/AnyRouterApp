@@ -22,13 +22,15 @@ Never commit these values. If any secret is missing, the workflow skips and list
 
 ## 3. Run the workflow
 
-Run **TestFlight** from the Actions tab (`workflow_dispatch`), or push a tag:
+The **CI** workflow builds and tests every pull request and every push to `main`. TestFlight starts when that CI run on `main` succeeds. A pull request does not upload. If another `main` commit goes green while an upload is still running, the older upload is cancelled and the newer commit is the one that ships.
+
+Run **TestFlight** from the Actions tab when you want a build without waiting for `main`. A version tag also uploads:
 
 ```bash
 git tag v0.1.0 && git push origin v0.1.0
 ```
 
-The build number is the workflow run number, so every upload is unique. The job archives, uploads straight to App Store Connect, and keeps the dSYMs as an artifact. `ITSAppUsesNonExemptEncryption` is set to NO, so there is no export-compliance prompt.
+The build number is this workflow's run number, so every upload is higher than the last. The job archives, uploads straight to App Store Connect, and keeps the dSYMs as an artifact. `ITSAppUsesNonExemptEncryption` is set to NO, so there is no export-compliance prompt. In the Internal group, leave automatic notification off while `main` uploads often, or testers get an email for every green commit.
 
 ## 4. Install
 

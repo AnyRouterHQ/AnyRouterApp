@@ -4,16 +4,25 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+  # CI already builds and tests every pull request and every push to main.
+  # Upload only after that CI succeeds on main. A pull request never uploads.
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
 
 concurrency:
-  group: testflight-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer green main commit replaces an upload that has not finished.
+  # A tag or a manual run keeps its own slot.
+  group: testflight-${{ github.event_name == 'workflow_run' && 'main' || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
 
 permissions:
   contents: read
 
 jobs:
   testflight:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: macos-26
     timeout-minutes: 60
     env:
@@ -22,6 +31,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
       SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      UPLOAD_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - name: Check secrets
         id: secrets
@@ -45,6 +55,8 @@ jobs:
 
       - uses: actions/checkout@v7
         if: steps.secrets.outputs.ready == 'true'
+        with:
+          ref: ${{ env.UPLOAD_SHA }}
 
       - name: Select Xcode 26
         if: steps.secrets.outputs.ready == 'true'
@@ -85,7 +97,7 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CODE_SIGN_STYLE=Automatic \
             SENTRY_DSN="$SENTRY_DSN" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} AR_GIT_COMMIT="${GITHUB_SHA::7}" | tail -n 200
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} AR_GIT_COMMIT="${UPLOAD_SHA::7}" | tail -n 200
 
       - name: Export and upload to TestFlight
         if: steps.secrets.outputs.ready == 'true'
