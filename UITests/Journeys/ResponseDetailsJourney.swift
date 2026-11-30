@@ -35,7 +35,8 @@ final class ResponseDetailsJourney: JourneyCase {
     }
 
     func testResponseDetailsToggleShowsHidesAndPersists() {
-        runPasses([.light, .dark]) { app, pass in
+        // Large text is the pass that clipped this row. The other journeys already include it.
+        runPasses { app, pass in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             send("Hello there", app)
             let details = app.descendants(matching: .any)["response-details"]
