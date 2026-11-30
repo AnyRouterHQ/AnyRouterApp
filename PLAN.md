@@ -274,8 +274,7 @@ Ids are stable. Delete a line when the task is done.
 - U9 Picker and Hub lists: lazy containers, sections cached in `ModelStore`, a 150 ms search debounce, per-card progress observation (M4).
 - U14 Accessibility: zero audit issues on the main screens. U25 Dynamic Type audit at the largest accessibility size on home, chat, picker and Settings.
 - U15 Thread search with a predicate fetch and debounce, once a measurement shows a need. U17 Deep links and an opt-in Spotlight index. U18 Chunked SSE read, only if M3 on the real SSE path shows it.
-- Accessibility audit, still open: preset chips clip at AccessibilityXL; picker rows truncate names at AccessibilityXL; the response-details row clips. Re-audit the rest with `gh workflow run verify-ui.yml`.
-- Review findings left: `fatalError` when the store fails to open and no versioned schema exists. The second device IPA after CI is gone: `ci.yml` `device-build` packages the IPA from the compile it already did.
+- The second device IPA after CI is gone: `ci.yml` `device-build` packages the IPA from the compile it already did.
 
 **Voice**
 - V6b Later: Moonshine TTS voices for Vietnamese. V7 Later: Moonshine streaming STT; VieNeu-TTS through llama.cpp.
