@@ -58,45 +58,46 @@ struct ChatScreen: View {
                 ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
                     .sharedBackgroundVisibility(.hidden)
             }
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Menu {
-                    Button("Rename", systemImage: "pencil") {
-                        renameText = chat?.thread?.title ?? ""
-                        showsRename = true
-                    }
-                    .disabled(chat?.thread == nil)
-                    .accessibilityIdentifier("chat.rename")
-                    Button("Instructions for this chat", systemImage: "text.badge.star") { showsInstructions = true }
-                        .accessibilityIdentifier("chat.instructions")
-                    if settings.useMemory, let chat {
-                        Toggle(isOn: Binding(get: { chat.memoryOff }, set: { chat.setMemoryOff($0) })) {
-                            Label("Don't use memory in this chat", systemImage: "brain")
+            // One item, so a large text size cannot drop New chat and keep only More.
+            ToolbarItem(placement: .topBarTrailing) {
+                HStack(spacing: 12) {
+                    Menu {
+                        Button("Rename", systemImage: "pencil") {
+                            renameText = chat?.thread?.title ?? ""
+                            showsRename = true
                         }
-                        .accessibilityIdentifier("chat.memoryOff")
+                        .disabled(chat?.thread == nil)
+                        .accessibilityIdentifier("chat.rename")
+                        Button("Instructions for this chat", systemImage: "text.badge.star") { showsInstructions = true }
+                            .accessibilityIdentifier("chat.instructions")
+                        if settings.useMemory, let chat {
+                            Toggle(isOn: Binding(get: { chat.memoryOff }, set: { chat.setMemoryOff($0) })) {
+                                Label("Don't use memory in this chat", systemImage: "brain")
+                            }
+                            .accessibilityIdentifier("chat.memoryOff")
+                        }
+                        if let fraction = chat?.contextFraction {
+                            let meter = CompactionLogic.meter(fraction: fraction)
+                            // Read-only: the meter sits beside the action that frees the room.
+                            Button(meter.text, systemImage: meter.symbol) {}
+                                .disabled(true)
+                                .accessibilityIdentifier("chat.context")
+                        }
+                        Button("Compact conversation", systemImage: "rectangle.compress.vertical") { chat?.compactConversation() }
+                            .disabled(!(chat?.canCompact ?? false))
+                            .accessibilityIdentifier("chat.compact")
+                    } label: {
+                        Image(systemName: "ellipsis")
                     }
-                    if let fraction = chat?.contextFraction {
-                        let meter = CompactionLogic.meter(fraction: fraction)
-                        // Read-only: the meter sits beside the action that frees the room.
-                        Button(meter.text, systemImage: meter.symbol) {}
-                            .disabled(true)
-                            .accessibilityIdentifier("chat.context")
+                    .accessibilityLabel("More")
+                    .accessibilityIdentifier("chat.more")
+                    if chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true {
+                        Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
+                            .accessibilityLabel("New chat")
+                            .accessibilityIdentifier("chat.new")
                     }
-                    Button("Compact conversation", systemImage: "rectangle.compress.vertical") { chat?.compactConversation() }
-                        .disabled(!(chat?.canCompact ?? false))
-                        .accessibilityIdentifier("chat.compact")
-                } label: {
-                    Image(systemName: "ellipsis")
                 }
-                .accessibilityLabel("More")
-                .accessibilityIdentifier("chat.more")
-            }
-            // Its own item. Inside the More group, a large text size keeps only the ellipsis.
-            if chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
-                        .accessibilityLabel("New chat")
-                        .accessibilityIdentifier("chat.new")
-                }
+                .fixedSize()
             }
         }
         .navigationBarTitleDisplayMode(.inline)

@@ -28,9 +28,12 @@ final class ChromeTests: XCTestCase {
         let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: thread)
         XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the seeded thread never became tappable")
         thread.tap()
-        XCTAssertTrue(
-            app.descendants(matching: .any)["chat.new"].waitForExistence(timeout: 15),
-            "the seeded conversation offers New chat")
+        let newChat = app.descendants(matching: .any)["chat.new"]
+        XCTAssertTrue(newChat.waitForExistence(timeout: 15), "the seeded conversation offers New chat")
+        let end = Date().addingTimeInterval(5)
+        while Date() < end, app.sidebarIsOpen { usleep(200_000) }
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: newChat)
+        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 10), .completed, "New chat never became tappable")
     }
 
     func testTopBarHoldsOnlyTheSidebarTitleMoreAndNewChat() throws {
@@ -50,7 +53,7 @@ final class ChromeTests: XCTestCase {
         let newChat = app.descendants(matching: .any)["chat.new"]
         XCTAssertTrue(newChat.waitForExistence(timeout: 15), "a conversation offers New chat at the top right")
         XCTAssertTrue(app.descendants(matching: .any)["download.banner"].waitForExistence(timeout: 5), "demo keeps a download on screen")
-        XCTAssertTrue(newChat.isHittable, "the download banner must not cover New chat")
+        XCTAssertTrue(newChat.isHittable, "New chat is tappable while a download shows")
         newChat.tap()
         XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 10), "New chat opens the start screen")
         XCTAssertFalse(newChat.exists, "the start screen has no conversation to leave")
