@@ -20,12 +20,14 @@ struct RootView: View {
             .tint(ARPalette.tint)
             // A model download that ends, wherever the person is in the app.
             .sensoryFeedback(.success, trigger: appState.hub.finishedDownloads)
+            .overlay { VoiceReadyBanner() }
+            .overlay { DownloadProgressBanner() }
+            // The banner opens the hub, so it has to be inside the shell. An overlay
+            // placed after `.environment` is not a descendant of that environment.
             .environment(shell)
             .focusedSceneValue(\.shell, shell)
             .environment(appState.settings)
             .environment(appState.models)
-            .overlay { VoiceReadyBanner() }
-            .overlay { DownloadProgressBanner() }
             .transformEnvironment(\.horizontalSizeClass) { if let forced = Self.forcedSizeClass { $0 = forced } }
             .onChange(of: appState.settings.appearance, initial: true) { _, appearance in
                 WindowAppearance.apply(appearance)
