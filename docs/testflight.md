@@ -33,7 +33,7 @@ To retry a tag that already exists, run TestFlight with that tag selected:
 gh workflow run testflight.yml --ref v0.1.1
 ```
 
-The build number is this workflow's run number, so a retry of the same version is still a newer build. The job archives, uploads straight to App Store Connect, and keeps the dSYMs as an artifact. `ITSAppUsesNonExemptEncryption` is set to NO, so there is no export-compliance prompt. Testers are emailed when a release uploads, not on every green commit.
+The build number is this workflow's run number, so a retry of the same version is still a newer build. The job archives, uploads straight to App Store Connect, and keeps the dSYMs as an artifact. `ITSAppUsesNonExemptEncryption` is set to NO, so there is no export-compliance prompt. Testers are emailed when a release uploads, not on every green commit. The workflow then waits until Apple marks the build valid, writes What to Test from that version's changelog, and adds the build to the internal group and the external group. External testers see it after Beta App Review.
 
 When the upload starts, and again when it finishes, the workflow writes a TestFlight section on the GitHub release for that tag and comments the same note on the merged release pull request. The note has the status, the build number, the commit, the changelog, and links to the workflow run, the release, TestFlight in App Store Connect, and this doc. A retry replaces the section on the release and adds another comment on the pull request.
 

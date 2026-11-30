@@ -80,7 +80,7 @@ fi
       echo "The Mac runner is archiving this tag and uploading it. This note is replaced when that finishes."
       ;;
     uploaded)
-      echo "App Store Connect has the build. Processing takes a few minutes, then it can be added to the internal TestFlight group. Export compliance is already answered. dSYMs are the artifact \`AnyRouter-dSYMs\` on the workflow run, kept 30 days."
+      echo "App Store Connect has the build. Once it is valid, the workflow adds it to the internal group and the external group, and writes What to Test from the changelog. External testers see it after Beta App Review. dSYMs are the artifact \`AnyRouter-dSYMs\` on the workflow run, kept 30 days."
       ;;
     failed)
       echo "The upload did not finish. The workflow run has the log."

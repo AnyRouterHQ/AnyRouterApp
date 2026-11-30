@@ -135,8 +135,17 @@ jobs:
             echo "## TestFlight upload"
             echo
             echo "Build number: ${{ github.run_number }}"
-            echo "Processing takes a few minutes in App Store Connect before testers see it."
+            echo "The next step adds the build to the internal and external groups once Apple marks it valid."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Add the build to TestFlight groups
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          BUILD_NUMBER: ${{ github.run_number }}
+          TAG: ${{ github.ref_name }}
+          CHANGELOG: CHANGELOG.md
+        run: python3 .github/scripts/testflight-distribute.py
 
       - name: Upload dSYMs
         if: steps.secrets.outputs.ready == 'true'
