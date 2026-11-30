@@ -47,4 +47,21 @@ final class ToolsTests: XCTestCase {
         let spec = ToolSpec(name: "web_search", title: nil, description: "Search", schema: "{}", isReadOnly: true)
         XCTAssertEqual(spec.id, "web_search")
     }
+
+    /// The JSON a build before device tools D1 saved: a phone's old chats must still read, with nothing to show.
+    func testAResultSavedBeforeDisplayExistedStillReads() throws {
+        let saved = #"{"callID":"c1","name":"decide","text":"Yes (87%)","isError":false,"costUSD":0.5}"#
+        let result = try JSONDecoder().decode(ToolResult.self, from: Data(saved.utf8))
+        XCTAssertEqual(result, ToolResult(callID: "c1", name: "decide", text: "Yes (87%)", isError: false, costUSD: Decimal(0.5)))
+        XCTAssertNil(result.display)
+    }
+
+    func testWhatARowShowsIsSavedWithTheResult() throws {
+        for display in [ToolDisplay.photos(["A1B2/L0/001", "C3D4/L0/001"]), .openSettings] {
+            let result = ToolResult(callID: "c1", name: "photos", text: "2 photos", isError: false, display: display)
+            let decoded = try JSONDecoder().decode(ToolResult.self, from: JSONEncoder().encode(result))
+            XCTAssertEqual(decoded.display, display)
+            XCTAssertEqual(decoded, result)
+        }
+    }
 }

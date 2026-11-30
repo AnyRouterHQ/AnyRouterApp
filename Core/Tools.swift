@@ -54,9 +54,19 @@ struct ToolResult: Hashable, Codable, Sendable {
     /// Tokens the call's own requests used (a subagent's), counted in the reply's tokens.
     var promptTokens: Int? = nil
     var completionTokens: Int? = nil
+    /// What the row shows beside the text. No request, digest or prompt reads it: the model sees only `text`.
+    var display: ToolDisplay? = nil
 
     /// What a tool host answers when the user denies a call. The chat reads it back to show the call as denied.
     static let deniedText = "The user did not allow this tool call."
+}
+
+/// A result the user sees but the model never reads (device tools D1).
+enum ToolDisplay: Hashable, Codable, Sendable {
+    /// Photos library items by their local identifiers, never their pixels.
+    case photos([String])
+    /// The tool's device access is off: the row offers a way to Settings.
+    case openSettings
 }
 
 enum ToolDecision: String, Codable, Sendable {

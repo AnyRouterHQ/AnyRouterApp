@@ -33,6 +33,15 @@ struct ToolDigestLogicTests {
                 == Data("[Tools: Searched the web for “thời tiết Đà Lạt”; Searched the web for “giá vé xe”]".utf8))
     }
 
+    /// Device tools D1: what a row shows is the user's, never the model's, so the digest bytes stay the same.
+    @Test func whatARowShowsLeavesTheDigestAlone() {
+        let plain = [step("web_search", search), step("fetch_url", page)]
+        var shown = plain
+        shown[0].result?.display = .photos(["A1B2/L0/001"])
+        shown[1].result?.display = .openSettings
+        #expect(ToolDigestLogic.digest(shown) == ToolDigestLogic.digest(plain))
+    }
+
     @Test func onlyRepliesWithStepsGetTheDigest() {
         let question = ModelMessage(role: .user, content: "Weather?")
         let answer = ModelMessage(role: .assistant, content: "Sunny.")

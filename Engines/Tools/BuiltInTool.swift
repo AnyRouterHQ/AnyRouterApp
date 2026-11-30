@@ -20,9 +20,18 @@ protocol BuiltInTool: Sendable {
     var sourceID: String { get }
     /// What the approval card says for a write or external call, in place of the general line.
     var approvalNote: String? { get }
+    /// Device data the tool needs iOS to allow first. The host asks before the tool's deadline starts.
+    var permission: DevicePermission? { get }
     func run(_ arguments: JSONValue) async throws -> String
-    /// The answer and what it cost; most tools cost nothing.
-    func runCosted(_ arguments: JSONValue) async throws -> (text: String, costUSD: Decimal?)
+    /// The answer with what it cost and what the row shows; most tools give only text.
+    func runOutput(_ arguments: JSONValue) async throws -> BuiltInOutput
+}
+
+/// What a built-in tool answers.
+struct BuiltInOutput: Sendable {
+    var text: String
+    var costUSD: Decimal? = nil
+    var display: ToolDisplay? = nil
 }
 
 extension BuiltInTool {
@@ -31,9 +40,10 @@ extension BuiltInTool {
     var undoesInsteadOfAsking: Bool { false }
     var sourceID: String { ToolSourceCatalog.device.id }
     var approvalNote: String? { nil }
+    var permission: DevicePermission? { nil }
 
-    func runCosted(_ arguments: JSONValue) async throws -> (text: String, costUSD: Decimal?) {
-        (try await run(arguments), nil)
+    func runOutput(_ arguments: JSONValue) async throws -> BuiltInOutput {
+        BuiltInOutput(text: try await run(arguments))
     }
 
     var spec: ToolSpec {
