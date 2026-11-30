@@ -20,6 +20,15 @@ struct KVReuseTests {
         return ledger
     }
 
+    /// LFM3 has convolution layers and sliding-window attention. The lowest position of its memory is the convolution
+    /// state's, the last one read, so checking it against the window cleared the memory before every append: model-smoke
+    /// on dd7a7ef read 1.00 of each prompt on turns 2 and 3 while the plan was an append.
+    @Test func aHybridModelSkipsTheSlidingWindowCheck() {
+        #expect(KVReuse.checkedWindow(256, kind: .hybrid) == 0)
+        #expect(KVReuse.checkedWindow(512, kind: .slidingWindow) == 512)
+        #expect(KVReuse.checkedWindow(0, kind: .dense) == 0)
+    }
+
     @Test func aPromptThatExtendsTheCacheReadsOnlyTheNewPart() {
         #expect(KVReuse.plan(cached: ledger(.text([1, 2, 3])), next: ledger(.text([1, 2, 3, 4, 5]))) == .append(from: 3))
     }

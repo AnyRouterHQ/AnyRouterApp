@@ -126,8 +126,29 @@ private enum ChatFormats {
             turnEnd: "<|eot_id|>")
     }
 
+    static let lfm3Opening = "<|im_start|>assistant\n<think></think>"
+
+    /// A short template in the LFM3 chat format, written for this test (the published one is under the LFM Open License).
+    /// It keeps what decides the bytes: `{% generation %}`, a past reply written after an empty think block, a reply with
+    /// reasoning cut after `</think>` and trimmed, and the same empty block opening the reply. With Python's jinja2 it
+    /// renders the test's chats as LiquidAI/LFM3-1.7B's template does, and the one-question prompt equals model-smoke's.
+    static func lfm3Template() throws -> JinjaChatTemplate {
+        try #require(JinjaChatTemplate(source: templateFixture("lfm3-chat-template")))
+    }
+
+    /// LFM3 opens a reply with the header its history writes before a past reply, so `renderAsWritten` keeps the bytes.
+    static func lfm3() throws -> ChatFormat {
+        let template = try lfm3Template()
+        return ChatFormat(
+            name: "LFM3 (Jinja)", render: { messages, opens in
+                template.renderAsWritten(messages, bos: "<|startoftext|>", eos: "<|im_end|>", addGenerationPrompt: opens) ?? "<render failed>"
+            },
+            replyOpening: lfm3Opening, modelHeader: "", answerHead: lfm3Opening, sharedHead: lfm3Opening,
+            turnEnd: "<|im_end|>\n", stableAtAnAssistantEnd: false)
+    }
+
     static func all() throws -> [ChatFormat] {
-        [chatML, gemma4, inkling, try qwen3(), try qwen35(), try llama3(), llama3BuiltIn()]
+        [chatML, gemma4, inkling, try qwen3(), try qwen35(), try llama3(), llama3BuiltIn(), try lfm3()]
     }
 }
 
@@ -269,16 +290,32 @@ struct AppendOnlyPromptTests {
         }
     }
 
-    /// Templates that open a reply with their past-reply header keep their bytes.
+    /// Templates that open a reply with their past-reply header keep their bytes: Llama 3, and LFM3, whose past reply and
+    /// opening both carry the empty think block.
     @Test func aTemplateThatOpensAReplyWithItsHistoryHeaderIsUnchanged() throws {
-        let template = try #require(JinjaChatTemplate(source: templateFixture("llama3-chat-template")))
-        for chat in [Chats.make(), Chats.make(firstReply: Chats.reasoning + "It is 4.")] {
-            for count in 1...chat.count {
-                let messages = Chats.messages(chat, count)
-                #expect(
-                    template.renderAsWritten(messages, bos: "<|begin_of_text|>", eos: "<|eot_id|>")
-                        == template.render(messages, bos: "<|begin_of_text|>", eos: "<|eot_id|>"))
+        let llama3 = try #require(JinjaChatTemplate(source: templateFixture("llama3-chat-template")))
+        let lfm3 = try ChatFormats.lfm3Template()
+        for (template, bos, eos) in [(llama3, "<|begin_of_text|>", "<|eot_id|>"), (lfm3, "<|startoftext|>", "<|im_end|>")] {
+            for chat in [Chats.make(), Chats.make(firstReply: Chats.reasoning + "It is 4.")] {
+                for count in 1...chat.count {
+                    let messages = Chats.messages(chat, count)
+                    #expect(template.renderAsWritten(messages, bos: bos, eos: eos) == template.render(messages, bos: bos, eos: eos))
+                }
             }
+        }
+    }
+
+    /// Turns 2 and 3 of an LFM3 chat on a kept context plan an append, as model-smoke's LFM3 run did with the real template
+    /// (tokens 150, 168, 186 on dd7a7ef). It still read every turn whole: the cause was the sliding-window check in
+    /// `LlamaModel`, not the prompt (`KVReuseTests.aHybridModelSkipsTheSlidingWindowCheck`).
+    @Test func anLFM3ChatPlansAnAppendOnItsSecondAndThirdTurn() throws {
+        func cells(_ text: String) -> KVLedger { KVLedger(tokens: text.utf8.map { Int32($0) }) }
+        let chat = Chats.make()
+        let lfm3 = try ChatFormats.lfm3()
+        for asked in [1, 3] {
+            let cached = cells(lfm3.render(Chats.messages(chat, asked), true) + chat[asked].content)
+            let next = cells(lfm3.render(Chats.messages(chat, asked + 2), true))
+            #expect(KVReuse.plan(cached: cached, next: next) == .append(from: cached.tokens.count), "turn \((asked + 3) / 2)")
         }
     }
 
@@ -291,7 +328,7 @@ struct AppendOnlyPromptTests {
     }
 
     /// Gemma 4's formatter and the Llama 3 and Qwen3.5 templates trim each message, so an answer that ends in a line break
-    /// is cut at the break in the next prompt. ChatML, Inkling and Qwen3 keep it. The cache stops where the text changes.
+    /// is cut at the break in the next prompt. ChatML, Inkling, Qwen3 and LFM3 keep it. The cache stops where the text changes.
     @Test func formatsThatTrimAMessageCutAnAnswerAtItsTrailingWhitespace() throws {
         let chat = Chats.make(firstReply: "It is 4.\n")
         let trimming = try [ChatFormats.gemma4, ChatFormats.llama3(), ChatFormats.qwen35()]
@@ -301,7 +338,7 @@ struct AppendOnlyPromptTests {
             #expect(isPrefix(asked + format.modelHeader + "It is 4.", of: next), "\(format.name) keeps the answer up to the break")
             #expect(!isPrefix(asked + format.modelHeader + "It is 4.\n", of: next), "\(format.name) trims the break")
         }
-        for format in try [ChatFormats.chatML, ChatFormats.inkling, ChatFormats.qwen3()] {
+        for format in try [ChatFormats.chatML, ChatFormats.inkling, ChatFormats.qwen3(), ChatFormats.lfm3()] {
             let sent = format.render(Chats.messages(chat, 1), true) + format.modelHeader + "It is 4.\n" + format.turnEnd
             #expect(isPrefix(sent, of: format.render(Chats.messages(chat, 3), false)), "\(format.name) keeps the break")
         }
@@ -311,6 +348,8 @@ struct AppendOnlyPromptTests {
         let messages = [PromptMessage(role: "system", content: "S"), PromptMessage(role: "user", content: "u")]
         let qwen = try ChatFormats.qwen3().render(messages, true)
         #expect(qwen == "<|im_start|>system\nS<|im_end|>\n<|im_start|>user\nu<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n")
+        let lfm3 = try ChatFormats.lfm3().render([PromptMessage(role: "user", content: "hi")], true)
+        #expect(lfm3 == "<|startoftext|><|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\n<think></think>", "model-smoke's prompt for \"hi\"")
         let llama = try ChatFormats.llama3().render(messages, true)
         #expect(
             llama == "<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\nS<|eot_id|>"

@@ -1,0 +1,31 @@
+{{- bos_token -}}
+{%- set ns = namespace(last_user_index=-1) -%}
+{%- for message in messages -%}
+    {%- if message["role"] == "user" -%}
+        {%- set ns.last_user_index = loop.index0 -%}
+    {%- endif -%}
+{%- endfor -%}
+{%- for message in messages -%}
+    {{- "<|im_start|>" + message["role"] + "\n" -}}
+    {%- if message["role"] == "assistant" -%}
+        {%- generation -%}
+        {%- set content = message["content"] -%}
+        {%- if loop.index0 > ns.last_user_index -%}
+            {%- if "</think>" not in content -%}
+                {{- "<think></think>" -}}
+            {%- endif -%}
+        {%- else -%}
+            {%- if "</think>" in content -%}
+                {%- set content = content.split("</think>")[-1] | trim -%}
+            {%- endif -%}
+            {%- set content = "<think></think>" + content -%}
+        {%- endif -%}
+        {{- content + "<|im_end|>\n" -}}
+        {%- endgeneration -%}
+    {%- else -%}
+        {{- message["content"] + "<|im_end|>\n" -}}
+    {%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+    {{- "<|im_start|>assistant\n<think></think>" -}}
+{%- endif -%}
