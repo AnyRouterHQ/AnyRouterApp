@@ -21,9 +21,20 @@ final class ChromeTests: XCTestCase {
         XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 5), "the picker opens")
     }
 
+    /// A cold launch is the start screen. New chat belongs to a thread that already has messages.
+    private func openSeededConversation(_ app: XCUIApplication) {
+        let thread = app.staticTexts["Explain Swift actors"]
+        app.revealSidebar(whenVisible: thread)
+        let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: thread)
+        XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the seeded thread never became tappable")
+        thread.tap()
+        XCTAssertTrue(app.staticTexts["Key points:"].waitForExistence(timeout: 10), "the seeded conversation is on screen")
+    }
+
     func testTopBarHoldsOnlyTheSidebarTitleMoreAndNewChat() throws {
         let app = launch()
         try XCTSkipIf(!app.buttons["Menu"].waitForExistence(timeout: 15), "iPad layout: the system adds its own sidebar toggle")
+        openSeededConversation(app)
         let bar = app.navigationBars.firstMatch
         XCTAssertTrue(bar.buttons["Model"].exists)
         // The glass group around "More" and "New chat" shows up as one unlabeled button; it is not a control of its own.
@@ -33,6 +44,7 @@ final class ChromeTests: XCTestCase {
 
     func testStartScreenHidesNewChatButKeepsMore() {
         let app = launch()
+        openSeededConversation(app)
         let newChat = app.descendants(matching: .any)["chat.new"]
         XCTAssertTrue(newChat.waitForExistence(timeout: 15), "a conversation offers New chat at the top right")
         XCTAssertTrue(app.descendants(matching: .any)["download.banner"].waitForExistence(timeout: 5), "demo keeps a download on screen")
