@@ -177,7 +177,10 @@ struct ChatScreen: View {
         model.subagentsEnabled = { [app] in app.tools.isBuiltInEnabled(SubagentLogic.toolName) }
         model.toolRouter = { [app] question, names in
             guard app.account.state.isSignedIn else { return nil }
-            return await app.decisions.pickTool(question: question, names: names)
+            guard let headline = await app.decisions.pickTool(question: question, names: names) else { return nil }
+            if headline.compare(ToolSidecar.none, options: .caseInsensitive) == .orderedSame { return [] }
+            let chosen = names.filter { $0.compare(headline, options: .caseInsensitive) == .orderedSame }
+            return chosen.isEmpty ? nil : chosen
         }
         model.extractor = AppleMemoryExtractor()
         Task { _ = await OnDeviceEmbedder.shared.prepare() }
