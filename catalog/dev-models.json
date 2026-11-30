@@ -741,7 +741,7 @@
       "publisher": "Thinking Machines",
       "line": "inkling",
       "logo": "thinkingmachines",
-      "summary": "A community 1-bit build of the mixture-of-experts model with a looped core. Experimental: replies are slow and less accurate than the full model.",
+      "summary": "A community build of the mixture-of-experts model with a looped core. The 1-bit file fits in memory on a 12 GB phone. The 2-bit file is closer to the original and streams on that phone.",
       "website": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
       "tags": [
         "thinking"
@@ -753,7 +753,7 @@
       "order": 11,
       "variants": [
         {
-          "repo": "AtomicChat/Inkling-2-Mini-GGUF",
+          "repo": "anyrouter/Inkling-2-Mini-GGUF",
           "engine": "gguf",
           "file": "Inkling-2-Mini-AD-IQ1_S.gguf",
           "params": "26B",
@@ -761,7 +761,7 @@
           "sizeBytes": 6881463904,
           "contextLength": 1048576,
           "license": "apache-2.0",
-          "revision": "309509848b3151419aa26d069eb03db57fd29a00",
+          "revision": "092d99129bfbd8623fa3ae5538367b95c06bb077",
           "sha256": "4d3cab7e88016548136e13f7ec465db7fc49ab8cf9559a60f3daad1f3f15c9d5",
           "vision": {
             "mmprojFile": "mmproj-Inkling-2-Mini-Q8_0.gguf",
@@ -783,7 +783,40 @@
             "lazyWeightBytes": 260527104
           },
           "createdAt": "2026-11-27",
-          "updatedAt": "2026-11-27"
+          "updatedAt": "2026-11-30"
+        },
+        {
+          "repo": "anyrouter/Inkling-2-Mini-GGUF",
+          "engine": "gguf",
+          "file": "Inkling-2-Mini-AD-IQ2_XXS-Q2.gguf",
+          "params": "26B",
+          "quant": "2-bit",
+          "sizeBytes": 7900679776,
+          "contextLength": 1048576,
+          "license": "apache-2.0",
+          "revision": "092d99129bfbd8623fa3ae5538367b95c06bb077",
+          "sha256": "0b5934c4c6912f3b6ade8ee413735bd09c11d68e947626f6221603ce331500e2",
+          "vision": {
+            "mmprojFile": "mmproj-Inkling-2-Mini-Q8_0.gguf",
+            "mmprojSize": 345911008,
+            "optional": true
+          },
+          "sampling": {
+            "temperature": 1.0,
+            "topP": 1.0,
+            "topK": 0,
+            "minP": 0.0,
+            "maxOutputTokens": 1024
+          },
+          "memory": {
+            "fullKVBytesPerToken": 16384,
+            "windowKVBytesPerToken": 81920,
+            "windowTokens": 1024,
+            "activeFraction": 0.119,
+            "lazyWeightBytes": 260527104
+          },
+          "createdAt": "2026-11-30",
+          "updatedAt": "2026-11-30"
         }
       ]
     },

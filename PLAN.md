@@ -215,7 +215,7 @@ Ids are stable. Delete a line when the task is done.
 
 **Release and CI**
 - F1 Device smoke on iPhone and iPad: sign-in, Apple chat, GGUF and MLX download and chat; background downloads stay device-only.
-- E1 TestFlight archive still fails until Identifiers has the App Group `group.oneni.anyr.app` enabled on `oneni.anyr.app` and `oneni.anyr.app.share`. The secrets and the app record are in place. Uploads run from `v0.1.*` tags only (D36).
+- E1 TestFlight build 3 of 0.1.1 is valid and in both groups. External review still needs a phone number on the beta contact. Uploads run from `v0.1.*` tags only (D36).
 - F7 Mac: screenshots wait for a TestFlight install on a real Mac. XCUITest cannot drive "Designed for iPad", and a Mac refuses an ad-hoc signed iPad app, so CI only builds it.
 - F8b Compare screenshots with the reference mobile screenshots. F8c UX scorecard (`docs/ux-rubric.md`, `scripts/ux-score.py`, `ux-score.yml`) stays a work in progress.
 - F19 Part 2: XCUITest flows for every screen in a separate ui-tests job on iPhone and iPad.
