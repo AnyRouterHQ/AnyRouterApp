@@ -165,6 +165,17 @@ final class DecisionsStore {
         return DecisionsLogic.request(model: modelID, state: state, questions: questions, images: images)
     }
 
+    /// Asks the selected decision model which one of `names` a message needs, or `none`. Nil when there is
+    /// no model or the request fails. This does not change the Decisions screen.
+    func pickTool(question: String, names: [String]) async -> String? {
+        guard let model = selectedModel, !names.isEmpty else { return nil }
+        let request = DecisionRequest(
+            model: model.wireID, state: question, questions: [ToolSidecar.decisionQuestion(names: names)])
+        guard let result = try? await service.run(request),
+              case .answered(let verdict) = result.answers.first?.outcome else { return nil }
+        return verdict.headline
+    }
+
     func run() async {
         guard canRun, let request else { return }
         phase = .running

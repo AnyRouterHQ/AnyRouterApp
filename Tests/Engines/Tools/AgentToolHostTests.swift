@@ -159,7 +159,7 @@ final class ToolRegistryTests: XCTestCase {
     func testBuiltInsAreOnByDefaultAndTheirSwitchesPersist() {
         let defaults = testDefaults()
         let registry = makeRegistry(defaults: defaults)
-        XCTAssertEqual(registry.tools.map(\.name), ["fetch_url", "current_date_time", "calculator", "read_attachment", "ocr_image"])
+        XCTAssertEqual(registry.tools.map(\.name), ["fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval", "read_attachment", "ocr_image"])
         XCTAssertTrue(registry.tools.allSatisfy { $0.enabled && $0.source == .builtIn && !$0.needsApproval })
 
         registry.setBuiltIn("calculator", enabled: false)
@@ -172,8 +172,8 @@ final class ToolRegistryTests: XCTestCase {
 
     func testHostHasOnlyTheEnabledToolsAndIsNilWhenNothingIsOn() {
         let registry = makeRegistry()
-        XCTAssertEqual(registry.makeHost(approver: NeverAsks())?.specs.map(\.name), ["fetch_url", "current_date_time", "calculator"])
-        for tool in ["fetch_url", "current_date_time", "calculator"] { registry.setBuiltIn(tool, enabled: false) }
+        XCTAssertEqual(registry.makeHost(approver: NeverAsks())?.specs.map(\.name), ["fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval"])
+        for tool in ["fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval"] { registry.setBuiltIn(tool, enabled: false) }
         XCTAssertNil(registry.makeHost(approver: NeverAsks()))
     }
 
@@ -246,7 +246,7 @@ final class ToolRegistryTests: XCTestCase {
 
         let names = registry.tools.map(\.name)
         XCTAssertEqual(names, [
-            "web_search", "fetch_url", "current_date_time", "calculator", "read_attachment", "ocr_image",
+            "web_search", "fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval", "read_attachment", "ocr_image",
             "firecrawl_search", "get_credits", "calculator",
         ])
         let mcpCalculator = registry.tools.last!
@@ -256,7 +256,7 @@ final class ToolRegistryTests: XCTestCase {
         let host = try XCTUnwrap(registry.makeHost(approver: NeverAsks()))
         // web_search replaces firecrawl_search; the MCP calculator gives way to the built-in one.
         XCTAssertEqual(host.specs.map(\.name), [
-            "fetch_url", "current_date_time", "calculator", "web_search", "get_credits", "AnyRouter__calculator",
+            "fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval", "web_search", "get_credits", "AnyRouter__calculator",
         ])
         let result = await host.execute(ToolCall(id: "s", name: "web_search", argumentsJSON: #"{"query":"swift concurrency"}"#))
         XCTAssertFalse(result.isError)
@@ -290,7 +290,7 @@ final class ToolRegistryTests: XCTestCase {
         await registry.integrations.refresh(.anyRouter)
         XCTAssertTrue(registry.tools.contains { $0.name == "get_credits" })
         registry.integrations.accountChanged(signedIn: false)
-        XCTAssertEqual(registry.tools.map(\.name), ["fetch_url", "current_date_time", "calculator", "read_attachment", "ocr_image"])
+        XCTAssertEqual(registry.tools.map(\.name), ["fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval", "read_attachment", "ocr_image"])
     }
 }
 

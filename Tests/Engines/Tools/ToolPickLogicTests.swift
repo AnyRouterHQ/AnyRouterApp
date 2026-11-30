@@ -74,6 +74,25 @@ struct ToolPickLogicTests {
         #expect(ToolProfile.compact.shaped(candidates, pick: .fresh(question: "")).isEmpty)
     }
 
+    /// A simple question shares words with tool descriptions and still needs no tool. The four that already
+    /// fit an Apple model are filtered too, not sent as a block.
+    @Test func aSimpleQuestionDoesNotLoadUnrelatedTools() {
+        #expect(ToolPickLogic.pick("Who are you?", from: candidates, max: 4).isEmpty)
+        #expect(ToolPickLogic.pick("Tell me a short poem", from: candidates, max: 4).isEmpty)
+        let four = Array(candidates.prefix(4))
+        #expect(ToolProfile.apple.shaped(four, pick: .fresh(question: "Hello")).isEmpty)
+        #expect(ToolProfile.apple.shaped(four).map(\.name) == four.map(\.name))
+    }
+
+    @Test func aDecisionModelCanDeclineEveryToolOrKeepOne() {
+        let specs = candidates
+        let question = ToolSidecar.decisionQuestion(names: specs.map(\.name))
+        #expect(question.kind == .choice(options: specs.map(\.name) + ["none"]))
+        #expect(ToolSidecar.apply(headline: "none", to: specs)?.isEmpty == true)
+        #expect(ToolSidecar.apply(headline: "calculator", to: specs)?.map(\.name) == ["calculator"])
+        #expect(ToolSidecar.apply(headline: "not-a-tool", to: specs) == nil)
+    }
+
     /// Between compactions the chat keeps the names it picked, so the tool list a model reads does not change.
     @Test func aKeptPickListsTheSameToolsWhateverTheQuestion() {
         let kept = ["read_attachment", "ocr_image", "decide", "weather_forecast"]

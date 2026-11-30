@@ -80,6 +80,8 @@ final class ChatViewModel {
     @ObservationIgnored var embedder: OnDeviceEmbedder?
     /// Settings › Integrations › AnyRouter › Subagents. Read at each send, so the switch applies to the next reply.
     @ObservationIgnored var subagentsEnabled: @MainActor () -> Bool = { true }
+    /// Narrows a small model's matches. Nil keeps the word pick. A returned list replaces it, including empty.
+    @ObservationIgnored var toolRouter: (@MainActor (String, [String]) async -> [String]?)?
     /// Apple's on-device model for finding what the user says about themselves after a reply (unit M6). The chat screen sets
     /// it; without it nothing is extracted.
     @ObservationIgnored var extractor: (any MemoryExtracting)?
@@ -796,10 +798,19 @@ final class ChatViewModel {
             if model.source == .anyrouter { toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             // A device model's few tool slots go to the tools the question needs, picked at the chat's first message and
-            // again after a compaction, and kept in between (agent v2 U23).
+            // again after a compaction, and kept in between (agent v2 U23). Several matches can be narrowed by the
+            // decision-model sidecar. No match means no tools.
             let picksAgain = thread.toolPick.isEmpty || thread.toolPickCompactions != thread.compactions.count
             if model.source != .anyrouter, let asked = question?.content {
-                toolContext.toolPick = picksAgain ? .fresh(question: asked) : .kept(thread.toolPick)
+                if picksAgain {
+                    toolContext.toolPick = .fresh(question: asked)
+                    if let router = toolRouter, let probed = toolHost(toolContext), probed.specs.count >= 2,
+                       let chosen = await router(asked, probed.specs.map(\.name)) {
+                        toolContext.toolPick = .kept(chosen)
+                    }
+                } else {
+                    toolContext.toolPick = .kept(thread.toolPick)
+                }
             }
             let runID = run.id
             // Cloud models may hand a research task to a subagent on the same model (PLAN D28 S1).

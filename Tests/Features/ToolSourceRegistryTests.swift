@@ -33,7 +33,7 @@ final class ToolSourceRegistryTests: XCTestCase {
         registry.makeHost(approver: Refuses(), context: ToolContext(modelSource: source))?.specs.map(\.name)
     }
 
-    private let device = ["fetch_url", "current_date_time", "calculator"]
+    private let device = ["fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval"]
     private let exa = ["web_search_exa", "web_fetch_exa"]
     /// The main tool of DeepWiki and of Microsoft Learn, on out of the box.
     private let docs = ["ask_wiki_question", "microsoft_docs_search", "microsoft_docs_fetch"]
@@ -272,7 +272,7 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertEqual(onApple.specs.map(\.name), apple)
 
         let cloud = registry.makeHost(approver: Refuses(), context: ToolContext(modelSource: .anyrouter))!
-        XCTAssertEqual(cloud.specs.count, 11, "a cloud model is offered every tool that is on")
+        XCTAssertEqual(cloud.specs.count, 15, "a cloud model is offered every tool that is on")
     }
 
     // MARK: Exa against a recorded answer

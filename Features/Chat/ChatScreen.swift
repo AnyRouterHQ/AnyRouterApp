@@ -90,8 +90,8 @@ struct ChatScreen: View {
                 }
                 .accessibilityLabel("More")
                 .accessibilityIdentifier("chat.more")
-                // The start screen has no conversation to leave, so New chat lives only in the sidebar there.
-                if chat?.thread != nil {
+                // The launcher has nothing to leave. New chat appears once a message exists.
+                if chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true {
                     Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
                         .accessibilityLabel("New chat")
                         .accessibilityIdentifier("chat.new")
@@ -175,6 +175,10 @@ struct ChatScreen: View {
         model.generatesTitles = true
         model.embedder = OnDeviceEmbedder.shared
         model.subagentsEnabled = { [app] in app.tools.isBuiltInEnabled(SubagentLogic.toolName) }
+        model.toolRouter = { [app] question, names in
+            guard app.account.state.isSignedIn else { return nil }
+            return await app.decisions.pickTool(question: question, names: names)
+        }
         model.extractor = AppleMemoryExtractor()
         Task { _ = await OnDeviceEmbedder.shared.prepare() }
         if DemoData.attachesSampleFile, thread == nil { model.attachFiles([DemoData.sampleAttachmentURL()]) }
