@@ -61,16 +61,18 @@ struct ChatScreen: View {
                 ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
                     .sharedBackgroundVisibility(.hidden)
             }
-            // One item, so a large text size cannot drop New chat and keep only More.
+            // Its own toolbar button. A plus inside another item exists in the tree and is not tappable.
+            if showsNewChat {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
+                        .foregroundStyle(.primary)
+                        .accessibilityLabel("New chat")
+                        .accessibilityIdentifier("chat.new")
+                        .fixedSize()
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: 4) {
-                    if showsNewChat {
-                        Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
-                            .foregroundStyle(.primary)
-                            .accessibilityLabel("New chat")
-                            .accessibilityIdentifier("chat.new")
-                    }
-                    Menu {
+                Menu {
                         Button("Rename", systemImage: "pencil") {
                             renameText = chat?.thread?.title ?? ""
                             showsRename = true
@@ -100,8 +102,7 @@ struct ChatScreen: View {
                     }
                     .accessibilityLabel("More")
                     .accessibilityIdentifier("chat.more")
-                }
-                .fixedSize()
+                    .fixedSize()
             }
         }
         .navigationBarTitleDisplayMode(.inline)
