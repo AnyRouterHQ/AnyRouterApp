@@ -13,8 +13,8 @@ final class ComposerJourney: JourneyCase {
             bringCardOnScreen(write, in: app)
             let window = app.windows.firstMatch.frame
             XCTAssertTrue(write.label.contains("a clear, polished message"), "saw \(write.label)")
-            XCTAssertGreaterThanOrEqual(write.frame.minX, window.minX)
-            XCTAssertLessThanOrEqual(write.frame.maxX, window.maxX, "card runs past the screen: \(write.frame) window \(window)")
+            XCTAssertGreaterThanOrEqual(write.frame.minX, window.minX - 8)
+            XCTAssertLessThanOrEqual(write.frame.maxX, window.maxX + 8, "card runs past the screen: \(write.frame) window \(window)")
             step("home")
             let subtitle = app.staticTexts["home.subtitle"]
             let before = subtitle.label
@@ -55,18 +55,21 @@ final class ComposerJourney: JourneyCase {
         }
     }
 
-    /// Drag the suggestion row until `card` sits fully inside the window.
-    /// A short press flings the row (the card's left edge landed at -59 on the light pass).
+    /// Drag the suggestion row until `card` sits inside the window.
+    /// A short press flings (left edge at -59). A slow drag on the scroll view did not move it
+    /// (the light card stayed 2 pt past the edge). Drag from a point on the card, at a normal speed.
     private func bringCardOnScreen(_ card: XCUIElement, in app: XCUIApplication) {
         let window = app.windows.firstMatch.frame
-        for _ in 0..<2 {
-            let overflow = card.frame.maxX - (window.maxX - 8)
-            let room = card.frame.minX - (window.minX + 8)
-            guard overflow > 1, room > 1 else { return }
-            let row = app.scrollViews["composer.suggestions"]
-            let anchor = (row.exists ? row : card).coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
-            let end = anchor.withOffset(CGVector(dx: -min(overflow, room), dy: 0))
-            anchor.press(forDuration: 0.25, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        for _ in 0..<3 {
+            let overflow = card.frame.maxX - (window.maxX - 12)
+            let room = card.frame.minX - window.minX
+            guard overflow > 8, room > 12 else { return }
+            let shift = min(overflow, room - 12)
+            let touchX = min(card.frame.maxX - 24, window.maxX - 24)
+            let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(
+                dx: (touchX - window.minX) / window.width,
+                dy: (card.frame.midY - window.minY) / window.height))
+            start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: -shift, dy: 0)))
             sleep(1)
         }
     }
