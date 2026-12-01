@@ -45,15 +45,13 @@ struct ChatScreen: View {
             if headerTitle != nil {
                 ToolbarItem(placement: .topBarLeading) {
                     // A leading toolbar item gets squeezed to almost nothing ("E… >" on an iPhone 16e, screenshots
-                    // 46238887309), so it takes its own width, up to the space between the menu button and the right
-                    // group: 190 pt less than the screen, measured on that PNG (menu ends at 60 pt, the group starts at
-                    // 271 of 390).
-                    // Cap after the ideal width. The other order let a large title push New chat off the trailing edge.
+                    // 46238887309). A fixed ideal width then drew the whole title through the More button.
+                    // A real width lets the one-line title truncate before that button.
                     modelTitle(isLeading: true)
-                        .fixedSize(horizontal: true, vertical: false)
                         .frame(
-                            maxWidth: max(80, width - (showsNewChat ? 260 : 190)),
+                            width: ChatHeaderLogic.titleWidth(screen: width, showsNewChat: showsNewChat),
                             alignment: .leading)
+                        .clipped()
                 }
                     // Plain title and model name, no shared glass behind them (operator).
                     .sharedBackgroundVisibility(.hidden)

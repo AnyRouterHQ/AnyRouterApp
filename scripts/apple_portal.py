@@ -19,7 +19,7 @@ DIST = ROOT / ".github" / "scripts" / "testflight-distribute.py"
 API_HOST = "https://api.appstoreconnect.apple.com"
 ENDPOINTS = (
     ("crash", "/v1/apps/{app}/betaFeedbackCrashSubmissions?limit=20"),
-    ("feedback", "/v1/apps/{app}/betaFeedbacks?limit=20"),
+    ("feedback", "/v1/apps/{app}/betaFeedbackScreenshotSubmissions?limit=20"),
     ("diagnostic", "/v1/apps/{app}/diagnosticSignatures?limit=20"),
 )
 PRIVATE = {"tester", "firstname", "lastname", "contact"}
@@ -51,7 +51,7 @@ def public_attributes(attributes: dict) -> dict:
     return {
         key: public_value(value)
         for key, value in attributes.items()
-        if not is_private(key)
+        if not is_private(key) and key != "screenshots"
     }
 
 
