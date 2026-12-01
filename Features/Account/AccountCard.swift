@@ -44,11 +44,13 @@ struct AccountCard: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
+        .listRowSeparator(.visible, edges: .top)
         Button { signIn(.signUp) } label: {
             Text("Create account").frame(maxWidth: .infinity)
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
+        .listRowSeparator(.visible, edges: .top)
         if let signInError {
             SignInFailureNotice(raw: signInError, tint: .secondary)
             Button("Try again") { signIn(.signIn) }
