@@ -30,8 +30,11 @@ final class ChromeTests: XCTestCase {
         thread.tap()
         let newChat = app.descendants(matching: .any)["chat.new"]
         XCTAssertTrue(newChat.waitForExistence(timeout: 15), "the seeded conversation offers New chat")
-        let end = Date().addingTimeInterval(5)
-        while Date() < end, app.sidebarIsOpen { usleep(200_000) }
+        if app.sidebarIsOpen, app.buttons["Close sidebar"].exists { app.buttons["Close sidebar"].tap() }
+        let menu = app.buttons["Menu"]
+        let leading = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "exists == true AND frame.minX < 80"), object: menu)
+        XCTAssertEqual(XCTWaiter().wait(for: [leading], timeout: 10), .completed, "the drawer stayed open over New chat")
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: newChat)
         XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 10), .completed, "New chat never became tappable")
     }
