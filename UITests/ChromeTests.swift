@@ -25,9 +25,10 @@ final class ChromeTests: XCTestCase {
     private func openSeededConversation(_ app: XCUIApplication) {
         let thread = app.staticTexts["Explain Swift actors"]
         app.revealSidebar(whenVisible: thread)
-        let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: thread)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Explain Swift actors")).firstMatch
+        let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the seeded thread never became tappable")
-        thread.tap()
+        row.tap()
         let newChat = app.descendants(matching: .any)["chat.new"]
         XCTAssertTrue(newChat.waitForExistence(timeout: 15), "the seeded conversation offers New chat")
         if app.sidebarIsOpen, app.buttons["Close sidebar"].exists { app.buttons["Close sidebar"].tap() }
