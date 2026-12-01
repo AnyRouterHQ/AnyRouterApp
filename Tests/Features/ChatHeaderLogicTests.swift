@@ -12,7 +12,7 @@ struct ChatHeaderLogicTests {
     }
 
     @Test func aLongTitleStopsBeforeTheTrailingButtons() {
-        let phone: CGFloat = 402
+        let phone = 402
         let withNewChat = ChatHeaderLogic.titleWidth(screen: phone, showsNewChat: true)
         let without = ChatHeaderLogic.titleWidth(screen: phone, showsNewChat: false)
         #expect(withNewChat == 142)
