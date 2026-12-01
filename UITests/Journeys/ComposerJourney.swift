@@ -55,15 +55,19 @@ final class ComposerJourney: JourneyCase {
         }
     }
 
-    /// Drag the suggestion row until `card` sits fully inside the window. One drag by the overflow, not a fling.
+    /// Drag the suggestion row until `card` sits fully inside the window.
+    /// A short press flings the row (the card's left edge landed at -59 on the light pass).
     private func bringCardOnScreen(_ card: XCUIElement, in app: XCUIApplication) {
         let window = app.windows.firstMatch.frame
-        let overflow = card.frame.maxX - window.maxX
-        guard overflow > 1 else { return }
-        let row = app.scrollViews["composer.suggestions"]
-        let anchor = (row.exists ? row : card).coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
-        let end = anchor.withOffset(CGVector(dx: -(overflow + 24), dy: 0))
-        anchor.press(forDuration: 0.05, thenDragTo: end)
-        sleep(1)
+        for _ in 0..<2 {
+            let overflow = card.frame.maxX - (window.maxX - 8)
+            let room = card.frame.minX - (window.minX + 8)
+            guard overflow > 1, room > 1 else { return }
+            let row = app.scrollViews["composer.suggestions"]
+            let anchor = (row.exists ? row : card).coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+            let end = anchor.withOffset(CGVector(dx: -min(overflow, room), dy: 0))
+            anchor.press(forDuration: 0.25, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+            sleep(1)
+        }
     }
 }
