@@ -120,6 +120,13 @@ struct ComposerSuggestionTests {
         ])
     }
 
+    /// Six long words would make a chip wider than the phone, so the topic stops at 42 characters.
+    @Test func aLongReplyIsCutBeforeTheChipGetsTooWide() {
+        let reply = "1234567890 1234567890 1234567890 12345678 MORE than the chip can show."
+        #expect(FollowUpLogic.topic(in: reply) == "1234567890 1234567890 1234567890 12345678")
+        #expect(FollowUpLogic.questions(after: reply).first == "Say more about 1234567890 1234567890 1234567890 12345678")
+    }
+
     @Test func aChatWithMessagesOffersFollowUpsInsteadOfPresets() {
         let idle = show(state(messages: true))
         #expect(idle?.cards == false)
