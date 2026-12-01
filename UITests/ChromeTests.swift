@@ -23,19 +23,25 @@ final class ChromeTests: XCTestCase {
 
     /// A cold launch is the start screen. New chat belongs to a thread that already has messages.
     private func openSeededConversation(_ app: XCUIApplication) {
-        let thread = app.staticTexts["Explain Swift actors"]
-        app.revealSidebar(whenVisible: thread)
-        let row = app.collectionViews.firstMatch.staticTexts["Explain Swift actors"]
-        let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: row)
+        let title = "Explain Swift actors"
+        app.revealSidebar(whenVisible: app.staticTexts[title])
+        // The row is a button. A tap on the middle of the static text hits the drawer's close layer and
+        // leaves the start screen up, so New chat never appears.
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isHittable == true"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the seeded thread never became tappable")
-        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
+        let opened = app.textViews.matching(NSPredicate(format: "value CONTAINS %@", "Key points")).firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 10), "the seeded thread did not open")
         let menu = app.buttons["Menu"]
         let leading = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == true AND frame.minX < 80"), object: menu)
         XCTAssertEqual(XCTWaiter().wait(for: [leading], timeout: 10), .completed, "the drawer stayed open over New chat")
-        let newChat = app.descendants(matching: .any)["chat.new"]
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: newChat)
-        XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 10), .completed, "New chat never became tappable")
+        let newChat = app.buttons["chat.new"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isHittable == true"), object: newChat)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [ready], timeout: 10), .completed,
+            "New chat never became tappable exists=\(newChat.exists) frame=\(newChat.frame)")
     }
 
     func testTopBarHoldsOnlyTheSidebarTitleMoreAndNewChat() throws {
