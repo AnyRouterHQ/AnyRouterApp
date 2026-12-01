@@ -124,10 +124,12 @@ struct ComposerSuggestionTests {
         let idle = show(state(messages: true))
         #expect(idle?.cards == false)
         #expect(ids(idle) == FollowUpLogic.questions(after: "").map { "follow.\($0)" })
-        #expect(show(state(messages: true, content: .text))?.items.allSatisfy { item in
+        let sitting = show(state(messages: true, content: .text))
+        let onlyFollowUps = sitting?.items.allSatisfy { item in
             if case .followUp = item { return true }
             return false
-        } == true, "what has sat on the clipboard is not offered mid-chat")
+        } ?? false
+        #expect(onlyFollowUps)
         let row = ids(show(state(messages: true, clipboard: .text, content: .text)))
         #expect(row.first == "clipboard")
         #expect(!row.contains("preset.fix-english"))
