@@ -128,10 +128,10 @@ struct ComposerSuggestionTests {
             if case .followUp = item { return true }
             return false
         } == true, "what has sat on the clipboard is not offered mid-chat")
-        let shown = show(state(messages: true, clipboard: .text, content: .text))
-        #expect(ids(shown)?.first == "clipboard")
-        #expect(ids(shown)?.contains("preset.fix-english") == false)
-        #expect(ids(shown)?.contains(where: { $0.hasPrefix("follow.") }) == true)
+        let row = ids(show(state(messages: true, clipboard: .text, content: .text)))
+        #expect(row.first == "clipboard")
+        #expect(!row.contains("preset.fix-english"))
+        #expect(row.contains { $0.hasPrefix("follow.") })
     }
 
     // MARK: - Typing, pasting, dictating
@@ -158,7 +158,7 @@ struct ComposerSuggestionTests {
     }
 
     @Test func noPresetsMeansNoMoreMenuAndNoEmptyRow() {
-        #expect(ids(show(state(messages: true, clipboard: .text), presets: []))?.first == "clipboard")
+        #expect(ids(show(state(messages: true, clipboard: .text), presets: [])).first == "clipboard")
         #expect(show(state(clipboard: .text), presets: []) == nil)
         #expect(show(state(), presets: []) == nil)
         #expect(show(state(empty: false, pasted: true), text: []) == nil)
