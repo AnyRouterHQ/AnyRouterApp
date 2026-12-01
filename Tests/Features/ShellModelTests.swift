@@ -15,6 +15,24 @@ struct ShellModelTests {
         #expect(!shell.isSidebarOpen)
     }
 
+    @Test func browseModelsWaitsUntilThePickerHasDismissed() {
+        let shell = ShellModel()
+        shell.isModelPickerPresented = true
+        shell.browseModels()
+        #expect(shell.openHubAfterPicker)
+        #expect(!shell.isHubPresented)
+        shell.isModelPickerPresented = false
+        shell.openHubAfterPickerDismissed()
+        #expect(shell.isHubPresented)
+        #expect(!shell.openHubAfterPicker)
+    }
+
+    @Test func dismissingThePickerWithoutBrowseLeavesTheHubClosed() {
+        let shell = ShellModel()
+        shell.openHubAfterPickerDismissed()
+        #expect(!shell.isHubPresented)
+    }
+
     @Test func hubIsASheetAndPickingAThreadDismissesIt() {
         let shell = ShellModel()
         shell.open(.hub, closeSidebar: false)
