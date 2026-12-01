@@ -197,7 +197,9 @@ struct ComposerSuggestionTests {
         #expect(suggestions(vm, presets)?.items.first?.id == "preset.\(presets.custom[0].id)", "your own preset leads")
         vm.input = "hello"
         await vm.send()?.value
-        #expect(suggestions(vm, presets) == nil)
+        let after = suggestions(vm, presets)
+        #expect(after?.cards == false)
+        #expect(ids(after) == FollowUpLogic.questions(after: "ok").map { "follow.\($0)" })
     }
 
     @Test func typingHidesTheRowAndAPasteBringsTheTextPresetsBack() async throws {
