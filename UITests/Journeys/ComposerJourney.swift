@@ -10,7 +10,7 @@ final class ComposerJourney: JourneyCase {
             // Bring that card fully inside the window before the home shots.
             let write = app.buttons["composer.suggestion.preset.write-professionally"]
             XCTAssertTrue(write.waitForExistence(timeout: 5))
-            reveal(write, in: app)
+            bringCardOnScreen(write, in: app)
             let window = app.windows.firstMatch.frame
             XCTAssertTrue(write.label.contains("a clear, polished message"), "saw \(write.label)")
             XCTAssertGreaterThanOrEqual(write.frame.minX, window.minX)
@@ -56,7 +56,7 @@ final class ComposerJourney: JourneyCase {
     }
 
     /// Drag the suggestion row until `card` sits fully inside the window. One drag by the overflow, not a fling.
-    private func reveal(_ card: XCUIElement, in app: XCUIApplication) {
+    private func bringCardOnScreen(_ card: XCUIElement, in app: XCUIApplication) {
         let window = app.windows.firstMatch.frame
         let overflow = card.frame.maxX - window.maxX
         guard overflow > 1 else { return }
