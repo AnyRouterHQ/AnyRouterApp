@@ -167,10 +167,12 @@ struct FamilyLogicTests {
 
     @Test func theUncensoredGemmaIsASizeOfGemma4() throws {
         let entries = try BundledCatalog.load().models
-        let named = entries.filter { $0.descriptor.displayName.localizedCaseInsensitiveContains("uncensored") }
+        let named = entries.filter {
+            $0.descriptor(isInstalled: false).displayName.localizedCaseInsensitiveContains("uncensored")
+        }
         #expect(named.count == 1)
         #expect(named.first?.familyID == "gemma-4")
-        #expect(named.first?.descriptor.displayName == "Gemma 4 E2B (uncensored) (MLX)")
+        #expect(named.first?.descriptor(isInstalled: false).displayName == "Gemma 4 E2B (uncensored) (MLX)")
         #expect(!entries.contains { $0.familyID == "gemma-4-heretic" })
     }
 
