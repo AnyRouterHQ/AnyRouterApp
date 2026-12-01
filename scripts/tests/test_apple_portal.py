@@ -31,6 +31,24 @@ class ApplePortalTests(unittest.TestCase):
         self.assertNotIn("person@example.com", portal.issue_body(row))
         self.assertIn("apple-portal-id: crash-1", portal.issue_body(row))
 
+    def test_a_screenshot_url_is_not_written_into_the_issue(self):
+        payload = {
+            "data": [{
+                "id": "note-1",
+                "attributes": {
+                    "comment": "Title is overflow",
+                    "email": "person@example.com",
+                    "screenshots": [{"url": "https://example.invalid/signed?token=secret"}],
+                },
+            }]
+        }
+        row = portal.rows_from(payload, "feedback")[0]
+        body = portal.issue_body(row)
+        self.assertIn("Title is overflow", body)
+        self.assertNotIn("screenshots", body)
+        self.assertNotIn("token=secret", body)
+        self.assertIn("betaFeedbackScreenshotSubmissions", portal.ENDPOINTS[1][1])
+
     def test_an_id_already_on_an_issue_is_not_opened_again(self):
         rows = [{"kind": "crash", "id": "crash-1", "attributes": {"comment": "Quit"}}]
         known = portal.ids_in_issues([{"body": "apple-portal-id: crash-1\nkind: crash\n"}])

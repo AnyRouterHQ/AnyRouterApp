@@ -35,6 +35,7 @@ struct ModelTitle: View {
                     Text(title)
                         .font(.headline)
                         .lineLimit(1)
+                        .truncationMode(.tail)
                         .minimumScaleFactor(0.8)
                         .accessibilityIdentifier("chat.title")
                 }
