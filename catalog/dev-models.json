@@ -741,7 +741,7 @@
       "publisher": "Thinking Machines",
       "line": "inkling",
       "logo": "thinkingmachines",
-      "summary": "A community build of the mixture-of-experts model with a looped core. The 1-bit file fits in memory on a 12 GB phone. The 2-bit file is closer to the original and streams on that phone.",
+      "summary": "A community build of the mixture-of-experts model with a looped core. The 1-bit file is the smaller quant. The 2-bit file is closer to the original.",
       "website": "https://huggingface.co/thinkingmachines/Inkling-2-Mini",
       "tags": [
         "thinking"
@@ -795,7 +795,7 @@
           "contextLength": 1048576,
           "license": "apache-2.0",
           "revision": "092d99129bfbd8623fa3ae5538367b95c06bb077",
-          "sha256": "0b5934c4c6912f3b6ade8ee413735bd09c11d68e947626f6221603ce331500e2",
+          "sha256": "c24db415b264c8f0453988f7300f8a087340a5f3b2bf90a582b11f1528c45469",
           "vision": {
             "mmprojFile": "mmproj-Inkling-2-Mini-Q8_0.gguf",
             "mmprojSize": 345911008,
