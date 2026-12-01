@@ -194,9 +194,9 @@ private struct PhoneShell: View {
 private struct Detail: View {
     var body: some View {
         NavigationStack {
-            // Inside the stack, so the capsule sits under the bar. On the window it covered New chat.
+            // A bar under the navigation bar. An inset draws in the bar's space and covers Menu, the title and New chat.
             ChatScreen()
-                .safeAreaInset(edge: .top, spacing: 0) { DownloadProgressBanner() }
+                .safeAreaBar(edge: .top, spacing: 0) { DownloadProgressBanner() }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .accessibilityElement(children: .contain)

@@ -54,7 +54,12 @@ final class ChromeTests: XCTestCase {
         openSeededConversation(app)
         let newChat = app.descendants(matching: .any)["chat.new"]
         XCTAssertTrue(newChat.waitForExistence(timeout: 15), "a conversation offers New chat at the top right")
-        XCTAssertTrue(app.descendants(matching: .any)["download.banner"].waitForExistence(timeout: 5), "demo keeps a download on screen")
+        let banner = app.descendants(matching: .any)["download.banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 5), "demo keeps a download on screen")
+        let menu = app.buttons["Menu"]
+        if menu.exists {
+            XCTAssertGreaterThan(banner.frame.minY, menu.frame.maxY - 1, "the download sits under the top bar")
+        }
         XCTAssertTrue(newChat.isHittable, "New chat is tappable while a download shows")
         newChat.tap()
         XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 10), "New chat opens the start screen")
