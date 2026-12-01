@@ -95,7 +95,8 @@ final class ShellModel {
         openHubAfterPicker = false
     }
 
-    /// Record the tap. The presenter calls `openHubAfterPickerDismissed` from the picker's `onDismiss`.
+    /// Record the tap. A sheet calls `openHubAfterPickerDismissed` from `onDismiss`. The chat popover has no
+    /// `onDismiss`, so it calls the same method on the next turn.
     func browseModels() {
         openHubAfterPicker = true
     }

@@ -151,13 +151,16 @@ struct ChatScreen: View {
             isLeading: isLeading
         ) { shell.isModelPickerPresented = true }
             // A popover under the title on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
-            .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top, onDismiss: {
-                shell.openHubAfterPickerDismissed()
-            }) {
+            .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
                 // Regular width shows a popover, which closes with a tap outside; compact shows a sheet.
                 ModelPickerSheet(currentID: chat?.model?.id, showsClose: sizeClass != .regular) { chat?.choose($0) }
                     .frame(minWidth: sizeClass == .regular ? 400 : nil, idealWidth: sizeClass == .regular ? 440 : nil,
                            minHeight: sizeClass == .regular ? 520 : nil, idealHeight: sizeClass == .regular ? 640 : nil)
+            }
+            // A popover has no onDismiss. Opening the hub in this same turn drops the sheet.
+            .onChange(of: shell.isModelPickerPresented) { _, shown in
+                guard !shown, shell.openHubAfterPicker else { return }
+                Task { @MainActor in shell.openHubAfterPickerDismissed() }
             }
     }
 
