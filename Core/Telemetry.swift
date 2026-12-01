@@ -14,6 +14,8 @@ enum TelemetryEvent: Sendable, Equatable {
     case signInFail(reason: String)
     case modelSelected(source: ModelSource)
     case messageSent(source: ModelSource)
+    /// One finished reply. `outputTokens` is 0 when the engine did not report a count.
+    case usage(source: ModelSource, outputTokens: Int)
     case firstTokenMs(Int, source: ModelSource)
     case downloadOK
     case downloadFail(reason: String)
@@ -27,6 +29,7 @@ enum TelemetryEvent: Sendable, Equatable {
         case .signInFail: "sign_in_fail"
         case .modelSelected: "model_selected"
         case .messageSent: "message_sent"
+        case .usage: "usage"
         case .firstTokenMs: "first_token_ms"
         case .downloadOK: "download_ok"
         case .downloadFail: "download_fail"
@@ -39,7 +42,7 @@ enum TelemetryEvent: Sendable, Equatable {
         switch self {
         case .appOpen, .crashSeen: .app
         case .signInOK, .signInFail: .auth
-        case .modelSelected, .messageSent, .firstTokenMs: .chat
+        case .modelSelected, .messageSent, .usage, .firstTokenMs: .chat
         case .downloadOK, .downloadFail: .download
         case .engineLoadMs: .engine
         }
@@ -51,6 +54,7 @@ enum TelemetryEvent: Sendable, Equatable {
         case .appOpen, .signInOK, .downloadOK: [:]
         case .signInFail(let reason), .downloadFail(let reason): ["reason": Self.code(reason)]
         case .modelSelected(let source), .messageSent(let source): ["source": source.rawValue]
+        case .usage(let source, let outputTokens): ["source": source.rawValue, "output_tokens": String(outputTokens)]
         case .firstTokenMs(let ms, let source), .engineLoadMs(let ms, let source):
             ["ms": String(ms), "source": source.rawValue]
         case .crashSeen(let kind): ["kind": Self.code(kind)]

@@ -9,8 +9,10 @@ extension ChatViewModel {
     ) -> ComposerSuggestions? {
         let state = ComposerSuggestionState(
             chatHasMessages: !messages.isEmpty, inputIsEmpty: input.isEmpty, clipboardKind: clipboardKind,
-            clipboardContent: clipboardContent, pasteOffered: pasteOffered, isDictating: isDictating,
-            mentionPanelOpen: mentionPanelOpen, supportsTools: supportsTools, supportsVision: model?.supportsVision == true)
+            clipboardContent: clipboardContent, pasteOffered: pasteOffered,
+            lastReply: messages.last { $0.role == .assistant }?.content ?? "",
+            isDictating: isDictating, mentionPanelOpen: mentionPanelOpen,
+            supportsTools: supportsTools, supportsVision: model?.supportsVision == true)
         return ComposerSuggestionLogic.visible(state, presets: presets.all, customIDs: presets.customIDs, textPresets: presets.pasteOffered)
     }
 

@@ -26,7 +26,7 @@ struct ComposerSuggestionTests {
 
     /// The empty chat's starters as row ids, in order.
     private let starterRow = [
-        "preset.write-professionally", "preset.surprise-me", "preset.spanish-week", "preset.plan-day", "preset.explain-simply",
+        "preset.surprise-me", "preset.write-professionally", "preset.spanish-week", "preset.plan-day", "preset.explain-simply",
             "preset.summarize", "preset.brainstorm",
     ]
 
@@ -55,7 +55,7 @@ struct ComposerSuggestionTests {
         let shown = show(state())
         #expect(shown?.mode == .starters && shown?.cards == true)
         #expect(ids(shown) == starterRow + ["more"])
-        #expect(Array(ComposerSuggestionLogic.starterPresetIDs.prefix(4)) == ["write-professionally", "surprise-me", "spanish-week", "plan-day"])
+        #expect(Array(ComposerSuggestionLogic.starterPresetIDs.prefix(4)) == ["surprise-me", "write-professionally", "spanish-week", "plan-day"])
     }
 
     /// The starters need neither tools nor a model that sees photos, so every model gets the same row.
@@ -114,12 +114,24 @@ struct ComposerSuggestionTests {
 
     // MARK: - A chat with messages
 
-    @Test func aChatWithMessagesShowsOnlyAFreshCopyAsChips() {
-        #expect(show(state(messages: true)) == nil)
-        #expect(show(state(messages: true, content: .text)) == nil, "what has sat on the clipboard is not offered mid-chat")
+    @Test func aFollowUpNamesTheReply() {
+        #expect(FollowUpLogic.questions(after: "Actors isolate their state. They do not share it.") == [
+            "Say more about Actors isolate their state", "Give me an example", "What should I do next?",
+        ])
+    }
+
+    @Test func aChatWithMessagesOffersFollowUpsInsteadOfPresets() {
+        let idle = show(state(messages: true))
+        #expect(idle?.cards == false)
+        #expect(ids(idle) == FollowUpLogic.questions(after: "").map { "follow.\($0)" })
+        #expect(show(state(messages: true, content: .text))?.items.allSatisfy { item in
+            if case .followUp = item { return true }
+            return false
+        } == true, "what has sat on the clipboard is not offered mid-chat")
         let shown = show(state(messages: true, clipboard: .text, content: .text))
-        #expect(shown?.mode == .clipboard && shown?.cards == false)
-        #expect(ids(shown) == ["clipboard", "preset.fix-english", "preset.explain-text", "preset.translate", "preset.summarize", "more"])
+        #expect(ids(shown)?.first == "clipboard")
+        #expect(ids(shown)?.contains("preset.fix-english") == false)
+        #expect(ids(shown)?.contains(where: { $0.hasPrefix("follow.") }) == true)
     }
 
     // MARK: - Typing, pasting, dictating
@@ -146,7 +158,7 @@ struct ComposerSuggestionTests {
     }
 
     @Test func noPresetsMeansNoMoreMenuAndNoEmptyRow() {
-        #expect(ids(show(state(messages: true, clipboard: .text), presets: [])) == ["clipboard"], "the copy's chip still works without presets")
+        #expect(ids(show(state(messages: true, clipboard: .text), presets: []))?.first == "clipboard")
         #expect(show(state(clipboard: .text), presets: []) == nil)
         #expect(show(state(), presets: []) == nil)
         #expect(show(state(empty: false, pasted: true), text: []) == nil)

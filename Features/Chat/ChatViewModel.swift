@@ -1017,6 +1017,7 @@ final class ChatViewModel {
                     toolTokens: SubagentLogic.spentTokens(assistant.toolSteps),
                     nameOf: { id in knownModels.first { $0.wireID == id }?.displayName })
             }
+            telemetry.track(.usage(source: source, outputTokens: tokens?.output ?? 0))
             self?.finish(assistant, in: thread, failure: failure)
         }
         self.task = task

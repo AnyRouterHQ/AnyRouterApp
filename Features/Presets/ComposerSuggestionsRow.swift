@@ -18,6 +18,7 @@ struct ComposerSuggestionsRow: View {
     let presets: PresetStore
     var onClipboard: (ClipboardKind) -> Void
     var onPreset: (PromptPreset) -> Void
+    var onFollowUp: (String) -> Void
     var onSend: (PromptPreset) -> Void
     var onEditPresets: () -> Void
     // One label height and one symbol box for every chip: symbols differ in height and glass sizes itself to its label,
@@ -37,6 +38,7 @@ struct ComposerSuggestionsRow: View {
                         case .clipboard(let kind): clipboardChip(kind)
                         case .preset(let preset):
                             if suggestions.cards { starterCard(preset) } else { presetChip(preset) }
+                        case .followUp(let text): followUpChip(text)
                         case .more: moreMenu
                         }
                     }
@@ -78,6 +80,17 @@ struct ComposerSuggestionsRow: View {
         .truncationMode(.tail)
         .fixedSize(horizontal: false, vertical: true)
         .frame(minHeight: chipLabelHeight)
+    }
+
+    private func followUpChip(_ text: String) -> some View {
+        Button { onFollowUp(text) } label: {
+            chipLabel(text, "text.bubble")
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.regular)
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("composer.suggestion.followup")
     }
 
     private func presetChip(_ preset: PromptPreset) -> some View {

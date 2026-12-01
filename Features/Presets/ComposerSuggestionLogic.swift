@@ -5,6 +5,8 @@ enum ComposerSuggestion: Identifiable, Equatable, Sendable {
     /// What was copied, named by kind ("Clipboard Paste"). Tapping it puts the copy in the composer to edit first.
     case clipboard(ClipboardKind)
     case preset(PromptPreset)
+    /// A short question about the reply that just arrived. A tap puts it in the composer.
+    case followUp(String)
     /// A menu with every preset and a way to edit them.
     case more
 
@@ -12,6 +14,7 @@ enum ComposerSuggestion: Identifiable, Equatable, Sendable {
         switch self {
         case .clipboard: "clipboard"
         case .preset(let preset): "preset.\(preset.id)"
+        case .followUp(let text): "follow.\(text)"
         case .more: "more"
         }
     }
@@ -46,6 +49,8 @@ struct ComposerSuggestionState: Equatable, Sendable {
     var clipboardContent: ClipboardKind?
     /// A block was pasted into the composer and has not been edited since (see `ChatViewModel.pasteOffered`).
     var pasteOffered: Bool
+    /// The latest assistant reply, used to suggest a follow-up. Empty when there is none.
+    var lastReply: String = ""
     var isDictating: Bool
     /// The @ list is open.
     var mentionPanelOpen: Bool
@@ -56,6 +61,26 @@ struct ComposerSuggestionState: Equatable, Sendable {
 }
 
 /// The one place that decides what appears above the composer. No UI, so it is tested directly.
+/// Short questions offered above the composer once a reply exists. They replace the fixed preset chips.
+enum FollowUpLogic {
+    static func questions(after reply: String) -> [String] {
+        let topic = topic(in: reply)
+        if topic.isEmpty {
+            return ["Say that more simply", "Give me an example", "What should I do next?"]
+        }
+        return ["Say more about \(topic)", "Give me an example", "What should I do next?"]
+    }
+
+    /// The first few words of the reply, so the chip names what it follows without quoting the whole answer.
+    static func topic(in reply: String) -> String {
+        let line = reply.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        let clause = line.split(separator: ".").first.map(String.init) ?? line
+        let words = clause.split(whereSeparator: \.isWhitespace).prefix(6).joined(separator: " ")
+        if words.count <= 42 { return words }
+        return String(words.prefix(42)).trimmingCharacters(in: .whitespaces)
+    }
+}
+
 enum ComposerSuggestionLogic {
     /// Preset chips in the row for a copy or a paste. The rest are in the More menu.
     static let maxPresets = 4
@@ -81,8 +106,10 @@ enum ComposerSuggestionLogic {
         }
         guard state.inputIsEmpty else { return nil }
         if state.chatHasMessages {
-            guard let kind = state.clipboardKind else { return nil }
-            return row(.clipboard, cards: false, leading: [.clipboard(kind)], presets: pick(quickActions(kind, state), from: presets))
+            let followUps = FollowUpLogic.questions(after: state.lastReply).map { ComposerSuggestion.followUp($0) }
+            let leading = state.clipboardKind.map { [ComposerSuggestion.clipboard($0)] } ?? []
+            let items = leading + followUps
+            return items.isEmpty ? nil : ComposerSuggestions(mode: .starters, items: items, cards: false)
         }
         let onClipboard = (state.clipboardContent ?? state.clipboardKind).map { quickActions($0, state) } ?? []
         if !onClipboard.isEmpty {
@@ -105,7 +132,7 @@ enum ComposerSuggestionLogic {
     /// The empty chat's starters when the clipboard has nothing to act on, in this order (operator's set first). A tap
     /// puts the prompt in the field to edit; it never sends.
     static let starterPresetIDs = [
-        "write-professionally", "surprise-me", "spanish-week", "plan-day", "explain-simply", "summarize", "brainstorm",
+        "surprise-me", "write-professionally", "spanish-week", "plan-day", "explain-simply", "summarize", "brainstorm",
     ]
 
     /// Whether a tap on this preset acts on the copy. A pick from More that is not one of the copy's actions (a plan, a
