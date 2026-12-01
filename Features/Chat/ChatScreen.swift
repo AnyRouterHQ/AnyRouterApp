@@ -61,7 +61,8 @@ struct ChatScreen: View {
                 ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
                     .sharedBackgroundVisibility(.hidden)
             }
-            // Its own toolbar button. A plus inside another item exists in the tree and is not tappable.
+            // Its own toolbar button, outside the shared glass. Inside that capsule the plus is on screen and is not tappable
+            // (ChromeTests, verify-ui 46593076385).
             if showsNewChat {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
@@ -70,6 +71,7 @@ struct ChatScreen: View {
                         .accessibilityIdentifier("chat.new")
                         .fixedSize()
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
