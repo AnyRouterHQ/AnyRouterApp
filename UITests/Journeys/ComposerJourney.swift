@@ -6,6 +6,15 @@ final class ComposerJourney: JourneyCase {
     func testTypeSendAndDismissKeyboard() {
         runPasses { app, _ in
             XCTAssertTrue(greeting(app).waitForExistence(timeout: 15))
+            // Surprise me leads the row, so the Write professionally detail starts off the right edge.
+            // Bring that card fully inside the window before the home shots.
+            let write = app.buttons["composer.suggestion.preset.write-professionally"]
+            XCTAssertTrue(write.waitForExistence(timeout: 5))
+            reveal(write, in: app)
+            let window = app.windows.firstMatch.frame
+            XCTAssertTrue(write.label.contains("a clear, polished message"), "saw \(write.label)")
+            XCTAssertGreaterThanOrEqual(write.frame.minX, window.minX)
+            XCTAssertLessThanOrEqual(write.frame.maxX, window.maxX, "card runs past the screen: \(write.frame) window \(window)")
             step("home")
             let subtitle = app.staticTexts["home.subtitle"]
             let before = subtitle.label
@@ -44,5 +53,17 @@ final class ComposerJourney: JourneyCase {
             waitForExpectations(timeout: 5)
             step("keyboard-dismissed")
         }
+    }
+
+    /// Drag the suggestion row until `card` sits fully inside the window. One drag by the overflow, not a fling.
+    private func reveal(_ card: XCUIElement, in app: XCUIApplication) {
+        let window = app.windows.firstMatch.frame
+        let overflow = card.frame.maxX - window.maxX
+        guard overflow > 1 else { return }
+        let row = app.scrollViews["composer.suggestions"]
+        let anchor = (row.exists ? row : card).coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5))
+        let end = anchor.withOffset(CGVector(dx: -(overflow + 24), dy: 0))
+        anchor.press(forDuration: 0.05, thenDragTo: end)
+        sleep(1)
     }
 }
