@@ -56,20 +56,26 @@ final class ComposerJourney: JourneyCase {
     }
 
     /// Drag the suggestion row until `card` sits inside the window.
-    /// A short press flings (left edge at -59). A slow drag on the scroll view did not move it
-    /// (the light card stayed 2 pt past the edge). Drag from a point on the card, at a normal speed.
+    /// One full drag overshoots (the large-text card's left edge landed at -133). Move at most 70 pt, then measure again.
     private func bringCardOnScreen(_ card: XCUIElement, in app: XCUIApplication) {
         let window = app.windows.firstMatch.frame
-        for _ in 0..<3 {
-            let overflow = card.frame.maxX - (window.maxX - 12)
-            let room = card.frame.minX - window.minX
-            guard overflow > 8, room > 12 else { return }
-            let shift = min(overflow, room - 12)
-            let touchX = min(card.frame.maxX - 24, window.maxX - 24)
+        for _ in 0..<8 {
+            let overflow = card.frame.maxX - (window.maxX - 16)
+            let leftGap = window.minX + 8 - card.frame.minX
+            if overflow <= 8, leftGap <= 8 { return }
+            let delta: CGFloat
+            if leftGap > 8 {
+                delta = min(70, leftGap)
+            } else {
+                let room = card.frame.minX - window.minX
+                guard room > 16, overflow > 8 else { return }
+                delta = -min(70, overflow * 0.5, room - 16)
+            }
+            let touchX = min(max(card.frame.midX, window.minX + 40), window.maxX - 40)
             let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(
                 dx: (touchX - window.minX) / window.width,
                 dy: (card.frame.midY - window.minY) / window.height))
-            start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: -shift, dy: 0)))
+            start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: delta, dy: 0)))
             sleep(1)
         }
     }
