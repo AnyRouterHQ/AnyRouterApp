@@ -66,6 +66,7 @@ struct ChatScreen: View {
                 HStack(spacing: 4) {
                     if showsNewChat {
                         Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
+                            .foregroundStyle(.primary)
                             .accessibilityLabel("New chat")
                             .accessibilityIdentifier("chat.new")
                     }
@@ -331,6 +332,9 @@ private struct ChatContent: View {
                 Text(tip ?? subtitle)
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
             }
             .foregroundStyle(.secondary)
             .contentTransition(.opacity)
