@@ -33,7 +33,7 @@ struct ClipboardQuickSendTests {
 
     @Test func eachKindHasItsOwnSymbolAndWords() {
         #expect([ClipboardKind.text, .link, .image].map(\.symbol) == ["doc.on.clipboard", "link", "photo"])
-        #expect([ClipboardKind.text, .link, .image].map(\.title) == ["Copied text", "Copied link", "Copied image"])
+        #expect([ClipboardKind.text, .link, .image].map(\.title) == ["Clipboard Paste", "Copied link", "Copied image"])
     }
 
     @Test func theLauncherOffersTheKindOncePerCopyAndADismissHoldsUntilTheNextCopy() {

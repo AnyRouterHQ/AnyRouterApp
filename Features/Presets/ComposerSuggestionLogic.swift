@@ -2,7 +2,7 @@ import Foundation
 
 /// One chip in the row above the composer.
 enum ComposerSuggestion: Identifiable, Equatable, Sendable {
-    /// What was copied, named by kind ("Copied text"). Tapping it puts the copy in the composer to edit first.
+    /// What was copied, named by kind ("Clipboard Paste"). Tapping it puts the copy in the composer to edit first.
     case clipboard(ClipboardKind)
     case preset(PromptPreset)
     /// A menu with every preset and a way to edit them.
