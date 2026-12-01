@@ -25,10 +25,10 @@ final class ChromeTests: XCTestCase {
     private func openSeededConversation(_ app: XCUIApplication) {
         let thread = app.staticTexts["Explain Swift actors"]
         app.revealSidebar(whenVisible: thread)
-        let row = app.cells.matching(NSPredicate(format: "label CONTAINS %@", "Explain Swift actors")).firstMatch
+        let row = app.collectionViews.firstMatch.staticTexts["Explain Swift actors"]
         let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the seeded thread never became tappable")
-        row.tap()
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let menu = app.buttons["Menu"]
         let leading = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "exists == true AND frame.minX < 80"), object: menu)
