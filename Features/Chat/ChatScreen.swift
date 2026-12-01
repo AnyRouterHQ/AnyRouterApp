@@ -61,15 +61,16 @@ struct ChatScreen: View {
                 ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
                     .sharedBackgroundVisibility(.hidden)
             }
-            // Its own toolbar button, outside the shared glass. Inside that capsule the plus is on screen and is not tappable
-            // (ChromeTests, verify-ui 46593076385).
+            // Outside the shared glass, with a 44 pt hit target. A bare plus was on screen and not tappable: its
+            // accessibility frame reached the download capsule, so the hit center was covered (verify-ui 46599393298).
             if showsNewChat {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                         .foregroundStyle(.primary)
                         .accessibilityLabel("New chat")
                         .accessibilityIdentifier("chat.new")
-                        .fixedSize()
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
