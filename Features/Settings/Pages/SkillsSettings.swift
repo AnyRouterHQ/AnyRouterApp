@@ -53,6 +53,7 @@ struct SkillsSettings: View {
                         Button(role: .destructive) { model.perform { try store.delete(record) } } label: {
                             Label("Delete", systemImage: "trash")
                         }
+                        .destructiveSwipe()
                     }
                     .accessibilityIdentifier("settings.skills.row")
                 }

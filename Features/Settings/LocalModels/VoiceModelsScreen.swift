@@ -135,7 +135,7 @@ private struct VoiceModelRow: View {
             accessory(row, state: current)
         }
         .swipeActions(edge: .trailing) {
-            if row.canDelete { Button("Delete", role: .destructive) { confirmsDelete = true } }
+            if row.canDelete { Button("Delete", role: .destructive) { confirmsDelete = true }.destructiveSwipe() }
         }
         .contextMenu {
             if row.canSelect { Button("Use as default", systemImage: "checkmark.circle") { hub.select(model) } }

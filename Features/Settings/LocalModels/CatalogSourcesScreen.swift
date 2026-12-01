@@ -36,6 +36,7 @@ struct CatalogSourcesScreen: View {
                             Button(role: .destructive) {
                                 Task { await hub.removeUserModels(source.models.map(\.id)) }
                             } label: { Label("Remove", systemImage: "trash") }
+                            .destructiveSwipe()
                         }
                     }
                 }

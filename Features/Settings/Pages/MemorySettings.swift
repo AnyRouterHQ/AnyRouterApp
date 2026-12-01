@@ -127,6 +127,7 @@ struct MemorySettings: View {
             Button(role: .destructive) { perform { try MemoryStore(context: context).delete(record) } } label: {
                 Label("Delete", systemImage: "trash")
             }
+            .destructiveSwipe()
         }
         .accessibilityIdentifier("settings.memory.row")
     }

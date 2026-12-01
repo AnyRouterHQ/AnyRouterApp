@@ -97,6 +97,7 @@ struct ModelStorageScreen: View {
                         if voice { await app.voice.deleteStorageItem(item) } else { await hub.deleteStorageItem(item) }
                     }
                 }
+                .destructiveSwipe()
             }
         }
     }
