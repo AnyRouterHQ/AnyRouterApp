@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.4](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.3...v0.1.4) (2026-12-01)
+
+
+### Features
+
+* **app:** follow-ups, an Apple mark, and the download bar under the nav bar ([909770a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/909770a1d4edccc81397d08b8d27f0d67246d425))
+
+
+### Performance
+
+* **apple:** an Apple chat keeps its session and prewarms it (agent v2 U15) ([#54](https://github.com/AnyRouterHQ/AnyRouterApp/issues/54)) ([8ad0592](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8ad0592818c9b810d00a42a5b24228f794a52606))
+
 ## [0.1.3](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.2...v0.1.3) (2026-11-30)
 
 
