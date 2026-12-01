@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.4...v0.1.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ui:** truncate the chat title before the More button ([2e71d20](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2e71d203e9e3bfd2d1279db381d21889eb0a08af))
+
 ## [0.1.4](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.3...v0.1.4) (2026-12-01)
 
 
