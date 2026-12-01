@@ -72,6 +72,15 @@ struct ReplyFooterTests {
         #expect(f3.modelLabel == "Gpt 6.2 Sol")
     }
 
+    @Test func anAppleReplyShowsTheLogoInsteadOfTheWord() throws {
+        let footer = try #require(make(name: "Apple Intelligence"))
+        #expect(footer.summary.showsAppleLogo)
+        #expect(footer.summary.lineWithoutAppleWord == nil)
+        let cloud = FooterSummary(model: "Apple Cloud", price: nil, speed: "12 tok/s")
+        #expect(cloud.showsAppleLogo)
+        #expect(cloud.lineWithoutAppleWord == "Cloud · 12 tok/s")
+    }
+
     @Test func noNameAnywhereMeansNoLabel() throws {
         let f4 = try #require(make())
         #expect(f4.modelLabel == nil)

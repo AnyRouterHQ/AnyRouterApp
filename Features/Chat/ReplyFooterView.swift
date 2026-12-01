@@ -24,7 +24,7 @@ struct ReplyFooterRow: View {
                 sourcesButton
                 memoriesButton
             }
-            .imageScale(.small)
+            .imageScale(.medium)
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .sheet(isPresented: $showsSources) { SourcesSheet(sources: footer.sources) }
@@ -40,12 +40,12 @@ struct ReplyFooterRow: View {
             switch action {
             case .copy:
                 // The whole reply; a long press on the reply selects any part of it in place.
-                CopyButton(text: message.content, iconFont: .footnote)
+                CopyButton(text: message.content, iconFont: .body)
                     .accessibilityIdentifier("reply.copy")
             case .share:
                 ShareLink(item: message.content) {
                     Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
-                        .font(.footnote)
+                        .font(.body)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(.rect)
                 }
@@ -59,7 +59,7 @@ struct ReplyFooterRow: View {
                 Button { app.speaker.toggle(messageID: message.id, text: message.content, hub: app.voice) } label: {
                     Label(reading ? "Stop reading" : "Read aloud", systemImage: reading ? "stop.fill" : "speaker.wave.2")
                         .labelStyle(.iconOnly)
-                        .font(.footnote)
+                        .font(.body)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(.rect)
                 }
@@ -71,7 +71,7 @@ struct ReplyFooterRow: View {
             case .regenerate:
                 Button(action: onRegenerate) {
                     Label("Regenerate", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
-                        .font(.footnote)
+                        .font(.body)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(.rect)
                 }
@@ -88,7 +88,7 @@ struct ReplyFooterRow: View {
     private var summary: some View {
         if footer.hasDetails {
             Button { showsDetails = true } label: {
-                Text(footer.summary.line ?? "Details")
+                summaryLabel
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: true, vertical: true)
@@ -100,13 +100,28 @@ struct ReplyFooterRow: View {
             .hoverEffect(.highlight)
             .accessibilityHint("Shows all the details of this reply")
             .accessibilityIdentifier("response-details")
-        } else if let line = footer.summary.line {
-            Text(line)
+        } else if footer.summary.line != nil || footer.summary.showsAppleLogo {
+            summaryLabel
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 8)
+        }
+    }
+
+    /// Apple Foundation shows the Apple logo, not the word Apple.
+    private var summaryLabel: some View {
+        let summary = footer.summary
+        return HStack(spacing: 4) {
+            if summary.showsAppleLogo {
+                Image(systemName: "apple.logo")
+                    .font(.body)
+                    .accessibilityLabel(summary.model == "Apple Cloud" ? "Apple Foundation, cloud" : "Apple Foundation")
+            }
+            if let text = summary.lineWithoutAppleWord {
+                Text(text)
+            }
         }
     }
 

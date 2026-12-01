@@ -19,6 +19,18 @@ final class SettingsJourney: JourneyCase {
         step("keyboard-toggle-\(on ? "on" : "off")")
     }
 
+    /// Demo launches signed in, so the other settings shot never shows these two rows. The hairline is the screenshot.
+    func testSignedOutAccountRowsStayApart() {
+        continueAfterFailure = false
+        let app = launch(["-ARDemoSignedOut", "YES", "-ARAppearance", "light"])
+        XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
+        openSettings(app)
+        XCTAssertTrue(app.buttons["Sign in with AnyRouter"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Create account"].waitForExistence(timeout: 5))
+        step("account-signed-out")
+        audit(app, "account-signed-out")
+    }
+
     func testDrillDownAndKeyboardToggleSurvivesRelaunch() {
         runPasses([.light, .dark]) { app, pass in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))

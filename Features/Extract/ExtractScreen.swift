@@ -71,7 +71,7 @@ struct ExtractScreen: View {
         } accessory: {
             EmptyView()
         }
-        .sheet(isPresented: $showsModelPicker) {
+        .sheet(isPresented: $showsModelPicker, onDismiss: { shell.openHubAfterPickerDismissed() }) {
             ModelPickerSheet(currentID: session.resolvedModel?.id) { session.choose($0) }
         }
         .photosPicker(isPresented: $showsPhotos, selection: $photoItems, maxSelectionCount: 5, matching: .images)

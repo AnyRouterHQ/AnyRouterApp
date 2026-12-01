@@ -31,7 +31,9 @@ struct TelemetryWiringTests {
         #expect(events.first == .messageSent(source: .apple))
         let firstTokens = events.filter { if case .firstTokenMs = $0 { true } else { false } }
         #expect(firstTokens.count == 1, "one first-token event per reply, not one per chunk")
-        #expect(events.count == 2)
+        // The scripted engine yields no usage part, so the finished reply records zero output tokens.
+        #expect(events.contains(.usage(source: .apple, outputTokens: 0)))
+        #expect(events.count == 3)
         for event in events {
             #expect(!event.logLine.contains("private"), "prompt text never reaches telemetry")
         }

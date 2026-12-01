@@ -361,8 +361,8 @@ struct ModelPickerSheet: View {
             // A row at the end of the list, not a button floating over it: at the medium height the floating one
             // covered the last model (operator's device).
             Button {
+                shell.browseModels()
                 dismiss()
-                shell.open(.hub, closeSidebar: true)
             } label: {
                 Label("Browse models", systemImage: "square.stack.3d.up")
             }

@@ -26,7 +26,7 @@ struct ComposerSuggestionTests {
 
     /// The empty chat's starters as row ids, in order.
     private let starterRow = [
-        "preset.write-professionally", "preset.surprise-me", "preset.spanish-week", "preset.plan-day", "preset.explain-simply",
+        "preset.surprise-me", "preset.write-professionally", "preset.spanish-week", "preset.plan-day", "preset.explain-simply",
             "preset.summarize", "preset.brainstorm",
     ]
 
@@ -55,7 +55,7 @@ struct ComposerSuggestionTests {
         let shown = show(state())
         #expect(shown?.mode == .starters && shown?.cards == true)
         #expect(ids(shown) == starterRow + ["more"])
-        #expect(Array(ComposerSuggestionLogic.starterPresetIDs.prefix(4)) == ["write-professionally", "surprise-me", "spanish-week", "plan-day"])
+        #expect(Array(ComposerSuggestionLogic.starterPresetIDs.prefix(4)) == ["surprise-me", "write-professionally", "spanish-week", "plan-day"])
     }
 
     /// The starters need neither tools nor a model that sees photos, so every model gets the same row.
@@ -114,12 +114,33 @@ struct ComposerSuggestionTests {
 
     // MARK: - A chat with messages
 
-    @Test func aChatWithMessagesShowsOnlyAFreshCopyAsChips() {
-        #expect(show(state(messages: true)) == nil)
-        #expect(show(state(messages: true, content: .text)) == nil, "what has sat on the clipboard is not offered mid-chat")
-        let shown = show(state(messages: true, clipboard: .text, content: .text))
-        #expect(shown?.mode == .clipboard && shown?.cards == false)
-        #expect(ids(shown) == ["clipboard", "preset.fix-english", "preset.explain-text", "preset.translate", "preset.summarize", "more"])
+    @Test func aFollowUpNamesTheReply() {
+        #expect(FollowUpLogic.questions(after: "Actors isolate their state. They do not share it.") == [
+            "Say more about Actors isolate their state", "Give me an example", "What should I do next?",
+        ])
+    }
+
+    /// Six long words would make a chip wider than the phone, so the topic stops at 42 characters.
+    @Test func aLongReplyIsCutBeforeTheChipGetsTooWide() {
+        let reply = "1234567890 1234567890 1234567890 12345678 MORE than the chip can show."
+        #expect(FollowUpLogic.topic(in: reply) == "1234567890 1234567890 1234567890 12345678")
+        #expect(FollowUpLogic.questions(after: reply).first == "Say more about 1234567890 1234567890 1234567890 12345678")
+    }
+
+    @Test func aChatWithMessagesOffersFollowUpsInsteadOfPresets() {
+        let idle = show(state(messages: true))
+        #expect(idle?.cards == false)
+        #expect(ids(idle) == FollowUpLogic.questions(after: "").map { "follow.\($0)" })
+        let sitting = show(state(messages: true, content: .text))
+        let onlyFollowUps = sitting?.items.allSatisfy { item in
+            if case .followUp = item { return true }
+            return false
+        } ?? false
+        #expect(onlyFollowUps)
+        let row = ids(show(state(messages: true, clipboard: .text, content: .text)))
+        #expect(row.first == "clipboard")
+        #expect(!row.contains("preset.fix-english"))
+        #expect(row.contains { $0.hasPrefix("follow.") })
     }
 
     // MARK: - Typing, pasting, dictating
@@ -146,7 +167,7 @@ struct ComposerSuggestionTests {
     }
 
     @Test func noPresetsMeansNoMoreMenuAndNoEmptyRow() {
-        #expect(ids(show(state(messages: true, clipboard: .text), presets: [])) == ["clipboard"], "the copy's chip still works without presets")
+        #expect(ids(show(state(messages: true, clipboard: .text), presets: [])).first == "clipboard")
         #expect(show(state(clipboard: .text), presets: []) == nil)
         #expect(show(state(), presets: []) == nil)
         #expect(show(state(empty: false, pasted: true), text: []) == nil)
@@ -183,7 +204,9 @@ struct ComposerSuggestionTests {
         #expect(suggestions(vm, presets)?.items.first?.id == "preset.\(presets.custom[0].id)", "your own preset leads")
         vm.input = "hello"
         await vm.send()?.value
-        #expect(suggestions(vm, presets) == nil)
+        let after = suggestions(vm, presets)
+        #expect(after?.cards == false)
+        #expect(ids(after) == FollowUpLogic.questions(after: "ok").map { "follow.\($0)" })
     }
 
     @Test func typingHidesTheRowAndAPasteBringsTheTextPresetsBack() async throws {

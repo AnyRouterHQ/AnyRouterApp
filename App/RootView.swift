@@ -21,7 +21,6 @@ struct RootView: View {
             // A model download that ends, wherever the person is in the app.
             .sensoryFeedback(.success, trigger: appState.hub.finishedDownloads)
             .overlay { VoiceReadyBanner() }
-            .overlay { DownloadProgressBanner() }
             // The banner opens the hub, so it has to be inside the shell. An overlay
             // placed after `.environment` is not a descendant of that environment.
             .environment(shell)

@@ -7,6 +7,7 @@ struct DecisionRunnerScreen: View {
     /// The one focus owner for every text input here, so Run can dismiss the keyboard.
     @FocusState private var focus: DecisionField?
     @State private var showsQuestions = false
+    @Environment(ShellModel.self) private var shell
     @State private var showsModelPicker = false
 
     var body: some View {
@@ -53,7 +54,7 @@ struct DecisionRunnerScreen: View {
                 Text(reason).font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .sheet(isPresented: $showsModelPicker) {
+        .sheet(isPresented: $showsModelPicker, onDismiss: { shell.openHubAfterPickerDismissed() }) {
             ModelPickerSheet(currentID: store.selectedModel?.id, requirement: store.requirement) { store.choose($0) }
         }
         .onAppear { showsQuestions = store.app == nil }

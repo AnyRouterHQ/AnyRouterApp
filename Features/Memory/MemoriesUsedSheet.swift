@@ -20,6 +20,7 @@ struct MemoriesUsedSheet: View {
                             .swipeActions {
                                 if !forgotten.contains(hit.memoryID) {
                                     Button("Forget", role: .destructive) { forget(hit) }
+                                        .destructiveSwipe()
                                         .accessibilityIdentifier("memory.forget")
                                 }
                             }

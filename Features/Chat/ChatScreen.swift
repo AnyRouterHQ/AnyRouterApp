@@ -48,9 +48,12 @@ struct ChatScreen: View {
                     // 46238887309), so it takes its own width, up to the space between the menu button and the right
                     // group: 190 pt less than the screen, measured on that PNG (menu ends at 60 pt, the group starts at
                     // 271 of 390).
+                    // Cap after the ideal width. The other order let a large title push New chat off the trailing edge.
                     modelTitle(isLeading: true)
-                        .frame(maxWidth: max(120, width - 190), alignment: .leading)
                         .fixedSize(horizontal: true, vertical: false)
+                        .frame(
+                            maxWidth: max(80, width - (showsNewChat ? 260 : 190)),
+                            alignment: .leading)
                 }
                     // Plain title and model name, no shared glass behind them (operator).
                     .sharedBackgroundVisibility(.hidden)
@@ -58,44 +61,51 @@ struct ChatScreen: View {
                 ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
                     .sharedBackgroundVisibility(.hidden)
             }
-            // One group, so iOS 26 draws More and New chat in a single shared glass capsule.
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Menu {
-                    Button("Rename", systemImage: "pencil") {
-                        renameText = chat?.thread?.title ?? ""
-                        showsRename = true
-                    }
-                    .disabled(chat?.thread == nil)
-                    .accessibilityIdentifier("chat.rename")
-                    Button("Instructions for this chat", systemImage: "text.badge.star") { showsInstructions = true }
-                        .accessibilityIdentifier("chat.instructions")
-                    if settings.useMemory, let chat {
-                        Toggle(isOn: Binding(get: { chat.memoryOff }, set: { chat.setMemoryOff($0) })) {
-                            Label("Don't use memory in this chat", systemImage: "brain")
-                        }
-                        .accessibilityIdentifier("chat.memoryOff")
-                    }
-                    if let fraction = chat?.contextFraction {
-                        let meter = CompactionLogic.meter(fraction: fraction)
-                        // Read-only: the meter sits beside the action that frees the room.
-                        Button(meter.text, systemImage: meter.symbol) {}
-                            .disabled(true)
-                            .accessibilityIdentifier("chat.context")
-                    }
-                    Button("Compact conversation", systemImage: "rectangle.compress.vertical") { chat?.compactConversation() }
-                        .disabled(!(chat?.canCompact ?? false))
-                        .accessibilityIdentifier("chat.compact")
-                } label: {
-                    Image(systemName: "ellipsis")
-                }
-                .accessibilityLabel("More")
-                .accessibilityIdentifier("chat.more")
-                // The launcher has nothing to leave. New chat appears once a message exists.
-                if chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true {
+            // Outside the shared glass, with a 44 pt hit target. A bare plus was on screen and not tappable: its
+            // accessibility frame reached the download capsule, so the hit center was covered (verify-ui 46599393298).
+            if showsNewChat {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                        .foregroundStyle(.primary)
                         .accessibilityLabel("New chat")
                         .accessibilityIdentifier("chat.new")
                 }
+                .sharedBackgroundVisibility(.hidden)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                        Button("Rename", systemImage: "pencil") {
+                            renameText = chat?.thread?.title ?? ""
+                            showsRename = true
+                        }
+                        .disabled(chat?.thread == nil)
+                        .accessibilityIdentifier("chat.rename")
+                        Button("Instructions for this chat", systemImage: "text.badge.star") { showsInstructions = true }
+                            .accessibilityIdentifier("chat.instructions")
+                        if settings.useMemory, let chat {
+                            Toggle(isOn: Binding(get: { chat.memoryOff }, set: { chat.setMemoryOff($0) })) {
+                                Label("Don't use memory in this chat", systemImage: "brain")
+                            }
+                            .accessibilityIdentifier("chat.memoryOff")
+                        }
+                        if let fraction = chat?.contextFraction {
+                            let meter = CompactionLogic.meter(fraction: fraction)
+                            // Read-only: the meter sits beside the action that frees the room.
+                            Button(meter.text, systemImage: meter.symbol) {}
+                                .disabled(true)
+                                .accessibilityIdentifier("chat.context")
+                        }
+                        Button("Compact conversation", systemImage: "rectangle.compress.vertical") { chat?.compactConversation() }
+                            .disabled(!(chat?.canCompact ?? false))
+                            .accessibilityIdentifier("chat.compact")
+                    } label: {
+                        Image(systemName: "ellipsis")
+                    }
+                    .accessibilityLabel("More")
+                    .accessibilityIdentifier("chat.more")
+                    .fixedSize()
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -125,6 +135,11 @@ struct ChatScreen: View {
         }
     }
 
+    /// The launcher has nothing to leave. New chat appears once a message exists.
+    private var showsNewChat: Bool {
+        chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true
+    }
+
     /// The chat's title once it has a reply (`ChatHeaderLogic.title`); nil on the start screen.
     private var headerTitle: String? {
         ChatHeaderLogic.title(chat?.thread?.title, hasReply: chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false)
@@ -144,6 +159,11 @@ struct ChatScreen: View {
                 ModelPickerSheet(currentID: chat?.model?.id, showsClose: sizeClass != .regular) { chat?.choose($0) }
                     .frame(minWidth: sizeClass == .regular ? 400 : nil, idealWidth: sizeClass == .regular ? 440 : nil,
                            minHeight: sizeClass == .regular ? 520 : nil, idealHeight: sizeClass == .regular ? 640 : nil)
+            }
+            // A popover has no onDismiss. Opening the hub in this same turn drops the sheet.
+            .onChange(of: shell.isModelPickerPresented) { _, shown in
+                guard !shown, shell.openHubAfterPicker else { return }
+                Task { @MainActor in shell.openHubAfterPickerDismissed() }
             }
     }
 
@@ -321,6 +341,9 @@ private struct ChatContent: View {
                 Text(tip ?? subtitle)
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
             }
             .foregroundStyle(.secondary)
             .contentTransition(.opacity)

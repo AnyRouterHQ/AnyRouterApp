@@ -26,7 +26,7 @@ enum ClipboardKind: String, Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .text: "Copied text"
+        case .text: "Clipboard Paste"
         case .link: "Copied link"
         case .image: "Copied image"
         }

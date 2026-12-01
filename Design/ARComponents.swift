@@ -12,3 +12,8 @@ struct ARLogoMark: View {
             .frame(width: size, height: size)
     }
 }
+
+extension View {
+    /// Swipe plates inherit the app tint. In dark mode that tint is near white, so Delete is a white box.
+    func destructiveSwipe() -> some View { tint(.red) }
+}

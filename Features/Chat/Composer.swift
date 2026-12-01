@@ -112,6 +112,7 @@ struct Composer: View {
                         suggestions: suggestions, presets: presets,
                         onClipboard: { pasteClipboard($0) },
                         onPreset: { pick($0, mode: suggestions.mode) },
+                        onFollowUp: { model.fill($0) },
                         onSend: { model.sendNow($0) },
                         onEditPresets: { shell.presentSettings(closeSidebar: false, destination: .presets) })
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))

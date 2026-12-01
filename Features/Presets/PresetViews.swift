@@ -74,6 +74,7 @@ struct PresetsSettingsSheet: View {
                             Button(role: .destructive) { store.delete(id: preset.id) } label: {
                                 Label("Delete", systemImage: "trash")
                             }
+                            .destructiveSwipe()
                         }
                 }
                 Button("Add preset", systemImage: "plus") { creating = true }

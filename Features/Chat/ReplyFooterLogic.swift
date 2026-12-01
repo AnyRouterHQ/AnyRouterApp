@@ -13,6 +13,17 @@ struct FooterSummary: Equatable {
     /// The parts joined with a middle dot. Nil when it has none.
     var line: String? { parts.isEmpty ? nil : parts.joined(separator: " · ") }
 
+    /// The on-device or cloud Apple model. The footer draws the logo instead of the word.
+    var showsAppleLogo: Bool { model == "Apple" || model == "Apple Cloud" }
+
+    /// The line with the word Apple removed. "Cloud" stays so the cloud model is still named.
+    var lineWithoutAppleWord: String? {
+        var rest = parts
+        if showsAppleLogo { rest.removeFirst() }
+        if model == "Apple Cloud" { rest.insert("Cloud", at: 0) }
+        return rest.isEmpty ? nil : rest.joined(separator: " · ")
+    }
+
     /// With the "Show response details" setting off, or without metadata, only the model name stays.
     static func make(modelLabel: String?, metadata: ResponseMetadata?, showsDetails: Bool) -> FooterSummary {
         guard showsDetails, let metadata else { return FooterSummary(model: modelLabel) }

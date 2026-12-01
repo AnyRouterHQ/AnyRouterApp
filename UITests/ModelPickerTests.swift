@@ -50,8 +50,12 @@ final class ModelPickerTests: XCTestCase {
         app.buttons["Model"].tap()
         XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 5))
         app.segmentedControls.firstMatch.buttons["Local"].tap()
-        XCTAssertTrue(app.buttons["Browse models"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["model-row.apple/foundation"].exists)
+        let browse = app.buttons["Browse models"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 5))
+        XCTAssertTrue(browse.isHittable, "Browse models accepts a tap")
+        browse.tap()
+        XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10), "Browse models opens Local Models")
     }
 
     func testNotAvailableListsWhatCannotBeUsedWithReasons() {

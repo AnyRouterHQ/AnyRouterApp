@@ -22,11 +22,14 @@ struct LocalModelActions {
         switch state {
         case .installed:
             Button("Delete", systemImage: "trash", role: .destructive) { prompts.pendingDelete = entry }
+                .destructiveSwipe()
         case .downloading:
             Button("Cancel", systemImage: "xmark", role: .destructive) { hub.cancel(modelID: entry.id) }
+                .destructiveSwipe()
             Button("Pause", systemImage: "pause") { hub.pause(modelID: entry.id) }.tint(ARPalette.tint)
         case .paused:
             Button("Cancel", systemImage: "xmark", role: .destructive) { hub.cancel(modelID: entry.id) }
+                .destructiveSwipe()
             Button("Resume", systemImage: "play") { hub.resume(modelID: entry.id) }.tint(ARPalette.tint)
         case .notInstalled, .failed:
             if entry.unavailableReason == nil {

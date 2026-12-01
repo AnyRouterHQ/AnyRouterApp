@@ -13,33 +13,29 @@ struct DownloadProgressBanner: View {
     }
 
     var body: some View {
-        ZStack {
-            if let banner {
-                Button {
-                    shell.open(.hub, closeSidebar: true)
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.down.circle")
-                        Text(banner.title)
-                            .font(.subheadline.weight(.semibold))
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text(banner.detail)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
+        if let banner {
+            Button {
+                shell.open(.hub, closeSidebar: true)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.down.circle")
+                    Text(banner.title)
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(banner.detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .glassEffect(.regular, in: .capsule)
-                .padding(.horizontal)
-                .accessibilityIdentifier("download.banner")
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
             }
+            .buttonStyle(.plain)
+            .glassEffect(.regular, in: .capsule)
+            .padding(.horizontal)
+            .padding(.bottom, 4)
+            .accessibilityIdentifier("download.banner")
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.default, value: banner)
-        .allowsHitTesting(banner != nil)
     }
 }
 

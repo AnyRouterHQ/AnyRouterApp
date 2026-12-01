@@ -22,9 +22,14 @@ final class ComposerJourney: JourneyCase {
             let send = app.buttons["Send"]
             XCTAssertTrue(send.waitForExistence(timeout: 5))
             XCTAssertTrue(send.isEnabled, "text enables Send")
-            // At large text the screenshot caught the field holding only "H": wait for every key before sending.
-            let typedAll = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Hello there"), object: input)
-            XCTAssertEqual(XCTWaiter().wait(for: [typedAll], timeout: 10), .completed, "the field holds the whole text: \(String(describing: input.value))")
+            // At large text the field can still be catching up when a KVC `value ==` check has already given up
+            // (verify-ui 46580786404 timed out while the field held "Hello there").
+            let typedAll = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (input.value as? String)?.contains("Hello there") == true
+            }, object: input)
+            if XCTWaiter().wait(for: [typedAll], timeout: 20) != .completed {
+                XCTAssertEqual(input.value as? String, "Hello there", "the field holds the whole text, saw \(String(describing: input.value))")
+            }
             step("typed")
 
             send.tap()

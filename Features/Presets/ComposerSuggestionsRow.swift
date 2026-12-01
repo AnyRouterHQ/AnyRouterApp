@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// Width of a starter card at an accessibility size. A horizontal scroll proposes an unbounded width, so an
+/// unlimited line stays one line and the last word is cut at the screen edge.
+enum StarterCardLayout {
+    static let accessibilityWidth: CGFloat = 300
+
+    static func textWidth(isAccessibilitySize: Bool) -> CGFloat? {
+        isAccessibilitySize ? accessibilityWidth : nil
+    }
+}
+
 /// The one row above the composer: on an empty chat, two-line cards; in a chat with messages or for a paste, one-line chips.
 /// Both are glass like the controls beside the field. More is the last item of the row, in the same shape, so nothing
 /// floats over a card. What shows, and in what order, is decided by `ComposerSuggestionLogic`.
@@ -8,6 +18,7 @@ struct ComposerSuggestionsRow: View {
     let presets: PresetStore
     var onClipboard: (ClipboardKind) -> Void
     var onPreset: (PromptPreset) -> Void
+    var onFollowUp: (String) -> Void
     var onSend: (PromptPreset) -> Void
     var onEditPresets: () -> Void
     // One label height and one symbol box for every chip: symbols differ in height and glass sizes itself to its label,
@@ -27,6 +38,7 @@ struct ComposerSuggestionsRow: View {
                         case .clipboard(let kind): clipboardChip(kind)
                         case .preset(let preset):
                             if suggestions.cards { starterCard(preset) } else { presetChip(preset) }
+                        case .followUp(let text): followUpChip(text)
                         case .more: moreMenu
                         }
                     }
@@ -70,6 +82,17 @@ struct ComposerSuggestionsRow: View {
         .frame(minHeight: chipLabelHeight)
     }
 
+    private func followUpChip(_ text: String) -> some View {
+        Button { onFollowUp(text) } label: {
+            chipLabel(text, "text.bubble")
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.regular)
+        .frame(minHeight: 44)
+        .accessibilityIdentifier("composer.suggestion.followup")
+    }
+
     private func presetChip(_ preset: PromptPreset) -> some View {
         Button { onPreset(preset) } label: {
             chipLabel(preset.title, preset.symbol)
@@ -93,6 +116,7 @@ struct ComposerSuggestionsRow: View {
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(width: StarterCardLayout.textWidth(isAccessibilitySize: typeSize.isAccessibilitySize), alignment: .leading)
             .frame(minHeight: cardLabelHeight)
         }
         .buttonStyle(.glass)
@@ -136,6 +160,7 @@ struct ComposerSuggestionsRow: View {
                 }
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(width: StarterCardLayout.textWidth(isAccessibilitySize: typeSize.isAccessibilitySize), alignment: .leading)
                 .frame(minHeight: cardLabelHeight)
             } else {
                 chipLabel("More", "ellipsis")

@@ -20,6 +20,9 @@ final class ShellModel {
     /// Text from the composer waiting for the Apps sheet to open the custom decision on it.
     private(set) var decisionDraft: String?
     var isModelPickerPresented = false
+    /// Browse models wants the hub. The hub opens from the picker's dismiss, not in the same turn: a second sheet
+    /// started while the picker is still up is dropped, so the tap looks dead.
+    var openHubAfterPicker = false
     /// The full-screen chat search, over the sidebar and the chat.
     var isSearchPresented = false
     /// A reply is streaming in this window. Coming back to the app never takes it off screen.
@@ -89,6 +92,19 @@ final class ShellModel {
         isExtractPresented = false
         isModelPickerPresented = false
         isSearchPresented = false
+        openHubAfterPicker = false
+    }
+
+    /// Record the tap. A sheet calls `openHubAfterPickerDismissed` from `onDismiss`. The chat popover has no
+    /// `onDismiss`, so it calls the same method on the next turn.
+    func browseModels() {
+        openHubAfterPicker = true
+    }
+
+    func openHubAfterPickerDismissed() {
+        guard openHubAfterPicker else { return }
+        openHubAfterPicker = false
+        open(.hub, closeSidebar: true)
     }
 
     func open(_ route: Route, closeSidebar: Bool) {
