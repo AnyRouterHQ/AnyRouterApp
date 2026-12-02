@@ -60,7 +60,7 @@ Put your Team ID in `Config/Local.xcconfig` (copy `Config/Local.xcconfig.example
 
 ## Privacy
 
-Local models and Apple Foundation Models never leave your device. AnyRouter cloud models send your messages to anyrouter.dev only when you pick one.
+Local models and Apple Foundation Models never leave your device. AnyRouter cloud models send your messages to anyrouter.dev, which forwards them to the model provider, only when you pick one. The app asks before your first cloud chat, and you can turn cloud sharing off in Settings > Privacy. Details: [docs/privacy.md](./docs/privacy.md).
 
 ## Roadmap
 
