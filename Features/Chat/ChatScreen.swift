@@ -15,8 +15,11 @@ struct ChatScreen: View {
 
     @State private var chat: ChatViewModel?
     @State private var showsInstructions = false
-    /// The screen's width, for the leading title's widest size.
-    @State private var width: CGFloat = 0
+    /// Leading edge of the title, and the leading edges of the trailing controls, in screen space.
+    /// The title's width is the gap between them.
+    @State private var titleMinX: CGFloat?
+    @State private var newChatMinX: CGFloat?
+    @State private var moreMinX: CGFloat?
     @State private var showsRename = false
     @State private var renameText = ""
 
@@ -30,7 +33,6 @@ struct ChatScreen: View {
                 Color.clear
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .toolbar {
             // The regular-width split view supplies its own sidebar toggle when the column is collapsed.
             if sizeClass == .compact {
@@ -44,14 +46,10 @@ struct ChatScreen: View {
             // got a narrow width and cut to "I… >" on an iPhone (operator).
             if headerTitle != nil {
                 ToolbarItem(placement: .topBarLeading) {
-                    // A leading toolbar item gets squeezed to almost nothing ("E… >" on an iPhone 16e, screenshots
-                    // 46238887309). A fixed ideal width then drew the whole title through the More button.
-                    // A real width lets the one-line title truncate before that button.
+                    // A fixed reserve left a gap before More. The title takes the measured space up to that button.
                     modelTitle(isLeading: true)
-                        .frame(
-                            width: ChatHeaderLogic.titleWidth(screen: width, showsNewChat: showsNewChat),
-                            alignment: .leading)
-                        .clipped()
+                        .frame(maxWidth: titleMaxWidth, alignment: .leading)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { titleMinX = $0 }
                 }
                     // Plain title and model name, no shared glass behind them (operator).
                     .sharedBackgroundVisibility(.hidden)
@@ -69,6 +67,7 @@ struct ChatScreen: View {
                         .foregroundStyle(.primary)
                         .accessibilityLabel("New chat")
                         .accessibilityIdentifier("chat.new")
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { newChatMinX = $0 }
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
@@ -104,7 +103,11 @@ struct ChatScreen: View {
                     .accessibilityLabel("More")
                     .accessibilityIdentifier("chat.more")
                     .fixedSize()
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { moreMinX = $0 }
             }
+        }
+        .onChange(of: showsNewChat) { _, shown in
+            if !shown { newChatMinX = nil }
         }
         .navigationBarTitleDisplayMode(.inline)
         .animation(.easeInOut(duration: 0.3), value: chat?.messages.isEmpty)
@@ -131,6 +134,13 @@ struct ChatScreen: View {
         .sheet(isPresented: $showsInstructions) {
             ChatInstructionsSheet(current: chat?.chatInstructions, global: settings.systemPrompt) { chat?.setChatInstructions($0) }
         }
+    }
+
+    /// Nil until the title and the trailing control have been laid out. Then the title can grow up to that control.
+    private var titleMaxWidth: CGFloat? {
+        ChatHeaderLogic.availableWidth(
+            titleMinX: titleMinX,
+            trailingMinX: ChatHeaderLogic.trailingEdge(newChatMinX: newChatMinX, moreMinX: moreMinX))
     }
 
     /// The launcher has nothing to leave. New chat appears once a message exists.

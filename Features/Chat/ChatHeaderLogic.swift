@@ -10,15 +10,26 @@ enum ChatHeaderLogic {
         return title
     }
 
-    /// Width of the leading title. A long title used to draw through the More button
-    /// (TestFlight note "Title is overflow", iPhone 17 Pro).
-    /// 190 leaves the menu and the trailing group; New chat is its own 44 pt button on top of that.
-    static let trailingReserve: CGFloat = 190
-    static let newChatExtra: CGFloat = 70
-    static let minimumWidth: CGFloat = 80
+    /// Space kept between the title and the next toolbar control. The control sizes themselves
+    /// come from the bar, so a long title fills whatever is left on that screen.
+    static let titleSpacing: CGFloat = 8
 
-    static func titleWidth(screen: CGFloat, showsNewChat: Bool) -> CGFloat {
-        let reserve = trailingReserve + (showsNewChat ? newChatExtra : 0)
-        return max(minimumWidth, screen - reserve)
+    /// Width from the title's leading edge to the nearest trailing control, minus `titleSpacing`.
+    /// Nil until both edges have been measured.
+    static func availableWidth(titleMinX: CGFloat?, trailingMinX: CGFloat?) -> CGFloat? {
+        guard let titleMinX, let trailingMinX else { return nil }
+        let width = trailingMinX - titleMinX - titleSpacing
+        guard width > 0 else { return nil }
+        return width
+    }
+
+    /// The nearer trailing control. New chat sits to the left of More when both are showing.
+    static func trailingEdge(newChatMinX: CGFloat?, moreMinX: CGFloat?) -> CGFloat? {
+        switch (newChatMinX, moreMinX) {
+        case let (newChat?, more?): min(newChat, more)
+        case let (newChat?, nil): newChat
+        case let (nil, more?): more
+        case (nil, nil): nil
+        }
     }
 }

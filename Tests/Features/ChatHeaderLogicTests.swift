@@ -12,17 +12,20 @@ struct ChatHeaderLogicTests {
         #expect(ChatHeaderLogic.title(" Trip ", hasReply: true) == "Trip")
     }
 
-    @Test func aLongTitleStopsBeforeTheTrailingButtons() {
-        let phone = CGFloat(402)
-        let withNewChat = ChatHeaderLogic.titleWidth(screen: phone, showsNewChat: true)
-        let without = ChatHeaderLogic.titleWidth(screen: phone, showsNewChat: false)
-        #expect(withNewChat == 142)
-        #expect(without == 212)
-        #expect(withNewChat + ChatHeaderLogic.trailingReserve + ChatHeaderLogic.newChatExtra == phone)
-        #expect(without < phone - 44, "the More button stays past the title")
+    @Test func theTitleFillsTheGapUpToTheNextControl() {
+        let moreOnly = ChatHeaderLogic.availableWidth(titleMinX: 64, trailingMinX: 348)
+        #expect(moreOnly == 348 - 64 - ChatHeaderLogic.titleSpacing)
+        let withNewChat = ChatHeaderLogic.availableWidth(
+            titleMinX: 64,
+            trailingMinX: ChatHeaderLogic.trailingEdge(newChatMinX: 300, moreMinX: 348))
+        #expect(withNewChat == 300 - 64 - ChatHeaderLogic.titleSpacing)
+        #expect(ChatHeaderLogic.availableWidth(titleMinX: nil, trailingMinX: 348) == nil)
+        #expect(ChatHeaderLogic.availableWidth(titleMinX: 64, trailingMinX: 64) == nil, "no room means no width yet")
     }
 
-    @Test func aNarrowWindowKeepsAReadableTitle() {
-        #expect(ChatHeaderLogic.titleWidth(screen: 100, showsNewChat: true) == ChatHeaderLogic.minimumWidth)
+    @Test func newChatIsTheNearerTrailingEdge() {
+        #expect(ChatHeaderLogic.trailingEdge(newChatMinX: 280, moreMinX: 340) == 280)
+        #expect(ChatHeaderLogic.trailingEdge(newChatMinX: nil, moreMinX: 340) == 340)
+        #expect(ChatHeaderLogic.trailingEdge(newChatMinX: nil, moreMinX: nil) == nil)
     }
 }
