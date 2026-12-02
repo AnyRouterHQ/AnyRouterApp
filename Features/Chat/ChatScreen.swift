@@ -15,11 +15,6 @@ struct ChatScreen: View {
 
     @State private var chat: ChatViewModel?
     @State private var showsInstructions = false
-    /// Leading edge of the title, and the leading edges of the trailing controls, in screen space.
-    /// The title's width is the gap between them.
-    @State private var titleMinX: CGFloat?
-    @State private var newChatMinX: CGFloat?
-    @State private var moreMinX: CGFloat?
     @State private var showsRename = false
     @State private var renameText = ""
 
@@ -41,24 +36,19 @@ struct ChatScreen: View {
                         .accessibilityLabel("Menu")
                 }
             }
-            // A chat with a title reads from the leading edge, after the menu button. The start screen has only the model
-            // name: centred, in the whole space between the menu button and the right group. As a leading item there it
-            // got a narrow width and cut to "I… >" on an iPhone (operator).
-            if headerTitle != nil {
-                ToolbarItem(placement: .topBarLeading) {
-                    // A fixed reserve left a gap before More. The title takes the measured space up to that button.
-                    // A fixed width, not a maximum: the bar gives a leading item only its ideal width, so with a maximum
-                    // the title was cut to its first letters on a wide screen (App Store screenshots, iPhone and iPad).
-                    modelTitle(isLeading: true)
-                        .frame(width: titleMaxWidth, alignment: .leading)
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { titleMinX = $0 }
+            // The principal slot is the whole space between the menu button and the right group. A chat with a title
+            // fills it from the leading edge, so the title and model name cut only where New chat or More begins. As a
+            // leading item the bar sized it once from its first layout and cut it to "Vi" (operator, device).
+            // The start screen has only the model name, centred.
+            ToolbarItem(placement: .principal) {
+                if headerTitle != nil {
+                    modelTitle(isLeading: true).frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    modelTitle(isLeading: false)
                 }
-                    // Plain title and model name, no shared glass behind them (operator).
-                    .sharedBackgroundVisibility(.hidden)
-            } else {
-                ToolbarItem(placement: .principal) { modelTitle(isLeading: false) }
-                    .sharedBackgroundVisibility(.hidden)
             }
+                // Plain title and model name, no shared glass behind them (operator).
+                .sharedBackgroundVisibility(.hidden)
             // Outside the shared glass, with a 44 pt hit target. A bare plus was on screen and not tappable: its
             // accessibility frame reached the download capsule, so the hit center was covered (verify-ui 46599393298).
             if showsNewChat {
@@ -69,7 +59,6 @@ struct ChatScreen: View {
                         .foregroundStyle(.primary)
                         .accessibilityLabel("New chat")
                         .accessibilityIdentifier("chat.new")
-                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { newChatMinX = $0 }
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
@@ -105,11 +94,7 @@ struct ChatScreen: View {
                     .accessibilityLabel("More")
                     .accessibilityIdentifier("chat.more")
                     .fixedSize()
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { moreMinX = $0 }
             }
-        }
-        .onChange(of: showsNewChat) { _, shown in
-            if !shown { newChatMinX = nil }
         }
         .navigationBarTitleDisplayMode(.inline)
         .animation(.easeInOut(duration: 0.3), value: chat?.messages.isEmpty)
@@ -136,13 +121,6 @@ struct ChatScreen: View {
         .sheet(isPresented: $showsInstructions) {
             ChatInstructionsSheet(current: chat?.chatInstructions, global: settings.systemPrompt) { chat?.setChatInstructions($0) }
         }
-    }
-
-    /// Nil until the title and the trailing control have been laid out. Then the title can grow up to that control.
-    private var titleMaxWidth: CGFloat? {
-        ChatHeaderLogic.availableWidth(
-            titleMinX: titleMinX,
-            trailingMinX: ChatHeaderLogic.trailingEdge(newChatMinX: newChatMinX, moreMinX: moreMinX))
     }
 
     /// The launcher has nothing to leave. New chat appears once a message exists.
