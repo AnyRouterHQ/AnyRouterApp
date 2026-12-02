@@ -41,3 +41,6 @@ App/Info.plist
 Controls/Info.plist
 Share/Info.plist
 Share/AnyRouterShare.entitlements
+
+.venv/
+__pycache__/
