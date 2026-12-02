@@ -144,6 +144,23 @@
           },
           "createdAt": "2026-11-26",
           "updatedAt": "2026-11-26"
+        },
+        {
+          "repo": "deadbydawn101/gemma-4-E2B-Heretic-Uncensored-mlx-4bit",
+          "engine": "mlx",
+          "params": "E2B (uncensored)",
+          "quant": "4-bit",
+          "sizeBytes": 3613522285,
+          "contextLength": 131072,
+          "license": "apache-2.0",
+          "revision": "cde01efcb11f8a12e88a953b752fc16062aa1486",
+          "memory": {
+            "fullKVBytesPerToken": 6144,
+            "windowKVBytesPerToken": 12288,
+            "windowTokens": 512
+          },
+          "createdAt": "2026-11-29",
+          "updatedAt": "2026-12-01"
         }
       ]
     },
