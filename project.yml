@@ -116,6 +116,10 @@ targets:
         # - AnyRouter-PCC.entitlements adds com.apple.developer.private-cloud-compute, which Apple grants per account.
         #   A key the App ID lacks breaks signing, so it stays off until the account has it (docs/testflight.md).
         CODE_SIGN_ENTITLEMENTS: $(AR_ENTITLEMENTS_$(AR_PCC_ENTITLEMENT))
+        # The TestFlight job signs manually and names each target's profile (.github/scripts/ci-signing.mjs). Empty
+        # locally, so automatic signing is unchanged. Set per target, not on the command line, so the SPM packages
+        # are not handed a profile.
+        PROVISIONING_PROFILE_SPECIFIER: $(AR_PROFILE_APP)
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
@@ -143,6 +147,7 @@ targets:
       base:
         PRODUCT_NAME: AnyRouterControls
         PRODUCT_BUNDLE_IDENTIFIER: oneni.anyr.app.controls
+        PROVISIONING_PROFILE_SPECIFIER: $(AR_PROFILE_CONTROLS)
         INFOPLIST_KEY_CFBundleDisplayName: AnyRouter Controls
         SKIP_INSTALL: YES
   AnyRouterShare:
@@ -176,6 +181,7 @@ targets:
       base:
         PRODUCT_NAME: AnyRouterShare
         PRODUCT_BUNDLE_IDENTIFIER: oneni.anyr.app.share
+        PROVISIONING_PROFILE_SPECIFIER: $(AR_PROFILE_SHARE)
         INFOPLIST_KEY_CFBundleDisplayName: Ask AnyRouter
         SKIP_INSTALL: YES
         # NSItemProvider and the responder chain predate Sendable. The glue stays in Swift 5 mode; the app is Swift 6.

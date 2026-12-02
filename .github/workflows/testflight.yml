@@ -48,6 +48,8 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
+      IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
       SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
       UPLOAD_SHA: ${{ github.sha }}
     steps:
@@ -55,7 +57,7 @@ jobs:
         id: secrets
         run: |
           missing=""
-          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; do
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 IOS_DIST_P12 IOS_DIST_P12_PASSWORD; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
@@ -99,6 +101,17 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         run: xcodegen generate
 
+      # One team Apple Distribution certificate, shared with the team's other apps, and one App Store profile per
+      # bundle, both reused across runs. Automatic signing on a fresh runner made Apple create a new certificate
+      # every run until the team hit its limit. See .github/scripts/ci-signing.mjs.
+      - name: Signing
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          PROFILES: oneni.anyr.app=AnyRouter App Store CI,oneni.anyr.app.share=AnyRouter Share App Store CI,oneni.anyr.app.controls=AnyRouter Controls App Store CI
+          EXPORT_OPTIONS: ${{ runner.temp }}/ExportOptions.plist
+        run: node .github/scripts/ci-signing.mjs setup
+
       - name: Archive
         if: steps.secrets.outputs.ready == 'true'
         run: |
@@ -109,12 +122,12 @@ jobs:
             -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/AnyRouter.xcarchive" \
             -clonedSourcePackagesDirPath SourcePackages \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            AR_PROFILE_APP="AnyRouter App Store CI" \
+            AR_PROFILE_SHARE="AnyRouter Share App Store CI" \
+            AR_PROFILE_CONTROLS="AnyRouter Controls App Store CI" \
             SENTRY_DSN="$SENTRY_DSN" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} AR_GIT_COMMIT="${UPLOAD_SHA::7}" | tail -n 200
 
@@ -122,12 +135,10 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         run: |
           set -o pipefail
-          sed -e "s|__TEAM_ID__|$APPLE_TEAM_ID|" scripts/ExportOptions.plist > "$RUNNER_TEMP/ExportOptions.plist"
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/AnyRouter.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -n 100
@@ -155,9 +166,11 @@ jobs:
           path: ${{ runner.temp }}/AnyRouter.xcarchive/dSYMs
           retention-days: 30
 
-      - name: Delete API key
+      - name: Delete API key and keychain
         if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: |
+          node .github/scripts/ci-signing.mjs cleanup || true
+          rm -f "$RUNNER_TEMP/AuthKey.p8"
 
   report:
     needs: [gate, testflight]
