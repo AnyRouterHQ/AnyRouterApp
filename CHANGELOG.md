@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.6](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.5...v0.1.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ui:** keep the welcome model mark next to its name ([#71](https://github.com/AnyRouterHQ/AnyRouterApp/issues/71)) ([33d8e7c](https://github.com/AnyRouterHQ/AnyRouterApp/commit/33d8e7cc839c62891c7c03282688e20146293bdd))
+* **ui:** size the chat title from the gap before More ([#70](https://github.com/AnyRouterHQ/AnyRouterApp/issues/70)) ([5911d10](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5911d10fad605039c01b1381ae132100ceada687))
+
 ## [0.1.5](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.4...v0.1.5) (2026-12-01)
 
 
