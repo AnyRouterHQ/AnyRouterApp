@@ -15,6 +15,17 @@
 
 AnyRouter is a native SwiftUI chat app. You can chat with models that run on your device, or with cloud models through your AnyRouter account, and switch between them from one model picker.
 
+<p align="center">
+  <img src="docs/assets/screenshots/iphone-1-empty-chat.webp" alt="Start screen" width="200">
+  <img src="docs/assets/screenshots/iphone-2-chat-markdown.webp" alt="Chat with markdown and code" width="200">
+  <img src="docs/assets/screenshots/iphone-3-apps.webp" alt="Apps" width="200">
+</p>
+<p align="center">
+  <img src="docs/assets/screenshots/iphone-4-decision-text-result.webp" alt="Email triage decision" width="200">
+  <img src="docs/assets/screenshots/iphone-5-extract-fields.webp" alt="Extract fields from a receipt" width="200">
+  <img src="docs/assets/screenshots/iphone-6-hub.webp" alt="Local models" width="200">
+</p>
+
 ## Features
 
 **Models**
