@@ -21,7 +21,7 @@ struct CatalogTests {
         let doc = try BundledCatalog.load()
         let gemma4 = doc.models.filter { $0.title.hasPrefix("Gemma 4") }
         #expect(Set(gemma4.map { "\($0.parameters ?? "")/\($0.format.rawValue)" }) == [
-            "E2B/gguf", "E2B/mlx", "E4B/gguf", "E4B/mlx", "E2B (uncensored)/mlx",
+            "E2B/gguf", "E2B/mlx", "E4B/gguf", "E4B/mlx",
         ])
         for model in gemma4 {
             #expect(model.revision?.range(of: "^[0-9a-f]{40}$", options: .regularExpression) != nil, "\(model.id) needs a commit sha, not a branch")

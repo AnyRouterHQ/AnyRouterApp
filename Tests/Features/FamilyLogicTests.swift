@@ -165,14 +165,12 @@ struct FamilyLogicTests {
         #expect(try recommended(.gb16, .increased) == ["gemma-4": "E4B/gguf", "qwen-3-5": "4B/gguf", "inkling-2": "26B/gguf", "lfm-3-vl": "2B/gguf", "lfm-3": "1.7B/gguf", "minicpm-5": "2B/gguf"])
     }
 
-    @Test func theUncensoredGemmaIsASizeOfGemma4() throws {
+    /// D37: what App Review and every user downloads has no model with its safety training removed. Those builds stay
+    /// in dev-models.json, behind the development catalog switch.
+    @Test func theProductionCatalogHasNoUncensoredBuild() throws {
         let entries = try BundledCatalog.load().models
-        let named = entries.filter {
-            $0.descriptor(isInstalled: false).displayName.localizedCaseInsensitiveContains("uncensored")
-        }
-        #expect(named.count == 1)
-        #expect(named.first?.familyID == "gemma-4")
-        #expect(named.first?.descriptor(isInstalled: false).displayName == "Gemma 4 E2B (uncensored) (MLX)")
+        #expect(!entries.contains { $0.descriptor(isInstalled: false).displayName.localizedCaseInsensitiveContains("uncensored") })
+        #expect(!entries.contains { $0.repo.localizedCaseInsensitiveContains("heretic") })
         #expect(!entries.contains { $0.familyID == "gemma-4-heretic" })
     }
 
