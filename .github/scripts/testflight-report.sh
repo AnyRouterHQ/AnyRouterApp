@@ -122,3 +122,17 @@ number=$(gh pr list --state merged --search "chore(main): release ${version} in:
 if [ -n "$number" ] && [ "$number" != "null" ]; then
   gh pr comment "$number" --body-file /tmp/testflight-report.md
 fi
+
+follow=$(python3 .github/scripts/testflight_follow_up.py action "$PHASE")
+existing=$(gh issue list --state open --limit 50 --json number,body | python3 .github/scripts/testflight_follow_up.py find "$TAG")
+if [ "$follow" = "open" ]; then
+  if [ -z "$existing" ]; then
+    python3 .github/scripts/testflight_follow_up.py body "$TAG" "$PHASE" "${run_url}" "${build}" > /tmp/testflight-issue.md
+    gh issue create --title "$(python3 .github/scripts/testflight_follow_up.py title "$TAG")" --body-file /tmp/testflight-issue.md
+  else
+    gh issue comment "$existing" --body-file /tmp/testflight-report.md
+  fi
+elif [ "$follow" = "close" ] && [ -n "$existing" ]; then
+  gh issue comment "$existing" --body "Upload succeeded for \`${TAG}\`. This follow-up is done."
+  gh issue close "$existing" --reason completed
+fi
