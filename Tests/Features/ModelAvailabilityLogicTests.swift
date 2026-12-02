@@ -79,6 +79,17 @@ struct ModelAvailabilityLogicTests {
         #expect(ModelUnavailableReason.outOfCredits.fix == .getCredits)
     }
 
+    /// App Review 3.1.1: outside the US storefront an out-of-credits row offers no purchase link; other fixes stay.
+    @Test func getCreditsIsOfferedOnlyWherePurchaseLinksAreAllowed() {
+        #expect(ModelUnavailableReason.outOfCredits.fix(allowsPurchaseLinks: true) == .getCredits)
+        #expect(ModelUnavailableReason.outOfCredits.fix(allowsPurchaseLinks: false) == nil)
+        #expect(ModelUnavailableReason.signIn.fix(allowsPurchaseLinks: false) == .signIn)
+        #expect(ModelUnavailableReason.noRoute.fix(allowsPurchaseLinks: true) == nil)
+        #expect(StorefrontLogic.allowsPurchaseLinks(countryCode: "USA"))
+        #expect(!StorefrontLogic.allowsPurchaseLinks(countryCode: "VNM"))
+        #expect(!StorefrontLogic.allowsPurchaseLinks(countryCode: nil))
+    }
+
     @Test func freeRequestsLeftKeepPaidModelsAvailable() {
         let paid = cloudModel("a/paid")
         #expect(ModelAvailabilityLogic.reason(for: paid, signedIn: true, summary: summary(balance: 0, free: 3)) == nil)

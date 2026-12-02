@@ -26,6 +26,8 @@ struct Composer: View {
     @State private var listensAfterGate = false
     /// What "Answer offline" did, said under the field until the next edit.
     @State private var deviceNote: String?
+    /// A send to a cloud model waiting for the one-time OK (`CloudConsentLogic`).
+    @State private var pendingCloudSend: PendingSend?
     /// Counts the person's Stop taps, for a firmer tap than the send one.
     @State private var stopCount = 0
     /// Owned by the chat screen so a tap outside the card can dismiss the keyboard.
@@ -51,6 +53,26 @@ struct Composer: View {
     private var offerDownloadTitle: String { offerDownload.map(OfflineLogic.downloadQuestion) ?? "" }
     private var offerDownloadShown: Binding<Bool> {
         Binding(get: { offerDownload != nil }, set: { if !$0 { offerDownload = nil } })
+    }
+    private var cloudConsentShown: Binding<Bool> {
+        Binding(get: { pendingCloudSend != nil }, set: { if !$0 { pendingCloudSend = nil } })
+    }
+
+    private enum PendingSend {
+        case send
+        case preset(PromptPreset)
+    }
+
+    /// Every send from the composer passes here, so a cloud model asks once before the first message leaves the device.
+    private func send(_ pending: PendingSend) {
+        if CloudConsentLogic.needsConsent(source: model.model?.source, accepted: settings.cloudSharingAccepted) {
+            pendingCloudSend = pending
+            return
+        }
+        switch pending {
+        case .send: _ = model.send()
+        case .preset(let preset): _ = model.sendNow(preset)
+        }
     }
 
     /// The field and what sits around it. Split from `body` so the type checker keeps up with the long modifier chain.
@@ -113,7 +135,7 @@ struct Composer: View {
                         onClipboard: { pasteClipboard($0) },
                         onPreset: { pick($0, mode: suggestions.mode) },
                         onFollowUp: { model.fill($0) },
-                        onSend: { model.sendNow($0) },
+                        onSend: { send(.preset($0)) },
                         onEditPresets: { shell.presentSettings(closeSidebar: false, destination: .presets) })
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
                 }
@@ -134,7 +156,7 @@ struct Composer: View {
                             // Hardware keyboards: Return sends, Shift-Return adds a line.
                             .onKeyPress(.return, phases: .down) { press in
                                 guard !press.modifiers.contains(.shift) else { return .ignored }
-                                if model.canSend { _ = model.send() } else if model.canQueue { model.enqueue() }
+                                if model.canSend { send(.send) } else if model.canQueue { model.enqueue() }
                                 return .handled
                             }
                             // As tall as the button on one line, so the placeholder sits in the middle of the field.
@@ -230,9 +252,19 @@ struct Composer: View {
         } message: { entry in
             Text(OfflineLogic.downloadMessage(entry))
         }
+        .alert(CloudConsentLogic.title, isPresented: cloudConsentShown, presenting: pendingCloudSend) { pending in
+            Button(CloudConsentLogic.allowTitle) {
+                settings.cloudSharingAccepted = true
+                send(pending)
+            }
+            .accessibilityIdentifier("cloudConsent.allow")
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(CloudConsentLogic.message)
+        }
         .sheet(isPresented: $showsPresets) {
             if let presets {
-                PresetSheet(store: presets, onPick: { pick($0, mode: .starters) }, onSend: { model.sendNow($0) })
+                PresetSheet(store: presets, onPick: { pick($0, mode: .starters) }, onSend: { send(.preset($0)) })
             }
         }
         .task { app.clipboard.check(composerEmpty: model.input.isEmpty) }
@@ -478,7 +510,7 @@ struct Composer: View {
         case .stop:
             stopCount += 1
             model.stop()
-        case .send: _ = model.send()
+        case .send: send(.send)
         case .queue: model.enqueue()
         case .voice, .stopDictation:
             app.speaker.stop()

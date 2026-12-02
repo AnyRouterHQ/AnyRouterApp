@@ -468,6 +468,7 @@ enum DemoData {
         if !UserDefaults.standard.bool(forKey: "ARDemoKeepSettings") { defaults.removePersistentDomain(forName: suite) }
         let settings = AppSettings(defaults: defaults)
         settings.hasOnboarded = !onboarding
+        settings.cloudSharingAccepted = !UserDefaults.standard.bool(forKey: "ARDemoAskCloudConsent")
         if UserDefaults.standard.object(forKey: "ARReplyTextStep") != nil {
             settings.replyTextStep = UserDefaults.standard.integer(forKey: "ARReplyTextStep")
         }

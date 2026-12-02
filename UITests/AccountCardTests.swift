@@ -20,6 +20,8 @@ final class AccountCardTests: XCTestCase {
         menu.tap()
         let signOut = app.buttons["Sign out"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 5), "the menu offers Sign out")
+        // App Review 5.1.1(v): an app that creates accounts lets the person delete theirs from inside it.
+        XCTAssertTrue(app.buttons["account.delete"].exists, "the menu offers Delete Account")
         signOut.tap()
         XCTAssertTrue(app.buttons["Sign in with AnyRouter"].waitForExistence(timeout: 10), "signing out brings the prompt back")
     }

@@ -67,7 +67,7 @@ enum ReplyFailureLogic {
         case .offline: String(localized: "You're offline. Connect to the internet, then try again.")
         case .timeout: String(localized: "The model took too long to answer.")
         case .signedOut: String(localized: "Your AnyRouter sign-in has ended. Sign in again to keep chatting.")
-        case .outOfCredits: String(localized: "Your AnyRouter credits have run out. Choose a free or on-device model, or add credits.")
+        case .outOfCredits: String(localized: "Your AnyRouter credits have run out. Choose a free or on-device model.")
         case .rateLimited: String(localized: "The model is busy right now. Wait a moment, then try again.")
         case .modelUnavailable: String(localized: "This model can't answer right now.")
         case .contextTooLong: String(localized: "This chat is too long for the model. Shorten it, then try again.")

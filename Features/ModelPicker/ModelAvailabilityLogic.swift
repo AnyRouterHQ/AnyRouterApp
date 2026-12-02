@@ -35,6 +35,12 @@ enum ModelUnavailableReason: Equatable, Sendable {
         }
     }
 
+    /// The fix to offer on this storefront: "Get credits" opens a purchase page, so it is offered only where
+    /// `StorefrontLogic` allows purchase links.
+    func fix(allowsPurchaseLinks: Bool) -> Fix? {
+        fix == .getCredits && !allowsPurchaseLinks ? nil : fix
+    }
+
     /// One line. `device` is "iPhone" or "iPad".
     func text(device: String) -> String {
         switch self {

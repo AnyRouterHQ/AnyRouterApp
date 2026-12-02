@@ -7,10 +7,16 @@ struct AccountCard: View {
     @Environment(ModelStore.self) private var models
     @Environment(\.scenePhase) private var scenePhase
     @State private var signInError: String?
+    @State private var confirmsDelete = false
+    @Environment(\.allowsPurchaseLinks) private var allowsPurchaseLinks
+    @Environment(\.openURL) private var openURL
 
     private static let manageURL = URL(string: "https://anyrouter.dev/dashboard")!
     /// Where the verification link is sent and resent from. The API has no resend call.
     private static let emailSettingsURL = URL(string: "https://anyrouter.dev/dashboard/settings")!
+    /// The account settings section that deletes the account. Deletion needs a signed-in web session, which the app's
+    /// key cannot stand in for (`DELETE /api/v1/me` takes a session only).
+    private static let deleteAccountURL = URL(string: "https://anyrouter.dev/dashboard/settings#danger")!
 
     var body: some View {
         Group {
@@ -72,12 +78,19 @@ struct AccountCard: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             Menu {
-                Link(destination: Self.manageURL) {
-                    Label("AnyRouter Dashboard", systemImage: "arrow.up.forward.app")
+                // The dashboard sells credits, so outside the US storefront it is not linked (App Review 3.1.1).
+                if allowsPurchaseLinks {
+                    Link(destination: Self.manageURL) {
+                        Label("AnyRouter Dashboard", systemImage: "arrow.up.forward.app")
+                    }
                 }
                 Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                     Task { await app.account.signOut(); await models.refresh() }
                 }
+                Button("Delete Account…", systemImage: "person.crop.circle.badge.xmark", role: .destructive) {
+                    confirmsDelete = true
+                }
+                .accessibilityIdentifier("account.delete")
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .imageScale(.large)
@@ -86,6 +99,11 @@ struct AccountCard: View {
             }
             .accessibilityLabel("Account options")
             .accessibilityIdentifier("account-menu")
+        }
+        .confirmationDialog("Delete your AnyRouter account?", isPresented: $confirmsDelete, titleVisibility: .visible) {
+            Button("Continue on anyrouter.dev", role: .destructive) { openURL(Self.deleteAccountURL) }
+        } message: {
+            Text("Your account, keys and credits are deleted on anyrouter.dev. Chats and models on this device stay until you delete them in Settings > Privacy.")
         }
         if summary?.needsEmailVerification == true {
             VStack(alignment: .leading, spacing: 4) {

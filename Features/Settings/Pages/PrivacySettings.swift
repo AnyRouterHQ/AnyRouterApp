@@ -26,6 +26,12 @@ struct PrivacySettings: View {
                 Text(SettingsLogic.conversationCountText(threads.count))
             }
             Section {
+                Toggle("Send messages to cloud models", isOn: $settings.cloudSharingAccepted)
+                    .accessibilityIdentifier("privacy.cloudSharing")
+            } footer: {
+                Text("Messages to AnyRouter models go to AnyRouter and the company that runs the model. Off, the app asks again before the next one.")
+            }
+            Section {
                 Toggle("Share anonymous diagnostics", isOn: $settings.shareDiagnostics)
                     .disabled(!Diagnostics.isConfigured)
                     .accessibilityIdentifier("privacy.shareDiagnostics")

@@ -28,6 +28,7 @@ final class AppSettings {
         static let onboarded = "settings.onboarded"
         static let showKeyboard = "settings.showKeyboardOnLaunch"
         static let shareDiagnostics = "settings.shareDiagnostics"
+        static let cloudSharingAccepted = "settings.cloudSharingAccepted"
         static let diagnosticsAsked = "settings.diagnosticsAsked"
         static let showResponseDetails = "settings.showResponseDetails"
         static let replyTextStep = "settings.replyTextStep"
@@ -139,6 +140,12 @@ final class AppSettings {
     /// The same answer without an instance, for code that runs off the main actor (the telemetry gate).
     nonisolated static func sharesDiagnostics(defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: Key.shareDiagnostics) as? Bool ?? false
+    }
+
+    /// The person agreed that messages to cloud models go to AnyRouter and the model's provider (`CloudConsentLogic`).
+    var cloudSharingAccepted: Bool {
+        get { access(keyPath: \.cloudSharingAccepted); return defaults.bool(forKey: Key.cloudSharingAccepted) }
+        set { withMutation(keyPath: \.cloudSharingAccepted) { defaults.set(newValue, forKey: Key.cloudSharingAccepted) } }
     }
 
     var showKeyboardOnLaunch: Bool {

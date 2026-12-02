@@ -8,6 +8,14 @@ What the AnyRouter app collects, where it goes, and how to turn it off.
 - Your AnyRouter sign-in key. It lives in the Keychain.
 - Prompts, keys, tokens and email addresses are never written to logs, events, crash reports or breadcrumbs.
 
+## Cloud models
+
+Before the first message to an AnyRouter cloud model, the app asks once: messages and attachments sent to a cloud model go to AnyRouter and to the company that runs the model, so it can answer. Turn it off in **Settings, Privacy, Send messages to cloud models**, and the app asks again before the next one. Web search without an account goes to Exa; with an account it goes through AnyRouter.
+
+## Your account
+
+Delete your AnyRouter account from **Settings**, the account options menu, **Delete Account**. It opens the account settings page on anyrouter.dev, where the account, keys and credits are deleted. Chats on this device are deleted with **Settings, Privacy, Delete All Conversations**.
+
 ## On the device only
 
 - **Logs.** `os.Logger` with the categories `auth`, `chat`, `engine`, `download`, `mcp` and `app`, subsystem `oneni.anyr.app`. They stay in the system log.

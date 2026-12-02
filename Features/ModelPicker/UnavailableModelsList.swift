@@ -7,6 +7,7 @@ struct UnavailableModelsList: View {
     /// "iPhone" or "iPad", for reasons that name the device.
     let device: String
     let onFix: (PickerUnavailableModel, ModelUnavailableReason.Fix) -> Void
+    @Environment(\.allowsPurchaseLinks) private var allowsPurchaseLinks
 
     var body: some View {
         List {
@@ -15,7 +16,7 @@ struct UnavailableModelsList: View {
                     // The id goes on the outermost element: inside a Button, the row's own id is folded into the button
                     // and lost, so UI tests and VoiceOver tools could not find a fixable row (verify-ui 46150715558).
                     Group {
-                        if let fix = item.reason.fix {
+                        if let fix = item.reason.fix(allowsPurchaseLinks: allowsPurchaseLinks) {
                             Button { onFix(item, fix) } label: { UnavailableModelRow(item: item, device: device) }
                                 .buttonStyle(.plain)
                                 .accessibilityHint(fix.title)
