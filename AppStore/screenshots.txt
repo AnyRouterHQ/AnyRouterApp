@@ -1,9 +1,9 @@
 # The App Store screenshots, in listing order, by the screen name ScreenshotTests gives them (light appearance).
 # Captured by: gh workflow run screenshots.yml -f app_store=true   (6.9-inch iPhone Pro Max and 13-inch iPad Pro)
-# Keep out screens that show prices or the word "Free" (App Review 2.3.7), such as the model picker.
+# Keep out screens that show prices or the word "Free" (App Review 2.3.7), such as the model picker and a reply footer
+# with its cost (reply-sources).
 empty-chat
 chat-markdown
-reply-sources
 apps
 decision-text-result
 extract-fields

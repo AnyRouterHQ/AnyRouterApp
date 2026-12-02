@@ -47,8 +47,10 @@ struct ChatScreen: View {
             if headerTitle != nil {
                 ToolbarItem(placement: .topBarLeading) {
                     // A fixed reserve left a gap before More. The title takes the measured space up to that button.
+                    // A fixed width, not a maximum: the bar gives a leading item only its ideal width, so with a maximum
+                    // the title was cut to its first letters on a wide screen (App Store screenshots, iPhone and iPad).
                     modelTitle(isLeading: true)
-                        .frame(maxWidth: titleMaxWidth, alignment: .leading)
+                        .frame(width: titleMaxWidth, alignment: .leading)
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { titleMinX = $0 }
                 }
                     // Plain title and model name, no shared glass behind them (operator).

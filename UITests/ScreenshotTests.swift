@@ -7,10 +7,15 @@ import XCTest
 final class ScreenshotTests: XCTestCase {
     private enum Appearance: String, CaseIterable { case light, dark }
 
+    /// The App Store set (screenshots.yml app_store=true sets TEST_RUNNER_AR_STORE_SHOTS): light only, and no download in
+    /// progress, so the bar for it is not on every screen.
+    private static let storeShots = ProcessInfo.processInfo.environment["AR_STORE_SHOTS"] == "1"
+
     private func forEachAppearance(extra: [String] = [], _ body: (XCUIApplication, Appearance) -> Void) {
-        for appearance in Appearance.allCases {
+        for appearance in Self.storeShots ? [Appearance.light] : Appearance.allCases {
             let app = XCUIApplication()
-            app.launchArguments = ["-ARDemoData", "YES", "-ARAppearance", appearance.rawValue] + extra
+            let store = Self.storeShots ? ["-ARDemoNoDownload", "YES"] : []
+            app.launchArguments = ["-ARDemoData", "YES", "-ARAppearance", appearance.rawValue] + extra + store
             app.launch()
             body(app, appearance)
             app.terminate()

@@ -73,11 +73,19 @@ enum FollowUpLogic {
 
     /// The first few words of the reply, so the chip names what it follows without quoting the whole answer.
     static func topic(in reply: String) -> String {
-        let line = reply.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        let line = plain(reply.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
         let clause = line.split(separator: ".").first.map(String.init) ?? line
         let words = clause.split(whereSeparator: \.isWhitespace).prefix(6).joined(separator: " ")
         if words.count <= 42 { return words }
         return String(words.prefix(42)).trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The reply's markdown as the words a person reads: a chip showed "An **actor** protects" with its stars.
+    static func plain(_ markdown: String) -> String {
+        markdown
+            .replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
+            .replacingOccurrences(of: #"[*_`#>]+"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespaces)
     }
 }
 

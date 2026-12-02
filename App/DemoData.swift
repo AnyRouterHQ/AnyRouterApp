@@ -892,14 +892,18 @@ final class DemoHub: ModelHubService {
         if installed {
             states[entries[0].id] = .installed
             states[entries[1].id] = .installed
-            states[entries[2].id] = .downloading(progress: 0.42)
+            // `-ARDemoNoDownload YES` (App Store screenshots): no download in progress, so no download bar on every screen.
+            let downloading = !UserDefaults.standard.bool(forKey: "ARDemoNoDownload")
+            if downloading { states[entries[2].id] = .downloading(progress: 0.42) }
             if DemoData.hasTooBigInstalled, let tooBig = entries.first(where: { $0.fit == .wontFit }) { states[tooBig.id] = .installed }
             folders = entries.prefix(2).map { DemoHub.installedFolder(id: $0.id, repo: $0.repo, bytes: $0.descriptor.sizeBytes ?? 0) }
             let moving = CatalogEntry(repo: "ggml-org/gemma-3-1b-it-GGUF", format: .gguf, file: "gemma-3-1b-it-Q4_K_M.gguf",
                                       title: entries[2].descriptor.displayName)
-            folders.append(ModelFolder(name: "demo-downloading", hasJob: true, job: DownloadJobRecord(entry: moving, files: []),
-                                       bytes: 338_000_000))
-            running = ["demo-downloading"]
+            if downloading {
+                folders.append(ModelFolder(name: "demo-downloading", hasJob: true, job: DownloadJobRecord(entry: moving, files: []),
+                                           bytes: 338_000_000))
+                running = ["demo-downloading"]
+            }
             if UserDefaults.standard.bool(forKey: "ARDemoOffCatalog") {
                 folders.append(DemoHub.installedFolder(
                     id: "gguf/unsloth/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q4_K_M.gguf", repo: "unsloth/Qwen3-0.6B-GGUF", bytes: 396_705_472))

@@ -120,6 +120,12 @@ struct ComposerSuggestionTests {
         ])
     }
 
+    /// The chip shows the words, not the markdown around them.
+    @Test func aFollowUpDropsTheReplyMarkdown() {
+        #expect(FollowUpLogic.topic(in: "An **actor** protects its own mutable state. More.") == "An actor protects its own mutable")
+        #expect(FollowUpLogic.topic(in: "## Use `await` with [actors](https://example.com) here") == "Use await with actors here")
+    }
+
     /// Six long words would make a chip wider than the phone, so the topic stops at 42 characters.
     @Test func aLongReplyIsCutBeforeTheChipGetsTooWide() {
         let reply = "1234567890 1234567890 1234567890 12345678 MORE than the chip can show."
