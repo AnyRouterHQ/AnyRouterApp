@@ -305,6 +305,9 @@ private struct ChatContent: View {
         app.speaker.follow(messageID: last.id, text: last.content, isFinal: false, hub: app.voice)
     }
 
+    /// The model mark sits beside the name only on the model line, not beside a tip.
+    private var showsModelMark: Bool { tip == nil && chat.model != nil }
+
     /// With the keyboard up and the @ list open there is little room above the composer. The greeting then gives way
     /// (first the logo, then all of it) instead of pushing the composer under the keyboard.
     private var emptyState: some View {
@@ -335,13 +338,18 @@ private struct ChatContent: View {
             .accessibilityHint("Shows a tip")
             .accessibilityIdentifier("home.greeting")
             HStack(spacing: 6) {
-                if tip == nil, let model = chat.model { ModelLogo(brand: ModelBrand.resolve(model), size: greetingLogoSize) }
+                // The name used to take the whole row, so the mark sat on the left and the words sat in the middle.
+                if showsModelMark { Spacer(minLength: 0) }
+                if showsModelMark, let model = chat.model {
+                    ModelLogo(brand: ModelBrand.resolve(model), size: greetingLogoSize)
+                }
                 Text(tip ?? subtitle)
                     .font(.subheadline)
-                    .multilineTextAlignment(.center)
+                    .multilineTextAlignment(showsModelMark ? .leading : .center)
                     .lineLimit(nil)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: showsModelMark ? nil : .infinity)
+                if showsModelMark { Spacer(minLength: 0) }
             }
             .foregroundStyle(.secondary)
             .contentTransition(.opacity)
