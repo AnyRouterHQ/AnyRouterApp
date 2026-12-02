@@ -1,0 +1,61 @@
+# App Store listing
+
+The listing text lives in `AppStore/`. `scripts/app_store.py` writes it to App Store Connect through the API key the
+TestFlight workflow already uses. It stops at "ready to submit": a person presses **Add for Review**. The version stays
+on `0.1.x` (D36, D37); the script refuses anything else.
+
+## Run it
+
+1. Screenshots (once per visible UI change): `gh workflow run screenshots.yml -f app_store=true`. It captures the screens
+   in `AppStore/screenshots.txt` on a 6.9-inch iPhone Pro Max (1320×2868) and a 13-inch iPad Pro (2064×2752).
+2. Dry run: `gh workflow run app-store.yml -f screenshots_run=<run id from step 1>`. The job summary lists every field it
+   would change and what is still missing.
+3. Apply: `gh workflow run app-store.yml -f apply=true -f screenshots_run=<run id>`.
+
+It fills: content rights, categories (Productivity, Developer Tools), name, subtitle, privacy policy URL, age rating,
+price (no charge), availability (every territory), the version's description, keywords, promotional text, support and
+marketing URLs, copyright, manual release, review contact and notes, demo account, the newest valid build of the version
+(the app icon in App Store Connect comes from that build), and the screenshots.
+
+## Secrets
+
+Repository secrets, never committed. The review contact falls back to the TestFlight beta review contact.
+
+| Secret | What |
+|---|---|
+| `ASC_REVIEW_FIRST_NAME`, `ASC_REVIEW_LAST_NAME`, `ASC_REVIEW_EMAIL`, `ASC_REVIEW_PHONE` | Who App Review calls |
+| `ASC_REVIEW_DEMO_USER`, `ASC_REVIEW_DEMO_PASSWORD` | An AnyRouter account that signs in with email and password, no email code, with some credits |
+
+```bash
+gh secret set ASC_REVIEW_PHONE --body "+1 555 0100"
+gh secret set ASC_REVIEW_DEMO_USER --body "<email>"
+gh secret set ASC_REVIEW_DEMO_PASSWORD   # paste when asked
+```
+
+## By hand on the website
+
+The API cannot set these.
+
+**App Privacy** (App Store Connect › App › App Privacy). Data is collected: Yes. Tracking: No for every type. It matches
+`App/PrivacyInfo.xcprivacy`.
+
+| Data type | Linked to the user | Purposes | Why |
+|---|---|---|---|
+| Contact Info › Email Address | Yes | App Functionality | The AnyRouter account |
+| Identifiers › User ID | Yes | App Functionality | The AnyRouter account |
+| User Content › Photos or Videos | Yes | App Functionality | Photos attached to a cloud chat |
+| User Content › Other User Content | Yes | App Functionality | Messages to cloud models |
+| Search History | No | App Functionality | Web search queries (Exa without an account) |
+| Diagnostics › Crash Data | No | App Functionality, Analytics | Opt-in crash reports (Sentry) |
+| Diagnostics › Performance Data | No | Analytics | Opt-in timings (Sentry) |
+| Usage Data › Product Interaction | No | Analytics | Opt-in event counts (Sentry) |
+
+**Availability.** Pricing and Availability: untick the Mac (Apple silicon) and Apple Vision Pro availability. Neither is
+tested (`mac.yml` only compiles).
+
+**Sign in with Apple** (App Review 4.8). The anyrouter.dev sign-in page offers Google and GitHub, so it also needs Apple:
+in Apple Developer, create a Services ID and a Sign in with Apple key for anyrouter.dev; in the Clerk dashboard, User &
+Authentication › Social connections › Apple, turn it on for production with that Services ID, Team ID, Key ID and key.
+The app needs no change: it signs in through the web page.
+
+**Submit.** Open the version, check the listing, press **Add for Review**, then **Submit**.

@@ -1,0 +1,62 @@
+name: App Store listing
+
+# Fills the App Store listing of the current 0.1.x version from AppStore/ (scripts/app_store.py): name, subtitle,
+# description, keywords, URLs, categories, age rating, price, availability, review notes, the newest valid build and
+# the screenshots. A dry run unless "apply" is ticked. It never submits for review. docs/app-store.md has the steps.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Write the changes (unticked: only print what would change)"
+        type: boolean
+        default: false
+      screenshots_run:
+        description: "Run id of a screenshots.yml run made with app_store=true (empty: leave the screenshots alone)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: app-store
+  cancel-in-progress: false
+
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Script tests
+        run: python3 -I -m unittest discover -s scripts/tests -p 'test_app_store.py' -v
+
+      - name: Screenshots
+        if: inputs.screenshots_run != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.screenshots_run }}
+        run: |
+          gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name screenshots --dir "$RUNNER_TEMP/screenshots"
+          echo "SCREENSHOTS_DIR=$RUNNER_TEMP/screenshots" >> "$GITHUB_ENV"
+
+      - name: Fill the listing
+        env:
+          APPLY: ${{ inputs.apply && '1' || '0' }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_REVIEW_FIRST_NAME: ${{ secrets.ASC_REVIEW_FIRST_NAME }}
+          ASC_REVIEW_LAST_NAME: ${{ secrets.ASC_REVIEW_LAST_NAME }}
+          ASC_REVIEW_EMAIL: ${{ secrets.ASC_REVIEW_EMAIL }}
+          ASC_REVIEW_PHONE: ${{ secrets.ASC_REVIEW_PHONE }}
+          ASC_REVIEW_DEMO_USER: ${{ secrets.ASC_REVIEW_DEMO_USER }}
+          ASC_REVIEW_DEMO_PASSWORD: ${{ secrets.ASC_REVIEW_DEMO_PASSWORD }}
+        run: |
+          umask 077
+          key="$RUNNER_TEMP/asc.p8"
+          printf '%s' "$ASC_KEY_P8_BASE64" | base64 -d > "$key"
+          ASC_KEY_PATH="$key" python3 -I scripts/app_store.py | tee -a "$GITHUB_STEP_SUMMARY"
+          rm -f "$key"

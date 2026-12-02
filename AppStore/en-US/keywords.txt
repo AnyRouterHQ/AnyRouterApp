@@ -1,0 +1,1 @@
+ai chat,assistant,chatbot,offline ai,local ai,llm,on-device,private,gguf,mlx,open models,voice,ocr

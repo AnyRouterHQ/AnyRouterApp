@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+"""Fill the App Store listing of the next 0.1.x version from AppStore/, up to "ready to submit".
+
+It never submits for review. Dry run unless APPLY=1: it reads every field first and prints what it would change.
+Secrets (the API key, the review contact phone, the demo account) come from the environment and are never printed.
+"""
+
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import struct
+import sys
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DIST = ROOT / ".github" / "scripts" / "testflight-distribute.py"
+STORE = ROOT / "AppStore"
+LOCALE = "en-US"
+# Apple's required sizes: a 6.9-inch iPhone and a 13-inch iPad (portrait).
+DISPLAYS = {
+    "iphone": ("APP_IPHONE_67", {(1320, 2868), (1290, 2796), (1260, 2736)}),
+    "ipad": ("APP_IPAD_PRO_3GEN_129", {(2064, 2752), (2048, 2732)}),
+}
+EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+SECRET = {"demoAccountPassword", "demoAccountName", "contactPhone", "contactEmail"}
+MANUAL_STEPS = """Left for the App Store Connect website (no API for these):
+- App Privacy: answer as in docs/app-store.md, "App Privacy".
+- Pricing and Availability: untick "Make this app available" on Mac and on Apple Vision Pro.
+- Then press "Add for Review" yourself when the listing looks right. This script never submits."""
+
+
+def load_client():
+    spec = importlib.util.spec_from_file_location("testflight_distribute", DIST)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def ref(name: str) -> str:
+    """A local id for a resource created in the same request ("included")."""
+    return "$" + "{" + name + "}"
+
+
+def marketing_version(text: str) -> str:
+    """The version in Config/Base.xcconfig. Releases stay on 0.1.x (D36, D37), so anything else is refused."""
+    match = re.search(r"MARKETING_VERSION\s*=\s*([0-9.]+)", text)
+    if not match:
+        raise SystemExit("MARKETING_VERSION not found in Config/Base.xcconfig")
+    version = match.group(1)
+    if not version.startswith("0.1."):
+        raise SystemExit(f"Refusing version {version}: the App Store version stays on 0.1.x")
+    return version
+
+
+def differing(current: dict, wanted: dict) -> dict:
+    return {key: value for key, value in wanted.items() if (current or {}).get(key) != value}
+
+
+def shown(fields: dict) -> str:
+    return ", ".join(f"{key}=<secret>" if key in SECRET else f"{key}={str(value)[:40]!r}" for key, value in fields.items())
+
+
+def png_size(data: bytes) -> tuple:
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG")
+    return struct.unpack(">II", data[16:24])
+
+
+def pick_screens(names: list, order: list, kind: str) -> list:
+    """Captured files are "<simulator>-light-<screen>.png"; returns the files for one device kind in listing order."""
+    prefix = "iPhone" if kind == "iphone" else "iPad-Pro-13"
+    picked = []
+    for screen in order:
+        hits = sorted(n for n in names if n.startswith(prefix) and n.endswith(f"-light-{screen}.png"))
+        if hits:
+            picked.append(hits[0])
+    return picked
+
+
+def check_text(text: dict) -> dict:
+    limits = {"name": 30, "subtitle": 30, "description": 4000, "keywords": 100, "promotionalText": 170}
+    for key, limit in limits.items():
+        if len(text[key]) > limit:
+            raise SystemExit(f"{key} is {len(text[key])} characters, over Apple's {limit}")
+    if re.search(r"\bfree\b", " ".join([text["name"], text["subtitle"], text["keywords"]]), re.I):
+        raise SystemExit("Pricing words such as free are not allowed in the name, subtitle or keywords (2.3.7)")
+    return text
+
+
+def listing_text() -> dict:
+    def read(name):
+        return (STORE / LOCALE / name).read_text(encoding="utf-8").strip()
+    return check_text({
+        "name": read("name.txt"),
+        "subtitle": read("subtitle.txt"),
+        "description": read("description.txt"),
+        "keywords": read("keywords.txt"),
+        "promotionalText": read("promotional_text.txt"),
+    })
+
+
+def screen_order() -> list:
+    lines = (STORE / "screenshots.txt").read_text(encoding="utf-8").splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+
+
+class Store:
+    def __init__(self, client, auth: str, apply: bool):
+        self.client, self.auth, self.apply = client, auth, apply
+        self.app = client.APP_ID
+        self.problems = []
+
+    def get(self, path: str):
+        code, data = self.client.call(self.auth, "GET", path)
+        if code == 404:
+            return None
+        if code != 200:
+            raise SystemExit(f"GET {path.split('?')[0]} failed ({code}) {self.detail(data)}")
+        return data.get("data")
+
+    def send(self, method: str, path: str, body, what: str):
+        if not self.apply:
+            print(f"would {what}")
+            return {}
+        code, data = self.client.call(self.auth, method, path, body)
+        if code in {200, 201, 204}:
+            print(f"{what}: done")
+            return data.get("data") or {}
+        message = f"{what}: failed ({code}) {self.detail(data)}"
+        print(message)
+        self.problems.append(message)
+        return None
+
+    @staticmethod
+    def detail(data) -> str:
+        errors = (data or {}).get("errors") or [{}]
+        return "; ".join((e.get("detail") or e.get("title") or "")[:200] for e in errors[:3])
+
+    def patch(self, kind: str, row: dict, wanted: dict, what: str):
+        change = differing(row.get("attributes") or {}, wanted)
+        if not change:
+            print(f"{what}: already set")
+            return
+        self.send("PATCH", f"/v1/{kind}/{row['id']}", {"data": {"type": kind, "id": row["id"], "attributes": change}},
+                  f"{what}: {shown(change)}")
+
+
+def fill_app(store: Store, cfg: dict):
+    app = store.get(f"/v1/apps/{store.app}")
+    store.patch("apps", app, {"contentRightsDeclaration": cfg["contentRightsDeclaration"]}, "content rights")
+
+
+def fill_app_info(store: Store, cfg: dict, text: dict):
+    infos = store.get(f"/v1/apps/{store.app}/appInfos") or []
+    info = next((i for i in infos if (i["attributes"].get("appStoreState") or i["attributes"].get("state")) in EDITABLE), None)
+    info = info or (infos[0] if infos else None)
+    if not info:
+        raise SystemExit("The app has no app info record")
+    full = store.client.call(store.auth, "GET", f"/v1/appInfos/{info['id']}?include=primaryCategory,secondaryCategory")[1]
+    rel = (full.get("data") or {}).get("relationships") or {}
+    current = {key: ((rel.get(key) or {}).get("data") or {}).get("id") for key in ("primaryCategory", "secondaryCategory")}
+    wanted = {"primaryCategory": cfg["primaryCategory"], "secondaryCategory": cfg["secondaryCategory"]}
+    change = differing(current, wanted)
+    if change:
+        store.send("PATCH", f"/v1/appInfos/{info['id']}", {"data": {"type": "appInfos", "id": info["id"], "relationships": {
+            key: {"data": {"type": "appCategories", "id": value}} for key, value in change.items()}}}, f"categories: {change}")
+    else:
+        print("categories: already set")
+    wanted = {"name": text["name"], "subtitle": text["subtitle"], "privacyPolicyUrl": cfg["privacyPolicyUrl"]}
+    locs = store.get(f"/v1/appInfos/{info['id']}/appInfoLocalizations") or []
+    loc = next((l for l in locs if l["attributes"].get("locale") == LOCALE), None)
+    if loc:
+        store.patch("appInfoLocalizations", loc, wanted, "name, subtitle and privacy policy")
+    else:
+        store.send("POST", "/v1/appInfoLocalizations", {"data": {"type": "appInfoLocalizations",
+            "attributes": {"locale": LOCALE, **wanted},
+            "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}}, "name, subtitle and privacy policy")
+    rating = store.get(f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
+    if rating:
+        fill_age_rating(store, rating, cfg["ageRating"])
+
+
+def age_rating_change(known: dict, answers: dict) -> tuple:
+    """The answers App Store Connect has fields for, the ones it does not, and its fields still unanswered."""
+    answers = {k: v for k, v in answers.items() if not k.startswith("_")}
+    usable = {k: v for k, v in answers.items() if k in known}
+    unknown = sorted(k for k in answers if k not in known)
+    missing = sorted(k for k, v in known.items() if v is None and k not in answers)
+    return usable, unknown, missing
+
+
+def fill_age_rating(store: Store, rating: dict, answers: dict):
+    usable, unknown, missing = age_rating_change(rating.get("attributes") or {}, answers)
+    if unknown:
+        print(f"age rating: App Store Connect has no field {', '.join(unknown)}; skipped")
+    if missing:
+        store.problems.append(f"age rating: still unanswered: {', '.join(missing)} (add them to AppStore/app.json)")
+    store.patch("ageRatingDeclarations", rating, usable, "age rating")
+
+
+def find_version(store: Store, version: str):
+    rows = store.get(f"/v1/apps/{store.app}/appStoreVersions?filter[platform]=IOS&limit=20") or []
+    same = next((r for r in rows if r["attributes"].get("versionString") == version), None)
+    if same:
+        state = same["attributes"].get("appStoreState") or same["attributes"].get("appVersionState")
+        if state not in EDITABLE:
+            raise SystemExit(f"Version {version} is {state}; the next 0.1.x release must land before filling a new one")
+        return same
+    open_one = next((r for r in rows if (r["attributes"].get("appStoreState") or "") in EDITABLE), None)
+    if open_one:
+        store.patch("appStoreVersions", open_one, {"versionString": version},
+                    f"version {open_one['attributes']['versionString']} -> {version}")
+        return open_one
+    return store.send("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
+        "attributes": {"platform": "IOS", "versionString": version},
+        "relationships": {"app": {"data": {"type": "apps", "id": store.app}}}}}, f"create version {version}") or None
+
+
+def fill_version(store: Store, version_row: dict, cfg: dict, text: dict):
+    store.patch("appStoreVersions", version_row, {"copyright": cfg["copyright"], "releaseType": cfg["releaseType"]},
+                "copyright and release type")
+    wanted = {"description": text["description"], "keywords": text["keywords"], "promotionalText": text["promotionalText"],
+              "supportUrl": cfg["supportUrl"], "marketingUrl": cfg["marketingUrl"]}
+    locs = store.get(f"/v1/appStoreVersions/{version_row['id']}/appStoreVersionLocalizations") or []
+    loc = next((l for l in locs if l["attributes"].get("locale") == LOCALE), None)
+    if loc:
+        store.patch("appStoreVersionLocalizations", loc, wanted, "description, keywords, promo text and URLs")
+        return loc
+    return store.send("POST", "/v1/appStoreVersionLocalizations", {"data": {"type": "appStoreVersionLocalizations",
+        "attributes": {"locale": LOCALE, **wanted},
+        "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_row["id"]}}}}},
+        "description, keywords, promo text and URLs")
+
+
+def attach_build(store: Store, version_row: dict, version: str):
+    """The App Store listing shows the app icon once a build is attached to the version."""
+    current = store.get(f"/v1/appStoreVersions/{version_row['id']}/build")
+    builds = store.get(f"/v1/builds?filter[app]={store.app}&filter[preReleaseVersion.version]={version}"
+                       f"&filter[processingState]=VALID&sort=-uploadedDate&limit=1") or []
+    if not builds:
+        store.problems.append(f"build: no valid TestFlight build for {version} yet; merge the release pull request, then run this again")
+        return
+    newest = builds[0]
+    if current and current.get("id") == newest["id"]:
+        print(f"build: {newest['attributes'].get('version')} already attached")
+        return
+    store.send("PATCH", f"/v1/appStoreVersions/{version_row['id']}/relationships/build",
+               {"data": {"type": "builds", "id": newest["id"]}}, f"attach build {newest['attributes'].get('version')}")
+
+
+def review_fields(env: dict, beta: dict, notes: str) -> tuple:
+    """The review details to write and what is still missing. Secrets first, then the TestFlight beta contact."""
+    keys = {"contactFirstName": "ASC_REVIEW_FIRST_NAME", "contactLastName": "ASC_REVIEW_LAST_NAME",
+            "contactEmail": "ASC_REVIEW_EMAIL", "contactPhone": "ASC_REVIEW_PHONE"}
+    wanted = {field: env.get(name) or beta.get(field) or "" for field, name in keys.items()}
+    missing = [field for field, value in wanted.items() if not value]
+    wanted = {field: value for field, value in wanted.items() if value}
+    wanted["notes"] = notes
+    user, password = env.get("ASC_REVIEW_DEMO_USER"), env.get("ASC_REVIEW_DEMO_PASSWORD")
+    if user and password:
+        wanted.update({"demoAccountRequired": True, "demoAccountName": user, "demoAccountPassword": password})
+    else:
+        wanted["demoAccountRequired"] = False
+        missing.append("demo account")
+    return wanted, missing
+
+
+def fill_review(store: Store, version_row: dict):
+    notes = (STORE / "review_notes.txt").read_text(encoding="utf-8").strip()
+    beta = (store.get(f"/v1/apps/{store.app}/betaAppReviewDetail") or {}).get("attributes") or {}
+    wanted, missing = review_fields(dict(os.environ), beta, notes)
+    for item in missing:
+        store.problems.append(f"review: {item} is empty (see docs/app-store.md, Secrets)")
+    detail = store.get(f"/v1/appStoreVersions/{version_row['id']}/appStoreReviewDetail")
+    if detail:
+        store.patch("appStoreReviewDetails", detail, wanted, "review contact, notes and demo account")
+    else:
+        store.send("POST", "/v1/appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": wanted,
+            "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_row["id"]}}}}},
+            f"review details: {shown(wanted)}")
+
+
+def fill_price(store: Store):
+    if store.get(f"/v1/apps/{store.app}/appPriceSchedule"):
+        print("price: a price schedule is already set")
+        return
+    points = store.get(f"/v1/apps/{store.app}/appPricePoints?filter[territory]=USA&limit=200") or []
+    zero = next((p for p in points if float(p["attributes"].get("customerPrice") or 1) == 0), None)
+    if not zero:
+        store.problems.append("price: no zero price point found for USA")
+        return
+    store.send("POST", "/v1/appPriceSchedules", {
+        "data": {"type": "appPriceSchedules", "relationships": {
+            "app": {"data": {"type": "apps", "id": store.app}},
+            "baseTerritory": {"data": {"type": "territories", "id": "USA"}},
+            "manualPrices": {"data": [{"type": "appPrices", "id": ref("price")}]}}},
+        "included": [{"type": "appPrices", "id": ref("price"), "attributes": {"startDate": None},
+                      "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": zero["id"]}}}}],
+    }, "price: no charge in every territory")
+
+
+def fill_availability(store: Store):
+    if store.get(f"/v1/apps/{store.app}/appAvailabilityV2"):
+        print("availability: already set")
+        return
+    ids = [t["id"] for t in store.get("/v1/territories?limit=200") or []]
+    store.send("POST", "/v2/appAvailabilities", {
+        "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
+            "app": {"data": {"type": "apps", "id": store.app}},
+            "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": ref(t)} for t in ids]}}},
+        "included": [{"type": "territoryAvailabilities", "id": ref(t), "attributes": {"available": True},
+                      "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in ids],
+    }, f"availability: {len(ids)} territories")
+
+
+def upload_set(store: Store, loc_id: str, display: str, files: list):
+    sets = store.get(f"/v1/appStoreVersionLocalizations/{loc_id}/appScreenshotSets?filter[screenshotDisplayType]={display}") or []
+    shot_set = sets[0] if sets else store.send("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets",
+        "attributes": {"screenshotDisplayType": display},
+        "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc_id}}}}},
+        f"{display}: create screenshot set")
+    if not shot_set:
+        return
+    existing = (store.get(f"/v1/appScreenshotSets/{shot_set['id']}/appScreenshots") or []) if sets else []
+    wanted = [(path.name, hashlib.md5(path.read_bytes()).hexdigest()) for path in files]
+    have = [(row["attributes"].get("fileName"), row["attributes"].get("sourceFileChecksum")) for row in existing]
+    if have == wanted:
+        print(f"{display}: {len(files)} screenshots already up to date")
+        return
+    for row in existing:
+        store.send("DELETE", f"/v1/appScreenshots/{row['id']}", None, f"{display}: remove {row['attributes'].get('fileName')}")
+    for path in files:
+        data = path.read_bytes()
+        made = store.send("POST", "/v1/appScreenshots", {"data": {"type": "appScreenshots",
+            "attributes": {"fileName": path.name, "fileSize": len(data)},
+            "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": shot_set["id"]}}}}},
+            f"{display}: reserve {path.name}")
+        if not made:
+            continue
+        for op in made["attributes"].get("uploadOperations") or []:
+            part = data[op["offset"]: op["offset"] + op["length"]]
+            req = urllib.request.Request(op["url"], data=part, method=op["method"],
+                                         headers={h["name"]: h["value"] for h in op.get("requestHeaders") or []})
+            with urllib.request.urlopen(req, timeout=120):
+                pass
+        store.send("PATCH", f"/v1/appScreenshots/{made['id']}", {"data": {"type": "appScreenshots", "id": made["id"],
+            "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}},
+            f"{display}: commit {path.name}")
+
+
+def fill_screenshots(store: Store, loc: dict):
+    folder = os.environ.get("SCREENSHOTS_DIR")
+    if not folder:
+        print("screenshots: SCREENSHOTS_DIR not set; skipped")
+        return
+    names = sorted(p.name for p in Path(folder).glob("*.png"))
+    for kind, (display, sizes) in DISPLAYS.items():
+        files = []
+        for name in pick_screens(names, screen_order(), kind):
+            path = Path(folder) / name
+            size = png_size(path.read_bytes()[:32])
+            if size in sizes:
+                files.append(path)
+            else:
+                store.problems.append(f"screenshots: {name} is {size[0]}x{size[1]}, not a {display} size; skipped")
+        if not files:
+            store.problems.append(f"screenshots: none for {display}; run screenshots.yml with app_store=true")
+        elif not store.apply:
+            print(f"would upload {len(files)} {display} screenshots: {', '.join(f.name for f in files)}")
+        else:
+            upload_set(store, loc["id"], display, files)
+
+
+def main() -> int:
+    client = load_client()
+    apply = os.environ.get("APPLY") == "1"
+    version = marketing_version((ROOT / "Config" / "Base.xcconfig").read_text(encoding="utf-8"))
+    cfg = json.loads((STORE / "app.json").read_text(encoding="utf-8"))
+    text = listing_text()
+    auth = client.token(os.environ["ASC_KEY_PATH"], os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"])
+    store = Store(client, auth, apply)
+    print(f"{'Applying' if apply else 'Dry run'} for version {version}")
+    fill_app(store, cfg)
+    fill_app_info(store, cfg, text)
+    fill_price(store)
+    fill_availability(store)
+    version_row = find_version(store, version)
+    if version_row:
+        loc = fill_version(store, version_row, cfg, text)
+        attach_build(store, version_row, version)
+        fill_review(store, version_row)
+        if loc:
+            fill_screenshots(store, loc)
+    print()
+    print(MANUAL_STEPS)
+    if store.problems:
+        print("\nStill to do:")
+        for problem in store.problems:
+            print(f"- {problem}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

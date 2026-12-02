@@ -1,0 +1,25 @@
+AnyRouter is a chat app for iPhone and iPad that runs AI models on your device or in the cloud, in one place.
+
+ON YOUR DEVICE
+• Apple Intelligence: chat with Apple's on-device model, no account needed.
+• Open models: download open-weight models (GGUF and MLX) and chat with them offline. The app shows which models fit your device before you download.
+• Your chats stay on your device when you use these models.
+
+IN THE CLOUD (OPTIONAL)
+• Sign in with your AnyRouter account to use cloud models from many providers with one account.
+• The app asks before your first message goes to a cloud model, and you can change that in Settings.
+
+MADE FOR GETTING THINGS DONE
+• Clear answers with formatting, code and sources.
+• Web search and page reading for up-to-date answers.
+• Apps: quick yes/no, choice and score decisions about text or photos, and Extract to pull fields from receipts, bills and documents.
+• Read text from photos, dictate with your voice, and listen to replies.
+• Presets for everyday tasks like rewriting, summarizing and translating.
+• Shortcuts, Control Center controls and a Share extension.
+
+NATIVE AND PRIVATE
+• Built in SwiftUI for iPhone and iPad, with Dynamic Type, dark mode and keyboard support.
+• No ads and no tracking.
+• Open source under the Apache 2.0 license.
+
+Cloud models need an AnyRouter account. Some cloud models use AnyRouter credits. On-device models need enough free storage and memory; large models may not run on every device.
