@@ -78,6 +78,18 @@ class AppStoreTests(unittest.TestCase):
         self.assertFalse(wanted["demoAccountRequired"])
         self.assertIn("demo account", missing)
 
+    def test_the_account_holder_fills_name_and_email_only(self):
+        users = [{"attributes": {"roles": ["DEVELOPER"], "firstName": "Dev", "username": "dev@example.com"}},
+                 {"attributes": {"roles": ["ACCOUNT_HOLDER", "ADMIN"], "firstName": "Ada", "lastName": "L",
+                                 "username": "ada@example.com"}}]
+        self.assertEqual(store.account_holder(users), {"contactFirstName": "Ada", "contactLastName": "L",
+                                                       "contactEmail": "ada@example.com"})
+        self.assertEqual(store.account_holder([]), {})
+
+    def test_optional_age_rating_fields_are_not_reported_missing(self):
+        _, _, missing = store.age_rating_change({"developerAgeRatingInfoUrl": None, "sharedLocation": None}, {})
+        self.assertEqual(missing, ["sharedLocation"])
+
     def test_created_resources_use_local_ids(self):
         self.assertEqual(store.ref("price"), "$" + "{price}")
 

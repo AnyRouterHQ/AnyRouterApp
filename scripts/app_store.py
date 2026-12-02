@@ -25,6 +25,9 @@ DISPLAYS = {
     "ipad": ("APP_IPAD_PRO_3GEN_129", {(2064, 2752), (2048, 2732)}),
 }
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+# Age rating fields that may stay empty: a developer info page, Korea's GRAC number, and a follow-up to socialMedia.
+OPTIONAL_RATING = {"developerAgeRatingInfoUrl", "gracRatingClassificationNumber", "socialMediaAgeRestricted", "kidsAgeBand",
+                   "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride"}
 SECRET = {"demoAccountPassword", "demoAccountName", "contactPhone", "contactEmail"}
 MANUAL_STEPS = """Left for the App Store Connect website (no API for these):
 - App Privacy: answer as in docs/app-store.md, "App Privacy".
@@ -188,7 +191,7 @@ def age_rating_change(known: dict, answers: dict) -> tuple:
     answers = {k: v for k, v in answers.items() if not k.startswith("_")}
     usable = {k: v for k, v in answers.items() if k in known}
     unknown = sorted(k for k in answers if k not in known)
-    missing = sorted(k for k, v in known.items() if v is None and k not in answers)
+    missing = sorted(k for k, v in known.items() if v is None and k not in answers and k not in OPTIONAL_RATING)
     return usable, unknown, missing
 
 
@@ -268,10 +271,20 @@ def review_fields(env: dict, beta: dict, notes: str) -> tuple:
     return wanted, missing
 
 
+def account_holder(users: list) -> dict:
+    """The account holder's name and email, the last fallback for the review contact. A phone is never invented."""
+    holder = next((u["attributes"] for u in users if "ACCOUNT_HOLDER" in (u["attributes"].get("roles") or [])), {})
+    found = {"contactFirstName": holder.get("firstName"), "contactLastName": holder.get("lastName"),
+             "contactEmail": holder.get("username")}
+    return {key: value for key, value in found.items() if value}
+
+
 def fill_review(store: Store, version_row: dict):
     notes = (STORE / "review_notes.txt").read_text(encoding="utf-8").strip()
     beta = (store.get(f"/v1/apps/{store.app}/betaAppReviewDetail") or {}).get("attributes") or {}
-    wanted, missing = review_fields(dict(os.environ), beta, notes)
+    fallback = {**account_holder(store.get("/v1/users?limit=50") or []),
+                **{key: value for key, value in beta.items() if value}}
+    wanted, missing = review_fields(dict(os.environ), fallback, notes)
     for item in missing:
         store.problems.append(f"review: {item} is empty (see docs/app-store.md, Secrets)")
     detail = store.get(f"/v1/appStoreVersions/{version_row['id']}/appStoreReviewDetail")

@@ -33,6 +33,8 @@
     "parentalControls": false,
     "ageAssurance": false,
     "healthOrWellnessTopics": true,
-    "kidsAgeBand": null
+    "datingAndRelationships": false,
+    "sharedLocation": false,
+    "socialMedia": false
   }
 }
