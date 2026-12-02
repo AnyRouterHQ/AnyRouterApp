@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// The models the picker cannot offer now, each with one line saying why. A row with a fix (sign in, get credits, add a key,
+/// The models the picker cannot offer now, each with one line saying why. A row with a fix (sign in, add a key,
 /// browse) is a button; the others are plain rows. Pushed from the "Not available" row of a tab.
 struct UnavailableModelsList: View {
     let items: [PickerUnavailableModel]
     /// "iPhone" or "iPad", for reasons that name the device.
     let device: String
     let onFix: (PickerUnavailableModel, ModelUnavailableReason.Fix) -> Void
-    @Environment(\.allowsPurchaseLinks) private var allowsPurchaseLinks
 
     var body: some View {
         List {
@@ -16,7 +15,7 @@ struct UnavailableModelsList: View {
                     // The id goes on the outermost element: inside a Button, the row's own id is folded into the button
                     // and lost, so UI tests and VoiceOver tools could not find a fixable row (verify-ui 46150715558).
                     Group {
-                        if let fix = item.reason.fix(allowsPurchaseLinks: allowsPurchaseLinks) {
+                        if let fix = item.reason.fix {
                             Button { onFix(item, fix) } label: { UnavailableModelRow(item: item, device: device) }
                                 .buttonStyle(.plain)
                                 .accessibilityHint(fix.title)

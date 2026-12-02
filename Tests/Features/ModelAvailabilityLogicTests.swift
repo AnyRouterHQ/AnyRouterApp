@@ -76,15 +76,12 @@ struct ModelAvailabilityLogicTests {
         #expect(ModelAvailabilityLogic.reason(for: free, signedIn: true, summary: empty) == nil)
         #expect(ModelAvailabilityLogic.reason(for: byok, signedIn: true, summary: empty) == nil)
         #expect(ModelUnavailableReason.outOfCredits.text(device: "iPhone") == "Out of credits")
-        #expect(ModelUnavailableReason.outOfCredits.fix == .getCredits)
+        // App Review 3.1.1: credits are sold on the web only, so the row offers no purchase link anywhere.
+        #expect(ModelUnavailableReason.outOfCredits.fix == nil)
     }
 
-    /// App Review 3.1.1: outside the US storefront an out-of-credits row offers no purchase link; other fixes stay.
-    @Test func getCreditsIsOfferedOnlyWherePurchaseLinksAreAllowed() {
-        #expect(ModelUnavailableReason.outOfCredits.fix(allowsPurchaseLinks: true) == .getCredits)
-        #expect(ModelUnavailableReason.outOfCredits.fix(allowsPurchaseLinks: false) == nil)
-        #expect(ModelUnavailableReason.signIn.fix(allowsPurchaseLinks: false) == .signIn)
-        #expect(ModelUnavailableReason.noRoute.fix(allowsPurchaseLinks: true) == nil)
+    /// The dashboard sells credits, so it is linked only on the US storefront.
+    @Test func purchaseLinksAreAllowedOnTheUSStorefrontOnly() {
         #expect(StorefrontLogic.allowsPurchaseLinks(countryCode: "USA"))
         #expect(!StorefrontLogic.allowsPurchaseLinks(countryCode: "VNM"))
         #expect(!StorefrontLogic.allowsPurchaseLinks(countryCode: nil))
@@ -159,7 +156,6 @@ struct ModelAvailabilityLogicTests {
 
     @Test func everyFixHasATitle() {
         #expect(ModelUnavailableReason.Fix.signIn.title == "Sign in")
-        #expect(ModelUnavailableReason.Fix.getCredits.title == "Get credits")
         #expect(ModelUnavailableReason.Fix.addKey.title == "Add key")
     }
 

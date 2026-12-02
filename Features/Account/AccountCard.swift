@@ -87,10 +87,6 @@ struct AccountCard: View {
                 Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                     Task { await app.account.signOut(); await models.refresh() }
                 }
-                Button("Delete Account…", systemImage: "person.crop.circle.badge.xmark", role: .destructive) {
-                    confirmsDelete = true
-                }
-                .accessibilityIdentifier("account.delete")
             } label: {
                 Image(systemName: "ellipsis.circle")
                     .imageScale(.large)
@@ -105,6 +101,11 @@ struct AccountCard: View {
         } message: {
             Text("Your account, keys and credits are deleted on anyrouter.dev. Chats and models on this device stay until you delete them in Settings > Privacy.")
         }
+        // In plain sight, not in a menu: App Review 5.1.1(v) asks that deletion be easy to find.
+        Button(role: .destructive) { confirmsDelete = true } label: {
+            Label("Delete Account", systemImage: "person.crop.circle.badge.xmark")
+        }
+        .accessibilityIdentifier("account.delete")
         if summary?.needsEmailVerification == true {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Verify your email", systemImage: "envelope.badge")

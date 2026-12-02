@@ -169,7 +169,6 @@ struct ModelPickerSheet: View {
 
     private let picksConfig = TopPicksConfig.bundled()
     private static let providerKeysURL = URL(string: "https://anyrouter.dev/dashboard/byok")!
-    private static let creditsURL = URL(string: "https://anyrouter.dev/dashboard/credits")!
 
     init(currentID: String?, requirement: ModelRequirement = .chat, showsClose: Bool = true,
          defaults: UserDefaults = PickerFilterStore.standardDefaults, onSelect: @escaping (ModelDescriptor) -> Void) {
@@ -393,8 +392,6 @@ struct ModelPickerSheet: View {
         case .signIn:
             signInError = nil
             signInModel = item.model
-        case .getCredits:
-            openURL(Self.creditsURL)
         case .addKey:
             keyExplainer = item.model
         }

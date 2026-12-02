@@ -15,12 +15,11 @@ enum ModelUnavailableReason: Equatable, Sendable {
 
     /// What a tap on the row can do about it.
     enum Fix: Equatable, Sendable {
-        case signIn, getCredits, addKey
+        case signIn, addKey
 
         var title: String {
             switch self {
             case .signIn: "Sign in"
-            case .getCredits: "Get credits"
             case .addKey: "Add key"
             }
         }
@@ -29,16 +28,10 @@ enum ModelUnavailableReason: Equatable, Sendable {
     var fix: Fix? {
         switch self {
         case .signIn: .signIn
-        case .outOfCredits: .getCredits
         case .needsKey: .addKey
-        case .noRoute, .disabled, .unsupportedHere: nil
+        // No fix while credits are sold only on the web (App Review 3.1.1). An in-app purchase top-up goes here (PLAN.md).
+        case .outOfCredits, .noRoute, .disabled, .unsupportedHere: nil
         }
-    }
-
-    /// The fix to offer on this storefront: "Get credits" opens a purchase page, so it is offered only where
-    /// `StorefrontLogic` allows purchase links.
-    func fix(allowsPurchaseLinks: Bool) -> Fix? {
-        fix == .getCredits && !allowsPurchaseLinks ? nil : fix
     }
 
     /// One line. `device` is "iPhone" or "iPad".
