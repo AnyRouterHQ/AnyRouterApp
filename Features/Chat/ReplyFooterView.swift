@@ -42,7 +42,9 @@ struct ReplyFooterRow: View {
             switch action {
             case .copy:
                 // The whole reply; a long press on the reply selects any part of it in place.
-                FooterCopyButton(text: message.content)
+                // A plain square.on.square reads cleaner at the footer's size than the doc stack.
+                CopyButton(text: message.content, iconFont: .title3, symbol: "square.on.square", tint: .primary)
+                    .hoverEffect(.highlight)
                     .accessibilityIdentifier("reply.copy")
             case .share:
                 ShareLink(item: message.content) {
@@ -174,27 +176,3 @@ private struct FooterIcon: View {
     }
 }
 
-/// Copy for the footer. Same action as `CopyButton`, but the footer's own icon style and a plain `square.on.square`
-/// symbol, which reads cleaner at this size than the doc stack.
-private struct FooterCopyButton: View {
-    let text: String
-    @State private var copied = false
-
-    var body: some View {
-        Button {
-            UIPasteboard.general.string = text
-            copied = true
-            Task {
-                try? await Task.sleep(for: .seconds(1.5))
-                copied = false
-            }
-        } label: {
-            FooterIcon(name: copied ? "checkmark" : "square.on.square")
-        }
-        .buttonStyle(.borderless)
-        .foregroundStyle(.primary)
-        .hoverEffect(.highlight)
-        .sensoryFeedback(.impact(weight: .light), trigger: copied) { _, now in now }
-        .accessibilityLabel("Copy")
-    }
-}

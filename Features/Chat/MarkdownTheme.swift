@@ -170,6 +170,8 @@ struct CopyButton: View {
     var showsLabel = false
     /// The symbol's size when there is no label.
     var iconFont: Font = .footnote
+    var symbol = "doc.on.doc"
+    var tint: HierarchicalShapeStyle = .secondary
 
     @State private var copied = false
 
@@ -184,11 +186,11 @@ struct CopyButton: View {
         } label: {
             Group {
                 if showsLabel {
-                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : symbol)
                         .labelStyle(.titleAndIcon)
                         .font(.footnote)
                 } else {
-                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : symbol)
                         .labelStyle(.iconOnly)
                         .font(iconFont)
                 }
@@ -199,7 +201,7 @@ struct CopyButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(.borderless)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(tint)
         .sensoryFeedback(.impact(weight: .light), trigger: copied) { _, now in now }
         .accessibilityLabel("Copy")
     }
