@@ -106,10 +106,7 @@ struct ToolSourceScreen: View {
         case .onDevice:
             Section {
                 ForEach(app.tools.tools.filter { $0.source == .builtIn && $0.name != WebSearchBinding.name }) { tool in
-                    Toggle(isOn: Binding(
-                        get: { app.tools.isBuiltInEnabled(tool.name) },
-                        set: { app.tools.setBuiltIn(tool.name, enabled: $0) })
-                    ) {
+                    Toggle(isOn: builtInBinding(tool.name)) {
                         ListRow(tool.title, subtitle: tool.description) {
                             ToolSourceIcon(icon: .symbol(ToolSourceCatalog.symbol(forTool: tool.name)))
                         }
@@ -150,29 +147,20 @@ struct ToolSourceScreen: View {
         if !state.tools.isEmpty || search != nil {
             Section {
                 if let search {
-                    Toggle(isOn: Binding(
-                        get: { app.tools.isBuiltInEnabled(search.name) },
-                        set: { app.tools.setBuiltIn(search.name, enabled: $0) })
-                    ) {
+                    Toggle(isOn: builtInBinding(search.name)) {
                         ListRow(search.title, subtitle: search.description) {
                             ToolSourceIcon(icon: .symbol(ToolSourceCatalog.symbol(forTool: search.name)))
                         }
                     }
                 }
                 if server.auth == .anyRouterSignIn {
-                    Toggle(isOn: Binding(
-                        get: { app.tools.isBuiltInEnabled(DecideTool.toolName) },
-                        set: { app.tools.setBuiltIn(DecideTool.toolName, enabled: $0) })
-                    ) {
+                    Toggle(isOn: builtInBinding(DecideTool.toolName)) {
                         ListRow("Decide", subtitle: "Ask a decision model about a text. Uses your AnyRouter credits; chats with a model on this device ask first.") {
                             ToolSourceIcon(icon: .symbol(ToolSourceCatalog.symbol(forTool: DecideTool.toolName)))
                         }
                     }
                     .accessibilityIdentifier("tools.decide")
-                    Toggle(isOn: Binding(
-                        get: { app.tools.isBuiltInEnabled(SubagentLogic.toolName) },
-                        set: { app.tools.setBuiltIn(SubagentLogic.toolName, enabled: $0) })
-                    ) {
+                    Toggle(isOn: builtInBinding(SubagentLogic.toolName)) {
                         ListRow("Subagents", subtitle: "Let a cloud model hand a research task to a helper on the same model. Its tokens count in the reply.") {
                             ToolSourceIcon(icon: .symbol("person.2"))
                         }
@@ -195,6 +183,12 @@ struct ToolSourceScreen: View {
                 Text("Turned-off tools are never offered to the model.")
             }
         }
+    }
+
+    private func builtInBinding(_ name: String) -> Binding<Bool> {
+        Binding(
+            get: { app.tools.isBuiltInEnabled(name) },
+            set: { app.tools.setBuiltIn(name, enabled: $0) })
     }
 
     private func subtitle(for tool: MCPTool, on server: MCPServer) -> String {
