@@ -103,18 +103,18 @@ struct HubScreen: View {
             if !installed.isEmpty || showsApple {
                 Section("On this \(device)") {
                     if showsApple, let appleModel { appleRow(appleModel) }
-                    ForEach(installed) { entry in row(entry) }
+                    ForEach(installed) { HubModelLink(entry: $0, actions: actions) }
                 }
             }
             if !downloading.isEmpty {
                 Section("Downloading") {
-                    ForEach(downloading) { entry in row(entry) }
+                    ForEach(downloading) { HubModelLink(entry: $0, actions: actions) }
                     UseAppWhileDownloading()
                 }
             }
             if !recommended.isEmpty {
                 Section("Recommended for this \(device)") {
-                    ForEach(recommended) { entry in row(entry) }
+                    ForEach(recommended) { HubModelLink(entry: $0, actions: actions) }
                 }
                 .accessibilityIdentifier("hub.recommended")
             }
@@ -129,7 +129,7 @@ struct HubScreen: View {
                             }
                         }
                     }
-                    ForEach(ungrouped) { entry in row(entry) }
+                    ForEach(ungrouped) { HubModelLink(entry: $0, actions: actions) }
                 }
             }
             if !needle.isEmpty {
@@ -247,18 +247,6 @@ struct HubScreen: View {
             if models.selected?.id == model.id { DefaultBadge() }
         }
         .contextMenu { Button("Set as Default", systemImage: "star") { models.select(model) } }
-    }
-
-    private func row(_ entry: LocalModelEntry) -> some View {
-        let id = entry.id
-        let state = hub.downloadState(for: id)
-        return NavigationLink {
-            ModelDetailView(entry: entry)
-        } label: {
-            ModelRow(entry: entry, state: state, isDefault: models.selected?.id == id && state == .installed)
-        }
-        .swipeActions(edge: .trailing) { actions.swipe(entry, state: state) }
-        .contextMenu { actions.menu(entry, state: state) }
     }
 
     static func freeDiskBytes() -> Int64? {

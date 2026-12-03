@@ -112,8 +112,7 @@ enum StorageInventoryLogic {
     }
 
     static func summary(_ items: [Item], freeBytes: Int64?) -> String {
-        let used = "Models use \(FitFormat.gigabytes(totalBytes(items)))"
-        return freeBytes.map { "\(used) · \(FitFormat.gigabytes($0)) free" } ?? used
+        HubListOptions.storageSummary(usedBytes: totalBytes(items), freeBytes: freeBytes)
     }
 
     static func offCatalogEntries(_ items: [Item]) -> [LocalModelEntry] {

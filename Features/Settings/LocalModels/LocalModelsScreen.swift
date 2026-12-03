@@ -43,12 +43,12 @@ struct LocalModelsScreen: View {
             featuredSection
             if !downloading.isEmpty {
                 Section("Downloading") {
-                    ForEach(downloading) { installedRow($0) }
+                    ForEach(downloading) { HubModelLink(entry: $0, actions: actions) }
                     UseAppWhileDownloading()
                 }
             }
             if !installed.isEmpty {
-                Section("Installed") { ForEach(installed) { installedRow($0) } }
+                Section("Installed") { ForEach(installed) { HubModelLink(entry: $0, actions: actions) } }
             }
             voiceSection
             Section {
@@ -143,17 +143,6 @@ struct LocalModelsScreen: View {
             }
             .accessibilityIdentifier("local.storage")
         }
-    }
-
-    private func installedRow(_ entry: LocalModelEntry) -> some View {
-        let state = hub.downloadState(for: entry.id)
-        return NavigationLink {
-            ModelDetailView(entry: entry)
-        } label: {
-            ModelRow(entry: entry, state: state, isDefault: models.selected?.id == entry.id && state == .installed)
-        }
-        .swipeActions(edge: .trailing) { actions.swipe(entry, state: state) }
-        .contextMenu { actions.menu(entry, state: state) }
     }
 }
 
