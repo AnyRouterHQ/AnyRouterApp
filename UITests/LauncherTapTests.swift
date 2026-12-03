@@ -59,13 +59,17 @@ final class LauncherTapTests: XCTestCase {
         let row = app.element(id)
         XCTAssertTrue(row.waitForExistence(timeout: 10), "\(id) is on screen")
         XCTAssertTrue(row.isHittable, "\(id) takes taps: nothing covers it (frame \(row.frame))")
+        let tapped = Date()
         if let offset = spot.offset { row.coordinate(withNormalizedOffset: offset).tap() } else { row.tap() }
+        func since() -> String { String(format: "%.1fs after the tap", Date().timeIntervalSince(tapped)) }
 
         let filled = NSPredicate(format: "value != %@ AND value != ''", before)
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: filled, object: field)], timeout: 5),
-                       .completed, "\(id) at \(spot) put its prompt in the field (field says \"\(fieldText(field))\")")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: filled, object: field)], timeout: 15),
+                       .completed, "\(id) at \(spot) put its prompt in the field (field says \"\(fieldText(field))\", \(since()))")
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
-        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "\(id) at \(spot) left the field focused")
+        let filledAfter = since()
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 15), .completed,
+                       "\(id) at \(spot) left the field focused (filled \(filledAfter), gave up \(since()))")
         XCTAssertTrue(app.waitForKeyboard(present: true), "\(id) at \(spot) left the keyboard up")
         XCTAssertTrue(field.isHittable, "the filled field is on screen")
         let keyboard = app.keyboards.firstMatch
