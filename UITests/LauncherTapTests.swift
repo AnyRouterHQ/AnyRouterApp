@@ -3,6 +3,7 @@ import XCTest
 /// Issue #83: a tap on a launcher row of an empty chat did nothing on a phone. Every visible row is tapped the way a finger
 /// does (the middle of the row, then near each edge, with the keyboard down and up) and must leave the full prompt in the
 /// field, the field focused, the keyboard up with the field above it, and nothing sent. Demo data, an empty clipboard.
+/// The launcher follows the Chat / Task switch, so every check runs in both modes and takes the rows it finds.
 @MainActor
 final class LauncherTapTests: XCTestCase {
     private enum Spot {
@@ -20,22 +21,27 @@ final class LauncherTapTests: XCTestCase {
         }
     }
 
-    private func launch() -> XCUIApplication {
+    /// The segment of the Chat / Task switch a run starts in. Demo data launches in Task (the demo model takes tools).
+    private enum Mode: String, CaseIterable { case task = "Task", chat = "Chat" }
+
+    private func launch(_ mode: Mode) -> XCUIApplication {
         let app = XCUIApplication.launchedOnDemoData()
         XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 15), "the empty chat is up")
+        let before = app.waitForStarterIDs()
+        XCTAssertTrue(app.selectMode(mode.rawValue), "the \(mode.rawValue) segment of \(UITestIDs.composerMode) is selected")
+        if !before.isEmpty, mode == .chat {
+            // The rows change with the mode: wait until the old rows are gone before reading the new ones.
+            _ = app.waitForStarterIDs(excluding: before)
+        }
         return app
     }
 
     /// The ids of the starter rows on screen, in order (More is not a starter).
-    private func starterIDs(_ app: XCUIApplication) -> [String] {
-        XCTAssertTrue(app.element(UITestIDs.suggestionPresetPrefix + "write-professionally").waitForExistence(timeout: 10),
-                      "an empty clipboard offers the starters")
-        let rows = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH %@", UITestIDs.suggestionPresetPrefix))
-            .allElementsBoundByIndex
-        var seen: [String] = []
-        for row in rows where !seen.contains(row.identifier) { seen.append(row.identifier) }
-        return seen
+    private func starterIDs(_ app: XCUIApplication, _ mode: Mode) -> [String] {
+        let ids = app.waitForStarterIDs()
+        XCTAssertFalse(ids.isEmpty, "an empty clipboard offers the starters in \(mode.rawValue) mode")
+        XCTAssertGreaterThanOrEqual(ids.count, 2, "the \(mode.rawValue) launcher lists starters; found \(ids)")
+        return ids
     }
 
     private func fieldText(_ field: XCUIElement) -> String { field.value as? String ?? "" }
@@ -44,7 +50,7 @@ final class LauncherTapTests: XCTestCase {
     /// field above it. The blank the prompt selects is not readable from a UI test; the unit tests cover its range.
     private func tap(_ id: String, at spot: Spot, in app: XCUIApplication, keyboardUp: Bool) {
         let field = app.element(UITestIDs.composerInput)
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the composer field is on screen")
         if keyboardUp {
             field.tap()
             XCTAssertTrue(app.waitForKeyboard(present: true), "the keyboard is up before the tap")
@@ -69,35 +75,41 @@ final class LauncherTapTests: XCTestCase {
     }
 
     func testEveryRowFillsTheFieldAndFocusesIt() {
-        var app = launch()
-        let ids = starterIDs(app)
-        XCTAssertGreaterThanOrEqual(ids.count, 2, "the launcher lists starters; found \(ids)")
-        for (index, id) in ids.enumerated() {
-            if index > 0 {
-                app.terminate()
-                app = launch()
+        for mode in Mode.allCases {
+            var app = launch(mode)
+            let ids = starterIDs(app, mode)
+            for (index, id) in ids.enumerated() {
+                if index > 0 {
+                    app.terminate()
+                    app = launch(mode)
+                }
+                tap(id, at: .middle, in: app, keyboardUp: false)
             }
-            tap(id, at: .middle, in: app, keyboardUp: false)
+            app.terminate()
         }
     }
 
     func testTheWholeRowTakesTheTap() {
-        var app = launch()
-        let ids = starterIDs(app)
-        XCTAssertGreaterThanOrEqual(ids.count, 2, "the launcher lists starters; found \(ids)")
-        tap(ids[0], at: .leadingEdge, in: app, keyboardUp: false)
-        app.terminate()
-        app = launch()
-        tap(ids[1], at: .trailingEdge, in: app, keyboardUp: false)
+        for mode in Mode.allCases {
+            var app = launch(mode)
+            let ids = starterIDs(app, mode)
+            tap(ids[0], at: .leadingEdge, in: app, keyboardUp: false)
+            app.terminate()
+            app = launch(mode)
+            tap(ids[1], at: .trailingEdge, in: app, keyboardUp: false)
+            app.terminate()
+        }
     }
 
     func testARowTapWithTheKeyboardAlreadyUp() {
-        var app = launch()
-        let ids = starterIDs(app)
-        XCTAssertGreaterThanOrEqual(ids.count, 2, "the launcher lists starters; found \(ids)")
-        tap(ids[0], at: .middle, in: app, keyboardUp: true)
-        app.terminate()
-        app = launch()
-        tap(ids[ids.count - 1], at: .middle, in: app, keyboardUp: true)
+        for mode in Mode.allCases {
+            var app = launch(mode)
+            let ids = starterIDs(app, mode)
+            tap(ids[0], at: .middle, in: app, keyboardUp: true)
+            app.terminate()
+            app = launch(mode)
+            tap(ids[ids.count - 1], at: .middle, in: app, keyboardUp: true)
+            app.terminate()
+        }
     }
 }

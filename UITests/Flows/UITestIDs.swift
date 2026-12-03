@@ -14,6 +14,8 @@ enum UITestIDs {
     static let composerMode = "composer.mode"
     static let homeGreeting = "home.greeting"
     static let suggestionPresetPrefix = "composer.suggestion.preset."
+    static let suggestionMore = "composer.suggestion.more"
+    static let suggestionEdit = "composer.suggestion.edit"
 }
 
 
@@ -31,6 +33,39 @@ extension XCUIApplication {
         app.launchArguments = arguments + extra
         app.launch()
         return app
+    }
+
+    /// The ids of the starter rows on screen, in order. More is not a starter (its id does not start with the preset prefix).
+    func starterIDs() -> [String] {
+        let rows = descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", UITestIDs.suggestionPresetPrefix))
+            .allElementsBoundByIndex
+        var seen: [String] = []
+        for row in rows where !seen.contains(row.identifier) { seen.append(row.identifier) }
+        return seen
+    }
+
+    /// Waits for the launcher to list any starter and returns their ids. The list follows the Chat / Task switch, so no
+    /// test names one preset id: which rows show depends on the mode and the model.
+    func waitForStarterIDs(timeout: TimeInterval = 10, excluding old: [String] = []) -> [String] {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            let ids = starterIDs()
+            if !ids.isEmpty, old.isEmpty || ids.contains(where: { !old.contains($0) }) { return ids }
+            usleep(250_000)
+        }
+        return starterIDs()
+    }
+
+    /// Taps a segment of the Chat / Task switch ("Chat" or "Task") until it is selected.
+    func selectMode(_ title: String) -> Bool {
+        let segment = element(UITestIDs.composerMode).buttons[title]
+        guard segment.waitForExistence(timeout: 10) else { return false }
+        for _ in 0..<3 where !segment.isSelected {
+            segment.tap()
+            sleep(1)
+        }
+        return segment.isSelected
     }
 
     func waitForKeyboard(present: Bool, timeout: TimeInterval = 5) -> Bool {

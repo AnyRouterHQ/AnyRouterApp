@@ -199,9 +199,9 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
             logClosedDrawer(app)
-            // Nothing is copied in a demo run, so the cards are the general starters; the demo model takes tools.
-            XCTAssertTrue(app.descendants(matching: .any)["composer.suggestion.preset.write-professionally"].waitForExistence(timeout: 5),
-                          "an empty clipboard offers the starters, Write professionally first")
+            // Nothing is copied in a demo run. The demo model takes tools, so the launcher follows the Task switch and lists
+            // the task starters; the picture shows whichever rows the mode offers.
+            XCTAssertFalse(app.waitForStarterIDs(timeout: 10).isEmpty, "an empty clipboard offers the starters")
             capture("empty-chat", appearance)
         }
     }
@@ -280,14 +280,21 @@ final class ScreenshotTests: XCTestCase {
     func testComposerMoreMenu() {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
-            let more = app.descendants(matching: .any)["composer.suggestion.more"]
+            let more = app.element(UITestIDs.suggestionMore)
             XCTAssertTrue(more.waitForExistence(timeout: 10), "the More menu ends the row")
             // More is the list's last row (screenshots 46214512144 had a circle floating over a card).
             XCTAssertTrue(more.isHittable, "More is in view")
             XCTAssertGreaterThanOrEqual(more.frame.width, 44, "More is at least 44 pt wide")
             XCTAssertGreaterThanOrEqual(more.frame.height, 44, "More is at least 44 pt tall")
             more.tap()
-            XCTAssertTrue(app.descendants(matching: .any)["composer.suggestion.edit"].waitForExistence(timeout: 5), "Edit Presets is in the menu")
+            // The menu lists every preset, so it scrolls and its rows are drawn lazily: swipe it until Edit Presets shows.
+            let edit = app.element(UITestIDs.suggestionEdit)
+            for direction in 0..<8 where !edit.exists {
+                let menu = app.menus.firstMatch
+                let surface = menu.exists ? menu : app
+                if direction < 4 { surface.swipeUp() } else { surface.swipeDown() }
+            }
+            XCTAssertTrue(edit.waitForExistence(timeout: 5), "Edit Presets is in the More menu (after scrolling it)")
             capture("composer-more-menu", appearance)
         }
     }
@@ -693,10 +700,10 @@ final class ScreenshotTests: XCTestCase {
 
     /// Opens the picker on its Local tab.
     private func openPickerOnLocal(_ app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15), "the Model button is in the chat header")
         app.buttons["Model"].tap()
         let tabs = app.tabsControl
-        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5), "the model picker's segmented control (not \(UITestIDs.composerMode)) is up")
         let local = tabs.buttons["Local"]
         for _ in 0..<3 where !local.isSelected {
             local.tap()
@@ -710,7 +717,8 @@ final class ScreenshotTests: XCTestCase {
     /// 46175057758), so the PNGs settle what a reader sees.
     func testLargestTextSize() {
         forEachAppearance(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]) { app, appearance in
-            XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 15),
+                          "the home greeting is on screen at the largest text size, with the launcher and the Chat / Task switch")
             capture("largest-text-home", appearance)
             openPickerOnLocal(app)
             capture("largest-text-picker", appearance)
@@ -923,13 +931,19 @@ final class ScreenshotTests: XCTestCase {
     /// Extract from the + menu: empty, with a document, with fields, and with one field's source marked.
     private func extractShot(_ stage: String?, _ name: String, tapsField: String? = nil) {
         forEachAppearance(extra: stage.map { ["-ARDemoExtract", $0] } ?? []) { app, appearance in
-            XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 15), "the empty chat is up")
+            XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 15), "the composer's + button (Add) is on screen")
             app.buttons["Add"].tap()
-            XCTAssertTrue(app.buttons["composer.extract"].waitForExistence(timeout: 5))
-            app.buttons["composer.extract"].tap()
-            XCTAssertTrue(app.navigationBars["Extract"].waitForExistence(timeout: 10))
+            // The + menu now lists Read text (opens Paper) above Extract fields: take the item by its own id.
+            let item = app.element("composer.extract")
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "Extract fields is in the + menu")
+            waitUntilHittable(item)
+            item.tap()
+            XCTAssertTrue(app.navigationBars["Extract"].waitForExistence(timeout: 10),
+                          "the Extract sheet opened (Read text would open Paper instead)")
+            XCTAssertTrue(app.buttons["extract-source"].waitForExistence(timeout: 5), "the Extract form shows its document source row")
             if stage == "fields" || stage == "selected" {
-                XCTAssertTrue(app.buttons["extract-field-Total"].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons["extract-field-Total"].waitForExistence(timeout: 5), "the demo fields list Total")
             }
             if let tapsField { app.buttons["extract-field-\(tapsField)"].tap() }
             capture(name, appearance)
