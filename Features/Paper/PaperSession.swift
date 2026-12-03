@@ -71,6 +71,11 @@ final class PaperSession {
         defaults.set(reader.rawValue, forKey: Self.readerKey)
     }
 
+    /// "Read text" in the chat promises a read on this device, so this visit starts there. The saved choice stays.
+    func readOnDeviceThisVisit() {
+        reader = .device
+    }
+
     // MARK: Pages
 
     /// The pages in a file from the Files importer, or nil with a message when it cannot be opened.

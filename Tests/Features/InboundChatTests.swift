@@ -203,7 +203,7 @@ struct InboundChatTests {
         #expect(String(localized: PresetEntity(id: "x", title: "Title").displayRepresentation.title) == "Title")
     }
 
-    @Test func fourAppShortcutsAreRegisteredForSiriSpotlightAndTheActionButton() {
-        #expect(AnyRouterShortcuts.appShortcuts.count == 4)
+    @Test func fiveAppShortcutsAreRegisteredForSiriSpotlightAndTheActionButton() {
+        #expect(AnyRouterShortcuts.appShortcuts.count == 5)
     }
 }

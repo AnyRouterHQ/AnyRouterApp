@@ -1,6 +1,7 @@
+import AppIntents
 import Foundation
-import SwiftData
 import Testing
+import UniformTypeIdentifiers
 import Vision
 @testable import AnyRouter
 
@@ -33,29 +34,8 @@ struct ReadTextTests {
         #expect(OCRLogic.documentLanguageIndexes(codes: ["fr", nil]).isEmpty)
     }
 
-    @Test func eachScanIsItsOwnItem() {
-        let first = ScannedText(text: "a")
-        #expect(first == first)
-        #expect(first != ScannedText(text: "a"), "two scans of the same text are two sheets")
-    }
-
-    @Test func photosAreJoinedAndAScanGoesUnderWhatWasTyped() {
+    @Test func photosAreJoinedWithABlankLine() {
         #expect(OCRLogic.join(["one", "two"]) == "one\n\ntwo")
-        #expect(OCRLogic.appended("scan", to: "  ") == "scan")
-        #expect(OCRLogic.appended("scan", to: "Look at this\n") == "Look at this\n\nscan")
-    }
-
-    @Test func theScanPresetsAreShippedAndAskForTheirChoices() throws {
-        let items = try PresetStore.bundled(bundle: Bundle(for: PresetStore.self))
-        let scan = OCRLogic.scanPresetIDs.compactMap { id in items.first { $0.id == id } }
-        #expect(scan.map(\.title) == ["Translate", "Split this bill", "Summarize text"])
-        let translate = scan[0]
-        var selection = PresetSelection()
-        let language = try #require(translate.options?.first)
-        #expect(language.choices.map(\.id).contains("vietnamese") && language.choices.map(\.id).contains("english"))
-        selection.pick("vietnamese", for: language)
-        #expect(PresetOptionsLogic.prompt(translate, selection: selection).contains("into Vietnamese."))
-        #expect(scan[1].resolvedPrompt.contains("between 2 people, with no tip."))
     }
 
     // MARK: Vision on the fixture image
@@ -68,84 +48,45 @@ struct ReadTextTests {
         #expect(languages.last == "en-US")
     }
 
-    @Test func theReceiptPhotoIsRead() throws {
-        let text = try #require(TextExtraction.ocr(try receiptFixture()))
+    /// Every reader of a photo (Paper, Extract, an attachment, the Shortcuts action) goes through `VisionTextReader`.
+    @Test func theReceiptPhotoIsRead() async throws {
+        let text = try await VisionTextReader().read(try receiptFixture()).rendered
         #expect(text.contains("TOTAL"))
         #expect(text.contains("80,000"))
+    }
+
+    @Test func theLineByLineFallbackReadsTheReceiptToo() throws {
+        let text = try #require(TextExtraction.ocr(try receiptFixture()))
+        #expect(text.contains("TOTAL") && text.contains("80,000"))
         #expect(folded(text).contains("cam on"), "Vietnamese line: \(text)")
     }
 
-    @Test func onlyPhotosWithTextCount() async throws {
-        let texts = await TextExtraction.texts(inImages: [pngData(width: 300, height: 200), try receiptFixture(), Data("nope".utf8)])
-        #expect(texts.count == 1)
-        #expect(texts.first?.contains("CAFE SAIGON") == true)
+    @Test func aPhotoWithoutTextReadsAsEmpty() async throws {
+        #expect(try await VisionTextReader().read(pngData(width: 300, height: 200)).isEmpty)
     }
 
-    // MARK: Chat
+    // MARK: Attachments and Shortcuts
 
-    private func chat() async throws -> ChatViewModel {
-        let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-        let registry = ModelRegistry()
-        registry.register(ScriptedEngine(chunks: ["ok"]))
-        let models = ModelStore(registry: registry, defaults: testDefaults())
-        await models.refresh()
-        return ChatViewModel(thread: nil, context: context, registry: registry,
-                             settings: AppSettings(defaults: testDefaults()), models: models)
-    }
-
-    @Test func readingAPhotoOpensTheScanWithoutAttachingIt() async throws {
-        let vm = try await chat()
-        vm.readText(from: [try receiptFixture()])
-        #expect(vm.ingesting == 1)
-        // Vision can take seconds on a busy CI simulator: wait for the scan task, not a polling budget.
-        await vm.finishIngesting()
-        #expect(vm.scannedText != nil)
-        #expect(vm.scannedText?.text.contains("TOTAL") == true)
-        #expect(vm.ingesting == 0)
-        #expect(vm.pending.isEmpty)
-        #expect(vm.errorMessage == nil)
-    }
-
-    @Test func aPhotoWithoutTextSaysSo() async throws {
-        let vm = try await chat()
-        vm.readText(from: [pngData(width: 300, height: 200)])
-        await vm.finishIngesting()
-        #expect(vm.errorMessage == OCRLogic.noTextMessage)
-        #expect(vm.scannedText == nil)
-        #expect(vm.ingesting == 0)
-    }
-
-    @Test func noPhotosDoNothing() async throws {
-        let vm = try await chat()
-        vm.readText(from: [])
-        #expect(vm.ingesting == 0 && vm.scannedText == nil && vm.errorMessage == nil)
-    }
-
-    @Test func aScanGoesIntoTheComposerWithOrWithoutAPreset() async throws {
-        let vm = try await chat()
+    @Test func thePresetsAPageIsSentToAreShipped() throws {
         let items = try PresetStore.bundled(bundle: Bundle(for: PresetStore.self))
-        let translate = try #require(items.first { $0.id == "translate" })
-        vm.scannedText = ScannedText(text: "Xin chao")
-
-        vm.useScan(nil, selection: PresetSelection(), text: "Xin chao")
-        #expect(vm.scannedText == nil)
-        #expect(vm.input == "Xin chao")
-        #expect(vm.focusTick == 1)
-
-        vm.input = ""
-        var selection = PresetSelection()
-        selection.pick("english", for: try #require(translate.options?.first))
-        vm.useScan(translate, selection: selection, text: "Xin chao")
-        #expect(vm.input.hasPrefix("Translate the text below into English."))
-        #expect(vm.input.hasSuffix("Text:\nXin chao"))
-        #expect(vm.messages.isEmpty, "the composer is filled, nothing is sent")
+        for id in [InboundPreset.translate, InboundPreset.summarize, "split-bill"] {
+            #expect(items.contains { $0.id == id }, "\(id)")
+        }
     }
 
-    @Test func aScanThePhotoFilledInIsNotTreatedAsAPaste() async throws {
-        let vm = try await chat()
-        let long = "CAFE SAIGON Pho bo 65,000 Tra da 15,000 TOTAL 80,000"
-        vm.useScan(nil, selection: PresetSelection(), text: long)
-        vm.inputChanged(from: "", to: vm.input)
-        #expect(!vm.pasteOffered)
+    @Test func anAttachedPhotoKeepsTheTextTheReaderGives() async throws {
+        let temp = TempAttachments()
+        defer { temp.cleanup() }
+        let attachment = try await AttachmentIngest.image(from: try receiptFixture(), filename: "receipt.png", store: temp.store)
+        #expect(attachment.isOCR && attachment.extractedText?.contains("TOTAL") == true)
+    }
+
+    @Test func theShortcutsActionReadsAnImageOnThisDevice() async throws {
+        let file = IntentFile(data: try receiptFixture(), filename: "receipt.png", type: .png)
+        let result = try await ScanTextIntent(image: file).perform()
+        let text: String? = result.value
+        #expect(text?.contains("TOTAL") == true)
+        let blank = IntentFile(data: pngData(width: 300, height: 200), filename: "blank.png", type: .png)
+        await #expect(throws: PaperError.noText) { _ = try await ScanTextIntent(image: blank).perform() }
     }
 }

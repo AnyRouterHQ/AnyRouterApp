@@ -101,5 +101,10 @@ struct AnyRouterShortcuts: AppShortcutsProvider {
             phrases: ["Start voice with \(.applicationName)"],
             shortTitle: "Start voice",
             systemImageName: "waveform")
+        AppShortcut(
+            intent: ScanTextIntent(),
+            phrases: ["Read text with \(.applicationName)"],
+            shortTitle: "Read text from image",
+            systemImageName: "text.viewfinder")
     }
 }

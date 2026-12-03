@@ -24,13 +24,14 @@ enum ShortcutsLogic {
         Phrase(phrase: "Fix my English with AnyRouter", action: "Correct the grammar, spelling and wording of a text"),
         Phrase(phrase: "New chat in AnyRouter", action: "Open a new chat"),
         Phrase(phrase: "Start voice with AnyRouter", action: "Talk to AnyRouter"),
+        Phrase(phrase: "Read text with AnyRouter", action: "Read the text in a photo on this device"),
     ]
 
     static let features: [Feature] = [
         Feature(
             title: "Siri and Shortcuts",
             symbol: "square.stack.3d.up",
-            summary: "Ask AnyRouter, Fix my English, New chat and Start voice work with Siri and Spotlight. Shortcuts also gets Run preset, Summarize, Translate and Ask with model.",
+            summary: "Ask AnyRouter, Fix my English, New chat, Start voice and Read text work with Siri and Spotlight. Shortcuts also gets Run preset, Summarize, Translate and Ask with model.",
             howToAdd: "Say \"Ask AnyRouter\" to Siri, or open Shortcuts and search for AnyRouter."),
         Feature(
             title: "Control Center and Lock Screen",
@@ -50,7 +51,7 @@ enum ShortcutsLogic {
         Feature(
             title: "Read text from a photo",
             symbol: "text.viewfinder",
-            summary: "Read the text in a photo on the device, then translate, summarize or split a bill.",
-            howToAdd: "In a chat tap the plus button, choose Read text, then Camera or Photos."),
+            summary: "Read the text in a photo, a scan or a PDF on the device, then copy it, translate it, summarize it or split a bill.",
+            howToAdd: "In a chat tap the plus button and choose Read text, or open Paper in Apps. In Shortcuts, add Read Text from Image."),
     ]
 }

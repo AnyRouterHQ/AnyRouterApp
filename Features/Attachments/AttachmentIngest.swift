@@ -23,14 +23,19 @@ enum AttachmentError: LocalizedError, Equatable {
 /// All of it runs off the main actor.
 enum AttachmentIngest {
     /// A photo or camera image, as the bytes the system gave us (HEIC, PNG, JPEG).
-    @concurrent static func image(from data: Data, filename: String, store: AttachmentStore) async throws -> ChatAttachment {
+    /// Its text is read by `reader`, the same one Paper, Extract and the `ocr_image` tool use, so a table reads the same way everywhere.
+    @concurrent static func image(
+        from data: Data, filename: String, store: AttachmentStore, reader: any ImageTextReading = VisionTextReader()
+    ) async throws -> ChatAttachment {
         let name = AttachmentLogic.displayName(filename, fallback: "Photo.jpg")
         guard let jpeg = ImageProcessing.jpeg(from: data, maxSide: AttachmentLogic.maxImageSide) else {
             throw AttachmentError.unreadable(name)
         }
         let id = UUID()
         let path = try store.write(jpeg, id: id, fileExtension: "jpg")
-        let ocr = TextExtraction.ocr(jpeg)
+        // A failed read is a photo without text, not a failed attachment.
+        let read = try? await reader.read(jpeg)
+        let ocr = read.flatMap { $0.isEmpty ? nil : $0.rendered }
         let capped = ocr.map(AttachmentLogic.capped)
         return ChatAttachment(
             id: id, kind: .image, filename: Self.jpegName(name), utType: UTType.jpeg.identifier,
@@ -145,14 +150,8 @@ enum TextExtraction {
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// The text of each photo that has some, in order. Runs off the main actor.
-    @concurrent static func texts(inImages images: [Data]) async -> [String] {
-        images.compactMap { data in
-            ImageProcessing.jpeg(from: data, maxSide: 3000).flatMap { Self.ocr($0) }
-        }
-    }
-
     /// Text Vision finds in an image, one line per row. `nil` when there is none or OCR is unavailable.
+    /// Only `VisionTextReader` calls it, as its fallback: every reader of a photo goes through `ImageTextReading`.
     static func ocr(_ imageData: Data) -> String? {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate

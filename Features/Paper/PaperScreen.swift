@@ -17,8 +17,24 @@ enum PaperViewMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Sheet wrapper for "Read text" in the chat: Paper on its device reader, in its own navigation stack with a Close button.
+struct PaperSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            PaperScreen(readsOnDevice: true)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                }
+        }
+    }
+}
+
 /// A page of notes, a worksheet or a paper, scanned and written out again as clean text, tables and formulas.
 struct PaperScreen: View {
+    /// Opened from "Read text": this visit reads on the device until the person picks a model.
+    var readsOnDevice = false
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(ShellModel.self) private var shell
@@ -31,6 +47,7 @@ struct PaperScreen: View {
     @State private var showsModelPicker = false
     /// Pages waiting for the one-time OK before a cloud model gets them (`CloudConsentLogic`).
     @State private var waiting: PaperSource?
+    @State private var isReady = false
 
     var body: some View {
         @Bindable var model = session
@@ -107,6 +124,12 @@ struct PaperScreen: View {
                 let reader = PaperModelReader(registry: app.registry)
                 session.askModel = { try await reader.read($0, model: $1) }
             }
+            guard !isReady else { return }
+            isReady = true
+            if readsOnDevice { session.readOnDeviceThisVisit() }
+            // Photos the chat already had in hand: the copied image, or photos shared from another app.
+            let seed = shell.takePaperSeed()
+            if !seed.isEmpty { read(.images(seed, name: PaperLogic.photosName(count: seed.count))) }
         }
     }
 
@@ -193,6 +216,8 @@ struct PaperScreen: View {
                     .accessibilityIdentifier("paper.send.translate")
                 Button("Summarize", systemImage: "text.alignleft") { send(preset: InboundPreset.summarize) }
                     .accessibilityIdentifier("paper.send.summarize")
+                Button("Split This Bill", systemImage: "person.2") { send(preset: "split-bill") }
+                    .accessibilityIdentifier("paper.send.split-bill")
             } label: {
                 Label("Send to Chat", systemImage: "paperplane")
             }
@@ -255,7 +280,7 @@ struct PaperScreen: View {
             for item in items {
                 if let data = try? await item.loadTransferable(type: Data.self) { images.append(data) }
             }
-            read(.images(images, name: items.count == 1 ? "Photo" : "\(items.count) photos"))
+            read(.images(images, name: PaperLogic.photosName(count: images.count)))
         }
     }
 }

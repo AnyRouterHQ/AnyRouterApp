@@ -227,4 +227,13 @@ struct PaperSessionTests {
         await session.load(try #require(session.source))
         #expect(session.markdown == "from the model" && calls.pages.count == 1)
     }
+
+    @Test func readTextStartsOnThisDeviceWithoutChangingTheSavedChoice() async {
+        let (session, calls, defaults) = await make(replies: ["# From a model"])
+        session.readOnDeviceThisVisit()
+        #expect(session.reader == .device && session.plan == .device)
+        #expect(defaults.string(forKey: PaperSession.readerKey) == nil, "the next visit from the Apps list still asks a model")
+        await session.load(.images([photo()], name: "Photo"))
+        #expect(session.markdown == "device text" && calls.pages.isEmpty, "the photo stayed on the device")
+    }
 }

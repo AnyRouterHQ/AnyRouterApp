@@ -18,8 +18,6 @@ struct Composer: View {
     @State private var showsPluginList = false
     /// The field's selection, set to a preset's first blank ("[a topic]") when the preset fills the field.
     @State private var selection: TextSelection?
-    /// The photo or camera picker that is open reads text into the composer instead of attaching the image.
-    @State private var readsText = false
     /// "Answer offline" found nothing installed: the smallest model that fits, waiting for a yes.
     @State private var offerDownload: LocalModelEntry?
     /// The speech model the voice button offered, while its download cover is up.
@@ -222,12 +220,7 @@ struct Composer: View {
         .onChange(of: photoItems) { _, items in loadPhotos(items) }
         .fullScreenCover(isPresented: $showsCamera) {
             CameraCaptureView(limit: max(1, AttachmentLogic.maxPerMessage - model.pending.count)) { photos in
-                if readsText {
-                    model.readText(from: photos)
-                } else {
-                    model.attachImages(photos.enumerated().map { (data: $0.element, filename: "Photo \($0.offset + 1).jpg") })
-                }
-                readsText = false
+                model.attachImages(photos.enumerated().map { (data: $0.element, filename: "Photo \($0.offset + 1).jpg") })
             }
         }
         // Dictation starts after the cover is gone, so its first-use permission sheet is not dropped.
@@ -310,10 +303,8 @@ struct Composer: View {
         }
         switch action {
         case .readPhoto:
-            readsText = true
-            showsPhotos = true
+            shell.presentPaper(images: [])
         case .askPhoto:
-            readsText = false
             showsPhotos = true
         case .goOffline:
             goOffline()
@@ -346,7 +337,7 @@ struct Composer: View {
         case .image:
             guard let data = UIPasteboard.general.image?.pngData() else { return }
             app.clipboard.dismiss()
-            if preset.action == .readPhoto { model.readText(from: [data]) } else { model.quickSend(preset, image: data) }
+            if preset.action == .readPhoto { shell.presentPaper(images: [data]) } else { model.quickSend(preset, image: data) }
         }
     }
 
@@ -397,8 +388,7 @@ struct Composer: View {
                     images.append((data: data, filename: "Photo \(index + 1).jpg"))
                 }
             }
-            if readsText { model.readText(from: images.map(\.data)) } else { model.attachImages(images) }
-            readsText = false
+            model.attachImages(images)
         }
     }
 
@@ -416,22 +406,16 @@ struct Composer: View {
     private var plusMenu: some View {
         Menu {
             Section {
-                Button("Camera", systemImage: "camera") { readsText = false; showsCamera = true }
+                Button("Camera", systemImage: "camera") { showsCamera = true }
                     .disabled(!AVCameraController.isAvailable)
                     .accessibilityIdentifier("composer.add-camera")
-                Button("Photos", systemImage: "photo") { readsText = false; showsPhotos = true }
+                Button("Photos", systemImage: "photo") { showsPhotos = true }
                     .accessibilityIdentifier("composer.add-photos")
                 Button("Files", systemImage: "folder") { showsFiles = true }
                     .accessibilityIdentifier("composer.add-files")
-                // Reads the text on the device, then offers Translate, Split this bill or Summarize.
-                Menu("Read text", systemImage: "text.viewfinder") {
-                    Button("Photos", systemImage: "photo") { readsText = true; showsPhotos = true }
-                        .accessibilityIdentifier("composer.read-photos")
-                    Button("Camera", systemImage: "camera") { readsText = true; showsCamera = true }
-                        .disabled(!AVCameraController.isAvailable)
-                        .accessibilityIdentifier("composer.read-camera")
-                }
-                .accessibilityIdentifier("composer.read-text")
+                // Opens Paper on its device reader: scan or pick a page, then copy it or send it to a chat.
+                Button("Read text", systemImage: "text.viewfinder") { shell.presentPaper(images: []) }
+                    .accessibilityIdentifier("composer.read-text")
                 Button("Extract fields", systemImage: "doc.text.magnifyingglass") { openExtract() }
                     .accessibilityIdentifier("composer.extract")
                 // The composer text becomes the state of a custom decision.

@@ -74,6 +74,30 @@ struct ShellModelTests {
         #expect(!shell.isArtifactsPresented)
     }
 
+    @Test func readTextOpensPaperWithItsPhotosOnceAndEveryOtherPlaceClosesIt() {
+        let shell = ShellModel()
+        shell.isSidebarOpen = true
+        shell.presentPaper(images: [Data([1]), Data([2])])
+        #expect(shell.isPaperPresented && !shell.isSidebarOpen && !shell.isAppsPresented)
+        #expect(shell.takePaperSeed() == [Data([1]), Data([2])])
+        #expect(shell.takePaperSeed().isEmpty)
+
+        shell.open(.apps, closeSidebar: false)
+        #expect(!shell.isPaperPresented && shell.isAppsPresented)
+        shell.presentPaper(images: [])
+        shell.newChat(closeSidebar: false)
+        #expect(!shell.isPaperPresented)
+        shell.presentPaper(images: [])
+        shell.select(threadID: UUID(), closeSidebar: false)
+        #expect(!shell.isPaperPresented)
+        shell.presentPaper(images: [])
+        shell.useTheApp()
+        #expect(!shell.isPaperPresented)
+        shell.presentPaper(images: [])
+        shell.start(InboundChat(text: "page", presetID: nil, sendNow: false))
+        #expect(!shell.isPaperPresented, "Send to Chat leaves Paper for the new chat")
+    }
+
     @Test func decideAboutOpensTheAppsSheetWithTheTextUntilItIsTaken() {
         let shell = ShellModel()
         shell.decide(about: "Should I reply?")

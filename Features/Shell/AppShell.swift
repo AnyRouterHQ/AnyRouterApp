@@ -22,6 +22,7 @@ struct AppShell: View {
         .sheet(isPresented: Bindable(shell).isAppsPresented) { AppsSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isExtractPresented) { ExtractSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isArtifactsPresented) { ArtifactsSheet().presentationSizing(.page) }
+        .sheet(isPresented: Bindable(shell).isPaperPresented) { PaperSheet().presentationSizing(.page) }
         // Chat search is its own screen: full screen on iPhone, a page sheet in a regular-width window.
         .fullScreenCover(isPresented: searchBinding(whenRegular: false)) { ThreadSearchScreen() }
         .sheet(isPresented: searchBinding(whenRegular: true)) { ThreadSearchScreen().presentationSizing(.page) }

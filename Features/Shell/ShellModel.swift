@@ -5,7 +5,7 @@ import Observation
 @MainActor @Observable
 final class ShellModel {
     /// Places the chat can send you. The hub, the Apps list and Artifacts are sheets over the chat, not screens of their own.
-    enum Route: Hashable, Sendable { case chat, hub, apps, extract, artifacts }
+    enum Route: Hashable, Sendable { case chat, hub, apps, extract, artifacts, paper }
 
     /// `nil` means a new, empty chat. The thread record is created on the first send.
     var selectedThreadID: UUID?
@@ -16,6 +16,10 @@ final class ShellModel {
     var isAppsPresented = false
     var isExtractPresented = false
     var isArtifactsPresented = false
+    /// Paper over the chat, opened by "Read text".
+    var isPaperPresented = false
+    /// Photos the chat opened Paper with, taken once by the Paper screen.
+    private(set) var paperSeed: [Data] = []
     /// The photo or PDF the composer opened Extract with, taken once by the Extract screen.
     private(set) var extractSeed: ExtractSeed?
     /// Text from the composer waiting for the Apps sheet to open the custom decision on it.
@@ -75,6 +79,7 @@ final class ShellModel {
         isAppsPresented = false
         isExtractPresented = false
         isArtifactsPresented = false
+        isPaperPresented = false
         if closeSidebar { isSidebarOpen = false }
     }
 
@@ -84,6 +89,7 @@ final class ShellModel {
         isAppsPresented = false
         isExtractPresented = false
         isArtifactsPresented = false
+        isPaperPresented = false
         if closeSidebar { isSidebarOpen = false }
     }
 
@@ -94,6 +100,7 @@ final class ShellModel {
         isAppsPresented = false
         isExtractPresented = false
         isArtifactsPresented = false
+        isPaperPresented = false
         isModelPickerPresented = false
         isSearchPresented = false
         openHubAfterPicker = false
@@ -116,6 +123,7 @@ final class ShellModel {
         isAppsPresented = route == .apps
         isExtractPresented = route == .extract
         isArtifactsPresented = route == .artifacts
+        isPaperPresented = route == .paper
         if closeSidebar { isSidebarOpen = false }
     }
 
@@ -141,6 +149,17 @@ final class ShellModel {
     func takeExtractSeed() -> ExtractSeed? {
         defer { extractSeed = nil }
         return extractSeed
+    }
+
+    /// Opens Paper over the chat to read text on this device, on photos already in hand (may be none).
+    func presentPaper(images: [Data]) {
+        paperSeed = images
+        open(.paper, closeSidebar: true)
+    }
+
+    func takePaperSeed() -> [Data] {
+        defer { paperSeed = [] }
+        return paperSeed
     }
 
     /// Opens a fresh chat for an outside request, over whatever was open.

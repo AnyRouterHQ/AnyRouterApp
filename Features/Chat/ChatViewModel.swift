@@ -334,43 +334,11 @@ final class ChatViewModel {
         add(urls.count) { store, index in try await AttachmentIngest.file(at: urls[index], store: store) }
     }
 
-    /// Text read from a photo (Read text in the + menu), waiting for the user to choose what to do with it.
-    var scannedText: ScannedText?
-
-    /// Reads the text in photos on the device. Nothing is attached: the text goes to a sheet, then the composer.
-    func readText(from images: [Data]) {
-        guard !images.isEmpty else { return }
-        ingesting += 1
-        ingestTasks.append(Task { [weak self] in
-            let texts = await TextExtraction.texts(inImages: images)
-            self?.finishReading(texts)
-        })
-    }
-
-    /// Returns when every attachment and scan started so far has been read, or has failed.
+    /// Returns when every attachment started so far has been read, or has failed.
     func finishIngesting() async {
         let running = ingestTasks
         ingestTasks.removeAll()
         for task in running { await task.value }
-    }
-
-    private func finishReading(_ texts: [String]) {
-        ingesting -= 1
-        if texts.isEmpty {
-            errorMessage = OCRLogic.noTextMessage
-        } else {
-            scannedText = ScannedText(text: OCRLogic.join(texts))
-        }
-    }
-
-    /// The scan goes into the composer, with a preset's prompt (and the user's picks) in front when one was chosen.
-    func useScan(_ preset: PromptPreset?, selection: PresetSelection, text: String) {
-        scannedText = nil
-        if let preset {
-            fill(PresetOptionsLogic.composerText(preset, selection: selection, message: text))
-        } else {
-            fill(OCRLogic.appended(text, to: input))
-        }
     }
 
     // MARK: @ mentions
@@ -654,7 +622,6 @@ final class ChatViewModel {
     @discardableResult
     func start(_ request: InboundChat, preset: PromptPreset?) -> Task<Void, Never>? {
         if !request.files.isEmpty { attachFiles(request.files) }
-        if !request.readsTextFrom.isEmpty { readText(from: request.readsTextFrom.compactMap { try? Data(contentsOf: $0) }) }
         if request.asksForText, let preset {
             // The preset's sheet has the system Paste button; the text so far is its message.
             fill(InboundChatLogic.composerText(preset: nil, text: request.text))

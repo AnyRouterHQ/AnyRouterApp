@@ -2,6 +2,15 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
+private struct TextReader: ImageTextReading {
+    var answer = ImageText(text: "A", tables: [[["h1", "h2"], ["1", "2"]]])
+
+    func read(_ image: Data) async throws -> ImageText {
+        // Bytes that are not an image come through as they are, and say so.
+        image == Data("nope".utf8) ? ImageText(text: "raw bytes") : answer
+    }
+}
+
 /// What the model is asked for a page, what is kept of its answer, and what the screen says about where a page goes.
 struct PaperLogicTests {
     private func model(_ source: ModelSource) -> ModelDescriptor {
@@ -108,6 +117,32 @@ struct PaperLogicTests {
         #expect(PaperReader.allCases.map(\.title) == ["A model", "This device"])
         #expect(PaperReader.allCases.map(\.id) == ["model", "device"])
         #expect(PaperError.unreadable.localizedDescription == "The page could not be read as an image.")
+        #expect(PaperError.noText.localizedDescription == OCRLogic.noTextMessage)
+    }
+
+    // MARK: Read text
+
+    @Test func photosGetANameAndSharedFilesThatCannotBeReadAreSkipped() throws {
+        #expect(PaperLogic.photosName(count: 1) == "Photo")
+        #expect(PaperLogic.photosName(count: 3) == "3 photos")
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let first = folder.appending(path: "a.png"), second = folder.appending(path: "b.png")
+        try Data([1]).write(to: first)
+        try Data([2]).write(to: second)
+        #expect(PaperLogic.images(from: [first, folder.appending(path: "gone.png"), second]) == [Data([1]), Data([2])])
+        #expect(PaperLogic.images(from: []).isEmpty)
+    }
+
+    /// The Shortcuts action: text and tables come back as Markdown, and an image without text is an error, not "".
+    @Test func oneImageIsReadIntoTextWithItsTables() async throws {
+        let text = try await PaperLogic.read(pngData(width: 60, height: 40), with: TextReader())
+        #expect(text.hasPrefix("A") && text.contains("| h1 | h2 |"))
+        #expect(try await PaperLogic.read(Data("nope".utf8), with: TextReader()) == "raw bytes")
+        await #expect(throws: PaperError.noText) {
+            _ = try await PaperLogic.read(pngData(width: 60, height: 40), with: TextReader(answer: ImageText(text: " ")))
+        }
     }
 
     // MARK: Using the page

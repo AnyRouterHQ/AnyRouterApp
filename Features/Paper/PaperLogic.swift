@@ -29,8 +29,14 @@ enum PaperSource: Equatable, Sendable {
 
 enum PaperError: Error, Equatable, LocalizedError {
     case unreadable
+    case noText
 
-    var errorDescription: String? { "The page could not be read as an image." }
+    var errorDescription: String? {
+        switch self {
+        case .unreadable: "The page could not be read as an image."
+        case .noText: OCRLogic.noTextMessage
+        }
+    }
 }
 
 /// The rules of the Paper app: what the model is asked, what is kept of its answer, and what the screen says.
@@ -98,6 +104,26 @@ enum PaperLogic {
 
     static func progress(page: Int, of total: Int) -> String {
         total > 1 ? "Reading page \(page) of \(total)" : "Reading the page"
+    }
+
+    /// The name a page section gets for photos from the library or from another app.
+    static func photosName(count: Int) -> String {
+        count == 1 ? "Photo" : "\(count) photos"
+    }
+
+    /// The photos behind file URLs (a share from another app); a file that cannot be read is skipped.
+    static func images(from urls: [URL]) -> [Data] {
+        urls.compactMap { try? Data(contentsOf: $0) }
+    }
+
+    /// One image read on this device into text with Markdown tables, for the Shortcuts action. It is shrunk first, as
+    /// a page is; bytes that cannot be shrunk go to the reader as they are.
+    static func read(_ image: Data, with reader: any ImageTextReading) async throws -> String {
+        var page = image
+        if let shrunk = ImageProcessing.jpeg(from: image, maxSide: pageSide) { page = shrunk }
+        let read = try await reader.read(page)
+        guard !read.isEmpty else { throw PaperError.noText }
+        return read.rendered
     }
 
     // MARK: Reader

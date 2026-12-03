@@ -48,6 +48,7 @@ struct SettingsDestinationTests {
     @Test func shortcutsPageListsTheSiriPhrasesOfTheAppShortcuts() {
         #expect(ShortcutsLogic.siriPhrases.map(\.phrase) == [
             "Ask AnyRouter", "Fix my English with AnyRouter", "New chat in AnyRouter", "Start voice with AnyRouter",
+            "Read text with AnyRouter",
         ])
         for phrase in ShortcutsLogic.siriPhrases {
             #expect(!phrase.action.isEmpty)

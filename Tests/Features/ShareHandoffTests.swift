@@ -191,7 +191,7 @@ struct ShareHandoffTests {
                              attachments: AttachmentStore(root: tempFolder()))
     }
 
-    @Test func aSharedPDFIsAttachedAndASharedPhotoIsRead() async throws {
+    @Test func aSharedPDFIsAttachedAndASharedPhotoIsLeftForPaper() async throws {
         let vm = try await chat()
         let folder = tempFolder()
         let pdfURL = folder.appending(path: "report.pdf")
@@ -205,14 +205,11 @@ struct ShareHandoffTests {
         request.files = [pdfURL]
         request.readsTextFrom = [photoURL, unreadable]
         _ = vm.start(request, preset: nil)
-        // Vision reads the photo off the main actor and can take seconds on a busy CI simulator, longer than a polling
-        // budget. The view model keeps every ingest and scan task, so wait for those to end instead of a clock.
         await vm.finishIngesting()
 
-        #expect(vm.pending.count == 1)
-        #expect(vm.scannedText != nil)
+        #expect(vm.pending.count == 1, "the photo is not attached: the chat screen opens Paper on it")
         #expect(vm.pending.first?.filename == "report.pdf")
-        #expect(vm.scannedText?.text.contains("TOTAL") == true)
+        #expect(PaperLogic.images(from: request.readsTextFrom).count == 1, "the photo that cannot be opened is skipped")
         #expect(vm.input == "Summarize this")
     }
 }

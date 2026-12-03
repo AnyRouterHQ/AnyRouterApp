@@ -75,6 +75,24 @@ final class PaperTests: XCTestCase {
         evidence(app, "light-01-empty")
     }
 
+    /// "Read text" in the chat's + menu is Paper on its device reader: the photo is read here and nothing is sent.
+    func testReadTextInThePlusMenuOpensPaperOnThisDevice() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 15))
+        app.buttons["Add"].tap()
+        let item = app.buttons["composer.read-text"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "Read text is in the + menu")
+        item.tap()
+        XCTAssertTrue(app.navigationBars["Paper"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.labelled(containing: "never leaves").waitForExistence(timeout: 5), "the page stays on this device")
+        XCTAssertFalse(app.buttons["paper.model"].exists, "no model is involved")
+        scanTheSamplePage(app)
+        let copy = app.buttons["paper.copy"]
+        app.scrollPage(under: app.navigationBars["Paper"], until: copy)
+        XCTAssertTrue(copy.isHittable)
+        evidence(app, "light-06-read-text")
+    }
+
     func testScanningTheSamplePageShowsItWrittenOutAgain() {
         for appearance in ["light", "dark"] {
             let app = launch(["-ARAppearance", appearance])

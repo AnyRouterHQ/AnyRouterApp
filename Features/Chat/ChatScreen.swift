@@ -198,6 +198,8 @@ struct ChatScreen: View {
     private func applyInbound() {
         guard let chat, chat.thread == nil, let request = shell.takeInbound() else { return }
         chat.start(request, preset: request.presetID.flatMap { app.presets.preset(id: $0) })
+        // Shared photos are read on this device, in Paper, over the new chat.
+        if !request.readsTextFrom.isEmpty { shell.presentPaper(images: PaperLogic.images(from: request.readsTextFrom)) }
     }
 
     private func fetchThread(_ id: UUID) -> ThreadRecord? {
@@ -263,12 +265,6 @@ private struct ChatContent: View {
         }
         .onChange(of: chat.messages.last?.content.count) { followReply() }
         .onDisappear { app.speaker.stop() }
-        // Text read from a photo waits here until the user picks what to do with it.
-        .sheet(item: $chat.scannedText) { scan in
-            ReadTextSheet(text: scan.text, presets: OCRLogic.scanPresetIDs.compactMap { app.presets.preset(id: $0) }) { preset, selection, text in
-                chat.useScan(preset, selection: selection, text: text)
-            }
-        }
         .confirmationDialog(EscalationLogic.noticeTitle, isPresented: $showsCloudNotice, titleVisibility: .visible) {
             if let cloud = chat.escalationModel {
                 Button(EscalationLogic.confirmTitle(for: cloud)) { chat.askCloudModel() }
