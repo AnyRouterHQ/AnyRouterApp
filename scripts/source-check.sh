@@ -41,6 +41,13 @@ for f in $(git grep -l -E 'Color\(red:|Color\(hex|UIColor\(red:|\.foregroundColo
     fail=1
   fi
 done
+# A file that uses SwiftUI's types must import it: a rewrite once dropped the import and main stopped compiling (5794d92).
+for f in $(git grep -l -E '^[^/]*(: View \{|some View|@State |@Environment\()' -- 'App/*.swift' 'Design/*.swift' 'Features/*.swift'); do
+  if ! grep -q -E '^(@preconcurrency )?import SwiftUI' "$f"; then
+    echo "::error file=$f::uses SwiftUI types without import SwiftUI"
+    fail=1
+  fi
+done
 # The app's two entitlement files differ by the Private Cloud Compute key only; Config/Base.xcconfig picks one.
 if ! python3 -I - <<'PY'
 import plistlib
