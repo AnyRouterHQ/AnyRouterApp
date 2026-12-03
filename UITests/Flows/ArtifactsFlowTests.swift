@@ -36,10 +36,9 @@ final class ArtifactsFlowTests: XCTestCase {
         try? screenshot.pngRepresentation.write(to: folder.appendingPathComponent("\(label).png"))
     }
 
-    /// Apple's audit of the screen: hit areas, contrast, clipped text, Dynamic Type. The two notes `AccessibilityAuditTests`
+    /// One pass of Apple's audit: hit areas, contrast, clipped text, Dynamic Type. The two notes `AccessibilityAuditTests`
     /// lets through (system secondary text, partial Dynamic Type) are let through here too.
-    private func audit(_ app: XCUIApplication, _ screen: String) {
-        sleep(1)
+    private func issues(_ app: XCUIApplication, _ screen: String) -> [String] {
         var found: [String] = []
         do {
             try app.performAccessibilityAudit(for: [.hitRegion, .contrast, .textClipped, .dynamicType]) { issue in
@@ -52,7 +51,18 @@ final class ArtifactsFlowTests: XCTestCase {
         } catch {
             XCTFail("\(screen): the audit itself failed: \(error)")
         }
-        XCTAssertTrue(found.isEmpty, "\(screen): \(found.joined(separator: "\n"))")
+        return found
+    }
+
+    /// Two passes a second apart, as `AccessibilityAuditTests` does: only an issue seen in both counts. A sheet that is still
+    /// settling reports clipped text on rows that are whole a moment later (verify-ui 47140039739, the signed-out list).
+    private func audit(_ app: XCUIApplication, _ screen: String) {
+        sleep(1)
+        let first = issues(app, screen)
+        sleep(1)
+        let second = issues(app, screen)
+        let stable = first.filter(second.contains)
+        XCTAssertTrue(stable.isEmpty, "\(screen): \(stable.joined(separator: "\n"))")
     }
 
     func testTheListShowsDeviceAndAnyRouterArtifactsAndOpensEach() {
@@ -86,6 +96,7 @@ final class ArtifactsFlowTests: XCTestCase {
         app.element(sheetRow).tap()
         XCTAssertTrue(app.navigationBars["Model price sheet"].waitForExistence(timeout: 10), "an AnyRouter artifact opens")
         XCTAssertTrue(app.element("artifacts.open.row").waitForExistence(timeout: 5), "it links to its page on AnyRouter")
+        XCTAssertFalse(app.element("artifacts.open").exists, "the link is the row, not a second button in the bar")
         shot("anyrouter-only")
         audit(app, "AnyRouter artifact")
     }

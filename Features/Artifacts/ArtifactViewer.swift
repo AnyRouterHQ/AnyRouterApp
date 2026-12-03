@@ -12,9 +12,12 @@ struct ArtifactViewer: View {
             .navigationTitle(item.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if let url = item.url {
+                // An artifact that is only on AnyRouter has this link as a row. An image, not a Label: the bar hides a
+                // Label's title and the accessibility audit reads that as clipped text.
+                if let url = item.url, record != nil {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Link(destination: url) { Label("Open on AnyRouter", systemImage: "safari") }
+                        Link(destination: url) { Image(systemName: "safari") }
+                            .accessibilityLabel("Open on AnyRouter")
                             .accessibilityIdentifier("artifacts.open")
                     }
                 }
