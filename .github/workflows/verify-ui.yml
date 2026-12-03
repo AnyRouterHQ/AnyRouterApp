@@ -24,7 +24,9 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "17 3 * * *"
+    # Nightly slots in the shared macOS queue, each after the timeout of the one before it: verify-ui 00:17,
+    # screenshots 02:41, mac 04:47, e2e 05:41, perf 06:47, model-smoke 08:47 (UTC).
+    - cron: "17 0 * * *"
 
 concurrency:
   # One extra macOS workflow at a time across screenshots, verify-ui, perf, model-smoke and ipad-ui,

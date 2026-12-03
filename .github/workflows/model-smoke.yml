@@ -33,7 +33,8 @@ on:
         required: false
         default: ""
   schedule:
-    - cron: "17 3 * * *"
+    # After perf in the shared macOS queue (order in verify-ui.yml).
+    - cron: "47 8 * * *"
   pull_request:
     paths:
       - "Engines/Local/**"

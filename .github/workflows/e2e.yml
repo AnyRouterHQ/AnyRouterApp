@@ -4,7 +4,8 @@ name: E2E (prod)
 # so a fork cannot reach the secret. Without the secret the job writes a note and stops.
 on:
   schedule:
-    - cron: "41 3 * * *"
+    # After verify-ui, screenshots and mac in the shared macOS queue (order in verify-ui.yml).
+    - cron: "41 5 * * *"
   workflow_dispatch:
 
 concurrency:

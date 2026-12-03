@@ -15,7 +15,8 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "17 3 * * *"
+    # After e2e in the shared macOS queue (order in verify-ui.yml).
+    - cron: "47 6 * * *"
 
 concurrency:
   # One extra macOS workflow at a time across screenshots, verify-ui, perf, model-smoke and ipad-ui,
