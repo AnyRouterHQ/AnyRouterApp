@@ -282,7 +282,7 @@ extension XCUIApplication {
 
 extension XCUIElement {
     /// The first segmented control that is not the empty chat's Chat / Task switch (`composer.mode`), which stays in the tree
-    /// under a sheet. The journeys target builds only this folder, so it keeps its own copy of the UI tests' helper.
+    /// under a sheet. Both UI test targets compile this folder, so this one definition serves the flows too.
     var tabsControl: XCUIElement {
         segmentedControls.matching(NSPredicate(format: "identifier != %@", "composer.mode")).firstMatch
     }
