@@ -44,3 +44,6 @@ Share/AnyRouterShare.entitlements
 
 .venv/
 __pycache__/
+
+# herdr-desk run state
+.herdr-desk/

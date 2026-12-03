@@ -1,0 +1,24 @@
+{
+  "$schema": "https://raw.githubusercontent.com/duyet/herdr-desk/main/herdr-desk.schema.json",
+  "name": "anyrouter-app",
+  "agent": {
+    "ladder": [
+      "claude",
+      "codex"
+    ],
+    "permission": "yolo"
+  },
+  "tasks": [
+    {
+      "id": "desk:github-issues",
+      "label": "Issue fixer (TestFlight first)",
+      "playbook": "docs/herdr-desk/issue-fix.md",
+      "agentName": "anyrouterapp-fix",
+      "maxChildren": 1,
+      "stateDir": ".herdr-desk/runs/issue-fix",
+      "describe": "Hourly: pull TestFlight crashes and feedback into issues, then fix the oldest untried open issue in one child worktree and land it on main; never merge a release pull request.",
+      "schedule": "23 * * * *",
+      "extra": "Follow docs/herdr-desk/issue-fix.md exactly. One issue per run, one child, under the single-flight lock. Never merge release-please, never force-push."
+    }
+  ]
+}
