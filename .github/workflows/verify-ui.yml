@@ -48,14 +48,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Select Xcode
-        env:
-          XC: ${{ inputs.xcode || '26' }}
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_$XC*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then echo "No Xcode $XC on this runner"; ls /Applications | grep -i xcode; exit 1; fi
-          sudo xcode-select -s "$XCODE/Contents/Developer"
-          xcodebuild -version
+      - uses: ./.github/actions/select-xcode
+        with:
+          major: ${{ inputs.xcode || '26' }}
 
       - name: Cache SwiftPM and DerivedData
         uses: actions/cache@v6

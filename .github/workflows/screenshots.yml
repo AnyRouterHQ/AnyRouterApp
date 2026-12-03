@@ -39,12 +39,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Select Xcode 26
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls /Applications | grep -i xcode; exit 1; fi
-          sudo xcode-select -s "$XCODE/Contents/Developer"
-          xcodebuild -version
+      - uses: ./.github/actions/select-xcode
 
       - name: Cache SwiftPM and DerivedData
         uses: actions/cache@v6
@@ -102,10 +97,10 @@ jobs:
         # The App Store set: Apple asks for a 6.9-inch iPhone (1320x2868) and a 13-inch iPad (2064x2752).
         include: ${{ fromJSON(inputs.app_store && '[{"device":"iphone-69","prefix":"iPhone 1","pro":false,"max":true},{"device":"ipad-13","prefix":"iPad Pro 13","pro":false,"max":false}]' || inputs.small_iphone && '[{"device":"iphone","prefix":"iPhone 1","pro":true},{"device":"iphone-small","prefix":"iPhone 16e|iPhone SE","pro":false},{"device":"ipad-pro","prefix":"iPad Pro 13","pro":false},{"device":"ipad-mini","prefix":"iPad mini","pro":false}]' || '[{"device":"iphone","prefix":"iPhone 1","pro":true},{"device":"ipad-pro","prefix":"iPad Pro 13","pro":false},{"device":"ipad-mini","prefix":"iPad mini","pro":false}]') }}
     steps:
-      - name: Select Xcode 26
-        run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          sudo xcode-select -s "$XCODE/Contents/Developer"
+      # For the action below. First, because a checkout cleans the workspace.
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/select-xcode
 
       - uses: actions/download-artifact@v8
         with:
