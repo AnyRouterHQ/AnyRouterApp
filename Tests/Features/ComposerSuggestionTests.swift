@@ -10,10 +10,12 @@ import UIKit
 @MainActor
 struct ComposerSuggestionTests {
     private func preset(_ id: String, offered: Bool = false, options: Bool = false) -> PromptPreset {
-        PromptPreset(
+        var made = PromptPreset(
             id: id, title: id.capitalized, prompt: "\(id):\n", category: .write, symbol: "sparkles",
             options: options ? [PresetOption(id: "tone", title: "Tone", choices: [.init(id: "plain", title: "Plain", wording: "plain")])] : nil,
             offerOnPaste: offered)
+        made.task = taskRow.contains("preset.\(id)")
+        return made
     }
 
     private let six = ["a", "b", "c", "d", "e", "f"]
@@ -22,20 +24,23 @@ struct ComposerSuggestionTests {
     private let catalog = [
         "fix-english", "explain-text", "translate", "summarize", "reply-to-this", "summarize-link", "about-link", "describe-image",
         "read-photo", "what-time", "plan-day", "write-message", "ask-photo", "explain-simply", "what-can-you-do",
-        "write-professionally", "surprise-me", "spanish-week", "brainstorm",
+        "write-professionally", "surprise-me", "spanish-week", "brainstorm", "research-web", "compare-products", "plan-trip",
     ]
+
+    /// The empty chat's starters in Task mode: the presets marked as tasks, in the catalog's order.
+    private let taskRow = ["preset.research-web", "preset.compare-products", "preset.plan-trip"]
 
     /// The empty chat's starters as row ids, in order: the first `maxStarters` of the operator's set.
     private let starterRow = ["preset.surprise-me", "preset.write-professionally", "preset.spanish-week"]
 
     private func state(
         messages: Bool = false, empty: Bool = true, clipboard: ClipboardKind? = nil, content: ClipboardKind? = nil,
-        pasted: Bool = false, dictating: Bool = false, mentions: Bool = false, tools: Bool = true, vision: Bool = true,
+        pasted: Bool = false, dictating: Bool = false, mentions: Bool = false, tools: Bool = true, task: Bool = false, vision: Bool = true,
         pastedText: String = "", fills: [String] = []
     ) -> ComposerSuggestionState {
         ComposerSuggestionState(chatHasMessages: messages, inputIsEmpty: empty, clipboardKind: clipboard, clipboardContent: content,
                                 pasteOffered: pasted, isDictating: dictating, mentionPanelOpen: mentions,
-                                supportsTools: tools, supportsVision: vision, pastedText: pastedText, placeholderChoices: fills)
+                                supportsTools: tools, taskMode: task, supportsVision: vision, pastedText: pastedText, placeholderChoices: fills)
     }
 
     private func show(
@@ -74,6 +79,30 @@ struct ComposerSuggestionTests {
     /// The starters need neither tools nor a model that sees photos, so every model gets the same row.
     @Test func everyModelGetsTheSameStarters() {
         #expect(ids(show(state(tools: false, vision: false))) == starterRow + ["more"])
+    }
+
+    /// The switch swaps the list: Chat keeps the starters, Task offers three jobs that need tools.
+    @Test func taskModeOffersTheTaskStartersAndChatModeTheOthers() {
+        #expect(ids(show(state(task: true))) == taskRow + ["more"])
+        #expect(ids(show(state(task: false))) == starterRow + ["more"])
+        #expect(show(state(task: true))?.mode == .starters)
+    }
+
+    /// Task starters call tools, so a model without them never shows them, even with the switch on.
+    @Test func taskModeOnAModelWithoutToolsKeepsTheChatStarters() {
+        #expect(ids(show(state(tools: false, task: true))) == starterRow + ["more"])
+    }
+
+    @Test func yourOwnPresetsLeadTheTaskStartersToo() {
+        let shown = show(state(task: true), presets: ["mine"] + catalog, custom: ["mine"])
+        #expect(ids(shown) == ["preset.mine"] + taskRow.prefix(2) + ["more"])
+        let both = show(state(task: true), presets: ["research-web"] + catalog, custom: ["research-web"])
+        #expect(ids(both) == taskRow + ["more"], "a custom task preset is not listed twice")
+    }
+
+    /// A copy still wins on an empty chat, in either mode.
+    @Test func theClipboardActionsWinOverTheTaskStarters() {
+        #expect(show(state(content: .text, task: true))?.mode == .clipboard)
     }
 
     @Test func yourOwnPresetsLeadTheStartersUpToThreeRows() {
@@ -256,6 +285,15 @@ struct ComposerSuggestionTests {
         let after = suggestions(vm, presets)
         #expect(after?.list == false)
         #expect(ids(after) == FollowUpLogic.questions(after: "ok").map { "follow.\($0)" })
+    }
+
+    @Test func theSwitchSwapsTheStartersOfTheChat() async throws {
+        let vm = try await chat()
+        let presets = store()
+        vm.setToolsEnabled(false)
+        #expect(suggestions(vm, presets)?.items.dropLast().map(\.id) == starterRow)
+        vm.setToolsEnabled(true)
+        #expect(suggestions(vm, presets)?.items.dropLast().map(\.id) == (vm.supportsTools ? taskRow : starterRow))
     }
 
     @Test func typingHidesTheRowAndAPasteBringsTheTextPresetsBack() async throws {

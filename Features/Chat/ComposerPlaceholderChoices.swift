@@ -25,6 +25,15 @@ enum ComposerPlaceholderChoices {
         "brainstorm": [
             "what you need ideas for": ["Names for a coffee shop", "Birthday gift ideas", "Weekend trips"],
         ],
+        "research-web": [
+            "a topic": ["Solid-state batteries", "Intermittent fasting", "The Mekong Delta"],
+        ],
+        "compare-products": [
+            "two products": ["Two e-readers", "iPhone 17 and Pixel 10", "Two robot vacuums"],
+        ],
+        "plan-trip": [
+            "a weekend trip": ["a weekend trip to Hanoi", "a weekend in Lisbon", "a day trip to Kyoto"],
+        ],
         "build-page": [
             "what it should do": ["A tip calculator", "A countdown timer", "A to-do list"],
         ],

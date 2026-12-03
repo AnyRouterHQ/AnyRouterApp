@@ -62,6 +62,8 @@ struct ComposerSuggestionState: Equatable, Sendable {
     var mentionPanelOpen: Bool
     /// The model can call tools (the clock, the page reader).
     var supportsTools: Bool
+    /// The Task switch is on (`ChatViewModel.toolsEnabled`): the empty chat offers tasks instead of the chat starters.
+    var taskMode: Bool
     /// The model can see photos.
     var supportsVision: Bool
     /// The block that was pasted, read by `PasteLogic.detect`. Only used while `pasteOffered`.
@@ -114,7 +116,7 @@ enum ComposerSuggestionLogic {
     /// - nothing while the composer has text;
     /// - a chat with messages: the waiting copy's chip and its quick actions as chips, else nothing;
     /// - an empty chat: a list of what to do with the clipboard (`clipboardPresetIDs`), or the person's own presets and
-    ///   the general starters (`starterPresetIDs`) when nothing useful is there. No copy chip: the first row already
+    ///   the general starters (`starterPresetIDs`, or the presets marked `task` in Task mode on a model with tools) when nothing useful is there. No copy chip: the first row already
     ///   says what it does with the copy, and the list keeps to rows and More.
     ///
     /// `presets` are the visible ones (the person's first, `customIDs`), `textPresets` the ones offered on a paste.
@@ -139,7 +141,10 @@ enum ComposerSuggestionLogic {
         if !onClipboard.isEmpty {
             return row(.clipboard, list: true, leading: [], presets: pick(onClipboard, from: presets), limit: maxStarters)
         }
-        let starters = presets.filter { customIDs.contains($0.id) } + pick(starterPresetIDs, from: presets)
+        // Task starters need tools, so a model without them keeps the chat starters whatever the switch says.
+        let general = state.taskMode && state.supportsTools
+            ? presets.filter { $0.task && !customIDs.contains($0.id) } : pick(starterPresetIDs, from: presets)
+        let starters = presets.filter { customIDs.contains($0.id) } + general
         return row(.starters, list: true, leading: [], presets: starters, limit: maxStarters)
     }
 

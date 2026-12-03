@@ -28,9 +28,11 @@ struct PromptPreset: Identifiable, Codable, Hashable, Sendable {
     var detail = ""
     /// The name of a bundled skill whose steps go with this preset's message, on every model source (see `SkillPickLogic.preset`).
     var skill: String? = nil
+    /// A starter for Task mode (tools on): shown on an empty chat only when the switch says Task and the model has tools.
+    var task = false
 
     private enum CodingKeys: String, CodingKey {
-        case id, title, prompt, category, symbol, options, offerOnPaste, action, onDevice, detail, skill
+        case id, title, prompt, category, symbol, options, offerOnPaste, action, onDevice, detail, skill, task
     }
 
     /// The card's second line. A preset without one, such as the person's own, shows what it does or its prompt.
@@ -94,6 +96,7 @@ extension PromptPreset {
         onDevice = try container.decodeIfPresent(Bool.self, forKey: .onDevice) ?? false
         detail = try container.decodeIfPresent(String.self, forKey: .detail) ?? ""
         skill = try container.decodeIfPresent(String.self, forKey: .skill)
+        task = try container.decodeIfPresent(Bool.self, forKey: .task) ?? false
     }
 }
 

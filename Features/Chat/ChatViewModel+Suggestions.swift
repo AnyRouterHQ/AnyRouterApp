@@ -12,7 +12,7 @@ extension ChatViewModel {
             clipboardContent: clipboardContent, pasteOffered: pasteOffered,
             lastReply: messages.last { $0.role == .assistant }?.content ?? "",
             isDictating: isDictating, mentionPanelOpen: mentionPanelOpen,
-            supportsTools: supportsTools, supportsVision: model?.supportsVision == true, pastedText: pastedBlock,
+            supportsTools: supportsTools, taskMode: toolsEnabled, supportsVision: model?.supportsVision == true, pastedText: pastedBlock,
             placeholderChoices: placeholderChoices)
         return ComposerSuggestionLogic.visible(state, presets: presets.all, customIDs: presets.customIDs, textPresets: presets.pasteOffered)
     }
