@@ -33,14 +33,14 @@ final class ChatViewModel {
     /// event, not a change of `isStreaming`: a queued send keeps it true from one reply to the next.
     @ObservationIgnored var onReplyEnded: (@MainActor (_ messageID: UUID, _ text: String) -> Void)?
 
-    @ObservationIgnored private let context: ModelContext
-    @ObservationIgnored private let registry: ModelRegistry
-    @ObservationIgnored private let settings: AppSettings
-    @ObservationIgnored private let models: ModelStore
-    @ObservationIgnored private let save: (ModelContext) throws -> Void
+    @ObservationIgnored let context: ModelContext
+    @ObservationIgnored let registry: ModelRegistry
+    @ObservationIgnored let settings: AppSettings
+    @ObservationIgnored let models: ModelStore
+    @ObservationIgnored let save: (ModelContext) throws -> Void
     @ObservationIgnored private let now: () -> TimeInterval
     @ObservationIgnored private let toolHost: @MainActor (ToolContext) -> (any ToolHost)?
-    @ObservationIgnored private let isOnline: @MainActor () -> Bool
+    @ObservationIgnored let isOnline: @MainActor () -> Bool
     @ObservationIgnored private let skipsToolsOffline: @MainActor (ToolContext) -> Bool
     @ObservationIgnored private let webSearch: PreSearcher
     @ObservationIgnored let attachmentStore: AttachmentStore
@@ -907,15 +907,7 @@ final class ChatViewModel {
         _ = startStream(model: model, thread: thread, resuming: (reply, run))
     }
 
-    private func recordingApprover(_ base: any ToolApproving, run: AgentRunRecord, reply: MessageRecord) -> RunRecordingApprover {
-        let runID = run.id
-        return RunRecordingApprover(
-            base: base, decided: AgentRunLogic.decided(reply.toolSteps),
-            asking: { [weak self] request in self?.noteAsking(request, runID: runID) },
-            answered: { [weak self] request, decision in self?.noteAnswer(request, decision, runID: runID) })
-    }
-
-    private func liveRun(_ id: UUID) -> AgentRunRecord? {
+    func liveRun(_ id: UUID) -> AgentRunRecord? {
         guard let run, run.id == id, !Self.isGone(run) else { return nil }
         return run
     }
@@ -930,43 +922,6 @@ final class ChatViewModel {
         return SubagentRunner(
             model: model, settings: params, tools: tools,
             onSteps: { [weak self] call, steps in self?.noteSubagent(steps, of: call, runID: runID) })
-    }
-
-    private func noteSubagent(_ steps: [ToolStep], of call: ToolCall, runID: UUID) {
-        guard let run = liveRun(runID), let reply = thread?.messages.first(where: { $0.id == run.messageID }) else { return }
-        reply.toolSteps = SubagentLogic.nesting(steps, under: call, in: reply.toolSteps)
-    }
-
-    /// The rounds the reply's run sent and its answer, for the next turn on this model to send again (agent v2 U5b). The
-    /// rounds stay as sent, reasoning included, so the next request starts with the last one; the answer was never sent,
-    /// so it goes back without its reasoning.
-    private func noteSent(_ rounds: [AgentRound], replyID: UUID) {
-        guard let reply = thread?.messages.first(where: { $0.id == replyID }), !Self.isGone(reply) else { return }
-        var kept = rounds
-        if let last = kept.indices.last { kept[last].text = ReasoningSplitter.answer(kept[last].text) }
-        reply.sentRounds = kept
-    }
-
-    private func noteRound(_ text: String, _ calls: [ToolCall], runID: UUID) {
-        guard let run = liveRun(runID) else { return }
-        run.state.rounds.append(AgentSavedRound(text: text, calls: calls))
-        try? save(context)
-    }
-
-    private func noteAsking(_ request: ToolApprovalRequest, runID: UUID) {
-        guard let run = liveRun(runID) else { return }
-        run.enter(.awaitingApproval, at: .approve)
-        run.state.sideEffects[request.call.id] = request.spec.sideEffect
-        run.updatedAt = Date()
-        try? save(context)
-    }
-
-    private func noteAnswer(_ request: ToolApprovalRequest, _ decision: ToolDecision, runID: UUID) {
-        guard let run = liveRun(runID), let reply = thread?.messages.first(where: { $0.id == run.messageID }) else { return }
-        reply.toolSteps = AgentRunLogic.approving(request.call, decision, in: reply.toolSteps)
-        run.enter(.running, at: .act)
-        run.updatedAt = Date()
-        try? save(context)
     }
 
     func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ModelMessage] {
@@ -991,7 +946,7 @@ final class ChatViewModel {
         model.isDeleted || model.modelContext == nil
     }
 
-    private static func newestQuestion(in thread: ThreadRecord) -> MessageRecord? {
+    static func newestQuestion(in thread: ThreadRecord) -> MessageRecord? {
         thread.messages.filter { $0.role == .user }.max { $0.createdAt < $1.createdAt }
     }
 
@@ -1122,87 +1077,10 @@ final class ChatViewModel {
         return true
     }
 
-    private func memoryProfile(for thread: ThreadRecord, model: ModelDescriptor) -> String? {
-        let items = MemoryStore(context: context).items.map {
-            MemoryProfileLogic.Item(id: $0.id, kind: $0.kind, text: $0.text, scope: $0.scope, createdAt: $0.createdAt)
-        }
-        if thread.profileSnapshot == nil { thread.profileSnapshot = MemoryProfileLogic.frozen(items) }
-        guard settings.useMemory, !thread.memoryOff, let frozen = thread.profileSnapshot else { return nil }
-        return MemoryProfileLogic.render(
-            items, frozen: frozen, toCloud: OfflineLogic.needsNetwork(model),
-            deviceMemoriesInCloud: settings.deviceMemoriesInCloudChats, budget: PromptBudget.forModel(model).profile)
-    }
-
-    private func memoryRecall(for thread: ThreadRecord, model: ModelDescriptor) -> [MemoryRecallLogic.Hit] {
-        guard settings.useMemory, !thread.memoryOff,
-              let question = Self.newestQuestion(in: thread) else { return [] }
-        let records = MemoryStore(context: context).items.filter { record in
-            (record.kind == .fact || (record.kind == .chatSummary && record.sourceThreadID != thread.id))
-                && record.sourceMessageID != question.id
-                && MemoryProfileLogic.allows(record.scope, toCloud: OfflineLogic.needsNetwork(model), deviceMemoriesInCloud: settings.deviceMemoriesInCloudChats)
-        }
-        // At most one memory counts by meaning alone, only when it stands out 3 deviations above the rest (M7, measured in
-        // CI 46119393019: 10/13 with no wrong recall and no trap, against BM25's 9/13).
-        let semantic = MemoryEmbeddingLogic.strongest(
-            MemoryStore(context: context).semanticScores(for: question.content, among: records, embedder: embedder))
-        let hits = MemoryRecallLogic.recall(
-            question.content, from: records.map { MemoryRecallLogic.Candidate(id: $0.id, text: $0.text) },
-            budget: PromptBudget.forModel(model).memoryHits, semantic: semantic)
-        let used = Set(hits.map(\.candidate.id))
-        let now = Date()
-        for record in records where used.contains(record.id) {
-            record.lastUsedAt = now
-            record.useCount += 1
-        }
-        return hits
-    }
-
-    /// After a reply from Apple's model (agent design 2.3, unit M6): when automatic saving is on and the question is a
-    /// first-person statement that "remember that" did not already save, the model finds what to keep. Saved items join
-    /// the reply as "Memory updated" rows with Undo. Never for GGUF or MLX: a second generation would hold the loaded model.
-    private func startExtraction(after reply: MessageRecord, in thread: ThreadRecord) -> Task<Void, Never>? {
-        guard let extractor, settings.useMemory, settings.saveMemoriesAutomatically, !thread.memoryOff, reply.memoryUpdates.isEmpty,
-              reply.modelID.flatMap({ ModelSource(rawValue: String($0.prefix { $0 != "/" })) }) == .apple,
-              let question = thread.messages.filter({ $0.role == .user && $0.createdAt <= reply.createdAt }).max(by: { $0.createdAt < $1.createdAt }),
-              MemoryExtractionLogic.isFirstPersonStatement(question.content) else { return nil }
-        let text = question.content
-        let questionID = question.id
-        return Task {
-            let found = MemoryExtractionLogic.clean(await extractor.statements(in: text), message: text)
-            guard !found.isEmpty, !Self.isGone(reply), !Self.isGone(thread) else { return }
-            let updates = MemoryStore(context: self.context).rememberExtracted(found, messageID: questionID, thread: thread)
-            guard !updates.isEmpty else { return }
-            reply.memoryUpdates += updates
-            try? self.save(self.context)
-        }
-    }
-
     private func deviceSkillSteps(for thread: ThreadRecord, model: ModelDescriptor) -> String? {
         let question = Self.newestQuestion(in: thread)?.content
         let skills = SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills())
         return SkillPickLogic.pick(question, from: skills, budget: PromptBudget.forModel(model).skillSteps)
-    }
-
-    @discardableResult
-    func summarizeForMemory() -> Task<Void, Never>? {
-        guard settings.useMemory, let thread, !thread.memoryOff, phase == .idle, let chat = model else { return nil }
-        let store = MemoryStore(context: context)
-        let scope = ChatSummaryLogic.scope(replyModelIDs: thread.messages.filter { $0.role == .assistant }.map(\.modelID))
-        switch ChatSummaryLogic.action(
-            messages: thread.orderedMessages, compactionSummary: thread.compactions.last?.summary,
-            summarizedAt: store.summary(of: thread.id)?.updatedAt, changedAt: thread.updatedAt,
-            chat: chat, models: models.models, isOnline: isOnline()) {
-        case .skip:
-            return nil
-        case .store(let text):
-            try? store.storeSummary(text, for: thread, scope: scope)
-            return nil
-        case .ask(let plan):
-            return Task {
-                let text = await ChatSummaryGenerator.summary(for: plan, registry: self.registry)
-                if let text, !Self.isGone(thread) { try? MemoryStore(context: self.context).storeSummary(text, for: thread, scope: scope) }
-            }
-        }
     }
 
     var escalationModel: ModelDescriptor? { EscalationLogic.cloudModel(in: models.models) }
@@ -1212,19 +1090,5 @@ final class ChatViewModel {
         guard let cloud = escalationModel else { return nil }
         choose(cloud)
         return regenerate()
-    }
-
-    private func startTitle(for thread: ThreadRecord, chat: ModelDescriptor) -> Task<Void, Never>? {
-        let plan = TitleLogic.plan(
-            source: thread.titleSource, messages: thread.orderedMessages, chat: chat, models: models.models, isOnline: isOnline())
-        guard let plan else { return nil }
-        // Holds the view model on purpose: leaving the chat while the model writes must not lose the title.
-        return Task {
-            let title = await TitleGenerator.title(for: plan, registry: self.registry)
-            guard let title, !Self.isGone(thread), thread.titleSource == .firstMessage else { return }
-            thread.title = title
-            thread.titleSource = .generated
-            try? self.save(self.context)
-        }
     }
 }
