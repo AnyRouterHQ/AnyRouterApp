@@ -144,6 +144,8 @@ struct Composer: View {
                 }
                 if model.messages.isEmpty, model.supportsTools {
                     ChatModePicker(isTask: Binding(get: { model.toolsEnabled }, set: { model.setToolsEnabled($0) }))
+                        // System padding above, so the switch does not crowd the suggestions over it (TestFlight feedback #76).
+                        .padding(.top)
                 }
                 HStack(alignment: .bottom, spacing: 8) {
                     // As tall as a one-line field and bottom aligned, so the + stays centred on its last line.
