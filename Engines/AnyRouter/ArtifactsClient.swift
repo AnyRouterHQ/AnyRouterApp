@@ -9,6 +9,19 @@ struct RemoteArtifact: Equatable, Sendable {
     let updatedAt: Date
 }
 
+/// What a publish sends: the title, the entry and the text of every file.
+struct ArtifactUpload: Equatable, Sendable {
+    var title: String
+    var entryPath: String
+    var files: [String: String]
+}
+
+struct PublishedArtifact: Equatable, Sendable {
+    let id: String
+    let version: Int
+    let visibility: ArtifactVisibility
+}
+
 /// `GET /artifacts`: the signed-in user's live artifacts, newest first
 /// (https://anyrouter.dev/docs/api-reference/artifacts, "Read, list and version history").
 ///
@@ -53,12 +66,50 @@ struct ArtifactsClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         config.applyHeaders(&request, key: key)
         let (data, response) = try await session.data(for: request)
+        try Self.check(response, data)
+        return try Self.parse(data)
+    }
+
+    /// `POST /artifacts` with the files inline (https://anyrouter.dev/artifacts.md, "Publish one file"). The page is
+    /// always private: the app has no other choice to send. Answers `{ "id", "version", "url", "visibility" }`.
+    func publish(_ upload: ArtifactUpload, tokens: any TokenStoring) async throws -> PublishedArtifact {
+        guard let key = tokens.token() else { throw AnyRouterError.signedOut }
+        var request = URLRequest(url: config.baseURL.appending(path: "artifacts"), timeoutInterval: 60)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        config.applyHeaders(&request, key: key)
+        request.httpBody = try Self.publishBody(upload)
+        let (data, response) = try await session.data(for: request)
+        try Self.check(response, data)
+        return try Self.parsePublished(data)
+    }
+
+    private static func check(_ response: URLResponse, _ data: Data) throws {
         let status = AnyRouterError.status(of: response)
         guard (200..<300).contains(status) else {
             let refused = status == 401 || status == 403
             throw AnyRouterError.http(status: status, message: refused ? Self.refusedText : AnyRouterError.message(from: data, status: status))
         }
-        return try Self.parse(data)
+    }
+
+    static func publishBody(_ upload: ArtifactUpload) throws -> Data {
+        let body: [String: Any] = [
+            "title": upload.title, "visibility": ArtifactVisibility.private.rawValue, "entry_path": upload.entryPath,
+            "files": upload.files.mapValues { ["content": $0] },
+        ]
+        return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+    }
+
+    /// Needs the id and the version: without them the device could not find its page again. A visibility the app does
+    /// not know counts as private.
+    static func parsePublished(_ data: Data) throws -> PublishedArtifact {
+        guard let root = try? JSONDecoder().decode(JSONValue.self, from: data), let id = root["id"]?.string, !id.isEmpty,
+              id.allSatisfy(isIDCharacter), let version = root["version"]?.number.flatMap({ Int(exactly: $0) })
+        else { throw AnyRouterError.badResponse }
+        return PublishedArtifact(
+            id: id, version: version,
+            visibility: root["visibility"]?.string.flatMap(ArtifactVisibility.init(rawValue:)) ?? .private)
     }
 
     /// A body with no `data` list is a failure, not an empty answer. A row the app cannot read is left out.

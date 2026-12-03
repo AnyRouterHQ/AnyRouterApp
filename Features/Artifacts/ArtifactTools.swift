@@ -1,7 +1,7 @@
 import Foundation
 
 // Both tools are writes that run without asking. A local artifact is app content, like the reply's own text: nothing leaves
-// the device, the reply shows it on a card and the user can delete it. Publishing is a separate tool that asks every time.
+// the device, the reply shows it on a card and the user can delete it. Publishing is the user's own button in the viewer.
 // They stay `.write`, not a read, so a relaunch never runs a finished call again and saves a second copy
 // (`AgentRunLogic.settled`), and the agent never batches them with reads.
 

@@ -56,6 +56,36 @@ struct ArtifactListLogicTests {
         #expect(newerOnDevice.first?.updatedAt == base.addingTimeInterval(-50))
     }
 
+    private func step(_ name: String, _ text: String?, isError: Bool = false) -> ToolStep {
+        let call = ToolCall(id: UUID().uuidString, name: name, argumentsJSON: "{}")
+        return ToolStep(call: call, result: text.map { ToolResult(callID: call.id, name: name, text: $0, isError: isError) })
+    }
+
+    /// A reply shows a card for what it made or changed, once each. A card for a call that failed would open nothing.
+    @Test func aReplyGetsOneCardPerArtifactItMadeOrChanged() {
+        let made = ArtifactToolLogic.reply(id: deviceID, title: "Notes", kind: .markdown, files: 1, revision: 1)
+        let changed = ArtifactToolLogic.reply(id: deviceID, title: "Notes", kind: .markdown, files: 1, revision: 2)
+        let other = ArtifactToolLogic.reply(id: publishedID, title: "Trip plan", kind: .page, files: 2, revision: 4)
+        let steps = [
+            step("web_search", made),
+            step(ArtifactToolLogic.updateName, other),
+            step(ArtifactToolLogic.createName, made),
+            step(ArtifactToolLogic.updateName, changed),
+            step(ArtifactToolLogic.createName, nil),
+            step(ArtifactToolLogic.createName, made.replacingOccurrences(of: deviceID.uuidString, with: UUID().uuidString), isError: true),
+            step(ArtifactToolLogic.updateName, "No artifact has the id \(UUID().uuidString)."),
+        ]
+        #expect(ArtifactListLogic.cardIDs(steps) == [publishedID, deviceID])
+        #expect(ArtifactListLogic.cardIDs([]).isEmpty)
+    }
+
+    @Test func aCardShowsTheDeviceArtifactAsTheListDoes() {
+        let notes = ArtifactListLogic.item(record(deviceID, "Notes", entry: "notes.md", age: 300))
+        #expect(notes.origin == .local(deviceID) && ArtifactListLogic.subtitle(notes) == "Markdown · Not published")
+        let published = ArtifactListLogic.item(record(publishedID, "Trip plan", age: 200, remoteID: "trip01", visibility: .private))
+        #expect(published.origin == .both(local: publishedID, remote: "trip01") && ArtifactListLogic.subtitle(published) == "Page · Private")
+    }
+
     @Test func everyRowHasItsOwnIDEvenWhenTheListsRepeat() {
         let local = [record(deviceID, "Copy A", age: 10, remoteID: "same"), record(publishedID, "Copy B", age: 20, remoteID: "same")]
         let published = [remote("same", "Same", age: 5), remote("twice", "Twice", age: 30), remote("twice", "Twice again", age: 40)]

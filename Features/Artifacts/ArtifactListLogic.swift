@@ -73,15 +73,9 @@ enum ArtifactListLogic {
         let published = Dictionary(remote.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var claimed = Set<String>()
         var rows = local.map { record -> ArtifactListItem in
-            guard let remoteID = record.remoteID else {
-                return ArtifactListItem(
-                    origin: .local(record.localID), title: record.title, kind: record.kind, updatedAt: record.updatedAt, visibility: nil)
-            }
+            guard let remoteID = record.remoteID else { return item(record) }
             claimed.insert(remoteID)
-            let twin = published[remoteID]
-            return ArtifactListItem(
-                origin: .both(local: record.localID, remote: remoteID), title: record.title, kind: record.kind,
-                updatedAt: later(record.updatedAt, twin?.updatedAt), visibility: twin.map(\.visibility) ?? record.visibility)
+            return item(record, twin: published[remoteID])
         }
         var seen = Set<String>()
         for artifact in remote where !claimed.contains(artifact.id) && seen.insert(artifact.id).inserted {
@@ -90,6 +84,30 @@ enum ArtifactListLogic {
                 visibility: artifact.visibility))
         }
         return rows.sorted { ($0.updatedAt, $1.title, $1.id) > ($1.updatedAt, $0.title, $0.id) }
+    }
+
+    /// The row of one device artifact; `twin` is what AnyRouter lists under its id, when the list is at hand.
+    static func item(_ record: ArtifactRecord, twin: RemoteArtifact? = nil) -> ArtifactListItem {
+        guard let remoteID = record.remoteID else {
+            return ArtifactListItem(
+                origin: .local(record.localID), title: record.title, kind: record.kind, updatedAt: record.updatedAt, visibility: nil)
+        }
+        return ArtifactListItem(
+            origin: .both(local: record.localID, remote: remoteID), title: record.title, kind: record.kind,
+            updatedAt: later(record.updatedAt, twin?.updatedAt), visibility: twin.map(\.visibility) ?? record.visibility)
+    }
+
+    /// The artifacts a reply made or changed, each once, in the order it touched them. Read from the answers of the two
+    /// artifact tools, so a call that failed or is still running gives no card.
+    static func cardIDs(_ steps: [ToolStep]) -> [UUID] {
+        var seen = Set<UUID>()
+        return steps.compactMap { step -> UUID? in
+            guard step.call.name == ArtifactToolLogic.createName || step.call.name == ArtifactToolLogic.updateName,
+                  let result = step.result, !result.isError, let id = ArtifactToolLogic.artifactID(inReply: result.text),
+                  seen.insert(id).inserted
+            else { return nil }
+            return id
+        }
     }
 
     private static func later(_ date: Date, _ other: Date?) -> Date {

@@ -80,6 +80,12 @@ enum ArtifactToolLogic {
         return paths.sorted()
     }
 
+    /// The id a `reply` starts with, so the chat can put the artifact's card under the reply. Nil for any other text.
+    static func artifactID(inReply text: String) -> UUID? {
+        guard text.hasPrefix("Artifact ") else { return nil }
+        return UUID(uuidString: String(text.dropFirst(9).prefix(36)))
+    }
+
     static func reply(id: UUID, title: String, kind: ArtifactKind, files: Int, revision: Int) -> String {
         let what = revision == 1 ? "made" : "updated to revision \(revision)"
         return "Artifact \(id.uuidString) \(what): “\(title)”, \(kind.rawValue), \(files) \(files == 1 ? "file" : "files"). "

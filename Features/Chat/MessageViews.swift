@@ -114,6 +114,7 @@ struct MessageRow: View {
                     MessageAttachments(attachments: [attachment], alignment: .leading)
                 }
             }
+            ForEach(ArtifactListLogic.cardIDs(steps), id: \.self) { ArtifactCard(id: $0) }
             // The model is loading, or has not started the answer, and nothing else on the row says it is working.
             if isStreamingThis && !answerStarted && !thinking && !steps.contains(where: { $0.result == nil }) {
                 if let loadingModelName {

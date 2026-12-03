@@ -61,6 +61,15 @@ struct ArtifactToolLogicTests {
         let updated = ArtifactToolLogic.reply(id: id, title: "Chart", kind: .page, files: 2, revision: 3)
         #expect(updated.contains("updated to revision 3") && updated.contains("2 files"))
     }
+
+    /// The card under a reply finds its artifact by this id, for a create and for an update alike.
+    @Test func theIDReadsBackFromAReplyAndFromNothingElse() {
+        let id = UUID()
+        #expect(ArtifactToolLogic.artifactID(inReply: ArtifactToolLogic.reply(id: id, title: "Chart", kind: .page, files: 1, revision: 1)) == id)
+        #expect(ArtifactToolLogic.artifactID(inReply: ArtifactToolLogic.reply(id: id, title: "Chart", kind: .page, files: 1, revision: 2)) == id)
+        #expect(ArtifactToolLogic.artifactID(inReply: "No artifact has the id \(id.uuidString).") == nil)
+        #expect(ArtifactToolLogic.artifactID(inReply: "Artifact made") == nil)
+    }
 }
 
 @MainActor
@@ -157,6 +166,47 @@ struct ArtifactStoreTests {
         #expect(try context.fetch(FetchDescriptor<ArtifactRecord>()).count == 1, "a refused save leaves nothing")
     }
 
+    /// A publish is the one moment a device artifact gets an AnyRouter id: the record must hold exactly what came back.
+    @Test func publishSendsEveryFileAndKeepsTheIDVersionAndVisibility() async throws {
+        let store = store()
+        let record = try made(store)
+        let sent = SentUploads()
+        try await store.publish(record) { upload in
+            sent.add(upload)
+            return PublishedArtifact(id: "pub01", version: 1, visibility: .private)
+        }
+        #expect(sent.all == [ArtifactUpload(
+            title: "Chart", entryPath: "index.html", files: ["index.html": "<h1>v1</h1>", "app.js": "1", "old.css": "a{}"])])
+        #expect(record.remoteID == "pub01" && record.remoteVersion == 1 && record.visibility == .private)
+        #expect(record.url?.absoluteString == "https://anyrouter.dev/a/pub01")
+        #expect(!context.hasChanges, "the id is saved, not only set")
+    }
+
+    @Test func aPublishThatFailsLeavesTheArtifactUnpublished() async throws {
+        let store = store()
+        let record = try made(store)
+        await #expect(throws: AnyRouterError.signedOut) {
+            try await store.publish(record) { _ in throw AnyRouterError.signedOut }
+        }
+        #expect(record.remoteID == nil && record.remoteVersion == nil && record.visibility == nil)
+    }
+
+    /// A second page for the same artifact, or a page with a file missing, is worse than a refusal.
+    @Test func aPublishedArtifactOrOneWithAMissingFileSendsNothing() async throws {
+        let store = store()
+        let record = try made(store)
+        files.remove("app.js", in: record.localID)
+        let sent = SentUploads()
+        await #expect(throws: BuiltInToolError("The file app.js is no longer on this device.")) {
+            try await store.publish(record) { sent.add($0); return PublishedArtifact(id: "x", version: 1, visibility: .private) }
+        }
+        record.remoteID = "pub01"
+        await #expect(throws: BuiltInToolError("This artifact is already on AnyRouter.")) {
+            try await store.publish(record) { sent.add($0); return PublishedArtifact(id: "x", version: 1, visibility: .private) }
+        }
+        #expect(sent.all.isEmpty && record.remoteID == "pub01")
+    }
+
     @Test func theToolsRunWithoutAskingThroughTheChatsToolHost() async throws {
         let store = store()
         let tools = store.tools
@@ -173,6 +223,14 @@ struct ArtifactStoreTests {
         #expect(!changed.isError && record.title == "Chart 2")
         #expect(approver.asked == 0)
     }
+}
+
+private final class SentUploads: @unchecked Sendable {
+    private let lock = NSLock()
+    private var uploads: [ArtifactUpload] = []
+
+    func add(_ upload: ArtifactUpload) { lock.withLock { uploads.append(upload) } }
+    var all: [ArtifactUpload] { lock.withLock { uploads } }
 }
 
 private final class ArtifactCountingApprover: ToolApproving, @unchecked Sendable {

@@ -46,6 +46,8 @@ enum DemoData {
     }
     private static var sources: Bool { UserDefaults.standard.bool(forKey: "ARDemoSources") }
     private static var parts: Bool { UserDefaults.standard.bool(forKey: "ARDemoParts") }
+    /// `-ARDemoArtifactChat YES`: a chat whose reply made the demo notes artifact, for the card under the reply.
+    private static var artifactChat: Bool { UserDefaults.standard.bool(forKey: "ARDemoArtifactChat") }
 
     static let demoSearchResult = "Swift 7 adds typed throws everywhere and faster builds."
 
@@ -192,6 +194,7 @@ enum DemoData {
         }
         insertSwitchThread(in: context, at: now)
         insertArtifacts(in: context, at: now)
+        if artifactChat { insertArtifactThread(in: context, at: now) }
         if tools { insertToolThread(in: context, at: now) }
         if sources { insertSourcesThread(in: context, at: now) }
         if parts { insertPartsThread(in: context, at: now) }
@@ -273,6 +276,28 @@ enum DemoData {
         try? files.write(artifactNotes, to: notes.entryPath, in: notes.localID)
         context.insert(page)
         context.insert(notes)
+    }
+
+    static let artifactThreadTitle = "Notes for the launch"
+    /// What a publish answers in a demo run. Nothing is sent.
+    static let publishedArtifact = PublishedArtifact(id: "demoLaunchNotes04", version: 1, visibility: .private)
+
+    @MainActor
+    private static func insertArtifactThread(in context: ModelContext, at now: Date) {
+        let thread = ThreadRecord(title: artifactThreadTitle, createdAt: now.addingTimeInterval(90),
+                                  modelID: "anyrouter/anthropic/claude-sonnet-4-6")
+        context.insert(thread)
+        let question = MessageRecord(role: .user, content: "Write up the launch notes as a document.", createdAt: thread.createdAt)
+        let answer = MessageRecord(role: .assistant, content: "The notes are ready. Open them from the card below.",
+                                   createdAt: thread.createdAt.addingTimeInterval(20))
+        context.insert(question)
+        context.insert(answer)
+        question.thread = thread
+        answer.thread = thread
+        let call = ToolCall(id: "demo-artifact", name: ArtifactToolLogic.createName,
+                            argumentsJSON: #"{"title":"Launch notes","entry_path":"notes.md"}"#)
+        let text = ArtifactToolLogic.reply(id: notesArtifactID, title: "Launch notes", kind: .markdown, files: 1, revision: 1)
+        answer.toolSteps = [ToolStep(call: call, result: ToolResult(callID: call.id, name: call.name, text: text, isError: false))]
     }
 
     static func remoteArtifacts() -> [RemoteArtifact] {

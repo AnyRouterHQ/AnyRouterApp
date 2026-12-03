@@ -97,6 +97,36 @@ final class ArtifactsFlowTests: XCTestCase {
         audit(app, "AnyRouter artifact")
     }
 
+    func testAReplyCardOpensItsArtifactAndPublishAsksFirst() {
+        let app = XCUIApplication.launchedOnDemoData(extra: ["-ARDemoArtifactChat", "YES"])
+        let thread = app.staticTexts["Notes for the launch"]
+        app.revealSidebar(whenVisible: thread)
+        let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: thread)
+        XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the thread row never became tappable")
+        thread.tap()
+
+        let card = app.element("artifact.card.00000000-0000-0000-0000-0000000A27F2")
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "the reply that made the notes shows their card")
+        shot("reply-card")
+        audit(app, "reply card")
+        card.tap()
+        XCTAssertTrue(app.navigationBars["Launch notes"].waitForExistence(timeout: 10), "the card opens the viewer")
+        XCTAssertTrue(app.element("artifacts.viewer.text").waitForExistence(timeout: 5), "the notes show")
+
+        let publish = app.element("artifacts.publish")
+        XCTAssertTrue(publish.waitForExistence(timeout: 5), "an unpublished artifact can be published")
+        publish.tap()
+        let alert = app.alerts["Publish to AnyRouter?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "publishing asks first")
+        XCTAssertFalse(app.element("artifacts.open").exists, "nothing is published before the user says yes")
+        shot("publish-ask")
+        alert.buttons["Publish"].tap()
+        XCTAssertTrue(app.element("artifacts.open").waitForExistence(timeout: 10), "a published artifact links to its page")
+        XCTAssertFalse(publish.exists, "a published artifact is not offered for publishing again")
+        shot("published")
+        audit(app, "published viewer")
+    }
+
     func testSignedOutTheDeviceRowsStayAndAnyRouterAsksForSignIn() {
         let app = XCUIApplication.launchedOnDemoData(extra: ["-ARDemoSignedOut", "YES"])
         openArtifacts(app)

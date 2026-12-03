@@ -63,6 +63,24 @@ final class ArtifactStore {
             id: record.localID, title: record.title, kind: record.kind, files: paths.count, revision: record.revision)
     }
 
+    /// Sends the artifact's files through `send` and keeps the AnyRouter id, version and visibility it answers with. The
+    /// view asks the user before every call. Nothing on the record changes when the send fails.
+    func publish(_ record: ArtifactRecord, send: @Sendable (ArtifactUpload) async throws -> PublishedArtifact) async throws {
+        guard record.remoteID == nil else { throw BuiltInToolError("This artifact is already on AnyRouter.") }
+        var texts: [String: String] = [:]
+        for path in record.filePaths {
+            guard let data = files.data(of: path, in: record.localID) else {
+                throw BuiltInToolError("The file \(path) is no longer on this device.")
+            }
+            texts[path] = String(decoding: data, as: UTF8.self)
+        }
+        let published = try await send(ArtifactUpload(title: record.title, entryPath: record.entryPath, files: texts))
+        record.remoteID = published.id
+        record.remoteVersion = published.version
+        record.visibility = published.visibility
+        try context.save()
+    }
+
     func record(_ id: UUID) throws -> ArtifactRecord? {
         try context.fetch(FetchDescriptor<ArtifactRecord>(predicate: #Predicate { $0.localID == id })).first
     }

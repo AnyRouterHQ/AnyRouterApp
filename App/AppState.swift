@@ -51,6 +51,11 @@ final class AppState {
     @ObservationIgnored private(set) var tokens: (any TokenStoring)?
     /// Lists the signed-in user's artifacts on AnyRouter for the Artifacts screen. Never handed to a model or a tool.
     @ObservationIgnored var listArtifacts: @Sendable () async throws -> [RemoteArtifact] = { throw AnyRouterError.signedOut }
+    /// Publishes one device artifact to AnyRouter as a private page, after the user said yes in the viewer. Never handed
+    /// to a model or a tool.
+    @ObservationIgnored var publishArtifact: @Sendable (ArtifactUpload) async throws -> PublishedArtifact = { _ in
+        throw AnyRouterError.signedOut
+    }
     /// The one reporting door. Views and engines call this, never a vendor SDK.
     let telemetry: any Telemetry
     let diagnostics = DiagnosticsStore()
@@ -80,6 +85,7 @@ final class AppState {
             demo.models.catalogSource = DemoCatalogSource()
             decisions = DecisionsStore(service: DemoDecisionsService(), models: demo.models)
             listArtifacts = { DemoData.remoteArtifacts() }
+            publishArtifact = { _ in DemoData.publishedArtifact }
             return
         }
         let telemetry = dependencies.makeTelemetry()
@@ -172,6 +178,7 @@ final class AppState {
         tools.decisions = decisionsService
         cloudOCR = { AnyRouterOCRReader(engine: anyRouter, filename: $0) }
         listArtifacts = { try await ArtifactsClient().list(tokens: tokenStore) }
+        publishArtifact = { try await ArtifactsClient().publish($0, tokens: tokenStore) }
         account = accountAdapter
         let hubSignpost = Perf.signposter.beginInterval("launch.hub")
         // Voice models download on the same background session as chat models, so they finish while the app is away.

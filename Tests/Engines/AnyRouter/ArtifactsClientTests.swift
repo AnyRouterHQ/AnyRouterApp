@@ -120,6 +120,70 @@ struct ArtifactsClientTests {
         await #expect(throws: AnyRouterError.signedOut) { try await client(api).list(tokens: FakeTokens(nil)) }
     }
 
+    private let upload = ArtifactUpload(title: "Notes", entryPath: "notes.md", files: ["notes.md": "# Hi", "data.json": "{}"])
+
+    private func sentBody(_ request: URLRequest) -> Data {
+        var body = Data()
+        guard let stream = request.httpBodyStream else { return body }
+        stream.open()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let read = stream.read(&buffer, maxLength: buffer.count)
+            if read <= 0 { break }
+            body.append(buffer, count: read)
+        }
+        stream.close()
+        return body
+    }
+
+    /// The app has no way to ask for anything but a private page: the body says so whatever the caller holds.
+    @Test func aPublishBodyCarriesEveryFileAndIsAlwaysPrivate() throws {
+        let body = try #require(String(data: ArtifactsClient.publishBody(upload), encoding: .utf8))
+        #expect(body == ##"{"entry_path":"notes.md","files":{"data.json":{"content":"{}"},"notes.md":{"content":"# Hi"}},"title":"Notes","visibility":"private"}"##)
+    }
+
+    @Test func publishPostsTheFilesWithTheKeyAndReadsTheIDAndVersion() async throws {
+        let expected = try ArtifactsClient.publishBody(upload)
+        let api = StubbedAPI { request in
+            let ok = request.url?.path == "/api/v1/artifacts" && request.httpMethod == "POST"
+                && request.value(forHTTPHeaderField: "Authorization") == "Bearer key-1"
+                && request.value(forHTTPHeaderField: "Content-Type") == "application/json"
+                && sentBody(request) == expected
+            guard ok else { return StubRegistry.Reply(status: 400) }
+            let answer = ##"{"id":"k3Vx9TqLm2Ab7Zcd","version":1,"url":"https://anyrouter.dev/a/k3Vx9TqLm2Ab7Zcd","visibility":"private"}"##
+            return StubRegistry.Reply(status: 201, body: Data(answer.utf8))
+        }
+        let published = try await client(api).publish(upload, tokens: FakeTokens("key-1"))
+        #expect(published == PublishedArtifact(id: "k3Vx9TqLm2Ab7Zcd", version: 1, visibility: .private))
+    }
+
+    /// Without the id and the version the device could not point at its page, so the answer is a failure.
+    @Test func aPublishAnswerNeedsAnIDAndAWholeVersion() throws {
+        let unknown = try ArtifactsClient.parsePublished(Data(##"{"id":"abc_-1","version":3,"visibility":"friends"}"##.utf8))
+        #expect(unknown == PublishedArtifact(id: "abc_-1", version: 3, visibility: .private), "an unknown visibility is never shared")
+        let unlisted = try ArtifactsClient.parsePublished(Data(##"{"id":"abc","version":2,"visibility":"unlisted"}"##.utf8))
+        #expect(unlisted.visibility == .unlisted)
+        #expect(try ArtifactsClient.parsePublished(Data(##"{"id":"abc","version":2}"##.utf8)).visibility == .private)
+        let bad = ["", "[]", ##"{"version":1}"##, ##"{"id":"","version":1}"##, ##"{"id":"a/b","version":1}"##, ##"{"id":"abc"}"##,
+                   ##"{"id":"abc","version":1.5}"##, ##"{"id":"abc","version":"1"}"##]
+        for text in bad {
+            #expect(throws: AnyRouterError.badResponse, "\(text)") { try ArtifactsClient.parsePublished(Data(text.utf8)) }
+        }
+    }
+
+    @Test func aRefusedPublishKeepsTheServersReasonAndTheSignIn() async {
+        let tokens = FakeTokens("key-1")
+        let quota = StubbedAPI { _ in StubRegistry.Reply(status: 413, body: Data(##"{"error":{"code":"inline_too_large","message":"Too large"}}"##.utf8)) }
+        await #expect(throws: AnyRouterError.http(status: 413, message: "Too large")) { try await client(quota).publish(upload, tokens: tokens) }
+        let refused = StubbedAPI { _ in StubRegistry.Reply(status: 401) }
+        await #expect(throws: AnyRouterError.http(status: 401, message: ArtifactsClient.refusedText)) {
+            try await client(refused).publish(upload, tokens: tokens)
+        }
+        #expect(tokens.clearCount == 0)
+        let none = StubbedAPI { _ in Issue.record("no request without a key"); return StubRegistry.Reply(status: 500) }
+        await #expect(throws: AnyRouterError.signedOut) { try await client(none).publish(upload, tokens: FakeTokens(nil)) }
+    }
+
     @Test func theDefaultClientTalksToAnyRouter() {
         #expect(ArtifactsClient().config.baseURL == AnyRouterConfig.standard.baseURL)
     }
