@@ -50,9 +50,10 @@ struct DecisionPhotoSection: View {
                     guard case .success(let urls) = result else { return }
                     Task { await store.addImages(await Self.read(urls)) }
                 }
-
-                if showsCamera {
-                    DecisionCameraPanel { data in Task { await store.addImages([data]) } } onClose: { showsCamera = false }
+                .fullScreenCover(isPresented: $showsCamera) {
+                    CameraCaptureView(limit: max(1, DecisionsLogic.maxImages - store.images.count)) { photos in
+                        Task { await store.addImages(photos) }
+                    }
                 }
             }
         } footer: {
@@ -66,7 +67,7 @@ struct DecisionPhotoSection: View {
 
     private var cameraButton: some View {
         Button("Camera", systemImage: "camera") { showsCamera = true }
-            .disabled(!CameraPicker.isAvailable)
+            .disabled(!AVCameraController.isAvailable)
     }
 
     /// The bytes of each picked file that is not huge. The URLs are security scoped.

@@ -98,6 +98,7 @@ final class ChromeTests: XCTestCase {
         app.buttons["Add"].tap()
         XCTAssertTrue(app.buttons["composer.presets"].waitForExistence(timeout: 5), "presets moved here from the field")
         XCTAssertTrue(app.buttons["composer.add-camera"].exists)
+        XCTAssertFalse(app.buttons["composer.add-camera"].isEnabled, "the Simulator has no camera")
         XCTAssertTrue(app.buttons["composer.add-photos"].exists)
         XCTAssertTrue(app.buttons["composer.add-files"].exists)
         XCTAssertFalse(app.descendants(matching: .any)["composer.tool-source.device"].exists, "source switches wait under Tools")

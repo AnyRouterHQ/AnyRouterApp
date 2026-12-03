@@ -215,11 +215,14 @@ struct Composer: View {
                       maxSelectionCount: AttachmentLogic.maxPerMessage, matching: .images)
         .onChange(of: photoItems) { _, items in loadPhotos(items) }
         .fullScreenCover(isPresented: $showsCamera) {
-            CameraPicker {
-                if readsText { model.readText(from: [$0]) } else { model.attachImages([(data: $0, filename: "Photo.jpg")]) }
+            CameraCaptureView(limit: max(1, AttachmentLogic.maxPerMessage - model.pending.count)) { photos in
+                if readsText {
+                    model.readText(from: photos)
+                } else {
+                    model.attachImages(photos.enumerated().map { (data: $0.element, filename: "Photo \($0.offset + 1).jpg") })
+                }
                 readsText = false
             }
-            .ignoresSafeArea()
         }
         // Dictation starts after the cover is gone, so its first-use permission sheet is not dropped.
         .fullScreenCover(item: $voiceGate, onDismiss: {
@@ -405,7 +408,7 @@ struct Composer: View {
         Menu {
             Section {
                 Button("Camera", systemImage: "camera") { readsText = false; showsCamera = true }
-                    .disabled(!CameraPicker.isAvailable)
+                    .disabled(!AVCameraController.isAvailable)
                     .accessibilityIdentifier("composer.add-camera")
                 Button("Photos", systemImage: "photo") { readsText = false; showsPhotos = true }
                     .accessibilityIdentifier("composer.add-photos")
@@ -416,7 +419,7 @@ struct Composer: View {
                     Button("Photos", systemImage: "photo") { readsText = true; showsPhotos = true }
                         .accessibilityIdentifier("composer.read-photos")
                     Button("Camera", systemImage: "camera") { readsText = true; showsCamera = true }
-                        .disabled(!CameraPicker.isAvailable)
+                        .disabled(!AVCameraController.isAvailable)
                         .accessibilityIdentifier("composer.read-camera")
                 }
                 .accessibilityIdentifier("composer.read-text")
