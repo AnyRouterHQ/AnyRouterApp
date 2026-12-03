@@ -5,7 +5,6 @@ import Foundation
 struct ModelLoadTrace: Codable, Equatable, Sendable {
     enum Step: String, Codable, Sendable {
         case started
-        /// The weights are mapped and the model is ready; the note says how it runs (GPU layers or streamed, context).
         case mapped
         case contextReady
         case firstToken
@@ -28,9 +27,7 @@ struct ModelLoadTrace: Codable, Equatable, Sendable {
 
     struct Stage: Codable, Equatable, Sendable {
         var step: Step
-        /// Since the attempt started.
         var seconds: Double
-        /// What the system charged the app, and what it had left, at this step.
         var footprintBytes: Int64
         var availableBytes: Int64
         var note: String?
@@ -40,8 +37,6 @@ struct ModelLoadTrace: Codable, Equatable, Sendable {
     var model: String
     var stages: [Stage] = []
 
-    /// One paragraph for the Diagnostics list: each step with its time and note, the memory at the last one, and a
-    /// warning when the attempt ended with no last step (the system ended the app, or it was closed).
     var summary: String {
         let steps = stages.map { stage in
             "\(stage.step.title) \(String(format: "%.1f", stage.seconds)) s" + (stage.note.map { " (\($0))" } ?? "")

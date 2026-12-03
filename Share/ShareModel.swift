@@ -2,7 +2,6 @@ import Foundation
 import Observation
 import UniformTypeIdentifiers
 
-/// Reads what the host app shared, then saves it for AnyRouter.
 @MainActor @Observable
 final class ShareModel {
     enum Stage: Equatable {
@@ -33,14 +32,11 @@ final class ShareModel {
     /// Presets apply to text, links and PDFs. A photo goes to the "Read text" sheet in the app.
     var offersActions: Bool { hasText || files.contains { $0.file.kind == .pdf } }
 
-    /// The text and the link, one under the other.
     var joinedText: String? {
         let parts = [text, link?.absoluteString].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
         let joined = parts.filter { !$0.isEmpty }.joined(separator: "\n")
         return joined.isEmpty ? nil : joined
     }
-
-    // MARK: Loading
 
     private func load() async {
         var texts: [String] = []
@@ -68,7 +64,6 @@ final class ShareModel {
         }
     }
 
-    /// A web link. A `file://` URL is a file, not a link.
     private func loadURL(_ provider: NSItemProvider) async -> URL? {
         guard provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) else { return nil }
         return await withCheckedContinuation { continuation in
@@ -104,8 +99,6 @@ final class ShareModel {
             }
         }
     }
-
-    // MARK: Sending
 
     /// With an App Group the share is saved in the inbox and the app is asked to open. Without one, a short text
     /// travels in a link. Anything else cannot reach the app, and the message says why.

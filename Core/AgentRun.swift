@@ -1,17 +1,14 @@
 import Foundation
 import SwiftData
 
-/// Where one reply's run stands (agent design 1.1).
 enum AgentRunStatus: String, Codable, CaseIterable, Sendable {
     case running, awaitingApproval, finished, failed, cancelled, interrupted
 }
 
-/// The step a run takes next (agent design 1.2).
 enum AgentNode: String, Codable, CaseIterable, Sendable {
     case assemble, compact, generate, act, approve, finish, remember
 }
 
-/// What a run keeps besides its node and round (agent design 1.1). Text, steps and reasoning stay on the reply.
 struct AgentRunState: Codable, Equatable, Sendable {
     /// Each tool round as the model asked for it, including calls that had not started when the app closed: the
     /// steps on the reply hold only calls that started.
@@ -21,7 +18,6 @@ struct AgentRunState: Codable, Equatable, Sendable {
     var sideEffects: [String: ToolSideEffect] = [:]
 }
 
-/// One tool round: the text the model wrote with it, as the next request carries it, and every call it asked for.
 struct AgentSavedRound: Codable, Equatable, Sendable {
     var text: String
     var calls: [ToolCall]
@@ -33,12 +29,10 @@ struct AgentSavedRound: Codable, Equatable, Sendable {
 @Model final class AgentRunRecord {
     @Attribute(.unique) var id: UUID
     var threadID: UUID
-    /// The assistant message this run writes into.
     var messageID: UUID
     var modelID: String
     var statusRaw: String
     var nodeRaw: String
-    /// Tool rounds finished so far.
     var round: Int
     var startedAt: Date
     var updatedAt: Date

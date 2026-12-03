@@ -5,14 +5,12 @@ import Foundation
 struct ArtifactFiles: Sendable {
     let root: URL
 
-    /// The app's own folder. Tests pass a temporary one.
     static let shared = ArtifactFiles(root: URL.applicationSupportDirectory.appending(path: "Artifacts", directoryHint: .isDirectory))
 
     func folder(of artifact: UUID) -> URL {
         root.appending(path: artifact.uuidString, directoryHint: .isDirectory)
     }
 
-    /// Nil for a path `ArtifactPaths` refuses.
     func url(of path: String, in artifact: UUID) -> URL? {
         ArtifactPaths.problem(with: path) == nil ? folder(of: artifact).appending(path: path) : nil
     }

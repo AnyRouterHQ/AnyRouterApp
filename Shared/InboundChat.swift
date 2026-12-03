@@ -4,7 +4,6 @@ import Observation
 // Compiled into the app and into the controls extension, so a control's intent can leave a request for the app
 // without the extension knowing anything else about the app.
 
-/// Preset ids the entry points (Shortcuts, Siri, Control Center, the Share sheet) rely on.
 enum InboundPreset {
     static let fixEnglish = "fix-english"
     static let summarize = "summarize"
@@ -19,11 +18,8 @@ struct InboundChat: Identifiable, Equatable, Sendable {
     var presetID: String?
     var sendNow = false
     var asksForText = false
-    /// Start dictating into the composer once the chat is open.
     var startsVoice = false
-    /// Files (PDFs) to attach to the new chat.
     var files: [URL] = []
-    /// Photos whose text is read on the device; the scan sheet then offers Translate, Split this bill and Summarize.
     var readsTextFrom: [URL] = []
 }
 

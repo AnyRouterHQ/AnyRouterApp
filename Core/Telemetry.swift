@@ -1,7 +1,6 @@
 import Foundation
 import os
 
-/// Where an event belongs. These are the `os.Logger` categories.
 enum TelemetryCategory: String, CaseIterable, Sendable {
     case app, auth, chat, engine, download, mcp
 }
@@ -14,7 +13,6 @@ enum TelemetryEvent: Sendable, Equatable {
     case signInFail(reason: String)
     case modelSelected(source: ModelSource)
     case messageSent(source: ModelSource)
-    /// One finished reply. `outputTokens` is 0 when the engine did not report a count.
     case usage(source: ModelSource, outputTokens: Int)
     case firstTokenMs(Int, source: ModelSource)
     case downloadOK
@@ -48,7 +46,6 @@ enum TelemetryEvent: Sendable, Equatable {
         }
     }
 
-    /// String key/value pairs sent with the event. Reason codes are cleaned by `code(_:)`.
     var properties: [String: String] {
         switch self {
         case .appOpen, .signInOK, .downloadOK: [:]
@@ -61,7 +58,6 @@ enum TelemetryEvent: Sendable, Equatable {
         }
     }
 
-    /// `key=value` pairs in a fixed order, for the log line.
     var logLine: String {
         properties.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
     }
@@ -89,7 +85,6 @@ enum TelemetryEvent: Sendable, Equatable {
     }
 }
 
-/// The one door the app uses to report events. Views and engines never see a vendor SDK.
 protocol Telemetry: Sendable {
     func track(_ event: TelemetryEvent)
 }
@@ -98,12 +93,10 @@ struct NoopTelemetry: Telemetry {
     func track(_ event: TelemetryEvent) {}
 }
 
-/// The vendor side of the boundary. The app target supplies one (Sentry) only when a DSN is set.
 protocol TelemetrySink: Sendable {
     func record(_ event: TelemetryEvent)
 }
 
-/// Logs every event with `os.Logger` (on the device only) and forwards it to the sink while sharing is on.
 struct LoggingTelemetry: Telemetry {
     static let subsystem = "oneni.anyr.app"
 
@@ -131,10 +124,8 @@ enum DiagnosticsConfig {
         return text
     }
 
-    /// The one-time "Help improve AnyRouter?" question: only for a build that can send, and only once.
     static func shouldAskToShare(configured: Bool, asked: Bool) -> Bool { configured && !asked }
 
-    /// Builds the telemetry the app uses. `makeSink` runs only for a usable DSN.
     static func makeTelemetry(
         dsn raw: String?, shareEnabled: @escaping @Sendable () -> Bool,
         makeSink: (String) -> any TelemetrySink

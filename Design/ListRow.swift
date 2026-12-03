@@ -16,7 +16,6 @@ struct ListRow<Icon: View, Accessory: View>: View {
         self.init(title, secondary: subtitle.flatMap { $0.isEmpty ? nil : Text($0) }, icon: icon, accessory: accessory)
     }
 
-    /// Secondary text with its own styling, such as a fit status in green or red inside the gray line.
     init(
         _ title: String, secondary: Text?,
         @ViewBuilder icon: () -> Icon, @ViewBuilder accessory: () -> Accessory
@@ -59,7 +58,6 @@ extension ListRow where Accessory == EmptyView {
     }
 }
 
-/// The accessory of a row that leaves the app: the system's outbound arrow, as in iOS Settings.
 struct OutboundArrow: View {
     var body: some View {
         Image(systemName: "arrow.up.forward")

@@ -22,7 +22,6 @@ enum StoredSkillSource: String, Codable, CaseIterable, Sendable {
     var name: String
     /// One line, at most 300 characters. Not called `description`: Core Data reserves that name.
     var summary: String
-    /// At most 8,000 characters.
     var body: String
     var sourceRaw: String
     /// The URL a skill was imported from, or `<hub slug>/<item slug>` for a hub skill. Nil for a proposed one.

@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// Rectangles, in window coordinates, where a tap must not end editing.
 struct KeyboardZones: Equatable {
     private(set) var frames: [UUID: CGRect] = [:]
 
@@ -19,7 +18,6 @@ final class KeyboardZoneStore {
 }
 
 extension View {
-    /// Taps inside this view do not dismiss the keyboard (the composer, for example).
     func keepsKeyboardOnTap() -> some View { modifier(KeepsKeyboardOnTap()) }
 }
 
@@ -38,7 +36,6 @@ private struct KeepsKeyboardOnTap: ViewModifier {
 /// This is the documented UIKit exception (AGENTS.md): SwiftUI has no global tap-outside API. One
 /// recognizer per window ends editing for any tap that is not on a text input or in a keep-keyboard
 /// zone. It never cancels or delays the touch, so buttons and links still fire on the same tap.
-/// Lives next to `WindowAppearance`, the other window-level hook.
 @MainActor
 enum KeyboardDismissal {
     private final class Recognizer: UITapGestureRecognizer {}
@@ -59,7 +56,6 @@ enum KeyboardDismissal {
 
     private static let handler = Handler()
 
-    /// Installs the recognizer on every window that does not have it yet. Safe to call repeatedly.
     static func install() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows where !(window.gestureRecognizers ?? []).contains(where: { $0 is Recognizer }) {
@@ -72,7 +68,6 @@ enum KeyboardDismissal {
         }
     }
 
-    /// Ends editing in the key window, for moments the app itself decides (the drawer opening).
     static func endEditing() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows { window.endEditing(true) }

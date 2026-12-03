@@ -1,11 +1,9 @@
 import Foundation
 
-/// What a saved MetricKit payload is about.
 enum DiagnosticKind: String, Sendable, CaseIterable {
     case crash, hang, cpu, disk, diagnostic, metric
     /// A model list that could not be loaded. Written by the app, not delivered by MetricKit.
     case modelList
-    /// The steps of one local model load (`ModelLoadTrace`). Written by the app.
     case modelLoad
 
     var title: String {
@@ -21,7 +19,6 @@ enum DiagnosticKind: String, Sendable, CaseIterable {
         }
     }
 
-    /// Reads which diagnostics an `MXDiagnosticPayload` JSON holds. Crash wins over hang, then CPU, then disk.
     static func classify(diagnostics json: Data) -> DiagnosticKind {
         let object = (try? JSONSerialization.jsonObject(with: json)) as? [String: Any]
         let keys: [(String, DiagnosticKind)] = [
@@ -33,11 +30,8 @@ enum DiagnosticKind: String, Sendable, CaseIterable {
     }
 }
 
-/// Exit counts from the newest MetricKit metrics report: how often iOS ended the app, by reason.
 struct AppExitCount: Hashable, Sendable {
-    /// "Foreground" or "Background".
     var phase: String
-    /// "Memory resource limit", "App watchdog", …
     var reason: String
     var count: Int
 }
@@ -76,14 +70,12 @@ struct DiagnosticsStore: Sendable {
         try write(json, kind: .metric, now: now)
     }
 
-    /// Keeps the reason a model list did not load, so it can be read after a relaunch. Holds the source and the error text only.
     func saveModelListFailure(source: String, message: String, now: Date = Date()) throws {
         let body = try JSONSerialization.data(
             withJSONObject: ["event": "model-list-failed", "source": source, "error": message], options: [.sortedKeys])
         try write(body, kind: .modelList, now: now)
     }
 
-    /// The error text of a model list record, nil for any other kind or a file that does not read.
     func modelListMessage(of record: DiagnosticRecord) -> String? {
         guard record.kind == .modelList, let data = try? Data(contentsOf: record.url),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: String],
@@ -98,13 +90,11 @@ struct DiagnosticsStore: Sendable {
         try write(JSONEncoder().encode(trace), kind: .modelLoad, now: now, name: name)
     }
 
-    /// The trace in a model load record, nil for any other kind or a file that does not read.
     func modelLoadTrace(of record: DiagnosticRecord) -> ModelLoadTrace? {
         guard record.kind == .modelLoad, let data = try? Data(contentsOf: record.url) else { return nil }
         return try? JSONDecoder().decode(ModelLoadTrace.self, from: data)
     }
 
-    /// The non-zero exit counts of the newest metrics report, foreground first. Empty when there is none yet.
     func lastExitCounts() -> [AppExitCount] {
         guard let record = list().first(where: { $0.kind == .metric }), let data = try? Data(contentsOf: record.url) else { return [] }
         return Self.exitCounts(inMetrics: data)
@@ -126,7 +116,6 @@ struct DiagnosticsStore: Sendable {
         }
     }
 
-    /// "MemoryResourceLimit" to "Memory resource limit"; runs of capitals ("CPU") stay together.
     static func sentence(fromCamelCase text: String) -> String {
         var words: [String] = []
         var current = ""
@@ -149,7 +138,6 @@ struct DiagnosticsStore: Sendable {
         }.joined(separator: " ")
     }
 
-    /// Newest first.
     func list() -> [DiagnosticRecord] {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return files.compactMap(Self.record(for:)).sorted { ($0.date, $1.id) > ($1.date, $0.id) }

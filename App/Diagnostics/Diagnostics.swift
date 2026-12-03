@@ -1,6 +1,5 @@
 import Foundation
 
-/// App-side wiring of diagnostics. The pure logic lives in Core/ (`DiagnosticsConfig`, `DiagnosticsStore`).
 enum Diagnostics {
     /// Sentry starts this long after launch, so it never competes with the first frame.
     static let sentryStartDelay: Duration = .milliseconds(500)
@@ -12,7 +11,6 @@ enum Diagnostics {
 
     static var isConfigured: Bool { dsn != nil }
 
-    /// Runs the Sentry start on a utility task after `sentryStartDelay`, never inside the caller.
     static let afterLaunch: @Sendable (@escaping @Sendable () -> Void) -> Void = { start in
         Task.detached(priority: .utility) {
             try? await Task.sleep(for: Diagnostics.sentryStartDelay)

@@ -1,16 +1,12 @@
 import Foundation
 
-/// One tool round of a run: what the model wrote, the calls it asked for, and the answer to each, in the same order.
 struct AgentRound: Equatable, Sendable, Codable {
-    /// The round's text as the model wrote it, with its calls when it writes them inline.
     var text: String
     var calls: [ToolCall]
     var results: [ToolResult]
 }
 
 extension ModelMessage {
-    /// A reply sent again with the run that wrote it (agent v2 U5b): each round's text, calls and results, in order. The
-    /// answer is the last round, the one without calls.
     init(id: UUID, replaying rounds: [AgentRound], attachments: [ChatAttachment] = [], createdAt: Date) {
         let parts = rounds.flatMap { round -> [Part] in
             let text: [Part] = round.text.isEmpty ? [] : [.text(round.text)]
@@ -19,7 +15,6 @@ extension ModelMessage {
         self.init(id: id, role: .assistant, parts: parts + attachments.map(Part.attachment), createdAt: createdAt)
     }
 
-    /// The rounds of a reply sent with its run, for an engine to render its own way; nil for a message without calls.
     var toolRounds: [AgentRound]? {
         guard parts.contains(where: { if case .toolCall = $0 { true } else { false } }) else { return nil }
         var rounds: [AgentRound] = []
@@ -54,13 +49,9 @@ struct AgentResume: Equatable, Sendable {
     var pending: AgentRound
 }
 
-/// What a run has done, as its stop conditions read it.
 struct AgentProgress: Sendable {
-    /// Tool rounds done before the round that is being read.
     var round: Int
-    /// The usage of every round so far.
     var usage: Usage? = nil
-    /// A call of the round repeated one that failed, so it did not run again.
     var repeatedFailure = false
 }
 
@@ -69,7 +60,6 @@ struct AgentProgress: Sendable {
 struct StopCondition: Sendable {
     let maxRounds: @Sendable (AgentProgress) -> Int?
 
-    /// At most `n` tool rounds.
     static func steps(_ n: Int) -> StopCondition { StopCondition { _ in n } }
 
     /// The round whose usage reaches `tokens` is the last with tools: its calls still run, and the next round answers.
@@ -80,7 +70,6 @@ struct StopCondition: Sendable {
         }
     }
 
-    /// The round after a repeated failed call answers (agent design E5).
     static let repeatedCall = StopCondition { $0.repeatedFailure ? $0.round + 1 : nil }
 }
 
@@ -90,12 +79,10 @@ struct StopCondition: Sendable {
 /// and `.toolResult` after it, then the metadata and the usage of all rounds, then `.finish`. A model that runs its
 /// framework's own tool loop (`ModelTraits.runsTools`) gets the host as its executor and is asked once.
 struct Agent: Sendable {
-    /// What the model reads when it repeats a call that already failed (agent design E5). The call does not run again.
     static let repeatedFailureText = "This exact call already failed, so it was not run again. Answer with what you have."
 
     let model: any ChatModel
     let traits: ModelTraits
-    /// The run's request without its rounds: the prompt, the host's tools and the settings.
     let request: ModelRequest
     let host: (any ToolHost)?
     let stops: [StopCondition]
@@ -113,7 +100,6 @@ struct Agent: Sendable {
         self.request = request
         self.host = host
         self.stops = stops ?? [.steps(traits.maxToolRounds), .repeatedCall]
-        // The answer's reserve is this request's most output tokens (agent v2 U18).
         let budget = traits.budget.map { ContextBudget(window: $0.window, onDevice: $0.onDevice, maxOutput: settings.maxTokens) }
         self.preparer = preparer ?? ChatStepPreparer(model: model, budget: budget, request: request, host: host)
     }
@@ -149,7 +135,6 @@ struct Agent: Sendable {
         }, onStop: {})
     }
 
-    /// Runs `calls` at the same time and gives their results in the calls' order (agent v2 U24).
     private static func together(
         _ calls: [ToolCall], scope: ToolRunScope, host: any ToolHost, emit: @escaping @Sendable (ModelPart) -> Void
     ) async -> [ToolResult] {
@@ -163,7 +148,6 @@ struct Agent: Sendable {
         }
     }
 
-    /// The tool results of a run that goes on as a new turn, as the user message of that turn.
     static func continuationText(_ results: [ToolResult]) -> String {
         let lines = results.map { "\($0.name): \(ToolRunScope.modelText(for: $0))" }
         return (["Your tool calls answered:"] + lines + ["Go on with your answer."]).joined(separator: "\n")
@@ -251,7 +235,6 @@ struct Agent: Sendable {
                     }
                     batch = []
                 }
-                // A resumed round already holds the results of the calls that ran before the app closed.
                 for call in round.calls.dropFirst(round.results.count) {
                     try Task.checkCancellation()
                     let key = [call.name, call.argumentsJSON]

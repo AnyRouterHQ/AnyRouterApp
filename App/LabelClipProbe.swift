@@ -1,9 +1,5 @@
 import SwiftUI
 
-/// Temporary probe for the "Text clipped" audit finding on Label titles (UITests/LabelClipProbeTests.swift). With
-/// `-ARDemoData YES -ARProbeLabelClip <variant>` the app shows only this screen: one row built the way the variant names,
-/// in the list its screen uses, under a fixed-size Text of the same title that measures the title's natural height.
-/// Removed with the fix.
 struct LabelClipProbe: View {
     let variant: String
     @State private var selection: UUID?
@@ -34,11 +30,9 @@ struct LabelClipProbe: View {
     @ViewBuilder
     private var container: some View {
         if variant.hasPrefix("hub.") {
-            // Settings › Local Models, the System section.
             List { Section("System") { hubRow } }
                 .listStyle(.insetGrouped)
         } else if variant.hasPrefix("picker.") {
-            // The model picker's Local tab, the Downloaded section.
             List { Section("Downloaded") { pickerRow } }
         } else if variant == "vstack.label" {
             VStack(alignment: .leading) {
@@ -48,7 +42,6 @@ struct LabelClipProbe: View {
             }
             .padding()
         } else {
-            // The drawer's list, as ThreadSidebar builds it.
             List(selection: $selection) { drawerRow }
                 .listStyle(.plain)
                 .environment(\.defaultMinListRowHeight, 0)
@@ -97,7 +90,6 @@ struct LabelClipProbe: View {
             .listRowSeparator(.hidden)
             .accessibilityIdentifier("probe.row")
         default:
-            // drawer.ours: ThreadSidebar.appsRow.
             Button {} label: {
                 Label("Apps", systemImage: "square.grid.2x2")
                     .fixedSize(horizontal: false, vertical: true)
@@ -129,7 +121,6 @@ struct LabelClipProbe: View {
             ListRow("Apple Intelligence", subtitle: "Available · Built in") { appleLogo }
                 .accessibilityIdentifier("probe.row")
         case "hub.no-label":
-            // ListRow's body with its Label taken out: the same icon, texts and spacing in a plain HStack.
             NavigationLink { Text("Detail") } label: {
                 HStack(spacing: 8) {
                     appleLogo
@@ -142,7 +133,6 @@ struct LabelClipProbe: View {
             }
             .accessibilityIdentifier("probe.row")
         default:
-            // hub.ours: LocalModelsScreen.systemSection's row.
             NavigationLink { Text("Detail") } label: {
                 ListRow("Apple Intelligence", subtitle: "Available · Built in") { appleLogo }
             }
@@ -156,7 +146,6 @@ struct LabelClipProbe: View {
             Label("Browse models", systemImage: "square.stack.3d.up")
                 .accessibilityIdentifier("probe.row")
         } else {
-            // picker.ours: ModelPickerSheet's Browse models row.
             Button {} label: {
                 Label("Browse models", systemImage: "square.stack.3d.up")
             }

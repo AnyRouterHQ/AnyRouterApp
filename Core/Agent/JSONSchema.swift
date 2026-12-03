@@ -11,7 +11,6 @@ struct JSONSchema: Hashable, Sendable, ExpressibleByStringLiteral {
         self.value = value
     }
 
-    /// JSON text. Text that is not JSON reads as an object with no properties.
     init(parsing text: String) {
         value = JSONValue.parse(text) ?? Self.noArguments
     }
@@ -20,16 +19,13 @@ struct JSONSchema: Hashable, Sendable, ExpressibleByStringLiteral {
         self.init(parsing: text)
     }
 
-    /// An arguments object with no properties.
     static let noArguments: JSONValue = .object(["type": .string("object"), "properties": .object([:])])
 
     /// Nesting deeper than this reads as a string in `shape`: the on-device model's context is small.
     static let maxDepth = 5
 
-    /// The schema as JSON text with sorted keys.
     var json: String { value.jsonString() }
 
-    /// What a request sends as a tool's parameters: the schema when it is an object, else no arguments.
     var wireObject: JSONValue { value.object == nil ? Self.noArguments : value }
 
     var description: String? {
@@ -51,7 +47,6 @@ struct JSONSchema: Hashable, Sendable, ExpressibleByStringLiteral {
         var isRequired: Bool
     }
 
-    /// The named properties, required ones first, then by name.
     var properties: [Property] {
         let required = Set(value["required"]?.array?.compactMap(\.string) ?? [])
         return (value["properties"]?.object ?? [:])
@@ -63,7 +58,6 @@ struct JSONSchema: Hashable, Sendable, ExpressibleByStringLiteral {
             .map { Property(name: $0.key, schema: JSONSchema($0.value), isRequired: required.contains($0.key)) }
     }
 
-    /// What the on-device model can generate.
     indirect enum Shape: Hashable, Sendable {
         case string, number, integer, boolean
         case choice([String])
@@ -91,7 +85,6 @@ struct JSONSchema: Hashable, Sendable, ExpressibleByStringLiteral {
         }
     }
 
-    /// The root as an arguments object: its properties when it is an object, none otherwise.
     var argumentProperties: [Property] {
         if case .object(let list) = shape() { return list }
         return []

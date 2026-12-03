@@ -4,7 +4,6 @@ import SwiftUI
 /// on a 29 pt rounded square of one system color, so even wide symbols keep a clear margin (a 17 pt font size let them
 /// reach 22 pt and touch the edges). A custom view because `Label` has no tile style; it scales with Dynamic Type.
 struct SettingsIcon: View {
-    /// An SF Symbol, or a template image from the asset catalog (the AnyRouter mark).
     enum Glyph: Hashable, Sendable {
         case symbol(String)
         case asset(String)

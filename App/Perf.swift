@@ -1,6 +1,5 @@
 import os
 
-/// Signposts for the performance baseline (PLAN § Native UX & performance). Free when nothing is listening.
 /// Names are read by `UITests/PerformanceTests.swift`; rename them in both places.
 enum Perf {
     static let signposter = OSSignposter(subsystem: "oneni.anyr.app", category: "perf")

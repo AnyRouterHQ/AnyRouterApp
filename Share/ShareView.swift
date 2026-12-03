@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// "Ask AnyRouter" in the share sheet: what is being shared, what to do with it, and a Send button.
 struct ShareView: View {
     let model: ShareModel
     var opensApp: (URL) -> Void

@@ -9,7 +9,6 @@ struct ModelCapabilities: Hashable, Sendable, Codable, ExpressibleByArrayLiteral
     }
 
     private(set) var known: Set<Capability> = []
-    /// Every tag that is not one of the app's own.
     private(set) var tags: Set<String> = []
 
     init(_ strings: some Sequence<String>) {
@@ -33,13 +32,11 @@ struct ModelCapabilities: Hashable, Sendable, Codable, ExpressibleByArrayLiteral
 
     func contains(_ capability: Capability) -> Bool { known.contains(capability) }
 
-    /// A tag the app does not model, such as the "systemone" of a decision model.
     func contains(tag: String) -> Bool { tags.contains(tag) }
 
     mutating func insert(_ capability: Capability) { known.insert(capability) }
 
     mutating func remove(_ capability: Capability) { known.remove(capability) }
 
-    /// Every capability and tag, sorted: what the cache and the catalog store.
     var strings: [String] { (known.map(\.rawValue) + tags).sorted() }
 }

@@ -1,7 +1,5 @@
 import UIKit
 
-/// Applies the theme setting to every window.
-///
 /// This is the documented case where UIKit is allowed (AGENTS.md): SwiftUI's `preferredColorScheme`
 /// is not re-read by sheets that are already presented and does not revert to System from an explicit
 /// Light or Dark. Setting `overrideUserInterfaceStyle` on the window changes the traits of the whole

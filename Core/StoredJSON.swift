@@ -1,12 +1,10 @@
 import Foundation
 
-/// One decode of a stored JSON blob, reused while the bytes are unchanged.
 final class DecodedBlobs {
     var slots: [String: (data: Data, value: Any)] = [:]
 }
 
 enum StoredJSON {
-    /// How many times a blob was actually decoded. Tests reset it.
     nonisolated(unsafe) static var decodes = 0
 
     static func value<T: Decodable>(_ type: T.Type, data: Data?, cache: DecodedBlobs, key: String) -> T? {

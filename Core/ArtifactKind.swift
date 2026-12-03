@@ -12,7 +12,6 @@ enum ArtifactKind: String, Codable, Sendable, CaseIterable {
         (".mmd", .diagram), (".mermaid", .diagram), (".jsx", .react), (".tsx", .react),
     ]
 
-    /// The source files the Kinds table shows as highlighted code.
     static let sourceExtensions: Set<String> = [
         "py", "ts", "sh", "bash", "sql", "go", "rs", "rb", "java", "kt", "swift", "c", "h", "cpp", "hpp", "cs", "php", "lua",
         "yaml", "yml", "toml",

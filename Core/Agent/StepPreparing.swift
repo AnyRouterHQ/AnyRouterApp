@@ -1,11 +1,7 @@
 import Foundation
 
-/// Shapes the request of each round of a run (agent v2 K2a).
 protocol StepPreparing: Sendable {
-    /// The request of the round after `rounds`, the run's finished tool rounds, and the rounds it carries. With `toolsOn`
-    /// false the round must answer.
     mutating func prepare(after rounds: [AgentRound], toolsOn: Bool) async -> (request: ModelRequest, rounds: [AgentRound])
-    /// A round once its calls ran, as the run keeps it. `sent` holds the rounds its request carried.
     func finished(_ round: AgentRound, sent: [AgentRound]) -> AgentRound
 }
 
@@ -20,14 +16,10 @@ struct ChatStepPreparer: StepPreparing {
 
     let model: any ChatModel
     let budget: ContextBudget?
-    /// The run's request without its rounds. A compaction inside the run replaces its messages.
     var request: ModelRequest
     let host: (any ToolHost)?
-    /// The old results a cloud run stubbed in its last request.
     var stubbed = 0
-    /// The results the last request sent as stubs, device and cloud, so a request that clears more says so.
     var stubsSent = 0
-    /// The run folded its chat into a summary already: it does so once.
     var compacted = false
 
     mutating func prepare(after rounds: [AgentRound], toolsOn: Bool) async -> (request: ModelRequest, rounds: [AgentRound]) {
@@ -118,8 +110,6 @@ struct ChatStepPreparer: StepPreparing {
 }
 
 extension ModelRequest {
-    /// This request with the run's `rounds` after its messages, each a reply sent with its run (agent v2 U5b), so a round
-    /// goes out as the next turn sends it again. Each round is a message of its own, so a model counts its text apart.
     func carrying(_ rounds: [AgentRound], toolChoice: ToolChoice) -> ModelRequest {
         var next = self
         next.prompt.messages += rounds.map { ModelMessage(id: UUID(), replaying: [$0], createdAt: Date()) }

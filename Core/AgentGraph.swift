@@ -1,11 +1,9 @@
 import Foundation
 
-/// What happened at a node of a run (agent design 1.2). The loop keeps the data; the graph needs only the kind.
 enum AgentEvent: Equatable, CaseIterable, Sendable {
     case fits, overBudget, compacted, compactFailed, calls, noCalls, needsApproval, decided, resultsIn, failed, stopped
 }
 
-/// The step graph of a run as a pure function, so tests drive it without a model.
 enum AgentGraph {
     /// The node after `node` on `event`. `round` counts the tool rounds done. A round at or past `maxRounds` was asked
     /// with tools off, so calls it still proposes end the run instead of running (the last round answers, as before

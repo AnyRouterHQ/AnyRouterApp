@@ -12,14 +12,10 @@ struct ResponseMetadata: Hashable, Codable, Sendable {
     var costUSD: Decimal?
     var promptTokens: Int?
     var completionTokens: Int?
-    /// Prompt tokens the provider's cache served.
     var cachedTokens: Int?
-    /// Prompt tokens the provider wrote to its cache (agent v2 U1).
     var cacheWriteTokens: Int?
     var upstreamLatencyMs: Int?
-    /// Send to first text, measured by the chat.
     var ttftMs: Int?
-    /// Send to the end of the reply, measured by the chat.
     var totalMs: Int?
     /// Time the reply waited on its tool calls (a subagent's whole run, a page fetch), measured by the chat. Not the
     /// model's generation time, so the speed leaves it out.
@@ -31,7 +27,6 @@ struct ResponseMetadata: Hashable, Codable, Sendable {
     /// request prefills its whole prompt; a kept context makes it smaller, and decoded over prompt is the measure.
     var decodedTokens: Int?
 
-    /// The reply's own generated tokens per second, after the first token arrived, without the time spent in tools.
     var tokensPerSecond: Double? {
         guard let completionTokens, completionTokens > 0, let totalMs, let ttftMs else { return nil }
         let generating = totalMs - ttftMs - (toolMs ?? 0)
@@ -41,8 +36,6 @@ struct ResponseMetadata: Hashable, Codable, Sendable {
         return Double(completionTokens) / seconds
     }
 
-    /// Adds the numbers of two rounds of one reply (a tool call needs a second request).
-    /// Names and ids come from the later round.
     static func combining(_ first: ResponseMetadata?, _ second: ResponseMetadata?) -> ResponseMetadata? {
         guard var result = first else { return second }
         guard let next = second else { return result }

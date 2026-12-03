@@ -1,6 +1,5 @@
 import Foundation
 
-/// A tool a model may call. Engines turn it into their own wire format.
 struct ToolSpec: Identifiable, Hashable, Codable, Sendable {
     /// Unique within one request. Letters, digits, `_` and `-`, at most 64 characters.
     var name: String
@@ -23,7 +22,6 @@ extension ToolSpec {
     }
 }
 
-/// The side-effect class of a tool (PLAN LA1).
 enum ToolSideEffect: String, Codable, CaseIterable, Sendable {
     /// Reads nothing private and changes nothing. Runs without asking.
     case read
@@ -75,7 +73,6 @@ enum ToolDecision: String, Codable, Sendable {
 
 /// What an engine's agent loop may call. The host owns tool discovery, approval and execution.
 protocol ToolHost: Sendable {
-    /// Enabled tools for this request.
     var specs: [ToolSpec] { get }
     /// Runs one call, asking the user first when the tool needs approval. It never throws: a denial,
     /// a server failure or a cancelled call comes back as a result with `isError` set.
@@ -100,7 +97,6 @@ extension ToolHost {
     func runEnded(sending rounds: [AgentRound]) async {}
 }
 
-/// One call and its outcome, as shown in a message and kept with the assistant reply.
 struct ToolStep: Identifiable, Hashable, Codable, Sendable {
     var call: ToolCall
     /// Nil while the call is still running.

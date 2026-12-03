@@ -1,12 +1,10 @@
 import Foundation
 import SwiftData
 
-/// What a memory is about. The Memory page shows the kinds in `MemoryKind.pageOrder`.
 enum MemoryKind: String, Codable, CaseIterable, Sendable {
     case profile, preference, fact, note, chatSummary
 }
 
-/// How a memory got here.
 enum MemoryOrigin: String, Codable, CaseIterable, Sendable {
     case typedInSettings, askedInChat, extracted, modelTool
 }
@@ -17,24 +15,19 @@ enum MemoryScope: String, Codable, CaseIterable, Sendable {
     case everywhere, deviceOnly
 }
 
-/// One write to memory as the reply shows it: a "Memory updated" row with Undo and Edit (agent design 2.3).
 struct MemoryUpdate: Codable, Equatable, Sendable, Identifiable {
     enum Outcome: Codable, Equatable, Sendable {
         case saved
         case alreadySaved
-        /// Not saved; the words say why (too long, the list is full).
         case refused(String)
-        /// The model removed the item; Undo saves it again with its old kind and scope.
         case removed
         case undone
     }
 
     var id: UUID
-    /// The saved item, while it exists.
     var memoryID: UUID?
     var text: String
     var outcome: Outcome
-    /// A removed item's kind and scope, so Undo can save it again as it was.
     var kind: MemoryKind?
     var scope: MemoryScope?
 
@@ -48,13 +41,11 @@ struct MemoryUpdate: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-/// A memory put in front of a question (agent design 2.4). The reply's footer lists it with Forget.
 struct MemoryHit: Codable, Equatable, Sendable {
     var memoryID: UUID
     var text: String
 }
 
-/// One short thing the app remembers about the user. Lives in the same store as the chats; nothing syncs.
 @Model final class MemoryRecord {
     @Attribute(.unique) var id: UUID
     var kindRaw: String
@@ -68,7 +59,6 @@ struct MemoryHit: Codable, Equatable, Sendable {
     var updatedAt: Date
     var lastUsedAt: Date?
     var useCount: Int = 0
-    /// Later, only with consent. Nil until then.
     var embedding: Data?
     var embeddingModel: String?
 
@@ -105,6 +95,5 @@ struct MemoryHit: Codable, Equatable, Sendable {
         set { scopeRaw = newValue.rawValue }
     }
 
-    /// The last time the item was used, or when it was saved.
     var lastTouched: Date { lastUsedAt ?? createdAt }
 }

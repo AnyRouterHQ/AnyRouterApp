@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Layout tokens. Type uses the system text styles, so Dynamic Type works.
 enum ARTheme {
     static let radius: CGFloat = 10
     static let radiusLarge: CGFloat = 14
@@ -17,8 +16,6 @@ enum ARTheme {
 }
 
 extension View {
-    /// Centers the content in a column no wider than `ARTheme.contentMaxWidth`, like the readable content guide.
-    /// Below that width it is just the page margins.
     func readableWidth() -> some View {
         padding(.horizontal, ARTheme.pagePadding)
             .frame(maxWidth: ARTheme.contentMaxWidth)

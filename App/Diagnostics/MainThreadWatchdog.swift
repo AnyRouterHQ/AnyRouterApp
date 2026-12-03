@@ -16,11 +16,8 @@ final class MainThreadWatchdog: @unchecked Sendable {
     private static let keep = 20
 
     private let lock = NSLock()
-    /// The main thread is waiting for work (the run loop is asleep).
     private var mainIsIdle = false
-    /// When the main thread last woke up. While it stays busy this is the start of the busy stretch.
     private var busySince = ProcessInfo.processInfo.systemUptime
-    /// The watcher thread is asleep and wants a signal when the main thread wakes.
     private var parked = false
     private let wake = DispatchSemaphore(value: 0)
     private var context = "idle"
@@ -30,15 +27,12 @@ final class MainThreadWatchdog: @unchecked Sendable {
     private var inBackground = false
     private let log = Logger(subsystem: "oneni.anyr.app", category: "hang")
 
-    /// Newest first.
     var recent: [MainThreadStall] { lock.withLock { Array(stalls.reversed()) } }
 
-    /// Names what is about to run on or wait for the main actor, so a stall report says where it happened.
     func mark(_ newContext: String) {
         lock.withLock { context = newContext }
     }
 
-    /// Starts once. Call from the main thread.
     @MainActor func start() {
         let alreadyStarted = lock.withLock { () -> Bool in
             defer { started = true }
@@ -67,7 +61,6 @@ final class MainThreadWatchdog: @unchecked Sendable {
         thread.start()
     }
 
-    /// Runs on the main thread, and only when it has something to do.
     private func runLoopChanged(_ activity: CFRunLoopActivity) {
         let now = ProcessInfo.processInfo.systemUptime
         let shouldWake = lock.withLock { () -> Bool in
@@ -102,7 +95,6 @@ final class MainThreadWatchdog: @unchecked Sendable {
                 return false
             }
             if !mainIsBusy { wake.wait() }
-            // The main thread is working. Check on it until it sleeps again and no stall is open.
             while true {
                 Thread.sleep(forTimeInterval: Self.pollInterval)
                 let (idle, since, now, label, background) = lock.withLock {

@@ -9,17 +9,13 @@ struct ChatAttachment: Identifiable, Hashable, Codable, Sendable {
     var id: UUID
     var kind: Kind
     var filename: String
-    /// Uniform type identifier of the stored file, e.g. `public.jpeg`.
     var utType: String
     var byteCount: Int64
     /// Path of the stored file under the attachments folder: `<thread id>/<id>.<ext>`, or `_pending/...`
     /// before the first send. Relative because the app container path changes when the app is updated.
     var relativePath: String
-    /// Text read on device: a PDF's text, a text file's contents, or what OCR found in an image.
     var extractedText: String?
-    /// `extractedText` came from OCR, not from the file itself.
     var isOCR = false
-    /// `extractedText` was cut at `AttachmentPrompt.maxCharacters`.
     var isTruncated = false
 
     enum CodingKeys: String, CodingKey {
@@ -49,13 +45,9 @@ extension ChatAttachment {
     }
 }
 
-/// How an attachment reaches a model that cannot take the file itself: as text inside the message.
 enum AttachmentPrompt {
-    /// Longest extracted text kept per attachment.
     static let maxCharacters = 100_000
 
-    /// The message text plus every attachment as text. `sendsImages` is true when the engine sends images
-    /// natively, so image attachments add nothing here.
     static func text(for message: ModelMessage, sendsImages: Bool) -> String {
         var parts: [String] = []
         if !message.content.isEmpty { parts.append(message.content) }

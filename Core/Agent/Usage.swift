@@ -13,7 +13,6 @@ struct Usage: Hashable, Sendable {
     var reasoning: Int = 0
     var costUSD: Decimal? = nil
 
-    /// Two rounds of one reply, added up.
     static func + (lhs: Usage, rhs: Usage) -> Usage {
         Usage(
             input: lhs.input + rhs.input, output: lhs.output + rhs.output, cacheRead: lhs.cacheRead + rhs.cacheRead,

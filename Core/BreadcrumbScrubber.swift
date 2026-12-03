@@ -12,7 +12,6 @@ enum BreadcrumbScrubber {
             .replacingOccurrences(of: bearer, with: "Bearer [redacted]", options: .regularExpression)
     }
 
-    /// Strings and URLs are scrubbed. Numbers, bools and anything else pass through unchanged.
     static func scrub(data: [String: Any]?) -> [String: Any]? {
         data?.mapValues { value in
             if let text = value as? String { return scrub(text) }

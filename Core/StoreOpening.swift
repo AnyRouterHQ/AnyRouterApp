@@ -6,13 +6,11 @@ import SwiftData
 enum StoreOpening {
     struct Outcome {
         var container: ModelContainer
-        /// One-time message for the user when the store had to be replaced.
         var note: String?
     }
 
     static var defaultStoreURL: URL { URL.applicationSupportDirectory.appending(path: "default.store") }
 
-    /// `make` builds a container at a URL; `nil` asks for an in-memory one (the last resort).
     static func open(
         at url: URL = defaultStoreURL,
         make: (URL?) throws -> ModelContainer = { try ModelContainer.anyRouter(inMemory: $0 == nil, storeURL: $0) },
@@ -32,7 +30,6 @@ enum StoreOpening {
         }
     }
 
-    /// Renames the store and its sidecar files to `<name>.unreadable-<time>`. Returns the new name, or nil when nothing was moved.
     static func moveAside(_ url: URL, now: Date) -> String? {
         let fm = FileManager.default
         let stamp = Int(now.timeIntervalSince1970)
@@ -46,7 +43,6 @@ enum StoreOpening {
         return keptName
     }
 
-    /// The note from this launch, shown once by the root view.
     @MainActor private static var pendingNote: String?
     @MainActor static func post(note: String?) { pendingNote = note }
     @MainActor static func takeNote() -> String? {

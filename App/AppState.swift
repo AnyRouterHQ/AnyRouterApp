@@ -20,7 +20,6 @@ extension LaunchDependencies {
     }
 }
 
-/// App-wide state and dependency root. Lanes register their engines and services here.
 @MainActor @Observable
 final class AppState {
     /// The one app state of the process. The scene uses it, and so do App Intents that run without a window.
@@ -30,30 +29,21 @@ final class AppState {
     let settings: AppSettings
     let presets = PresetStore()
     let models: ModelStore
-    /// Sign-in state for AnyRouter cloud models.
     var account: any AccountService
-    /// Local model catalog and downloads.
     var hub: any ModelHubService
-    /// App memory and the loaded local model, with unload.
     let memory: MemoryMonitor
     /// Loads a local model's weights ahead of the first message. Called after launch, never before the first frame.
     let warmUp: @Sendable (ModelDescriptor) async -> Void
-    /// Tool servers (AnyRouter MCP and custom ones).
     let integrations: IntegrationsStore
-    /// Built-in tools, the AnyRouter MCP server and custom servers, merged for chat and Settings.
     let tools: ToolRegistry
-    /// The tool approval sheet's queue.
     let toolApprovals = ToolApprovalCenter()
     /// Voice engines, voice models and their settings, and the one dictation session (there is one microphone).
     let voice: VoiceHub
     let dictation = DictationController()
-    /// Reads replies aloud.
     let speaker = ReplySpeaker()
     /// Decides when the chat offers text copied in another app. Demo runs never see the real pasteboard.
     let clipboard = ClipboardLauncher(probe: DemoData.pasteboard)
-    /// Whether the device has a connection: offline, cloud models and web tools are skipped.
     let network = NetworkStatus()
-    /// Typed questions answered by decision models.
     let decisions: DecisionsStore
     /// The cloud image reader for Extract, given a file name; nil while signed out. Never handed to a tool.
     @ObservationIgnored var cloudOCR: (String?) -> (any ImageTextReading)? = { _ in nil }
@@ -63,7 +53,6 @@ final class AppState {
     @ObservationIgnored var listArtifacts: @Sendable () async throws -> [RemoteArtifact] = { throw AnyRouterError.signedOut }
     /// The one reporting door. Views and engines call this, never a vendor SDK.
     let telemetry: any Telemetry
-    /// Saved crash, hang and metric payloads (Settings, Diagnostics).
     let diagnostics = DiagnosticsStore()
     @ObservationIgnored private var metricKit: MetricKitReporter?
 
@@ -73,7 +62,6 @@ final class AppState {
         let launchSignpost = Perf.signposter.beginInterval("launch.appstate")
         defer { Perf.signposter.endInterval("launch.appstate", launchSignpost) }
         let tokenStore = dependencies.tokenStore
-        // Files that were picked but never sent are not kept across launches.
         if !DemoData.isEnabled { Task.detached { AttachmentStore.shared.purgePending() } }
         let integrations = IntegrationsStore(anyRouterToken: { tokenStore.token() })
         self.integrations = integrations
@@ -106,7 +94,6 @@ final class AppState {
         let enginesSignpost = Perf.signposter.beginInterval("launch.engines")
         // One gate and one loaded model for both local engines: a phone has room for one of each.
         let residency = LocalResidency(telemetry: telemetry)
-        // The on-device models write and read their own tool text, unless the person turned tools off.
         let onDeviceTools: @Sendable () -> Bool = { AppSettings.onDeviceToolsOn() }
         let gguf = GGUFEngine(telemetry: telemetry, residency: residency, loadLog: diagnostics, isToolsEnabled: onDeviceTools)
         let mlx = MLXEngine(telemetry: telemetry, residency: residency, isToolsEnabled: onDeviceTools)
@@ -169,8 +156,6 @@ final class AppState {
         let auth = AnyRouterAuth(store: tokenStore, client: signer, restore: .deferred, hints: dependencies.hints)
         Perf.signposter.endInterval("launch.auth", authSignpost)
         let accountAdapter = AnyRouterAccountAdapter(auth: auth, telemetry: telemetry, cache: dependencies.hints)
-        // Signing in connects the AnyRouter MCP server with the same token; signing out disconnects it and, like a 401,
-        // forgets the cached account summary and cloud list.
         auth.onSignedInChange = { [integrations, accountAdapter, modelStore] signedIn in
             _ = integrations.accountChanged(signedIn: signedIn)
             if !signedIn {

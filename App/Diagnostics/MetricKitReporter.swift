@@ -1,6 +1,5 @@
 import MetricKit
 
-/// Saves the crash, hang and metric payloads the system delivers (usually the day after) into `DiagnosticsStore`.
 final class MetricKitReporter: NSObject, MXMetricManagerSubscriber {
     private let store: DiagnosticsStore
     private let telemetry: any Telemetry

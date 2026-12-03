@@ -11,7 +11,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         Self.pendingCompletion = completionHandler
     }
 
-    /// Called by the download manager once the session has delivered its events.
     static func finishBackgroundEvents() {
         pendingCompletion?()
         pendingCompletion = nil

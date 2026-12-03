@@ -4,23 +4,17 @@ import Observation
 /// What the engines asked so far have answered. Each engine's own list is kept apart, so a caller can lay a
 /// new answer over an earlier one without losing the models of an engine that has not answered yet.
 struct ModelListing: Sendable {
-    /// Every engine that was asked, in registration order.
     var order: [ModelSource]
-    /// The lists of the engines that answered without an error.
     var lists: [ModelSource: [ModelDescriptor]] = [:]
-    /// The engines that threw or did not answer in time, with a short reason a person can read.
     var failures: [ModelSource: String] = [:]
 
-    /// Everything the answering engines listed, in registration order.
     var models: [ModelDescriptor] { order.flatMap { lists[$0] ?? [] } }
 }
 
-/// An engine that did not answer within the registry's limit.
 struct ListingTimedOut: LocalizedError {
     var errorDescription: String? { "The model list did not load in time." }
 }
 
-/// One registry the UI talks to. It never branches on source.
 @MainActor @Observable
 final class ModelRegistry {
     private var engines: [any ModelProvider] = []
@@ -86,7 +80,6 @@ final class ModelRegistry {
         }
     }
 
-    /// The finished list: every engine has answered.
     func allModels() async -> [ModelDescriptor] {
         var latest: [ModelDescriptor] = []
         for await listing in modelListings() { latest = listing.models }

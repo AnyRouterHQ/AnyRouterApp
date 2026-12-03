@@ -10,7 +10,6 @@ extension Color {
 }
 
 extension View {
-    /// Put this on the label inside a `.borderedProminent` or `.glassProminent` button.
     func prominentLabel() -> some View {
         foregroundStyle(Color.accentForeground)
     }

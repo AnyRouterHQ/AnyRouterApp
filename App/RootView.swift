@@ -5,7 +5,6 @@ struct RootView: View {
     @Environment(AppState.self) private var appState
     @State private var shell = ShellModel(selectedThreadID: DemoData.initialThreadID)
     @State private var showsOnboarding = false
-    /// Set when the chat store could not be opened and was replaced. Shown once.
     @State private var storeNote = StoreOpening.takeNote()
     @Environment(\.scenePhase) private var scenePhase
     /// This window's id for the memory monitor, which unloads only when every window is in the background.
@@ -18,7 +17,6 @@ struct RootView: View {
             // The one tint, pinned here: left to the default, SwiftUI resolved it from UIKit's tint, and in a chat
             // with a photo or file card (quickLookPreview, fullScreenCover) the composer button turned system blue.
             .tint(ARPalette.tint)
-            // A model download that ends, wherever the person is in the app.
             .sensoryFeedback(.success, trigger: appState.hub.finishedDownloads)
             .overlay { VoiceReadyBanner() }
             // The banner opens the hub, so it has to be inside the shell. An overlay
@@ -74,7 +72,6 @@ struct RootView: View {
                     pickUpShare()
                 }
             }
-            // Siri, Shortcuts and the controls leave a request here; a cold launch has it waiting before the first frame.
             .onChange(of: InboundChatMailbox.shared.pending?.id, initial: true) {
                 if let request = InboundChatMailbox.shared.take() { shell.start(request) }
             }
@@ -101,7 +98,6 @@ struct RootView: View {
                 await appState.hub.reload()
                 watchdog.mark("launch: model list")
                 await appState.models.refresh()
-                // The shared catalog updates without an app release. The bundled list is already showing.
                 watchdog.mark("launch: shared catalog")
                 await appState.hub.refreshCatalog()
                 watchdog.mark("idle")
@@ -111,7 +107,6 @@ struct RootView: View {
 }
 
 extension RootView {
-    /// Back from the background: after "Start a new chat after" has passed the window opens on an empty chat.
     private func openNewChatAfterTimeAway() {
         let settings = appState.settings
         shell.returned(backgroundedAt: settings.lastBackgroundedAt, now: .now, delay: settings.newChatDelay)

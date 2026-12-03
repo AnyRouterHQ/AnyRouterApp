@@ -3,7 +3,6 @@ import SwiftData
 
 /// Where a thread's title came from. A title the user set is never replaced.
 enum TitleSource: String, Sendable {
-    /// The first message, cut to length. A generated title may replace it.
     case firstMessage
     case generated
     case user
@@ -18,17 +17,13 @@ final class ThreadRecord {
     var isPinned: Bool
     /// Archived chats leave the sidebar and the search list; "Archived chats" in View all keeps them. A default, so existing stores migrate.
     var isArchived: Bool = false
-    /// `ModelDescriptor.id` last used in this thread.
     var modelID: String?
-    /// "Enable thinking" for this thread. Engines read it once reasoning is wired.
     var thinkingEnabled: Bool = false
-    /// Agent mode is off for this thread. Tools are on unless the user turned them off here.
     var toolsDisabled: Bool = false
     /// Instructions for this chat only. They replace the global custom instructions. Optional so existing stores migrate.
     var instructions: String?
     /// Stretches of this chat folded into summaries, as JSON. The messages stay. Optional so existing stores migrate.
     var compactionData: Data?
-    /// Decoded JSON for this thread, kept while the stored bytes do not change.
     @Transient private var blobCache = DecodedBlobs()
     /// Messages typed while a reply streamed, as JSON (`MessageQueue`). Optional so existing stores migrate.
     var queueData: Data?
@@ -38,7 +33,6 @@ final class ThreadRecord {
     /// agent v2 U8).
     /// Optional so existing stores migrate.
     var profileSnapshotData: Data?
-    /// "Don't use memory in this chat".
     var memoryOff: Bool = false
     /// The cloud model's working notes for this chat, as JSON (`notes` tool, agent design 4). They stay with the chat, so
     /// the next turn still has them. Optional so existing stores migrate.
@@ -110,7 +104,6 @@ final class MessageRecord {
     var metadataData: Data?
     /// Display name of the model that wrote this reply. Optional so existing stores migrate.
     var modelName: String?
-    /// Id of that model, for its logo and for the "Switched to" line.
     var modelID: String?
     /// Whether the thread's thinking switch was on when this reply was sent, and its Tools (Task mode) switch: the chat
     /// events ("Thinking on", "Task mode on") compare them reply to reply. Nil on replies stored before they were recorded.
@@ -134,7 +127,6 @@ final class MessageRecord {
     /// The rounds this reply's tool run sent in its last request, then its answer as a round without calls, as JSON
     /// (agent v2 U5b). The next turn on the same model sends them again. Nil for a reply without a run and for older ones.
     var sentRoundsData: Data? = nil
-    /// Decoded JSON for this message, kept while the stored bytes do not change.
     @Transient private var blobCache = DecodedBlobs()
     /// The artifacts this reply made. A deleted reply leaves them; `ThreadActions` decides what goes with a chat.
     @Relationship(deleteRule: .nullify, inverse: \ArtifactRecord.message)
@@ -178,7 +170,6 @@ final class MessageRecord {
         set { reasoningData = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 
-    /// Nil for every reply that finished, without decoding anything.
     var failure: ReplyFailure? {
         get { StoredJSON.value(ReplyFailure.self, data: failureData, cache: blobCache, key: "failure") }
         set { failureData = newValue.flatMap { try? JSONEncoder().encode($0) } }
@@ -215,7 +206,6 @@ final class MessageRecord {
 }
 
 extension ModelContainer {
-    /// Schema shared by the app and tests.
     static func anyRouter(inMemory: Bool = false, storeURL: URL? = nil) throws -> ModelContainer {
         let configuration = storeURL.map { ModelConfiguration(url: $0) } ?? ModelConfiguration(isStoredInMemoryOnly: inMemory)
         return try ModelContainer(

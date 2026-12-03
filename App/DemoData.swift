@@ -33,7 +33,6 @@ enum DemoData {
 
     /// Fixed id so the shell can open the long thread without tapping through the sidebar.
     private static let longThreadID = UUID(uuidString: "00000000-0000-0000-0000-00000000A11C") ?? UUID()
-    /// Thread the shell selects at launch, or nil.
     static var initialThreadID: UUID? { isEnabled && longThreadMessages > 0 ? longThreadID : nil }
     private static var tools: Bool { UserDefaults.standard.bool(forKey: "ARDemoTools") }
     private static var approval: Bool { isEnabled && UserDefaults.standard.bool(forKey: "ARDemoApproval") }
@@ -48,7 +47,6 @@ enum DemoData {
     private static var sources: Bool { UserDefaults.standard.bool(forKey: "ARDemoSources") }
     private static var parts: Bool { UserDefaults.standard.bool(forKey: "ARDemoParts") }
 
-    /// Text of the demo search result, read by the UI tests.
     static let demoSearchResult = "Swift 7 adds typed throws everywhere and faster builds."
 
     /// `-ARDemoAttachFile YES` stages a small text file under the composer, so the UI test can see the chip
@@ -117,7 +115,6 @@ enum DemoData {
     /// `-ARDemoClipboard YES` makes the chat offer the clipboard row, so the screenshot test can capture it.
     static var offersClipboard: Bool { isEnabled && UserDefaults.standard.bool(forKey: "ARDemoClipboard") }
 
-    /// The pasteboard the chat watches: the real one, nothing in demo runs, or a copied text with `-ARDemoClipboard`.
     static var pasteboard: any PasteboardProbe {
         if offersClipboard { return DemoPasteboard() }
         if isEnabled { return EmptyPasteboard() }
@@ -156,7 +153,6 @@ enum DemoData {
         return url
     }
 
-    /// In-memory store with five sample threads, or the file of `-ARDemoStore` (seeded once).
     @MainActor
     static func makeContainer() throws -> ModelContainer {
         let container = try ModelContainer.anyRouter(inMemory: true, storeURL: try demoStoreURL())
@@ -228,8 +224,6 @@ enum DemoData {
                       scope: .deviceOnly, sourceThreadID: lisbon?.id, now: now)
     }
 
-    // MARK: Artifacts
-
     static let pageArtifactID = UUID(uuidString: "00000000-0000-0000-0000-0000000A27F1") ?? UUID()
     static let notesArtifactID = UUID(uuidString: "00000000-0000-0000-0000-0000000A27F2") ?? UUID()
     /// The AnyRouter id of the published demo page: the same row on the device and in the published list.
@@ -266,7 +260,6 @@ enum DemoData {
         - Two bugs are left in onboarding.
         """
 
-    /// Two artifacts on the device for the Artifacts list: a page that is also published, and notes that are not.
     @MainActor
     private static func insertArtifacts(in context: ModelContext, at now: Date) {
         let files = ArtifactFiles.shared
@@ -285,7 +278,6 @@ enum DemoData {
         context.insert(notes)
     }
 
-    /// What the signed-in demo user has on AnyRouter: the published demo page and two artifacts made elsewhere.
     static func remoteArtifacts() -> [RemoteArtifact] {
         let now = Date()
         return [
@@ -300,8 +292,6 @@ enum DemoData {
 
     static let switchThreadTitle = "Switch models in a chat"
 
-    /// A thread where the model changed between replies: a free cloud reply, a paid one and a local one. Shows the
-    /// footer line for each, the details sheet and the "Switched to" note.
     @MainActor
     private static func insertSwitchThread(in context: ModelContext, at now: Date) {
         let created = now.addingTimeInterval(-60)
@@ -335,7 +325,6 @@ enum DemoData {
                 costUSD: 0, promptTokens: 20, completionTokens: 60, ttftMs: 500, totalMs: 3500))
     }
 
-    /// A finished reply with its response details, never stored. Settings previews draw the real reply row from it.
     @MainActor
     static func sampleReply() -> MessageRecord {
         let record = MessageRecord(
@@ -350,7 +339,6 @@ enum DemoData {
 
     static let partsThreadTitle = "Reply parts"
 
-    /// A drawn photo and a one-page PDF in the attachments folder, for the cards and the viewer.
     @MainActor
     private static func demoAttachments(forThread id: UUID) -> [ChatAttachment] {
         let store = AttachmentStore.shared
@@ -383,13 +371,11 @@ enum DemoData {
         return result
     }
 
-    /// The newest thread: one answer that thought for 12 seconds, searched the web and cited five pages.
     @MainActor
     private static func insertPartsThread(in context: ModelContext, at now: Date) {
         let thread = ThreadRecord(title: partsThreadTitle, createdAt: now.addingTimeInterval(180),
                                   modelID: "anyrouter/anthropic/claude-sonnet-4-6")
         context.insert(thread)
-        // Four older messages, folded into a summary: the divider sits between them and the question below.
         var older: [MessageRecord] = []
         for (offset, line) in [
             (ModelMessage.Role.user, "What is structured concurrency?"),
@@ -456,7 +442,6 @@ enum DemoData {
 
     static let sourcesThreadTitle = "Swift actors with sources"
 
-    /// The newest thread: a markdown reply after a web search that found five pages, one of them twice.
     @MainActor
     private static func insertSourcesThread(in context: ModelContext, at now: Date) {
         let thread = ThreadRecord(title: sourcesThreadTitle, createdAt: now.addingTimeInterval(120),
@@ -512,7 +497,6 @@ enum DemoData {
     Turn the checks on one module at a time.
     """
 
-    /// The newest thread: one reply that searched the web before answering.
     @MainActor
     private static func insertToolThread(in context: ModelContext, at now: Date) {
         let thread = ThreadRecord(title: "Latest Swift news", createdAt: now.addingTimeInterval(60),
@@ -531,7 +515,6 @@ enum DemoData {
             result: ToolResult(callID: call.id, name: call.name, text: demoSearchResult, isError: false))]
     }
 
-    /// Replaces the real engines, hub, account and settings with fakes. Nothing here touches the network.
     @MainActor
     static func install(registry: ModelRegistry) -> (settings: AppSettings, models: ModelStore, hub: any ModelHubService, account: any AccountService) {
         let suite = "oneni.anyr.app.demo"
@@ -570,8 +553,6 @@ enum DemoData {
         return (settings, ModelStore(registry: registry, defaults: defaults), DemoHub(installed: !onboarding), account)
     }
 
-    // MARK: Models
-
     fileprivate static func descriptor(_ id: String, _ source: ModelSource, _ name: String,
                                        size: Int64? = nil, installed: Bool = true) -> ModelDescriptor {
         // A local model's family logo key, as the catalog gives one: its family's first word ("Llama 3.1 8B" is "llama").
@@ -597,7 +578,6 @@ enum DemoData {
         return model
     }
 
-    /// A model that runs on the person's own provider key, so the picker has a "Add your own key" row to show.
     private static var keyCloudModel: ModelDescriptor {
         var model = cloudDescriptor("x-ai/grok-4", "Grok 4", input: 3, output: 15, context: 256_000, upstreams: 3)
         model.cloud?.availability = .needsKey
@@ -612,7 +592,6 @@ enum DemoData {
         }
     }
 
-    /// Alternating user and assistant messages with a mix of paragraphs, lists and code, newest thread first.
     @MainActor
     private static func insertLongThread(into context: ModelContext, now: Date) {
         let thread = ThreadRecord(id: longThreadID, title: "Long thread", createdAt: now.addingTimeInterval(60),
@@ -752,7 +731,6 @@ enum DemoData {
     """
 }
 
-/// Canned decision models so the Decisions apps work offline.
 struct DemoCatalogSource: ModelCatalogSource {
     func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] {
         [.decision: [
@@ -772,7 +750,6 @@ struct DemoCatalogSource: ModelCatalogSource {
     }
 }
 
-/// Canned decision answers so the Decisions apps work offline. Each answer fits its question's kind.
 struct DemoDecisionsService: DecisionsService {
     func run(_ request: DecisionRequest) async throws -> DecisionResult {
         DecisionResult(
@@ -802,11 +779,9 @@ struct DemoDecisionsService: DecisionsService {
     }
 }
 
-/// Streams a canned reply so the composer works offline.
 struct DemoEngine: ModelProvider {
     let source: ModelSource
     let models: [ModelDescriptor]
-    /// Wait before `availableModels` returns, to stand in for a slow network.
     var listDelay: Duration = .zero
 
     func availableModels() async throws -> [ModelDescriptor] {
@@ -819,7 +794,6 @@ struct DemoEngine: ModelProvider {
     }
 }
 
-/// A demo model: the canned reply, or the error a screenshot asks for.
 struct DemoModel: ChatModel {
     let descriptor: ModelDescriptor
 
@@ -850,8 +824,6 @@ struct DemoModel: ChatModel {
     }
 }
 
-/// The demo cloud engine for `-ARDemoApproval YES`, on the app's loop so a run can wait for approval and be resumed: round 1
-/// proposes `send_note`, round 2 says what the call returned (the tool's result, or that it was not allowed).
 struct DemoApprovalEngine: ModelProvider {
     let base: DemoEngine
 
@@ -864,8 +836,6 @@ struct DemoApprovalEngine: ModelProvider {
     }
 }
 
-/// The demo approval model, on the app's loop for two tool rounds. With the note tool, round 1 proposes the call and round
-/// 2 says what it returned; without it, the canned reply.
 struct DemoApprovalModel: ChatModel {
     let base: DemoModel
 
@@ -889,7 +859,6 @@ struct DemoApprovalModel: ChatModel {
     }
 }
 
-/// An external tool, so it asks every time.
 struct DemoSendNoteTool: BuiltInTool {
     static let toolName = "send_note"
     let name = DemoSendNoteTool.toolName
@@ -903,7 +872,6 @@ struct DemoSendNoteTool: BuiltInTool {
 }
 
 extension DemoModel {
-    /// Deterministic text with paragraphs, bullets, bold and a code fence, so the markdown parser has real work.
     static func token(_ index: Int) -> String {
         let block = index % 120
         switch block {
@@ -942,7 +910,6 @@ final class DemoAccount: AccountService {
     func refreshSummary() async {}
 }
 
-/// Fixed catalog: two installed, one downloading at 42%, two not installed.
 /// `-ARDemoOffCatalog YES` adds, on disk only, a model the catalog dropped (Qwen3 0.6B) and an unfinished download, so
 /// Local Models and Storage show both and the UI test can delete them.
 @MainActor @Observable

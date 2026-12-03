@@ -1,8 +1,5 @@
 import Foundation
 
-// Compiled into the app and the share extension. The extension saves what was shared; the app picks it up.
-
-/// What the person wants done with a shared item. Each one maps to a built-in preset the app resolves by id.
 enum ShareAction: String, Codable, CaseIterable, Identifiable, Sendable {
     case ask, summarize, translate, fixEnglish, reply
 
@@ -36,7 +33,6 @@ struct SharedFile: Codable, Equatable, Sendable {
     var kind: Kind
 }
 
-/// One share, as the extension saves it: text, a link, files and the chosen action.
 struct SharedPayload: Codable, Equatable, Identifiable, Sendable {
     var id = UUID()
     var createdAt = Date()
@@ -46,8 +42,6 @@ struct SharedPayload: Codable, Equatable, Identifiable, Sendable {
     var action = ShareAction.ask
 }
 
-/// The folder in the shared App Group container where shares wait for the app. One folder per share, with
-/// `payload.json` and the files next to it.
 struct ShareInbox: Sendable {
     static let groupID = "group.oneni.anyr.app"
     private static let payloadName = "payload.json"
@@ -65,7 +59,6 @@ struct ShareInbox: Sendable {
         root.appending(path: id.uuidString, directoryHint: .isDirectory)
     }
 
-    /// Creates the folder for a share. Copy its files in, then `save`.
     func prepare(_ id: UUID) throws -> URL {
         let folder = folder(for: id)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -95,7 +88,6 @@ struct ShareInbox: Sendable {
     }
 
     /// Moves a share's folder out of the group container into `destination`, so the files outlive the inbox entry.
-    /// Returns the folder that now holds them.
     func claim(_ payload: SharedPayload, into destination: URL) throws -> URL {
         let target = destination.appending(path: payload.id.uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -105,8 +97,6 @@ struct ShareInbox: Sendable {
     }
 }
 
-/// The links between the extension and the app. `anyrouter://share` says "a share is waiting in the inbox".
-/// `anyrouter://ask?text=&action=` carries a short text itself, for builds that have no App Group.
 enum ShareDeepLink {
     static let scheme = "anyrouter"
     /// A link has to stay small enough to open reliably.
@@ -133,7 +123,6 @@ enum ShareDeepLink {
     }
 }
 
-/// What the extension tells the person when it cannot hand a share over.
 enum ShareMessages {
     static func noAppGroup(hasFiles: Bool) -> String {
         hasFiles

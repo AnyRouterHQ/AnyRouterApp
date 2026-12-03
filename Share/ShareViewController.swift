@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// The share extension's principal class. It only hosts the SwiftUI view and finishes the request.
 final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()

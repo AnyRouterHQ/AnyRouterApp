@@ -19,7 +19,6 @@ struct NewChatControlIntent: AppIntent {
     }
 }
 
-/// A new chat that starts dictating into the composer.
 struct VoiceControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Start voice"
     static let description = IntentDescription("Open AnyRouter on a new chat and start dictating.")
