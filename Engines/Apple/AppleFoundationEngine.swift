@@ -6,7 +6,6 @@ import FoundationModels
 struct AppleFoundationEngine: ModelProvider {
     static let modelID = "apple/foundation"
 
-    /// Reads Private Cloud Compute. Tests pass a stub.
     var pcc: any ApplePCCProbing = ApplePCCReader()
     /// The on-device model's window as the system reports it (4,096 on iOS 26; more on newer devices with iOS 27).
     /// Back-deployed to 26.0. Tests pass a size.
@@ -14,7 +13,6 @@ struct AppleFoundationEngine: ModelProvider {
     /// Whether an on-device chat keeps its session between turns (agent v2 U15). The device A/B in
     /// `AppleSessionDeviceTests` decides it: a "drop" verdict turns this one switch off, and every turn then starts a new session.
     static let reusesSessions = true
-    /// The kept session of the latest chat. It lives with the engine, which outlives a reply; each model value shares it.
     var sessions = AppleSessionKeeper<AppleKeptSession>(reuses: AppleFoundationEngine.reusesSessions)
 
     enum Failure: LocalizedError {
@@ -31,7 +29,6 @@ struct AppleFoundationEngine: ModelProvider {
 
     var source: ModelSource { .apple }
 
-    /// Human-readable availability. `nil` means the model is ready.
     static func unavailabilityNote() -> String? {
         switch SystemLanguageModel.default.availability {
         case .available:
@@ -48,7 +45,6 @@ struct AppleFoundationEngine: ModelProvider {
         }
     }
 
-    /// Tool calling needs the model itself, so it is advertised only while the model is ready.
     static func capabilities(available: Bool) -> ModelCapabilities {
         available ? [.chat, .tools] : [.chat]
     }
@@ -65,7 +61,6 @@ struct AppleFoundationEngine: ModelProvider {
                 capabilities: Self.capabilities(available: ready),
                 sizeBytes: nil,
                 isInstalled: ready,
-                // The reason shows in the picker when Apple Intelligence cannot be used.
                 summary: Self.unavailabilityNote()
             ),
             cloud,
@@ -85,7 +80,6 @@ struct AppleFoundationEngine: ModelProvider {
         throw Failure.unavailable(ApplePCCLogic.reason(.needsNewerSystem) ?? "")
     }
 
-    /// Private Cloud Compute's own errors (daily limit, no network, busy) in words; every other error as it is.
     fileprivate static func userFacing(_ error: any Error) -> any Error {
         #if APPLE_PCC_SDK
         if #available(iOS 27.0, *), let failure = ApplePCCReader.failure(error) {

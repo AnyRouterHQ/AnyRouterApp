@@ -14,15 +14,12 @@ struct WebSearchBinding: Sendable {
     struct Match: Equatable {
         var server: MCPServer
         var tool: MCPTool
-        /// The argument that takes the search text (or the URL) in the MCP tool's schema.
         var queryKey: String
-        /// Arguments to send along when the schema has them.
         var extra: [String: JSONValue] = [:]
     }
 
     private static let queryKeys = ["query", "q", "search", "keywords", "text"]
 
-    /// The search tool of a trusted server, with the name of its text argument.
     static func find(in enabled: [(server: MCPServer, tool: MCPTool)]) -> Match? {
         match(bare: "search", keys: queryKeys, in: enabled)
     }

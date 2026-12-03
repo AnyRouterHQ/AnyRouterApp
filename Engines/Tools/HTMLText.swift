@@ -1,6 +1,5 @@
 import Foundation
 
-/// Turns a web page into the text a model can read. Not a browser: scripts, styles and markup are dropped.
 enum HTMLText {
     static func title(in html: String) -> String? {
         guard let match = titlePattern.firstMatch(in: html, range: NSRange(html.startIndex..., in: html)),
@@ -17,16 +16,12 @@ enum HTMLText {
         text = replace(tagPattern, in: text, with: "")
         text = decode(text)
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { collapse(String($0)) }
-        // Blank lines collapse to one, so paragraphs stay apart without long gaps.
         var out: [String] = []
         for line in lines where !(line.isEmpty && (out.last?.isEmpty ?? true)) { out.append(line) }
         return out.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    // MARK: Helpers
-
     private static func regex(_ pattern: String) -> NSRegularExpression {
-        // The patterns are literals in this file; a typo shows up in the first test run.
         try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators])
     }
 
@@ -55,7 +50,6 @@ enum HTMLText {
         "ndash": "–", "mdash": "—", "hellip": "…", "copy": "©",
     ]
 
-    /// Named and numeric character references. Unknown ones stay as written.
     static func decode(_ text: String) -> String {
         guard text.contains("&") else { return text }
         var out = ""

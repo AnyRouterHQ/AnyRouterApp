@@ -1,7 +1,6 @@
 import Foundation
 import Synchronization
 
-/// Chats with downloaded GGUF models through llama.cpp.
 final class GGUFEngine: ModelProvider {
     let source: ModelSource = .gguf
 
@@ -45,7 +44,6 @@ final class GGUFEngine: ModelProvider {
         await residency.models.unload()
     }
 
-    /// Id of the model whose weights are in memory now.
     func loadedModelID() async -> String? {
         await residency.models.loadedID
     }
@@ -103,7 +101,6 @@ final class GGUFEngine: ModelProvider {
         await residency.gate.release()
     }
 
-    /// The loaded weights of an installed model, loading them first when they are not in memory.
     fileprivate func loadWeights(
         _ id: String, file: String, installedAt: Date?, trace: ModelLoadRecorder? = nil
     ) async throws -> LlamaModel {
@@ -142,7 +139,6 @@ final class GGUFEngine: ModelProvider {
         return ImageInput(projectorPath: projector.path, side: VisionInput.imageSide(for: entry?.vision))
     }
 
-    /// Whether this request's photo message (the one `id` names, else the last user message) carries a photo.
     static func hasImages(_ messages: [ModelMessage], from id: UUID? = nil) -> Bool {
         VisionInput.imageMessageIndex(in: messages, from: id) != nil
     }
@@ -153,7 +149,6 @@ final class GGUFEngine: ModelProvider {
     ) throws -> LlamaResult {
         let contextSize = llama.contextSize
         let reserve = min(params.maxTokens ?? 1024, contextSize / 2)
-        // The photos take their own share of the context: count them on top of the text.
         let built = VisionInput.prompt(from: prompt.messages, systemPrompt: prompt.system, imagesFrom: params.imagesFrom)
         let photoTokens = built.images.count * VisionInput.tokensPerImage
         let budget = contextSize - reserve
@@ -177,7 +172,6 @@ final class GGUFEngine: ModelProvider {
         trace: ModelLoadRecorder?, emit: (String) -> Void
     ) throws -> LlamaResult {
         let contextSize = llama.contextSize
-        // Leave room for the answer, then drop the oldest turns that do not fit.
         let reserve = min(params.maxTokens ?? 1024, contextSize / 2)
         let budget = contextSize - reserve
         let all = PromptBuilder.promptMessages(from: prompt.messages, systemPrompt: prompt.system)

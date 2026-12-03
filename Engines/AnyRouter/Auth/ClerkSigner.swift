@@ -4,16 +4,13 @@ import OSLog
 /// What `ClerkSigner` needs from Clerk. `ClerkSessionAdapter` is the live one; tests script it.
 @MainActor
 protocol ClerkSessioning: AnyObject {
-    /// Whether an active session exists, once Clerk has loaded the one it keeps on the device.
     func hasSession() async -> Bool
-    /// Shows Clerk's sign-in sheet. True when it closed with an active session.
     func presentSignIn(mode: AuthMode) async -> Bool
     /// A fresh session token: the Bearer for the key endpoints.
     func sessionToken() async throws -> String
     func signOut() async
 }
 
-/// Mints and revokes this device's `sk-ar-` key with a Clerk session token. `KeyMintClient` is the real one.
 protocol KeyMinting: Sendable {
     func mint(bearer: String) async throws -> MintedKey
     func revoke(hash: String, bearer: String) async throws
@@ -44,8 +41,6 @@ enum ClerkSignInFailure: LocalizedError, Equatable {
     }
 }
 
-/// Sign-in through Clerk: a session from Clerk's sheet (or the one already on the device), then an `sk-ar-` key
-/// minted with the session token. Inference only ever uses the key; the session stays with Clerk.
 @MainActor
 final class ClerkSigner: OAuthSigning {
     private let clerk: any ClerkSessioning

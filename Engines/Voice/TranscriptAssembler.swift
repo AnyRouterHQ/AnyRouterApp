@@ -1,6 +1,5 @@
 import Foundation
 
-/// Builds one transcript from a recognizer's results: confirmed phrases plus the phrase still being revised.
 struct TranscriptAssembler: Equatable, Sendable {
     private(set) var confirmed = ""
     private var tentative = ""

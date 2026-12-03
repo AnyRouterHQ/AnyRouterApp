@@ -1,13 +1,10 @@
 import Foundation
 
-/// Text of the files a user attached to the current chat. The attachments feature supplies it.
 protocol AttachmentTextProviding: Sendable {
     func attachmentNames() async -> [String]
-    /// Nil when no attachment has that name.
     func text(named name: String) async -> String?
 }
 
-/// The files attached in one chat, as the tool reads them.
 struct ThreadAttachments: AttachmentTextProviding {
     let attachments: [ChatAttachment]
 

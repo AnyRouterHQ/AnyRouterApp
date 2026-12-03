@@ -1,6 +1,5 @@
 import Foundation
 
-/// Where one model stands. UI reads it; `ModelDownloadManager` drives it through `reduce`.
 enum ModelDownloadState: Equatable, Sendable {
     case notInstalled
     case downloading(received: Int64, total: Int64)
@@ -9,7 +8,6 @@ enum ModelDownloadState: Equatable, Sendable {
     case installed
     case failed(String)
 
-    /// This change ends a download: the model is installed now and was not before.
     func finishes(into next: ModelDownloadState) -> Bool { next == .installed && self != .installed }
 
     /// 0...1 while downloading or paused with a known total.
@@ -70,7 +68,6 @@ extension ModelDownloadState {
     }
 }
 
-/// Adds up per-file byte counts into one number for a multi-file model.
 struct DownloadProgressTracker: Sendable {
     private(set) var expected: [String: Int64]
     private var received: [String: Int64] = [:]

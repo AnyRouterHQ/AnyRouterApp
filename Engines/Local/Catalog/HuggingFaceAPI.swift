@@ -7,7 +7,6 @@ protocol HTTPFetching: Sendable {
 }
 
 extension HTTPFetching {
-    /// For fakes: fetch, then cut. `URLSession` streams and stops instead.
     func fetchPrefix(_ request: URLRequest, maxBytes: Int) async throws -> (Data, HTTPURLResponse) {
         var ranged = request
         ranged.setValue("bytes=0-\(maxBytes - 1)", forHTTPHeaderField: "Range")
@@ -32,7 +31,6 @@ extension URLSession: HTTPFetching {
     }
 }
 
-/// Collects the first bytes of one response with a data task of its own, then stops the transfer.
 private final class PrefixCollector: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     private let maxBytes: Int
     private let lock = NSLock()
@@ -97,7 +95,6 @@ private final class PrefixCollector: NSObject, URLSessionDataDelegate, @unchecke
     }
 }
 
-/// One file in a repo listing. `sha256` is the LFS oid, present for large files.
 struct HFFile: Hashable, Sendable, Codable {
     var path: String
     var size: Int64
@@ -105,7 +102,6 @@ struct HFFile: Hashable, Sendable, Codable {
 }
 
 struct HFSearchResult: Hashable, Sendable, Identifiable, Decodable {
-    /// Repo id, `org/name`.
     var id: String
     var downloads: Int?
     var likes: Int?
@@ -118,7 +114,6 @@ struct HFSearchResult: Hashable, Sendable, Identifiable, Decodable {
     }
 }
 
-/// The few Hugging Face endpoints the app needs. Public data only: no token is sent.
 struct HuggingFaceAPI: Sendable {
     var baseURL: URL
     var http: any HTTPFetching
@@ -128,24 +123,18 @@ struct HuggingFaceAPI: Sendable {
         self.http = http
     }
 
-    // MARK: Validation
-
     /// `org/name` with the characters Hugging Face allows. Also keeps `..` and extra slashes out of URLs and paths.
     static func isValidRepo(_ repo: String) -> Bool {
         repo.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression) != nil
             && !repo.contains("..")
     }
 
-    /// A relative path inside a repo: no leading slash, no `..`, no empty parts.
     static func isSafeFilePath(_ path: String) -> Bool {
         guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\\") else { return false }
         return path.split(separator: "/", omittingEmptySubsequences: false)
             .allSatisfy { !$0.isEmpty && $0 != ".." && $0 != "." }
     }
 
-    // MARK: URLs
-
-    /// `/api/models?search=<query>&filter=<gguf|mlx>&pipeline_tag=text-generation&sort=downloads&direction=-1&limit=<n>`
     func searchURL(query: String, format: LocalModelFormat, limit: Int = 30) -> URL {
         var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         components.path = "/api/models"
@@ -163,7 +152,6 @@ struct HuggingFaceAPI: Sendable {
         return components.url!
     }
 
-    /// `/api/models/<repo>/tree/<revision>?recursive=true`
     func treeURL(repo: String, revision: String = "main") -> URL {
         var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         components.percentEncodedPath = "/api/models/\(Self.encode(repo))/tree/\(Self.encode(revision))"
@@ -171,7 +159,6 @@ struct HuggingFaceAPI: Sendable {
         return components.url!
     }
 
-    /// `/<repo>/resolve/<revision>/<path>`, the direct file download.
     func resolveURL(repo: String, revision: String = "main", path: String) -> URL {
         var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         components.percentEncodedPath = "/\(Self.encode(repo))/resolve/\(Self.encode(revision))/\(Self.encode(path))"
@@ -190,15 +177,12 @@ struct HuggingFaceAPI: Sendable {
         return encoded
     }
 
-    // MARK: Requests
-
     func search(query: String, format: LocalModelFormat, limit: Int = 30) async throws -> [HFSearchResult] {
         let data = try await get(searchURL(query: query, format: format, limit: limit), what: "search")
         let results = try JSONDecoder().decode([HFSearchResult].self, from: data)
         return results.filter { Self.isValidRepo($0.id) }
     }
 
-    /// Every file in the repo at `revision`. Directories are dropped, unsafe paths throw.
     func listFiles(repo: String, revision: String = "main") async throws -> [HFFile] {
         guard Self.isValidRepo(repo) else { throw LocalModelError.invalidRepo(repo) }
         // The listing is paginated: follow the Link header until there is no next page, with a cap against loops.

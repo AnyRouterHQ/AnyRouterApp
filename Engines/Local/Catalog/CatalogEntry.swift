@@ -5,7 +5,6 @@ enum LocalModelFormat: String, Codable, Sendable, CaseIterable {
     case mlx
 }
 
-/// Where a catalog entry came from. Not part of the JSON; set when catalogs are merged.
 enum CatalogOrigin: Int, Sendable, Comparable {
     case bundled = 0
     case remote = 1
@@ -19,7 +18,6 @@ struct CatalogBadge: Codable, Hashable, Sendable {
     var label: String
     var tone: String?
 
-    /// The catalog badge `experimental`: a size that runs, but slowly or with less accuracy than its full model.
     static let experimental = CatalogBadge(label: "Experimental · slow", tone: "warning")
 }
 
@@ -28,11 +26,8 @@ struct CatalogBadge: Codable, Hashable, Sendable {
 struct CatalogSampling: Codable, Hashable, Sendable {
     var temperature: Double?
     var topP: Double?
-    /// 0 turns top-k off.
     var topK: Int?
-    /// 0 turns min-p off.
     var minP: Double?
-    /// The most tokens one reply may take, thinking included.
     var maxOutputTokens: Int?
 
     func applied(to params: GenerationParams) -> GenerationParams {
@@ -44,11 +39,9 @@ struct CatalogSampling: Codable, Hashable, Sendable {
     }
 }
 
-/// The vision companion of a model: the projector file in the same repo.
 struct CatalogVision: Codable, Hashable, Sendable {
     var mmprojFile: String
     var mmprojSize: Int64?
-    /// Longest side, in pixels, of the photo handed to the projector. Larger photos are shrunk first.
     var imageSide: Int?
     /// True when the projector is an add-on the person downloads later, in the model's page. The model's own download
     /// leaves it out, and the size lists the "vision" capability only while the projector is on disk. Nil means the
@@ -75,27 +68,20 @@ struct CatalogMemory: Codable, Hashable, Sendable {
     var lazyWeightBytes: Int64?
 }
 
-/// One downloadable local model: a single GGUF file, or a whole MLX repo snapshot.
 struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
-    /// Hugging Face repo id, `org/name`.
     var repo: String
     var format: LocalModelFormat
-    /// GGUF only: the `.gguf` file inside the repo.
     var file: String?
     var title: String
     var summary: String?
-    /// Display only, e.g. "1.7B".
     var parameters: String?
-    /// Display only, e.g. "Q4_K_M" or "4-bit".
     var quantization: String?
-    /// Download size. The GGUF file, or the sum of the MLX snapshot files.
     var sizeBytes: Int64?
     var contextLength: Int?
     var license: String?
     /// Commit sha or branch to download from. `main` when nil.
     var revision: String?
     var capabilities: ModelCapabilities
-    /// Smaller sorts first. Entries without one sort last.
     var order: Int?
     var origin: CatalogOrigin
     /// GGUF only: expected sha256 of the file. A download whose Hugging Face listing says otherwise is refused.
@@ -105,31 +91,23 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
     var badges: [CatalogBadge]
     var supportsThinking: Bool
     var vision: CatalogVision?
-    /// Offered first in onboarding.
     var isOnboarding: Bool
-    /// "ios", "ipados", ... Nil means every platform.
     var platforms: [String]?
-    /// Shown as a top pick.
     var recommended: Bool
     /// RAM below which the model should not be offered as runnable. Nil means use the size estimate.
     var minRAMBytes: Int64?
-    /// ISO dates (`yyyy-MM-dd`).
     var createdAt: String?
     var updatedAt: String?
     var memory: CatalogMemory?
-    /// GGUF only: recommended sampling and reply cap. Nil uses the app's settings.
     var sampling: CatalogSampling?
-    /// The family this size belongs to. Nil for a repo the user added.
     var familyID: String?
     var familyName: String?
     var publisher: String?
     var website: String?
     /// A deprecated entry is hidden from browsing and recommendations. It stays here so an installed copy keeps working.
     var status: CatalogStatus
-    /// The family that replaces this one, when it is deprecated.
     var replacedBy: String?
 
-    /// Matches `ModelDescriptor.id`: `gguf/<repo>/<file>` or `mlx/<repo>`.
     var id: String {
         switch format {
         case .gguf: "gguf/\(repo)/\(file ?? "")"
@@ -301,7 +279,6 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
             sizeBytes: vision.mmprojSize, revision: revision, origin: origin)
     }
 
-    /// False when the entry lists platforms and iOS is not one of them (iPad counts as iOS).
     var isAvailableOnThisPlatform: Bool {
         guard let platforms else { return true }
         return platforms.contains { ["ios", "ipados"].contains($0.lowercased()) }

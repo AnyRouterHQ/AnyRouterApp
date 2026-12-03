@@ -8,13 +8,11 @@ struct DecisionImage: Equatable, Codable, Sendable {
     var wire: [String: Any] { ["mediaType": mediaType, "base64": data.base64EncodedString()] }
 }
 
-/// The server refused the photos (400 `invalid_images`). Mostly a model that does not read images.
 enum DecisionRunError: LocalizedError, Equatable {
     case imagesRefused(serverMessage: String)
 
     var errorDescription: String? { "This model can't read photos. Choose another model." }
 
-    /// True for an error body whose `error.code` is `invalid_images`.
     static func isImageRejection(_ body: Data) -> Bool {
         let root = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
         let error = root?["error"] as? [String: Any]
@@ -30,7 +28,6 @@ struct DecisionQuestion: Identifiable, Equatable, Codable, Sendable {
         case rubric(levels: [String])
     }
 
-    /// Key in the request's `questions` map and in the response's `answers` map.
     var id: String
     var prompt: String
     var kind: Kind
@@ -72,14 +69,12 @@ struct DecisionAnswer: Identifiable, Equatable, Codable, Sendable {
     }
 
     struct Verdict: Equatable, Codable, Sendable {
-        /// "Yes", the picked option, or the score.
         var headline: String
         /// Probability of the headline, 0 to 1. Yes/no and choice.
         var probability: Double?
         var score: Double?
         /// Highest level of a rubric, so a gauge can show where the score sits.
         var maxScore: Double?
-        /// The rubric level's description.
         var note: String?
         var confidence: Double?
         /// Every option with its probability, most likely first.
@@ -100,15 +95,11 @@ struct DecisionAnswer: Identifiable, Equatable, Codable, Sendable {
 
 struct DecisionResult: Equatable, Codable, Sendable {
     var model: String
-    /// In the order the questions were asked.
     var answers: [DecisionAnswer]
     var inputTokens: Int
     var outputTokens: Int
-    /// USD charged. 0 for free models.
     var cost: Double?
-    /// The model declined the whole request.
     var refusal: String?
-    /// Seconds, measured by the client.
     var latency: Double
 
     static func parse(_ data: Data, for request: DecisionRequest) throws -> DecisionResult {
@@ -138,8 +129,6 @@ struct DecisionResult: Equatable, Codable, Sendable {
             refusal: refusal,
             latency: 0)
     }
-
-    // MARK: Answer reading
 
     private static func outcome(_ raw: [String: Any], question: DecisionQuestion) -> DecisionAnswer.Outcome {
         if let refusal = text(raw["refusal"]) { return .refused(refusal) }
@@ -213,8 +202,6 @@ struct DecisionResult: Equatable, Codable, Sendable {
             return text(object["url"]) ?? text(object["title"])
         }
     }
-
-    // MARK: Small readers
 
     private static func number(_ value: Any?) -> Double? {
         guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }

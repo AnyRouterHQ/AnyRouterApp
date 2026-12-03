@@ -1,6 +1,5 @@
 import Foundation
 
-/// What the fit check needs from a GGUF header: layer count, trained context and the memory profile pieces.
 struct GGUFInfo: Equatable, Sendable {
     var architecture: String
     var blockCount: Int
@@ -96,7 +95,6 @@ enum GGUFHeader {
         throw GGUFHeaderError.unsupported("The GGUF header is larger than \(readSizes.last! / 1_048_576) MB.")
     }
 
-    /// The first bytes of a local file, enough for the metadata.
     static func read(fileAt url: URL) throws -> GGUFInfo {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
@@ -127,8 +125,6 @@ enum GGUFHeader {
         }
         return lazy
     }
-
-    // MARK: Keys
 
     private static let suffixes = [
         "block_count", "context_length", "embedding_length", "attention.head_count", "attention.head_count_kv",
@@ -219,8 +215,6 @@ enum GGUFHeader {
         default: nil
         }
     }
-
-    // MARK: Binary cursor
 
     private struct Cursor {
         let data: Data

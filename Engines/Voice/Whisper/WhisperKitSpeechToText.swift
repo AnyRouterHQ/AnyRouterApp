@@ -69,7 +69,6 @@ final class WhisperKitSpeechToText: SpeechToText {
         Task { await session.signal.request(.cancel) }
     }
 
-    /// The stream is over, by `final`, an error, or its reader leaving.
     private func ended(_ session: Session) {
         if self.session === session { cancel() }
         idleTask?.cancel()
@@ -80,7 +79,6 @@ final class WhisperKitSpeechToText: SpeechToText {
     }
 }
 
-/// How a dictation is told to stop, and how the caller waits for it to wind down.
 actor WhisperSessionSignal {
     enum Stop: Sendable { case finish, cancel }
 
@@ -150,7 +148,6 @@ enum WhisperSessionRunner {
                 live = try await loader()
                 backend = live
             }
-            // Cancelled, or stopped, while the model was loading.
             if await stoppedBeforeStart(job) { return }
             try await job.audio.activate()
             audioActive = true
@@ -164,7 +161,6 @@ enum WhisperSessionRunner {
         await job.signal.markDone()
     }
 
-    /// A stop that came before the microphone started: nothing was heard, so a finish reports an empty transcript.
     private static func stoppedBeforeStart(_ job: Listen) async -> Bool {
         guard let stop = await job.signal.stop else { return false }
         if stop == .finish { job.out.yield(.final("")) }
@@ -173,7 +169,6 @@ enum WhisperSessionRunner {
         return true
     }
 
-    /// Records and transcribes until told to stop. A cancel ends the stream with no `final`.
     private static func listenLoop(_ job: Listen, _ backend: any WhisperBackend) async throws {
         let out = job.out
         var trigger = WhisperLanguageTrigger(forced: job.request.language)
@@ -215,7 +210,6 @@ enum WhisperSessionRunner {
             }
         }
 
-        // Stopped: one last pass over everything, then the whole transcript.
         backend.stopRecording()
         try await detect(isEnding: true)
         let energy = backend.energy

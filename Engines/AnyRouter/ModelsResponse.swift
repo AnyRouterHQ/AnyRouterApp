@@ -1,6 +1,5 @@
 import Foundation
 
-/// `GET /api/v1/models`
 struct ModelsResponse: Decodable {
     struct Item: Decodable {
         var id: String
@@ -38,7 +37,6 @@ struct ModelsResponse: Decodable {
             }
         }
 
-        /// Only the count of router members is used.
         struct Member: Decodable {}
 
         /// Prices are USD per 1M tokens. The catalog sends numbers and strings, so both parse.
@@ -153,7 +151,6 @@ struct ModelsResponse: Decodable {
     }
 
     var data: [Item]
-    /// Entries that could not be read and were left out. One odd entry never takes the whole catalog with it.
     var skipped = 0
 
     /// Every entry as a descriptor, grouped by kind, in catalog order. `.other` is left out: an entry no rule recognises
@@ -168,13 +165,11 @@ struct ModelsResponse: Decodable {
         return lists
     }
 
-    /// The chat models only, for `availableModels()`: no other kind ever reaches the chat picker.
     func descriptors(usable: Bool) -> [ModelDescriptor] {
         guard let chat = descriptorsByKind(usable: usable)[.chat] else { return [] }
         return chat
     }
 
-    /// Reads `data` entry by entry: an entry that does not read is counted and skipped.
     private enum CodingKeys: String, CodingKey { case data }
 
     /// Moves past an entry that failed to decode, which a failed `decode` does not do by itself.
@@ -198,7 +193,6 @@ struct ModelsResponse: Decodable {
         skipped = unreadable
     }
 
-    /// A string, or nil for any other shape, so a field that is only shown never breaks the whole list.
     struct LenientString: Decodable {
         let value: String?
 
@@ -207,7 +201,6 @@ struct ModelsResponse: Decodable {
         }
     }
 
-    /// A number or a numeric string, as a Decimal.
     struct Amount: Decodable {
         let value: Decimal?
 

@@ -140,8 +140,6 @@ final class LoopbackCallback {
         }
     }
 
-    /// Builds the callback URL from an origin-form (`/callback?...`) request target, or an
-    /// absolute-form one when a proxy or filter intermediates loopback.
     nonisolated static func callbackURL(_ target: String, port: UInt16) -> URL? {
         guard port != 0 else { return nil }
         if target == "/callback" || target.hasPrefix("/callback?") {

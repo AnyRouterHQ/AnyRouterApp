@@ -5,7 +5,6 @@ enum VoiceModelKind: String, Codable, Sendable, CaseIterable {
     case tts
 }
 
-/// The runtime that plays a model. `system` is Apple's own and has no files.
 enum VoiceEngineKind: String, Codable, Sendable {
     case system
     case whisperKit
@@ -14,7 +13,6 @@ enum VoiceEngineKind: String, Codable, Sendable {
 }
 
 struct VoiceModelFile: Codable, Hashable, Sendable {
-    /// Where the file goes inside the model's folder.
     var path: String
     var url: URL
     var sizeBytes: Int64
@@ -40,7 +38,6 @@ enum VoiceCatalogError: Error, Equatable, LocalizedError {
 /// One voice model the user can download, or the System engine. Catalog JSON is `catalog/voice-models.json`,
 /// written by `scripts/voice-catalog-add.py` from pinned Hugging Face revisions.
 struct VoiceModel: Identifiable, Codable, Hashable, Sendable {
-    /// Id of the System engine in a selection. It is never in the catalog file.
     static let systemID = "system"
 
     var id: String
@@ -48,20 +45,15 @@ struct VoiceModel: Identifiable, Codable, Hashable, Sendable {
     var engine: VoiceEngineKind
     var title: String
     var summary: String?
-    /// Language codes the model covers, or `["*"]` for every language it knows.
     var languages: [String]
-    /// For display when `languages` is `["*"]`.
     var languageCount: Int?
-    /// The model works out the language from the audio itself.
     var detectsLanguage: Bool
     /// Languages the model covers on paper but handles poorly. The app uses the System engine for these.
     var weakLanguages: [String]
     var license: String
     var sourceURL: URL
-    /// Smaller sorts first. The recommendation is the largest that runs well.
     var order: Int?
     var sizeBytes: Int64
-    /// Memory while running, when it is known. Else a multiple of the download.
     var residentBytes: Int64?
     var files: [VoiceModelFile]
 
@@ -86,7 +78,6 @@ struct VoiceModel: Identifiable, Codable, Hashable, Sendable {
         self.files = files
     }
 
-    /// The always-present row of a kind: Apple's own engine, nothing to download.
     static func system(_ kind: VoiceModelKind) -> VoiceModel {
         VoiceModel(
             id: systemID, kind: kind, engine: .system, title: "System",
@@ -103,7 +94,6 @@ struct VoiceModel: Identifiable, Codable, Hashable, Sendable {
 
     func isWeak(for language: VoiceLanguage) -> Bool { weakLanguages.contains(language.code) }
 
-    /// "99 languages", or the names for a short list.
     var languageSummary: String {
         if languages.contains("*") {
             guard let languageCount else { return "Many languages" }

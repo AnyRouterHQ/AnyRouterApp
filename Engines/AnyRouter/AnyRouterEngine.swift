@@ -6,7 +6,6 @@ protocol TokenStoring: Sendable {
     func clear()
 }
 
-/// AnyRouter cloud models over the OpenAI-compatible API.
 struct AnyRouterEngine: ModelProvider {
     var source: ModelSource { .anyrouter }
 
@@ -14,7 +13,6 @@ struct AnyRouterEngine: ModelProvider {
     let session: URLSession
     let config: AnyRouterConfig
     let onUnauthorized: @Sendable () async -> Void
-    /// Where attached photos are read from when a vision model gets them.
     let attachments: AttachmentStore
 
     init(
@@ -69,8 +67,6 @@ struct AnyRouterEngine: ModelProvider {
     /// Most tool rounds one reply may take. After that the model is told to answer without tools.
     static let maxToolSteps = 8
 
-    /// One request: text and reasoning go out as they arrive; the proposed calls, usage, metadata and finish reason
-    /// at the end.
     fileprivate func streamRound(_ request: URLRequest, emit: (ModelPart) -> Void) async throws {
         let (bytes, response) = try await session.bytes(for: request)
         let status = AnyRouterError.status(of: response)
@@ -121,13 +117,11 @@ struct AnyRouterEngine: ModelProvider {
         emit(.finish(reason: decoder.finishReason))
     }
 
-    /// A finished round as the API wants it back: the assistant's turn with its calls, then one `tool` message per result.
     static func wireMessages(_ round: AgentRound) -> [[String: Any]] {
         [assistantMessage(text: round.text, calls: round.calls)]
             + zip(round.calls, round.results).map { call, result in ["role": "tool", "tool_call_id": call.id, "content": result.text] }
     }
 
-    /// The assistant turn that asked for tools, replayed to the model together with the results.
     static func assistantMessage(text: String, calls: [ToolCall]) -> [String: Any] {
         [
             "role": "assistant",
@@ -141,8 +135,6 @@ struct AnyRouterEngine: ModelProvider {
             },
         ]
     }
-
-    // MARK: Request building
 
     func makeChatRequest(
         key: String,

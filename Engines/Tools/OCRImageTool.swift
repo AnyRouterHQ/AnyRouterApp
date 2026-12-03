@@ -4,7 +4,6 @@ import Foundation
 /// the text saved when the photo was attached; this one runs a fresh pass on the image itself.
 struct OCRImageTool: BuiltInTool {
     static let toolName = "ocr_image"
-    /// Images read in one call when the model names none: the newest ones.
     static let maxImages = 4
 
     let name = OCRImageTool.toolName
@@ -13,7 +12,6 @@ struct OCRImageTool: BuiltInTool {
     let description = "Read the text in a photo attached to this chat, with tables kept as rows. Call it without a name to read the newest photos."
     let schema: JSONSchema = #"{"type":"object","properties":{"name":{"type":"string","description":"File name of the photo"}}}"#
 
-    /// The chat's image attachments, oldest first.
     let images: [ChatAttachment]
     var store: AttachmentStore = .shared
     var reader: any ImageTextReading = VisionTextReader()

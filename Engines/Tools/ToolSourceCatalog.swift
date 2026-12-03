@@ -1,12 +1,10 @@
 import Foundation
 
-/// Who receives what a web tool sends, named in the first-use note.
 struct ToolRecipient: Hashable, Sendable {
     var name: String
     var site: String
 }
 
-/// What decides whether a source is on before the user chooses: sign-in state and the model that runs the chat.
 struct ToolSituation: Equatable, Sendable {
     var signedIn: Bool
     var modelSource: ModelSource?
@@ -21,7 +19,6 @@ struct PinnedTool: Hashable, Sendable {
     var name: String
     var title: String
     var symbol: String
-    /// One line. Shown in Settings and sent to the model.
     var summary: String
     var schema: JSONSchema
     var onByDefault = true
@@ -29,7 +26,6 @@ struct PinnedTool: Hashable, Sendable {
     var fills: [String: JSONValue] = [:]
     /// `["objective": "query"]` copies `query` into `objective` when the model gave none.
     var copies: [String: String] = [:]
-    /// The argument that carries the user's search words, when there is one.
     var queryArgument: String?
 
     /// The same tool as an MCP server would list it. Public servers are read-only, which the app checked.
@@ -59,7 +55,6 @@ struct ToolSource: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// An SF Symbol, or a template image in `Design/Assets.xcassets`.
     enum Icon: Hashable, Sendable {
         case symbol(String)
         case asset(String)
@@ -80,10 +75,8 @@ struct ToolSource: Identifiable, Hashable, Sendable {
     /// What the source needs from the user. `.none` means no account and no key; a token is never sent to such a server.
     var auth: MCPServer.Auth
     var defaultState: DefaultState
-    /// Set for services outside the app and AnyRouter. Names the party that receives the tool's text.
     var recipient: ToolRecipient?
     var server: MCPServer?
-    /// The tools the app lists itself. Empty for sources whose tools are read from the server or the device.
     var tools: [PinnedTool] = []
 
     var requiresSignIn: Bool { auth == .anyRouterSignIn }
@@ -97,7 +90,6 @@ struct ToolSource: Identifiable, Hashable, Sendable {
     }
 }
 
-/// The table of sources the app knows.
 enum ToolSourceCatalog {
     static let device = ToolSource(
         id: "device", group: .onDevice, title: "On this device",
@@ -175,20 +167,15 @@ enum ToolSourceCatalog {
         icon: .asset("BrandMark"), auth: .anyRouterSignIn, defaultState: .on,
         recipient: nil, server: .anyRouter)
 
-    /// Public services that need no account and no key. The app talks to them without a token.
     static let publicSources: [ToolSource] = [exa, deepWiki, microsoftLearn]
 
-    /// The icon of every server the user added.
     static let customIcon: ToolSource.Icon = .symbol("server.rack")
 
-    /// A server the user added.
     static func custom(_ server: MCPServer) -> ToolSource {
         ToolSource(
             id: server.id, group: .custom, title: server.name, subtitle: server.url.host() ?? server.url.absoluteString,
             icon: customIcon, auth: server.auth, defaultState: .on, recipient: nil, server: server)
     }
-
-    // MARK: Lookups
 
     static func isCurated(serverID: String) -> Bool {
         publicSources.contains { $0.server?.id == serverID }
@@ -230,7 +217,6 @@ enum ToolSourceCatalog {
         ("feedback", "bubble.left"),
     ]
 
-    /// An SF Symbol for a tool the app does not list itself, by the words in its name.
     static func symbol(forTool name: String) -> String {
         let lowered = name.lowercased()
         return toolSymbols.first { lowered.contains($0.keyword) }?.symbol ?? "wrench.and.screwdriver"

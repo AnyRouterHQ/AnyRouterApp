@@ -1,13 +1,11 @@
 import Foundation
 
-/// A GGUF file the user can pick inside a repo.
 struct GGUFChoice: Hashable, Sendable {
     var path: String
     var sizeBytes: Int64
     var quantization: String?
 }
 
-/// Turns a repo listing into what the app can download.
 enum RepoFiles {
     private static let quantPattern =
         #"(?i)(?<![A-Za-z0-9])((?:IQ|Q)\d(?:_[A-Z0-9]+)*|BF16|F16|F32)(?![A-Za-z0-9])"#
@@ -33,7 +31,6 @@ enum RepoFiles {
 
     private static let mlxExtensions: Set<String> = ["safetensors", "json", "model", "txt", "jinja", "tiktoken"]
 
-    /// What an MLX snapshot needs: weights, configs, tokenizer, chat template. No README, no git files.
     static func mlxSnapshotFiles(_ files: [HFFile]) -> [HFFile] {
         files.filter { file in
             let ext = (file.path as NSString).pathExtension.lowercased()
@@ -41,7 +38,6 @@ enum RepoFiles {
         }
     }
 
-    /// The files to download for an entry, picked from the repo listing at its revision.
     static func downloadPlan(for entry: CatalogEntry, files: [HFFile]) throws -> [HFFile] {
         switch entry.format {
         case .gguf:
@@ -69,7 +65,6 @@ enum RepoFiles {
         }
     }
 
-    /// Catalog entries for a repo the user added: one per GGUF file, or one for the MLX snapshot.
     static func entries(
         repo: String, format: LocalModelFormat, files: [HFFile], revision: String? = nil
     ) throws -> [CatalogEntry] {

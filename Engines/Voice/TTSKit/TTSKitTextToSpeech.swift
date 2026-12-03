@@ -70,8 +70,6 @@ final class TTSKitTextToSpeech: TextToSpeech {
 
     func stop() { playing?.cancel() }
 
-    // MARK: Internals
-
     private func backendLoad() -> Task<any TTSBackend, Error> {
         if let loading { return loading }
         let pendingUnload = unloading

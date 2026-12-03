@@ -13,7 +13,6 @@ enum WorkspaceFiles {
         return url
     }
 
-    /// `relative` is a path inside the workspace. `.` is the root. `..` and absolute paths are refused.
     static func resolve(_ relative: String, under root: URL) throws -> URL {
         let trimmed = relative.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty || trimmed == "." { return root.standardizedFileURL }
@@ -87,8 +86,6 @@ struct WorkspaceWriteTool: BuiltInTool {
     }
 }
 
-/// JavaScript in the workspace. No network. The only files it can touch are the ones `workspace.read` and
-/// `workspace.write` already confine.
 struct WorkspaceEvalTool: BuiltInTool {
     let name = "workspace_eval"
     let title = "Run workspace code"

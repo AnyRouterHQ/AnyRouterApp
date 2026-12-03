@@ -1,6 +1,5 @@
 import Foundation
 
-/// Why the cloud reader would not or could not read an image, beyond the errors every AnyRouter call has.
 enum AnyRouterOCRError: Error, Equatable, LocalizedError {
     case tooLarge
 
@@ -9,9 +8,7 @@ enum AnyRouterOCRError: Error, Equatable, LocalizedError {
     }
 }
 
-/// The request the cloud reader sends and the answer it reads. Pure, so the wire shape is tested without a network.
 enum AnyRouterOCRWire {
-    /// The largest image sent: 5 MiB, checked before anything is uploaded.
     static let maxBytes = 5 * 1024 * 1024
 
     private struct Body: Encodable {
@@ -41,7 +38,6 @@ enum AnyRouterOCRWire {
         return try JSONEncoder().encode(Body(image: url, filename: filename))
     }
 
-    /// The Markdown the server read. Tables stay in it as Markdown rows.
     static func imageText(from data: Data) throws -> ImageText {
         guard let answer = try? JSONDecoder().decode(Answer.self, from: data) else { throw AnyRouterError.badResponse }
         return ImageText(text: answer.text)

@@ -5,7 +5,6 @@ import Foundation
 /// A session fixes its instructions and its tools when it is made, so a change in either is a different session.
 struct AppleSessionKey: Hashable, Sendable {
     let sessionID: UUID
-    /// SHA-256 of the instructions, so the key stays small however long the system text is.
     let instructionsDigest: String
     /// Every tool the session offers, by name. The whole spec, not the name alone: the session also fixes each tool's
     /// description and schema.
@@ -18,7 +17,6 @@ struct AppleSessionKey: Hashable, Sendable {
     }
 }
 
-/// What a kept session has read: every turn in order, ending with its own last answer.
 struct AppleSessionLedger: Equatable, Sendable {
     let key: AppleSessionKey
     let turns: [ApplePrompt.Turn]
@@ -38,10 +36,8 @@ struct AppleSessionLedger: Equatable, Sendable {
     }
 }
 
-/// Whether a request goes on in the kept session or starts a new one.
 enum AppleSessionPlan: Equatable, Sendable {
     case fresh
-    /// Send only the request's question to the kept session.
     case reuse
 
     /// Reuse needs the same key, and a history that is exactly what the session read, not a prefix of it. An edited or
@@ -67,7 +63,6 @@ actor AppleSessionKeeper<Session: Sendable> {
     /// Turns that went on in a kept session, so a measurement can tell that reuse happened.
     private(set) var reusedTurns = 0
 
-    /// `reuses` false keeps nothing, so every turn starts a new session.
     init(reuses: Bool) {
         self.reuses = reuses
     }
@@ -84,13 +79,11 @@ actor AppleSessionKeeper<Session: Sendable> {
         return taken.session
     }
 
-    /// Puts `session` back after a turn. `ledger` is nil for a turn that did not end cleanly: nothing is kept.
     func keep(_ session: Session, ledger: AppleSessionLedger?) {
         guard reuses, let ledger else { return }
         kept = Kept(session: session, ledger: ledger)
     }
 
-    /// The kept session of `chat`, left in place, for a prewarm.
     func session(for chat: UUID) -> Session? {
         guard let kept, kept.ledger.key.sessionID == chat else { return nil }
         return kept.session

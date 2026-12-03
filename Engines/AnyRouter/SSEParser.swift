@@ -1,7 +1,5 @@
 import Foundation
 
-/// Incremental server-sent-events parser. Feed raw bytes as they arrive (any split);
-/// it returns the `data` payload of each completed event.
 struct SSEParser {
     private var buffer = Data()
     private var dataLines: [String] = []
@@ -18,7 +16,6 @@ struct SSEParser {
         return events
     }
 
-    /// Call when the connection ends: flushes an event the server did not terminate with a blank line.
     mutating func finish() -> [String] {
         var events: [String] = []
         if !buffer.isEmpty {
@@ -52,11 +49,9 @@ struct SSEParser {
     }
 }
 
-/// Maps OpenAI-style streaming payloads to `ModelPart`s.
 struct ChatChunkDecoder {
     private(set) var finishReason: String?
     private(set) var isDone = false
-    /// From the `anyrouter_metadata` of the last chunk, when the server sent it.
     private(set) var metadata: ResponseMetadata?
     private var usageSeen = false
 
@@ -153,7 +148,6 @@ struct ChatChunkDecoder {
             costUSD: (usage["cost"] as? NSNumber).flatMap { Decimal(string: $0.stringValue) })
     }
 
-    /// `anyrouter_metadata`: requestId, model, upstream {provider, backend, latencyMs}, usage, cost {amount, currency}.
     static func metadata(from raw: [String: Any]) -> ResponseMetadata? {
         func int(_ value: Any?) -> Int? {
             guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }

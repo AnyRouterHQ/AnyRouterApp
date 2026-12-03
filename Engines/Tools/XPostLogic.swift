@@ -26,7 +26,6 @@ enum XPostLogic {
         return .post(oEmbed: oEmbed)
     }
 
-    /// `/<user>/status/<id>` and `/i/web/status/<id>`, with anything after the id (`/photo/1`) ignored.
     private static func statusID(in path: [String]) -> String? {
         let parts = path.filter { $0 != "/" }
         var rest = parts[...]
@@ -51,7 +50,6 @@ enum XPostLogic {
         }
     }
 
-    /// Plain text for a model from the oEmbed JSON, or nil when the body is not a post.
     static func text(fromOEmbed data: Data, source: String) -> String? {
         guard let embed = try? JSONDecoder().decode(OEmbed.self, from: data),
             let paragraph = firstMatch(paragraphPattern, in: embed.html)

@@ -7,12 +7,9 @@ enum MemoryLimitKind: Sendable, CaseIterable {
     case increased
 }
 
-/// A class of devices by installed RAM, with the memory an app can use on each. The model browser's recommendations
-/// come from `FitPlanner` over these budgets; no model is listed by hand for any device.
 enum DeviceClass: Int, Sendable, CaseIterable {
     case gb4 = 4, gb6 = 6, gb8 = 8, gb12 = 12, gb16 = 16, gb24 = 24, gb32 = 32, gb48 = 48, gb64 = 64
 
-    /// Devices of this class, for docs and diagnostics.
     var examples: String {
         switch self {
         case .gb4: "iPhone 12, iPad mini 6"
@@ -55,7 +52,6 @@ enum DeviceClass: Int, Sendable, CaseIterable {
         return Int64(gigabytes * 1_000_000_000)
     }
 
-    /// What a model may use: the limit minus the app itself.
     func memory(_ kind: MemoryLimitKind) -> DeviceMemory {
         DeviceMemory(
             budgetBytes: max(0, limitBytes(kind) - DeviceMemory.appBaselineBytes),

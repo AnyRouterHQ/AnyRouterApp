@@ -5,7 +5,6 @@ import Synchronization
 /// llama.cpp's warnings and errors while a model loads, so a failed load can say why (an mmap error, a missing tensor).
 /// Logging is off at every other time: during a chat llama.cpp can echo prompt text.
 enum LlamaLoadLog {
-    /// One warning or error line as llama.cpp printed it.
     struct Line: Equatable, Sendable {
         let isError: Bool
         let text: String
@@ -26,7 +25,6 @@ enum LlamaLoadLog {
         }, nil)
     }
 
-    /// Turns logging off again and hands back what was kept.
     static func end() -> [Line] {
         llama_log_set({ _, _, _ in }, nil)
         return lines.withLock { kept in

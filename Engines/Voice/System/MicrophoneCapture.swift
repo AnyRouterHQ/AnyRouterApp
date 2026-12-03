@@ -67,7 +67,6 @@ final class MicrophoneCapture: @unchecked Sendable {
         engine.stop()
     }
 
-    /// Loudness on a 0 to 1 scale: RMS in decibels, with 50 dB of range below full scale.
     static func level(of buffer: AVAudioPCMBuffer) -> Float {
         guard let samples = buffer.floatChannelData?[0], buffer.frameLength > 0 else { return 0 }
         var sum: Float = 0

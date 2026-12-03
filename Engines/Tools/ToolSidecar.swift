@@ -5,7 +5,6 @@ import Foundation
 enum ToolSidecar {
     static let none = "none"
 
-    /// The tools the question earns, at most `max`. Empty when it needs none.
     static func local(_ question: String, from specs: [ToolSpec], max: Int) -> [ToolSpec] {
         ToolPickLogic.pick(question, from: specs, max: max)
     }

@@ -1,10 +1,7 @@
 import Foundation
 
-/// How a device chat's four tool slots are filled (agent v2 U23).
 enum ToolPick: Equatable, Sendable {
-    /// Pick now, for this question: the chat's first message, or the first after a compaction.
     case fresh(question: String)
-    /// The names picked earlier in the chat, kept so the tool list a model reads stays the same.
     case kept([String])
 }
 
@@ -29,14 +26,12 @@ enum ToolPickLogic {
         ("eval", ["javascript", "script", "eval"]),
     ]
 
-    /// Words too common to say which tool is meant.
     private static let common: Set<String> = [
         "the", "and", "for", "with", "this", "that", "what", "how", "you", "your", "are", "can", "use", "get", "give", "from",
         "about", "into", "one", "out", "not", "but", "its", "have", "has", "was", "will", "user", "text", "chat", "call",
         "tool", "when", "without", "name", "returns", "return", "của", "cho", "này", "không", "những", "với", "một", "các",
     ]
 
-    /// At most `max` of the tools that share a word with `question`, in the fixed order's ranking. None when nothing matches.
     static func pick(_ question: String, from specs: [ToolSpec], max: Int) -> [ToolSpec] {
         let asked = words(question)
         let ranks = ToolProfile.ranks(of: specs.map(\.name))
@@ -55,7 +50,6 @@ enum ToolPickLogic {
         return words(name.replacingOccurrences(of: "_", with: " ")).union(hinted)
     }
 
-    /// The lowercased words of `text` that can say something: three letters or more, or an accented word, and not common.
     private static func words(_ text: String) -> Set<String> {
         let split = text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
         var found = Set(split.filter { ($0.count >= 3 || $0.unicodeScalars.contains { $0.value > 0x7F }) && !common.contains($0) })

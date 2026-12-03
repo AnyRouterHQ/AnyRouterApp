@@ -15,7 +15,6 @@ struct AppleDynamicTool: Tool {
         await invoke(arguments.jsonString)
     }
 
-    /// A spec whose schema the framework rejects is left out rather than offered broken.
     static func make(specs: [ToolSpec], route: AppleToolRoute) -> [AppleDynamicTool] {
         // How many tools the model gets is decided once, by `ToolProfile`, before the host hands over its specs.
         specs.compactMap { spec -> AppleDynamicTool? in

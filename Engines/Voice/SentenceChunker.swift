@@ -1,13 +1,9 @@
 import Foundation
 
-/// Cuts a reply that arrives in pieces into sentences a speech engine can start on early.
-/// Feed it text with `push`; call `finish` at the end. It knows English and Vietnamese punctuation (the same Latin marks),
-/// the CJK full stops, common abbreviations ("TP. Hồ Chí Minh", "Dr. Lee"), decimals ("3.14") and list lines.
 struct SentenceChunker: Sendable {
     /// A sentence shorter than this waits for the next one, so speech is not chopped into one-word clips.
     /// The first sentence of a reply is exempt: speech should start as soon as there is something to say.
     var minimumLength = 24
-    /// A run with no sentence end is cut at a comma or space once it is this long.
     var maximumLength = 220
 
     private var raw = ""
@@ -33,7 +29,6 @@ struct SentenceChunker: Sendable {
         return drain(final: false)
     }
 
-    /// The rest of the reply, as one last sentence.
     mutating func finish() -> [String] {
         drain(final: true)
     }
@@ -76,7 +71,6 @@ struct SentenceChunker: Sendable {
         return output
     }
 
-    /// The index just past a sentence end at `index`, or nil when none ends there.
     private static func boundary(in chars: [Character], at index: Int, final: Bool) -> Int? {
         let c = chars[index]
         if c == "\n" { return index + 1 }
@@ -92,7 +86,6 @@ struct SentenceChunker: Sendable {
         return next
     }
 
-    /// True for "Dr." and "TP." and for a lone initial such as "J.".
     private static func endsAbbreviation(_ chars: [Character], at index: Int) -> Bool {
         guard chars[index] == "." else { return false }
         var begin = index
@@ -115,8 +108,6 @@ struct SentenceChunker: Sendable {
         text.contains { $0.isLetter || $0.isNumber }
     }
 
-    /// Where to cut a run that has gone `limit` characters without a sentence end: after the last comma, semicolon or colon
-    /// past a quarter of the limit, else after the last space.
     private static func longRunCut(_ chars: [Character], from start: Int, limit: Int) -> Int? {
         guard chars.count - start > limit else { return nil }
         let window = start..<(start + limit)

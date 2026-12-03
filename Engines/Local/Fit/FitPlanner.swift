@@ -1,6 +1,5 @@
 import Foundation
 
-/// What a model costs in memory, enough to estimate its footprint at any context size.
 struct ModelMemoryProfile: Equatable, Sendable {
     var fileBytes: Int64
     /// KV-cache bytes per token over the layers that attend to the whole context (f16 cache).
@@ -60,7 +59,6 @@ struct ModelMemoryProfile: Equatable, Sendable {
 struct DeviceMemory: Equatable, Sendable {
     /// Bytes a model (weights, KV cache and runtime buffers) may take: the process limit minus the app's own use.
     var budgetBytes: Int64
-    /// Installed RAM, for display.
     var physicalBytes: Int64
     /// The largest file this process can map in one piece. Nil when not measured: no check.
     var mappableBytes: Int64? = nil
@@ -81,7 +79,6 @@ struct FitEstimate: Equatable, Sendable {
     }
 
     var fileBytes: Int64
-    /// KV cache at `context`.
     var kvBytes: Int64
     var overheadBytes: Int64
     /// Weights, KV cache and overhead: what the model needs to run entirely in RAM.
@@ -103,11 +100,9 @@ struct FitEstimate: Equatable, Sendable {
     }
 }
 
-/// The fit math, with no device calls: give it a profile and a budget.
 enum FitPlanner {
     /// Runtime buffers, compute graphs and the Metal heap, on top of weights and KV cache.
     static let overheadBytes: Int64 = 1_000_000_000
-    /// Context sizes are multiples of this.
     static let contextStep = 256
     /// Below this a chat is not useful.
     static let minContext = 512
@@ -176,7 +171,6 @@ enum FitPlanner {
         imageInputEstimate(profile, memory: memory)?.verdict ?? .wontFit
     }
 
-    /// The estimate with the projector loaded as well. Nil for a model without one.
     static func imageInputEstimate(_ profile: ModelMemoryProfile, memory: DeviceMemory) -> FitEstimate? {
         guard profile.projectorBytes > 0 else { return nil }
         var withProjector = profile

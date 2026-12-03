@@ -46,8 +46,6 @@ actor MCPClient {
         self.clientVersion = clientVersion
     }
 
-    // MARK: API
-
     @discardableResult
     func connect() async throws -> ServerInfo {
         if let info { return info }
@@ -96,8 +94,6 @@ actor MCPClient {
         reset()
     }
 
-    // MARK: Protocol
-
     private func initialize() async throws -> ServerInfo {
         let params: JSONValue = .object([
             "protocolVersion": .string(Self.requestedProtocolVersion),
@@ -145,8 +141,6 @@ actor MCPClient {
         let messages = try MCPWire.messages(data: data, contentType: response.value(forHTTPHeaderField: "Content-Type"))
         return try MCPWire.result(id: id, in: messages)
     }
-
-    // MARK: HTTP
 
     private func baseRequest(timeout: TimeInterval) -> URLRequest {
         var request = URLRequest(url: server.url, timeoutInterval: timeout)

@@ -38,7 +38,6 @@ enum TTSKitLanguage: String, CaseIterable, Sendable {
     }
 }
 
-/// What goes wrong inside the TTSKit backend, before it is shown to the user.
 enum TTSFailure: Error, Equatable {
     case modelUnavailable
     case audioFailed(String)

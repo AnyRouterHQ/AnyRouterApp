@@ -18,7 +18,6 @@ enum PKCE {
         return base64URL(Data(bytes))
     }
 
-    /// S256: base64url(SHA-256(verifier)).
     static func challenge(for verifier: String) -> String {
         base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
     }

@@ -101,7 +101,6 @@ final class VisionSession: @unchecked Sendable {
                 release()
                 throw GGUFError.imageUnreadable
             }
-            // The id tells this photo from any other with the same token count (agent v2 U13).
             mtmd_bitmap_set_id(bitmap, photo.id)
             bitmaps.append(bitmap)
         }

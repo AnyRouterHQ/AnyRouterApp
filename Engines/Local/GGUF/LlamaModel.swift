@@ -172,7 +172,6 @@ final class LlamaModel: @unchecked Sendable {
         }
     }
 
-    /// The text of a special token, or nil for "no token".
     private static func specialPiece(_ token: llama_token, vocab: OpaquePointer) -> String? {
         guard token >= 0 else { return nil }
         var buffer = [CChar](repeating: 0, count: 64)
@@ -194,8 +193,6 @@ final class LlamaModel: @unchecked Sendable {
         vision = nil
         llama_model_free(model)
     }
-
-    // MARK: Photos
 
     /// Tokenizes `text` (one `VisionInput.defaultMarker` per photo) and the photos for this model, loading the projector
     /// at `projectorPath` first when it is not loaded. Throws when the projector does not fit next to the weights.
@@ -229,9 +226,6 @@ final class LlamaModel: @unchecked Sendable {
             images: images, contextCap: contextCap)
     }
 
-    // MARK: Prompt
-
-    /// Which formatter wrote a prompt, for the smoke report.
     enum PromptPath: String, Sendable { case gemma4, inkling, jinja, native, chatML }
 
     /// The prompt in the model's own chat format, and which formatter produced it. In order: the Gemma 4 and Inkling
@@ -330,8 +324,6 @@ final class LlamaModel: @unchecked Sendable {
         return buffer.prefix(max(0, Int(count))).map { UInt8(bitPattern: $0) }
     }
 
-    // MARK: Generation
-
     /// Runs the prompt and streams the answer through `emit`. Throws `CancellationError` when `isCancelled` turns true.
     func generate(
         promptTokens: [llama_token], params: GenerationParams, sampling: CatalogSampling? = nil, isCancelled: () -> Bool,
@@ -397,7 +389,6 @@ final class LlamaModel: @unchecked Sendable {
         defer { llama_sampler_free(sampler) }
 
         try prefill(context, shape.batch, start)
-        // From here the memory holds the prompt and each answer token decoded so far.
         var ledger = next
         defer { kept?.ledger = ledger }
 
@@ -430,7 +421,7 @@ final class LlamaModel: @unchecked Sendable {
             let status = withUnsafeMutablePointer(to: &token) { pointer in
                 llama_decode(context, llama_batch_get_one(pointer, 1))
             }
-            if status == 1 { break } // no room left in the context
+            if status == 1 { break }
             guard status == 0 else {
                 ledger = KVLedger()
                 throw GGUFError.decodeFailed(status)

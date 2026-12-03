@@ -39,7 +39,6 @@ enum JSONValue: Hashable, Sendable {
         return nil
     }
 
-    /// Parses JSON text. Returns nil when it is not valid JSON.
     static func parse(_ text: String) -> JSONValue? {
         try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))
     }

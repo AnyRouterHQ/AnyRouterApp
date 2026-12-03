@@ -1,6 +1,5 @@
 import Foundation
 
-/// One of the signed-in user's artifacts on AnyRouter, as `GET /artifacts` lists it.
 struct RemoteArtifact: Equatable, Sendable {
     let id: String
     let title: String
@@ -22,7 +21,6 @@ struct ArtifactsClient: Sendable {
     var config: AnyRouterConfig = .standard
     var session: URLSession = .shared
 
-    /// The largest page the endpoint gives.
     static let pageSize = 100
     /// Stops a cursor that never ends. Ten pages is 1,000 artifacts.
     static let maxPages = 10
@@ -92,7 +90,6 @@ struct ArtifactsClient: Sendable {
         character.isASCII && (character.isLetter || character.isNumber || character == "-" || character == "_")
     }
 
-    /// The server's own format first, then ISO 8601.
     static func date(_ raw: String?, dates: DateFormatter) -> Date? {
         guard let raw else { return nil }
         if let date = dates.date(from: raw) { return date }

@@ -21,7 +21,6 @@ final class OAuthClient: NSObject, OAuthSigning, ASWebAuthenticationPresentation
     enum Failure: LocalizedError {
         case message(String)
         case cancelled
-        /// The server answered 5xx. Shown as a neutral "try again", not as the raw server text.
         case busy
 
         var errorDescription: String? {
@@ -107,8 +106,6 @@ final class OAuthClient: NSObject, OAuthSigning, ASWebAuthenticationPresentation
         }
     }
 
-    // MARK: Endpoints
-
     func register(redirect: String) async throws -> String {
         // Registration has no side effect, so one retry after a 5xx is safe.
         let json = try await post("mcp/oauth/register", retryOnServerError: true, [
@@ -172,8 +169,6 @@ final class OAuthClient: NSObject, OAuthSigning, ASWebAuthenticationPresentation
         return min(seconds, 3)
     }
 
-    // MARK: Web session
-
     private func present(_ url: URL, loopback: LoopbackCallback) async throws -> URL {
         let waiter = CallbackWaiter()
         self.waiter = waiter
@@ -215,7 +210,6 @@ final class OAuthClient: NSObject, OAuthSigning, ASWebAuthenticationPresentation
     }
 }
 
-/// Resumes exactly once, from whichever of the web session or the loopback listener wins.
 @MainActor
 private final class CallbackWaiter {
     private var continuation: CheckedContinuation<URL, Error>?

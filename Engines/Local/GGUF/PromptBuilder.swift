@@ -111,7 +111,6 @@ struct ThinkingSpanTagger {
         self.close = close
     }
 
-    /// The tag to write for this token, or nil when it is not a span boundary.
     mutating func tag(for token: Int32) -> String? {
         if let open, token == open, !inside {
             inside = true
@@ -176,7 +175,7 @@ struct UTF8Accumulator {
         guard !bytes.isEmpty else { return 0 }
         for offset in 1...min(3, bytes.count) {
             let byte = bytes[bytes.count - offset]
-            if byte & 0xC0 == 0x80 { continue } // continuation byte: keep looking for its lead
+            if byte & 0xC0 == 0x80 { continue }
             let needed = byte >= 0xF8 ? 1 : byte >= 0xF0 ? 4 : byte >= 0xE0 ? 3 : byte >= 0xC0 ? 2 : 1
             return needed > offset ? offset : 0
         }

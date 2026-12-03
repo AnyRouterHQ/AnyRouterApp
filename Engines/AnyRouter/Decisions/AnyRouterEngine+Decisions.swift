@@ -1,7 +1,6 @@
 import Foundation
 
 extension AnyRouterEngine {
-    /// Runs typed questions against a decision model. A 401 clears the key, like the chat stream.
     func runDecision(_ request: DecisionRequest) async throws -> DecisionResult {
         guard let key = tokens.token() else { throw AnyRouterError.signedOut }
         var http = URLRequest(url: config.baseURL.appending(path: "decisions"))

@@ -1,9 +1,7 @@
 import Foundation
 
-/// A tool call read out of a model's text.
 struct ParsedToolCall: Equatable, Sendable {
     var name: String
-    /// The arguments object as JSON text.
     var argumentsJSON: String
 }
 
@@ -74,7 +72,6 @@ struct LocalToolParser {
         return held
     }
 
-    /// Call at the end of the reply.
     mutating func finish() -> Finished {
         guard let format, capturing else {
             defer { held = "" }
@@ -84,8 +81,6 @@ struct LocalToolParser {
         if parsed.calls.isEmpty { return Finished(text: held + captured, calls: []) }
         return Finished(text: parsed.rest, calls: parsed.calls)
     }
-
-    // MARK: Reading
 
     private static func parse(_ text: String, format: LocalToolFormat) -> (calls: [ParsedToolCall], rest: String) {
         switch format {

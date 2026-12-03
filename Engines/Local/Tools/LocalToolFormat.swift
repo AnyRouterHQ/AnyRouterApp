@@ -22,9 +22,6 @@ enum LocalToolFormat: String, CaseIterable, Sendable {
         return nil
     }
 
-    // MARK: Asking
-
-    /// Added after the system prompt: the tools and the way to call one.
     func instructions(for specs: [ToolSpec]) -> String {
         switch self {
         case .qwen:
@@ -60,7 +57,6 @@ enum LocalToolFormat: String, CaseIterable, Sendable {
         }
     }
 
-    /// The user turn that hands the results back, one block per call.
     func resultMessage(_ results: [(name: String, text: String)]) -> String {
         switch self {
         case .qwen: results.map { "<tool_response>\n\($0.text)\n</tool_response>" }.joined(separator: "\n")

@@ -1,7 +1,6 @@
 import Foundation
 import Security
 
-/// What `AnyRouterAuth` needs from the token store. Tests and the launch-path spies use a fake.
 protocol AuthTokenStore: TokenStoring {
     func expiresAt() -> Date?
     @discardableResult func save(token: String, expiresAt: Date?) -> Bool
@@ -19,7 +18,6 @@ extension AuthTokenStore {
 /// Where the token is kept. The system Keychain in the app. Tests use memory: an unsigned Simulator build has no Keychain access.
 protocol SecretBacking: Sendable {
     func read(_ account: String) -> String?
-    /// Replaces the item. `nil` deletes it. Returns whether the change was accepted.
     func write(_ account: String, _ value: String?) -> Bool
 }
 
@@ -72,7 +70,6 @@ struct KeychainStore: AuthTokenStore {
         self.backing = backing
     }
 
-    /// The token, or `nil` when none is stored or it has expired.
     func token() -> String? {
         if let expiry = expiresAt(), expiry <= Date() { return nil }
         guard let value = backing.read(Self.tokenAccount), !value.isEmpty else { return nil }

@@ -8,7 +8,6 @@ enum ApplePrompt {
         var prompt: String
     }
 
-    /// One message of the chat as the model reads it: its text trimmed, its attachments written in.
     struct Turn: Hashable, Sendable {
         var isUser: Bool
         var text: String
@@ -23,10 +22,8 @@ enum ApplePrompt {
         var history: [Turn]
         var question: String
 
-        /// What a new session reads: the question alone, or the chat so far as a labelled transcript.
         var transcript: String {
             if history.isEmpty { return question }
-            // Earlier turns are replayed as a labelled transcript; the model answers the last user turn.
             return (history + [Turn(isUser: true, text: question)]).map(\.labelled).joined(separator: "\n\n")
         }
     }

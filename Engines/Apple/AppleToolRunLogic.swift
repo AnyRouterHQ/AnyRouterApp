@@ -12,7 +12,6 @@ final class AppleToolRoute: @unchecked Sendable {
     private let lock = NSLock()
     private var turn: Turn?
 
-    /// Points the tools at this turn. Called at the start of every turn, before the model can call one.
     func bind(host: any ToolHost, scope: ToolRunScope, emit: @escaping @Sendable (ModelPart) -> Void) {
         lock.withLock { turn = Turn(host: host, scope: scope, emit: emit) }
     }
@@ -23,15 +22,12 @@ final class AppleToolRoute: @unchecked Sendable {
     }
 }
 
-/// Runs the calls the on-device model makes through the `ToolHost` and reports them as stream deltas.
-/// One scope per `stream` call: cancelling it stops every call still running.
 final class ToolRunScope: @unchecked Sendable {
     private let lock = NSLock()
     private var running: [String: Task<ToolResult, Never>] = [:]
     private var finished = 0
     private var cancelled = false
 
-    /// Calls that have completed, so the stream loop can tell that a tool ran between two snapshots.
     var finishedCalls: Int { lock.withLock { finished } }
 
     func cancelAll() {
@@ -42,7 +38,6 @@ final class ToolRunScope: @unchecked Sendable {
         for task in tasks { task.cancel() }
     }
 
-    /// Emits `.toolCall`, runs the host, emits `.toolResult`, and returns the text for the model.
     func run(
         name: String,
         argumentsJSON: String,
@@ -53,7 +48,6 @@ final class ToolRunScope: @unchecked Sendable {
         Self.modelText(for: await run(ToolCall(id: makeID(), name: name, argumentsJSON: argumentsJSON), host: host, emit: emit))
     }
 
-    /// Emits `.toolCall`, runs the host, emits `.toolResult`, and returns the result.
     func run(_ call: ToolCall, host: any ToolHost, emit: @Sendable (ModelPart) -> Void) async -> ToolResult {
         emit(.toolCall(call))
         let result = await execute(call, on: host)

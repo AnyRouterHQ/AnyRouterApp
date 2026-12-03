@@ -4,15 +4,12 @@ import Foundation
 protocol BuiltInTool: Sendable {
     /// The name the model calls it by. Letters, digits and `_`.
     var name: String { get }
-    /// Label in Settings.
     var title: String { get }
     var summary: String { get }
-    /// For the model.
     var description: String { get }
     var schema: JSONSchema { get }
     /// The tool needs an internet connection, so it is left out while the device is offline.
     var needsNetwork: Bool { get }
-    /// What running it can change.
     var sideEffect: ToolSideEffect { get }
     /// A write that runs without asking because the reply shows what it changed with Undo.
     var undoesInsteadOfAsking: Bool { get }
@@ -27,7 +24,6 @@ protocol BuiltInTool: Sendable {
     func runOutput(_ arguments: JSONValue) async throws -> BuiltInOutput
 }
 
-/// What a built-in tool answers.
 struct BuiltInOutput: Sendable {
     var text: String
     var costUSD: Decimal? = nil
@@ -64,7 +60,6 @@ func clippedText(_ text: String, limit: Int) -> String {
     return String(text.prefix(limit)) + "\n[Cut at \(limit) characters.]"
 }
 
-/// A call that took too long.
 struct DeadlineError: LocalizedError, Equatable {
     let seconds: Double
     var errorDescription: String? { "The tool took longer than \(String(format: "%g", seconds)) seconds and was stopped." }

@@ -1,6 +1,5 @@
 import Foundation
 
-/// A chat split the way `ChatSession` wants it: system instructions, earlier turns, and the message to answer.
 struct MLXConversation: Equatable, Sendable {
     var instructions: String?
     var history: [PromptMessage]
@@ -48,10 +47,8 @@ struct MLXSessionLedger: Equatable, Sendable {
     }
 }
 
-/// Whether a request goes on in the kept session or starts a new one.
 enum MLXSessionPlan: Equatable, Sendable {
     case fresh
-    /// Send only the request's prompt to the kept session.
     case reuse
 
     /// `key` is nil for a request outside a chat, which always starts fresh.

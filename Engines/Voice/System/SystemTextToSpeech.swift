@@ -1,7 +1,5 @@
 import AVFoundation
 
-/// Spoken replies with the system's own voices (`AVSpeechSynthesizer`). Always available; picks the best installed
-/// voice per language, so a downloaded Enhanced or Premium voice is used without any setting.
 @MainActor
 final class SystemTextToSpeech: NSObject, TextToSpeech, AVSpeechSynthesizerDelegate {
     let id = VoiceModel.systemID
@@ -52,9 +50,6 @@ final class SystemTextToSpeech: NSObject, TextToSpeech, AVSpeechSynthesizerDeleg
         playing = nil
     }
 
-    // MARK: Voices
-
-    /// The best installed voice for a language: highest quality, then the device's region. Novelty voices are skipped.
     static func voice(for language: VoiceLanguage) -> AVSpeechSynthesisVoice? {
         let region = Locale.current.region?.identifier
         return AVSpeechSynthesisVoice.speechVoices()
@@ -67,7 +62,6 @@ final class SystemTextToSpeech: NSObject, TextToSpeech, AVSpeechSynthesizerDeleg
         return voice.quality.rawValue * 10 + (regionMatch ? 1 : 0)
     }
 
-    /// True when the best voice for the language is the basic one, so Settings can point to the better downloads.
     static func hasOnlyBasicVoice(for language: VoiceLanguage) -> Bool {
         guard let voice = voice(for: language) else { return false }
         return voice.quality == .default

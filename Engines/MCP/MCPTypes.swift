@@ -1,13 +1,9 @@
 import Foundation
 
-/// A remote MCP server the app can talk to over streamable HTTP.
 struct MCPServer: Identifiable, Hashable, Codable, Sendable {
     enum Auth: String, Codable, Sendable {
-        /// No credential.
         case none
-        /// The AnyRouter sign-in token.
         case anyRouterSignIn
-        /// A bearer token the user pasted, stored in the Keychain under the server id.
         case bearerToken
     }
 
@@ -42,7 +38,6 @@ struct MCPTool: Identifiable, Hashable, Codable, Sendable {
     var name: String
     var title: String?
     var description: String?
-    /// JSON Schema of the arguments object.
     var inputSchema: JSONValue
     var annotations: Annotations?
 
@@ -78,7 +73,6 @@ struct MCPTool: Identifiable, Hashable, Codable, Sendable {
 struct MCPToolResult: Hashable, Sendable {
     enum Content: Hashable, Sendable {
         case text(String)
-        /// Base64 data.
         case image(data: String, mimeType: String)
         case resource(uri: String, mimeType: String?, text: String?)
         case unsupported(type: String)
@@ -94,7 +88,6 @@ struct MCPToolResult: Hashable, Sendable {
         self.isError = isError
     }
 
-    /// Parses the `result` object of a `tools/call` response.
     init(json: JSONValue) throws {
         guard json.object != nil else { throw MCPError.invalidResponse("tools/call result is not an object.") }
         let blocks = json["content"]?.array ?? []

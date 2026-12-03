@@ -9,7 +9,6 @@ import Speech
 final class SystemSpeechToText: SpeechToText {
     let id = VoiceModel.systemID
 
-    /// With no clear leader after this long, take the best one so far.
     static let decisionDeadline: Duration = .seconds(4)
 
     private enum Transcriber {
@@ -30,7 +29,6 @@ final class SystemSpeechToText: SpeechToText {
         var assembler = TranscriptAssembler()
     }
 
-    /// Everything one listening session owns, so `cancel` and `finish` can stop it from outside.
     @MainActor private final class Session {
         var isStopping = false
         var capture: MicrophoneCapture?
@@ -50,8 +48,6 @@ final class SystemSpeechToText: SpeechToText {
     }
 
     private var session: Session?
-
-    // MARK: Support
 
     func supports(_ language: VoiceLanguage) async -> Bool { await Self.resolve(language) != nil }
 
@@ -85,7 +81,6 @@ final class SystemSpeechToText: SpeechToText {
             attributeOptions: [.transcriptionConfidence]))
     }
 
-    /// One to two transcribers: the asked-for language, or the first candidates the system can do.
     private static func plan(_ request: SpeechRequest) async throws -> [Candidate] {
         let wanted = request.language.map { [$0] } ?? (request.candidates.isEmpty ? [VoiceLanguage.device] : request.candidates)
         var plan: [Candidate] = []
@@ -95,8 +90,6 @@ final class SystemSpeechToText: SpeechToText {
         guard !plan.isEmpty else { throw VoiceError.languageUnavailable(wanted[0]) }
         return plan
     }
-
-    // MARK: Session
 
     func start(_ request: SpeechRequest) -> AsyncThrowingStream<TranscriptEvent, Error> {
         cancel()
@@ -149,7 +142,6 @@ final class SystemSpeechToText: SpeechToText {
             if let installation = try await AssetInventory.assetInstallationRequest(supporting: modules) {
                 try await installation.downloadAndInstall()
             }
-            // Stop was tapped while the language assets were still loading.
             if session.isStopping {
                 session.out.yield(.final(""))
                 session.out.finish()
@@ -211,7 +203,6 @@ final class SystemSpeechToText: SpeechToText {
         }
     }
 
-    /// Forwards one transcriber's results as (candidate index, text, confidence, isFinal).
     private static func read(
         _ transcriber: Transcriber, index: Int, into feed: AsyncStream<(Int, String, Double?, Bool)>.Continuation
     ) async {

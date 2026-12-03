@@ -20,7 +20,6 @@ extension JSONSchema {
         }
     }
 
-    /// The tool's arguments: the root is always an object, with no properties when the schema is not one.
     func generationSchema(name: String) throws -> GenerationSchema {
         try GenerationSchema(root: object(name: name, properties: argumentProperties, depth: 0), dependencies: [])
     }

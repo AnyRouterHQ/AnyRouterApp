@@ -1,6 +1,5 @@
 import Foundation
 
-/// Reads one web page as text. https only, no local network, capped in time and size.
 struct FetchURLTool: BuiltInTool {
     static let toolName = "fetch_url"
     let name = FetchURLTool.toolName
@@ -79,7 +78,6 @@ struct FetchURLTool: BuiltInTool {
         return out
     }
 
-    /// Refuses a redirect to a URL the policy would not allow (http, the local network).
     private final class RedirectGuard: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
         func urlSession(
             _ session: URLSession, task: URLSessionTask,

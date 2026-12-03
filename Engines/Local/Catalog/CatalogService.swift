@@ -1,8 +1,6 @@
 import CryptoKit
 import Foundation
 
-/// The catalog the Hub shows: bundled models, the optional remote catalog (cached on disk), and the user's own repos,
-/// merged by `CatalogMerger`. Also Hugging Face search and "add a repo".
 actor CatalogService {
     private let bundled: @Sendable () throws -> CatalogDocument
     private let api: HuggingFaceAPI
@@ -87,8 +85,6 @@ actor CatalogService {
         }
         return entries
     }
-
-    // MARK: Cache
 
     /// One cache file per URL, so changing the URL never shows the old catalog.
     func cacheFile(for url: URL) -> URL {

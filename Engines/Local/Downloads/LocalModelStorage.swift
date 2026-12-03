@@ -1,6 +1,5 @@
 import Foundation
 
-/// What a finished install leaves next to the model files. Its presence means "installed".
 struct InstalledManifest: Codable, Sendable, Equatable {
     struct File: Codable, Sendable, Equatable {
         var path: String
@@ -22,7 +21,6 @@ extension InstalledManifest {
     }
 }
 
-/// A download that has started: which entry and exactly which files, with sizes and checksums from the repo listing.
 struct DownloadJobRecord: Codable, Sendable, Equatable {
     var entry: CatalogEntry
     var files: [HFFile]
@@ -55,8 +53,6 @@ struct LocalModelStorage: Sendable {
         URL.applicationSupportDirectory.appending(path: "Models", directoryHint: .isDirectory)
     }
 
-    // MARK: Paths
-
     /// Folder name for an entry id. Everything outside `[A-Za-z0-9._-]` becomes `_`, `/` becomes `--`.
     static func directoryName(forEntryID id: String) -> String {
         let slashed = id.replacingOccurrences(of: "/", with: "--")
@@ -75,12 +71,10 @@ struct LocalModelStorage: Sendable {
         directory(forEntryID: id).appending(path: Self.manifestName)
     }
 
-    /// Final location of one file of an installed model.
     func fileURL(forEntryID id: String, path: String) -> URL {
         directory(forEntryID: id).appending(path: path)
     }
 
-    /// Where a file waits until the whole model has been verified.
     func partialFileURL(forEntryID id: String, path: String) -> URL {
         partialDirectory(forEntryID: id).appending(path: path)
     }
@@ -88,8 +82,6 @@ struct LocalModelStorage: Sendable {
     func resumeDataURL(forEntryID id: String, path: String) -> URL {
         partialFileURL(forEntryID: id, path: path).appendingPathExtension("resume")
     }
-
-    // MARK: Root
 
     /// Creates the root and marks it excluded from iCloud backup (models are re-downloadable and large).
     func prepareRoot() throws {
@@ -100,14 +92,11 @@ struct LocalModelStorage: Sendable {
         try url.setResourceValues(values)
     }
 
-    /// Free space on the models volume, or nil when the system does not say.
     func freeSpaceBytes() -> Int64? {
         let probe = FileManager.default.fileExists(atPath: root.path) ? root : root.deletingLastPathComponent()
         let values = try? probe.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return values?.volumeAvailableCapacityForImportantUsage
     }
-
-    // MARK: Installed models
 
     func isInstalled(entryID id: String) -> Bool {
         FileManager.default.fileExists(atPath: manifestURL(forEntryID: id).path)
@@ -161,8 +150,6 @@ struct LocalModelStorage: Sendable {
         try? fm.removeItem(at: partialDirectory(forEntryID: manifest.entryID))
     }
 
-    // MARK: Download jobs
-
     private static let jobName = ".job.json"
 
     func writeJob(_ record: DownloadJobRecord) throws {
@@ -186,8 +173,6 @@ struct LocalModelStorage: Sendable {
         .sorted { $0.entry.id < $1.entry.id }
     }
 
-    // MARK: Disk usage and delete
-
     func diskUsageBytes(entryID id: String) -> Int64 {
         Self.directorySize(directory(forEntryID: id))
     }
@@ -196,7 +181,6 @@ struct LocalModelStorage: Sendable {
         Self.directorySize(root)
     }
 
-    /// Every folder under the root with what it holds, sorted by name.
     func folders() -> [ModelFolder] {
         let fm = FileManager.default
         let dirs = (try? fm.contentsOfDirectory(
@@ -232,7 +216,6 @@ struct LocalModelStorage: Sendable {
         if FileManager.default.fileExists(atPath: dir.path) { try FileManager.default.removeItem(at: dir) }
     }
 
-    /// Drops half-downloaded data, keeps nothing of an unfinished install.
     func discardPartial(entryID id: String) {
         try? FileManager.default.removeItem(at: partialDirectory(forEntryID: id))
         let dir = directory(forEntryID: id)

@@ -43,7 +43,6 @@ final class MLXEngine: ModelProvider {
         await residency.models.unload()
     }
 
-    /// Id of the model whose weights are in memory now.
     func loadedModelID() async -> String? {
         await residency.models.loadedID
     }

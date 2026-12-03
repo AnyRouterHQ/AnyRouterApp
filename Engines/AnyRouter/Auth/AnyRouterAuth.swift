@@ -17,7 +17,6 @@ extension OAuthSigning {
     func signOut() async {}
 }
 
-/// Sign-in state the UI observes. Owns the Keychain store and the OAuth flow.
 @MainActor
 @Observable
 final class AnyRouterAuth {
@@ -34,7 +33,6 @@ final class AnyRouterAuth {
 
     /// How the first state is found. A Keychain read can block for seconds on a cold boot, so launch uses `deferred`.
     enum Restore {
-        /// Read the Keychain now, on the calling thread.
         case immediate
         /// Show the last known state from `hints` at once, then confirm with the Keychain off the main thread.
         case deferred
@@ -49,7 +47,6 @@ final class AnyRouterAuth {
     @ObservationIgnored private let hints: UserDefaults?
     /// Bumps on every applied state, so a Keychain answer that arrives late can tell it is stale.
     @ObservationIgnored private var stateVersion = 0
-    /// Called when the user becomes signed in or signed out (also on a 401 or an expired key).
     @ObservationIgnored var onSignedInChange: (@MainActor (Bool) -> Void)?
     /// The silent key mint in flight, so requests that see a 401 together share one new key.
     @ObservationIgnored private var renewal: Task<Void, Never>?
@@ -76,7 +73,6 @@ final class AnyRouterAuth {
         return false
     }
 
-    /// Re-reads the Keychain: a stored token past its expiry counts as signed out.
     func refresh() {
         let signedIn = store.token() != nil
         apply(signedIn: signedIn, expiresAt: signedIn ? store.expiresAt() : nil)
@@ -112,7 +108,6 @@ final class AnyRouterAuth {
         let found = await Task.detached(priority: .userInitiated) { () -> (signedIn: Bool, expiresAt: Date?, expired: Bool) in
             let signedIn = store.token() != nil
             let expiry = store.expiresAt()
-            // No usable token but an expiry on record: the key ran out.
             return (signedIn, signedIn ? expiry : nil, !signedIn && expiry != nil)
         }.value
         Perf.signposter.endInterval("launch.keychain", signpost)
@@ -172,7 +167,6 @@ final class AnyRouterAuth {
         renewal = nil
     }
 
-    /// Engine wired to this auth state.
     func makeEngine(config: AnyRouterConfig = .standard, session: URLSession = .shared) -> AnyRouterEngine {
         AnyRouterEngine(tokens: store, config: config, session: session) { [weak self] in
             await self?.handleUnauthorized()

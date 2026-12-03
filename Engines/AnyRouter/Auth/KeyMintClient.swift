@@ -1,7 +1,5 @@
 import Foundation
 
-/// `POST /keys` mints this device's key and `DELETE /keys/{hash}` revokes it, both with a Clerk session token as the
-/// Bearer.
 struct KeyMintClient: KeyMinting {
     /// Refusals the server explains in its own text: Free-plan limits and blocked accounts.
     static let refusalCodes: Set<String> = ["free_key_restricted", "free_key_ip_limit", "free_key_cap", "account_banned"]

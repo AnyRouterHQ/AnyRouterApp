@@ -2,7 +2,6 @@ import CryptoKit
 import Foundation
 import Observation
 
-/// How a download ended, for whoever started it.
 enum VoiceDownloadOutcome: Equatable, Sendable {
     case installed
     case cancelled
@@ -16,15 +15,11 @@ enum VoiceDownloadOutcome: Equatable, Sendable {
 @MainActor
 protocol VoiceDownloadTransport: AnyObject {
     var onEvent: (@MainActor (DownloadCallback) -> Void)? { get set }
-    /// Queues the file. Several files of one model run at the same time.
     func enqueue(modelID: String, file: VoiceModelFile)
-    /// Stops every queued or running file of the model.
     func cancel(modelID: String) async
-    /// The paths of the model's files that are queued or running right now (after a relaunch: the ones the system kept).
     func livePaths(modelID: String) async -> Set<String>
 }
 
-/// Starts nothing. For tests and previews that never download; the app passes `BackgroundVoiceTransport`.
 @MainActor
 final class InertVoiceTransport: VoiceDownloadTransport {
     var onEvent: (@MainActor (DownloadCallback) -> Void)?
@@ -46,12 +41,9 @@ final class VoiceModelDownloader {
     let storage: VoiceModelStorage
     @ObservationIgnored private let transport: any VoiceDownloadTransport
     @ObservationIgnored private var jobs: [String: Job] = [:]
-    /// Resumes the task `start` returned when the download ends.
     @ObservationIgnored private var ends: [String: CheckedContinuation<Void, Never>] = [:]
-    /// Called on the main actor when a download ends, whoever started it.
     @ObservationIgnored var onFinished: (@MainActor (String, VoiceDownloadOutcome) -> Void)?
 
-    /// One download in flight: which files have bytes, have all their bytes, and have passed their checks.
     private struct Job {
         let model: VoiceModel
         var received: [String: Int64] = [:]
@@ -79,14 +71,12 @@ final class VoiceModelDownloader {
 
     func isInstalled(_ model: VoiceModel) -> Bool { state(for: model) == .installed }
 
-    /// Ids with a download in flight.
     var activeIDs: Set<String> { Set(states.filter { $0.value.isActive }.map(\.key)) }
 
     func installedIDs(in models: [VoiceModel]) -> Set<String> {
         Set(models.filter { !$0.isSystem && storage.isInstalled($0.id) }.map(\.id))
     }
 
-    /// Starts a download. The returned task finishes when the download does; the UI ignores it.
     @discardableResult
     func start(_ model: VoiceModel) -> Task<Void, Never>? {
         switch state(for: model) {
@@ -106,7 +96,6 @@ final class VoiceModelDownloader {
         }
     }
 
-    /// Stops the download and throws away what was fetched.
     func cancel(_ model: VoiceModel) {
         let id = model.id
         guard jobs[id] != nil else { return }
@@ -123,7 +112,6 @@ final class VoiceModelDownloader {
         ends.removeValue(forKey: id)?.resume()
     }
 
-    /// Removes an installed model or a failed attempt. A download in flight is cancelled instead.
     func delete(_ model: VoiceModel) throws {
         if jobs[model.id] != nil {
             cancel(model)
@@ -132,8 +120,6 @@ final class VoiceModelDownloader {
         try storage.delete(model.id)
         apply(.delete, to: model.id)
     }
-
-    // MARK: Running a job
 
     private func run(_ model: VoiceModel) async {
         let id = model.id
@@ -183,7 +169,6 @@ final class VoiceModelDownloader {
         }
     }
 
-    /// A file has all its bytes: check it, unless a check of it is already running.
     private func arrive(_ id: String, _ path: String) {
         guard var job = jobs[id], let file = job.model.files.first(where: { $0.path == path }),
               !job.checking.contains(path) else { return }
@@ -205,7 +190,6 @@ final class VoiceModelDownloader {
         advance(id)
     }
 
-    /// Moves a job along: every file here is "downloaded", every file checked installs the model.
     private func advance(_ id: String) {
         guard let job = jobs[id] else { return }
         let total = job.model.files.count
@@ -244,7 +228,6 @@ final class VoiceModelDownloader {
         }
     }
 
-    /// Ends the job with a message. Files that passed their checks stay for Try Again.
     private func fail(_ id: String, _ message: String) {
         guard jobs[id] != nil || states[id]?.isActive == true else { return }
         jobs[id] = nil
@@ -264,7 +247,6 @@ final class VoiceModelDownloader {
         return size == file.sizeBytes
     }
 
-    /// Size, then sha256 where the catalog pins one. A bad file is deleted so the next attempt fetches it again.
     private static func verify(_ file: VoiceModelFile, at url: URL) async throws {
         guard hasFile(file, at: url) else {
             try? FileManager.default.removeItem(at: url)

@@ -29,7 +29,6 @@ enum LocalModelDescriptors {
         return storage.installedManifests().filter { $0.format == format && !$0.isProjectorOnly }.map { manifest in
             let onDisk = manifest.files.reduce(Int64(0)) { $0 + $1.size }
             if let entry = known[manifest.entryID] {
-                // Photos need the projector on disk and room for it in memory.
                 let hasProjector = storage.projectorURL(forEntryID: manifest.entryID, addOn: entry.photoAddOn) != nil
                 let roomForIt = entry.memoryProfile.map { FitPlanner.imageInput($0, memory: memory) != .wontFit } ?? false
                 var model = entry.descriptor(

@@ -1,7 +1,5 @@
 import Foundation
 
-/// Which engine answers a request. The System engine is always the fallback; a downloaded model is used only when it is
-/// installed, selected, and covers the language.
 enum VoiceChoice: Equatable, Sendable {
     enum FallbackReason: Equatable, Sendable {
         case notInstalled
@@ -31,13 +29,10 @@ enum VoiceRouting {
         return .model(model)
     }
 
-    /// Languages the user cares about that the model will hand to the System engine, for the line under a model row.
     static func handedToSystem(_ model: VoiceModel, wanted: [VoiceLanguage]) -> [VoiceLanguage] {
         wanted.filter { !model.supports($0) || model.isWeak(for: $0) }
     }
 
-    /// The languages to try, in order, when dictation has to find the language itself: the one used last, the device
-    /// languages, then English. At most `limit`, no repeats.
     static func candidates(lastUsed: VoiceLanguage?, deviceLanguages: [String], limit: Int = 2) -> [VoiceLanguage] {
         var seen: [VoiceLanguage] = []
         for language in [lastUsed].compactMap({ $0 }) + deviceLanguages.map(VoiceLanguage.init) + [.english] where !seen.contains(language) {
@@ -47,7 +42,6 @@ enum VoiceRouting {
     }
 }
 
-/// A sentence to speak in the "Test voice" button, in the device language.
 enum VoiceSamples {
     private static let sentences: [String: String] = [
         "en": "This is how your replies will sound.",

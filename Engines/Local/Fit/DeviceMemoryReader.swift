@@ -2,7 +2,6 @@ import Darwin
 import Foundation
 import os
 
-/// Reads this process's memory from the system. The fit math itself lives in `FitPlanner` and takes plain numbers.
 enum MemoryReading {
     /// Memory the system charges to this app (`phys_footprint`, what jetsam compares to the limit).
     static func footprintBytes() -> Int64 {
@@ -37,7 +36,6 @@ enum MemoryReading {
         #endif
     }
 
-    /// Whether `bytes` of address space can be reserved in one piece right now.
     static func canReserve(_ bytes: Int64) -> Bool {
         let region = mmap(nil, Int(bytes), PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0)
         guard let region, region != UnsafeMutableRawPointer(bitPattern: -1) else { return false }
@@ -45,7 +43,6 @@ enum MemoryReading {
         return true
     }
 
-    /// The largest multiple of `step` up to `limit` that `reserve` accepts, by binary search; 0 when not even one step.
     static func largestReservable(upTo limit: Int64, step: Int64, reserve: (Int64) -> Bool) -> Int64 {
         var low: Int64 = 0
         var high = limit / step
@@ -57,7 +54,6 @@ enum MemoryReading {
     }
 }
 
-/// A reading for the UI: how much the app uses and how much is left.
 struct MemorySnapshot: Equatable, Sendable {
     var footprintBytes: Int64
     var availableBytes: Int64
@@ -69,7 +65,6 @@ struct MemorySnapshot: Equatable, Sendable {
             physicalBytes: MemoryReading.physicalBytes())
     }
 
-    /// The most this app may use in total: what it uses now plus what is left. Zero where the system does not report it.
     var processLimitBytes: Int64 { availableBytes > 0 ? footprintBytes + availableBytes : 0 }
 
     /// What a model may use. The process limit is what the app uses now plus what is left; a loaded model is already

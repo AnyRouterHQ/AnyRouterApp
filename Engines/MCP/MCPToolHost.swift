@@ -112,7 +112,6 @@ struct MCPToolHost: ToolHost {
         }
         let arguments = ToolSourceCatalog.completing(given, serverID: entry.server.id, tool: entry.tool.name)
 
-        // A public web service gets a first-use note: it names who receives the tool's text.
         if let recipient = ToolSourceCatalog.recipient(forServerID: entry.server.id),
             !permissions.hasAgreed(serverID: entry.server.id) {
             let request = ToolApprovalRequest(
@@ -126,7 +125,6 @@ struct MCPToolHost: ToolHost {
             }
         }
 
-        // A tool that is not read-only asks every time; nothing is remembered.
         if !entry.spec.isReadOnly, await approver.decide(ToolApprovalRequest(serverName: entry.server.name, spec: entry.spec, call: call)) == .deny {
             return failure(ToolResult.deniedText)
         }
@@ -144,8 +142,6 @@ struct MCPToolHost: ToolHost {
             return failure(error.localizedDescription)
         }
     }
-
-    // MARK: Helpers
 
     /// Empty text means no arguments. Anything but a JSON object is rejected.
     static func arguments(from json: String) -> JSONValue? {

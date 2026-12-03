@@ -1,7 +1,6 @@
 import AVFoundation
 import Speech
 
-/// Microphone and speech recognition, asked at first use only. The pre-prompt sheet comes first (`DictationRules.needsExplanation`).
 @MainActor
 enum VoicePermissions {
     enum Status: Equatable, Sendable {
@@ -24,7 +23,6 @@ enum VoicePermissions {
         }
     }
 
-    /// Asks for whatever is still undecided, microphone first. Throws the error to show when either is denied.
     static func request() async throws {
         if microphone == .notDetermined { _ = await AVAudioApplication.requestRecordPermission() }
         guard microphone == .granted else { throw VoiceError.microphoneDenied }

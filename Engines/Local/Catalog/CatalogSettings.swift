@@ -6,14 +6,11 @@ enum CatalogSource {
     static let developmentURL = URL(string: "https://raw.githubusercontent.com/AnyRouterHQ/AnyRouterApp/main/catalog/dev-models.json")!
 }
 
-/// What the user changed about the catalog: models they added, a custom catalog URL, and the dev catalog switch.
 struct CatalogSettings: Codable, Equatable, Sendable {
     var userModels: [CatalogEntry] = []
-    /// Replaces the default catalog URL when set.
     var remoteCatalogURL: URL?
     var useDevelopmentCatalog = false
 
-    /// The catalog to fetch: the user's own URL, else the development or production file of the repo.
     var effectiveCatalogURL: URL {
         remoteCatalogURL ?? (useDevelopmentCatalog ? CatalogSource.developmentURL : CatalogSource.productionURL)
     }
@@ -31,7 +28,6 @@ struct CatalogSettings: Codable, Equatable, Sendable {
         defaults.set(try JSONEncoder().encode(self), forKey: Self.defaultsKey)
     }
 
-    /// Adds entries, replacing any with the same id.
     mutating func add(_ entries: [CatalogEntry]) {
         let ids = Set(entries.map(\.id))
         userModels.removeAll { ids.contains($0.id) }

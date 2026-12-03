@@ -39,7 +39,6 @@ struct VoiceModelStorage: Sendable {
 
     func fileURL(id: String, path: String) -> URL { directory(for: id).appending(path: path) }
 
-    /// Where a file waits, complete, until the whole model has been checked. The background session puts it there.
     func partialFileURL(id: String, path: String) -> URL { base.partialFileURL(forEntryID: id, path: path) }
 
     func isDownloading(_ id: String) -> Bool {
@@ -70,7 +69,6 @@ struct VoiceModelStorage: Sendable {
         try? Data(message.utf8).write(to: downloadingURL(id))
     }
 
-    /// The message a failed download left in its record, nil while it is a plain "downloading" marker or there is none.
     func failure(_ id: String) -> String? {
         guard let data = try? Data(contentsOf: downloadingURL(id)), !data.isEmpty else { return nil }
         return String(decoding: data, as: UTF8.self)
@@ -115,7 +113,6 @@ struct VoiceModelStorage: Sendable {
         }
     }
 
-    /// Removes one folder by name, for a voice model the catalog no longer lists or files no record explains.
     func delete(folder name: String) throws { try base.delete(folder: name) }
 
     /// The launch clean-up, by the same rule as the chat models (`StorageInventoryLogic.leftovers`): no finished install,
@@ -126,7 +123,6 @@ struct VoiceModelStorage: Sendable {
         return names
     }
 
-    /// Bytes on disk for an installed model, from its manifest.
     func installedBytes(_ id: String) -> Int64 { manifest(id)?.sizeBytes ?? 0 }
 
     private func downloadingURL(_ id: String) -> URL {

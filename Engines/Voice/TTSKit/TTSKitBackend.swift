@@ -53,7 +53,6 @@ final class TTSKitBackend: TTSBackend {
 }
 
 extension TTSKitTextToSpeech {
-    /// The engine for an installed Qwen3-TTS model: `folder` is where the downloader put it. Loads nothing yet.
     static func installed(model: VoiceModel, folder: URL) -> TTSKitTextToSpeech {
         TTSKitTextToSpeech(model: model, loader: { try await TTSKitBackend.load(folder: folder) })
     }

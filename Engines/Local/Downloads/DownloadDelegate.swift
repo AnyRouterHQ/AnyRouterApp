@@ -19,14 +19,12 @@ struct DownloadTaskTag: Hashable, Sendable {
 
     var encoded: String { entryID + "\t" + path }
 
-    /// Voice model downloads share this session; their entry ids start with this.
     static let voicePrefix = "voice/"
 
     init(voiceModelID: String, path: String) {
         self.init(entryID: Self.voicePrefix + voiceModelID, path: path)
     }
 
-    /// The voice model's id when an entry id belongs to a voice download.
     static func voiceModelID(of entryID: String) -> String? {
         entryID.hasPrefix(voicePrefix) ? String(entryID.dropFirst(voicePrefix.count)) : nil
     }
@@ -38,7 +36,6 @@ enum DownloadCallback: Sendable {
     case progress(entryID: String, path: String, writtenBytes: Int64)
     case fileFinished(entryID: String, path: String)
     case fileFailed(entryID: String, path: String, message: String)
-    /// We cancelled the task (pause, cancel). Never an error.
     case fileCancelled(entryID: String, path: String)
     case backgroundEventsFinished
 
@@ -54,7 +51,6 @@ enum DownloadCallback: Sendable {
 /// (the system deletes it when the callback returns) and reports everything else to the manager.
 final class DownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let storage: LocalModelStorage
-    /// Where voice model files wait (`VoiceModelStorage.partialFileURL` is the same place).
     private let voiceStorage: LocalModelStorage
     private let emit: @Sendable (DownloadCallback) -> Void
 

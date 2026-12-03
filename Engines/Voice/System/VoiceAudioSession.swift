@@ -1,6 +1,5 @@
 import AVFoundation
 
-/// The one audio session the app shares between dictation and spoken replies.
 @MainActor
 enum VoiceAudioSession {
     static func activatePlayback() throws {

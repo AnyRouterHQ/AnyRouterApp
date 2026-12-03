@@ -19,11 +19,8 @@ struct ExfiltrationGuard: Sendable {
         normalizedTexts = userTexts.map(Self.normalize)
     }
 
-    // MARK: URLs
-
     private static let urlPattern = try! NSRegularExpression(pattern: "https?://[^\\s\"'<>\\\\]+", options: [.caseInsensitive])
 
-    /// Every http(s) URL inside any string of the arguments, trailing punctuation removed.
     static func urls(in value: JSONValue) -> [String] {
         switch value {
         case .string(let text):
@@ -37,7 +34,6 @@ struct ExfiltrationGuard: Sendable {
         }
     }
 
-    /// The URLs of the arguments whose host the user never wrote, in order and without repeats.
     func unsuppliedURLs(in arguments: JSONValue) -> [String] {
         var seen = Set<String>()
         return Self.urls(in: arguments).filter { seen.insert($0).inserted && !isSupplied($0) }
@@ -53,10 +49,6 @@ struct ExfiltrationGuard: Sendable {
         return userTexts.contains { regex.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil }
     }
 
-    // MARK: Search text
-
-    /// True when `query` contains a run of `verbatimLimit` characters that the user's texts contain too
-    /// (compared without case and with whitespace collapsed).
     func repeatsUserText(_ query: String) -> Bool {
         let probe = Self.normalize(String(query.prefix(2_000)))
         guard probe.count >= Self.verbatimLimit else { return false }

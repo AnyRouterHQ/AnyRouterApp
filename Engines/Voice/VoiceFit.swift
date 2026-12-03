@@ -37,7 +37,6 @@ enum VoiceFit {
         return resident <= budget * tightShare ? .tight : .wontFit
     }
 
-    /// The largest model of a kind that runs well, by catalog `order`. Nil when none does: the System engine stays the default.
     static func recommended(_ models: [VoiceModel], kind: VoiceModelKind, memory: DeviceMemory) -> VoiceModel? {
         models
             .filter { $0.kind == kind && !$0.isSystem && verdict($0, memory: memory) == .runsWell }

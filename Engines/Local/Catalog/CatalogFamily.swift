@@ -5,13 +5,10 @@ enum CatalogStatus: String, Codable, Sendable {
     case deprecated
 }
 
-/// One downloadable size of a family: a GGUF file or an MLX snapshot.
 struct CatalogVariant: Decodable, Hashable, Sendable {
     var repo: String
     var engine: LocalModelFormat
-    /// GGUF only.
     var file: String?
-    /// "4B", "E2B": what the size is called.
     var params: String
     var quant: String?
     var sizeBytes: Int64
@@ -62,20 +59,16 @@ struct CatalogVariant: Decodable, Hashable, Sendable {
     }
 }
 
-/// A model line at one generation, with its sizes. This is what the model browser lists first.
 struct CatalogFamily: Decodable, Hashable, Sendable {
     var id: String
     var name: String
     var publisher: String
     /// The model line across generations ("gemma"). At most one current family per line.
     var line: String
-    /// A short key the UI maps to a logo ("gemma", "qwen"). Unknown keys fall back to a generic mark.
     var logo: String
     var summary: String
     var website: String
-    /// "thinking", "vision", "audio", "tools", "code", "multilingual".
     var tags: [String]
-    /// "best", "recommended", "new", "experimental".
     var badges: [String]
     var status: CatalogStatus
     var replacedBy: String?
@@ -103,7 +96,6 @@ struct CatalogFamily: Decodable, Hashable, Sendable {
         variants = try c.decode([CatalogVariant].self, forKey: .variants)
     }
 
-    /// The family's sizes as the entries the rest of the app works with. Family facts are copied onto each.
     func entries(familyIndex: Int) -> [CatalogEntry] {
         // "vision" is a fact of a size, not of a family: only a GGUF size with a projector takes photos.
         let familyCapabilities = Set(["chat"] + tags.filter { $0 != "vision" }.map { $0 == "thinking" ? "reasoning" : $0 })
@@ -130,14 +122,12 @@ struct CatalogFamily: Decodable, Hashable, Sendable {
     }
 }
 
-/// The catalog file, `catalog/models.json`, and a remote copy of it: families with their sizes.
 struct CatalogDocument: Sendable {
     static let supportedSchemaVersion = 2
 
     var schemaVersion: Int
     var updatedAt: String?
     var families: [CatalogFamily]
-    /// Every size of every family, as entries, in file order.
     var models: [CatalogEntry]
 
     init(schemaVersion: Int, updatedAt: String?, families: [CatalogFamily]) {
@@ -147,7 +137,6 @@ struct CatalogDocument: Sendable {
         self.models = families.enumerated().flatMap { $0.element.entries(familyIndex: $0.offset) }
     }
 
-    /// A document from loose entries, for sources that have no families (tests, a repo list).
     init(schemaVersion: Int, updatedAt: String?, models: [CatalogEntry]) {
         self.schemaVersion = schemaVersion
         self.updatedAt = updatedAt

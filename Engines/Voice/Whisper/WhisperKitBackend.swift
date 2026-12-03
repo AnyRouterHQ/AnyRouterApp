@@ -85,7 +85,6 @@ final class WhisperKitBackend: WhisperBackend {
 }
 
 extension WhisperKitSpeechToText {
-    /// The engine for an installed Whisper model: `folder` is where the downloader put it. Loads nothing yet.
     static func installed(model: VoiceModel, folder: URL) -> WhisperKitSpeechToText {
         // A large model's first load is the one that can run a phone short of memory.
         let prewarm = model.sizeBytes > 400_000_000
@@ -95,7 +94,6 @@ extension WhisperKitSpeechToText {
 }
 
 extension WhisperAudioHooks {
-    /// The app's shared recording session.
     static let system = WhisperAudioHooks(
         activate: { try VoiceAudioSession.activateRecording() }, deactivate: { VoiceAudioSession.deactivate() })
 }

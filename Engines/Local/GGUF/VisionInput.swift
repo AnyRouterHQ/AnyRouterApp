@@ -4,14 +4,12 @@ import Foundation
 enum VisionInput {
     /// What llama.cpp's `mtmd` reads as "an image goes here" in the prompt text.
     static let defaultMarker = "<__media__>"
-    /// Longest image side when the catalog says nothing.
     static let defaultImageSide = 1024
     /// Photos sent with one message. More cost memory and time on a phone; the rest are named in the text.
     static let maxImages = 4
     /// Tokens one photo takes in the context, a rule of thumb used to leave room before the prompt is built.
     static let tokensPerImage = 600
 
-    /// Whether a downloaded file is a vision projector.
     static func isProjector(path: String) -> Bool {
         (path as NSString).lastPathComponent.lowercased().contains("mmproj")
     }

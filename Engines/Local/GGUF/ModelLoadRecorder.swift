@@ -30,7 +30,6 @@ final class ModelLoadRecorder: Sendable {
         }
     }
 
-    /// `mark` as a value, for the generation loop.
     var onStep: (ModelLoadTrace.Step, String?) -> Void {
         { [self] step, note in mark(step, note: note) }
     }

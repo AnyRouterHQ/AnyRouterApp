@@ -10,7 +10,6 @@ struct KVLedger: Equatable, Sendable {
         var start: Int
         var count: Int
         var nPos: Int
-        /// The sha256 of the photo's bytes (agent v2 U13).
         var id: String
     }
 

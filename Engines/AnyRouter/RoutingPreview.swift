@@ -1,6 +1,5 @@
 import Foundation
 
-/// One model a router can send a message to, in failover order.
 struct RoutingMember: Identifiable, Hashable, Sendable {
     var id: String
     var name: String
@@ -10,9 +9,7 @@ struct RoutingMember: Identifiable, Hashable, Sendable {
     var contextLength: Int?
 }
 
-/// Where the members of a router come from. AnyRouter's adapter calls `routing-preview`.
 protocol RoutingPreviewSource: Sendable {
-    /// `wireID` is the router's id, for example `anyrouter/auto`.
     func members(of wireID: String) async throws -> [RoutingMember]
 }
 
