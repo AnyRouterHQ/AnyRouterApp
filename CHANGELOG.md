@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.7](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.6...v0.1.7) (2026-12-03)
+
+
+### Features
+
+* **ui:** larger, cleaner icons on the reply footer ([8d573e4](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8d573e43af34ad39aa66a9a492d76d8baf8584f9))
+* **ui:** the empty chat lists suggestions over a Chat and Task switch ([6c507b8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/6c507b885dea7309e73e46447cbfb5cf9c806864))
+
+
+### Bug Fixes
+
+* **app:** App Store review fixes for purchases, account deletion and cloud consent ([290478d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/290478dd58aa0c60759206d0e5d32e376ea7470c))
+* **app:** drop the Get credits link and show Delete Account in Settings ([ac65b01](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ac65b01491f114ac3e24245f9a33e0b4868d28b1))
+* **local:** keep the uncensored Gemma build in the development catalog ([4d1d36f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4d1d36f8ca3d4daf8cd2a11e55c91f81761bdb66))
+* **ui:** bold next to curly quotes and colons renders, streamed text flows at a steady pace ([c395e9c](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c395e9c5966b2994e39f3d2b15e5f527b30153b5))
+* **ui:** show the whole chat title and plain words in follow-up chips ([51d0879](https://github.com/AnyRouterHQ/AnyRouterApp/commit/51d08795b179ab1154218abdaaca8fd7c22d6a7b))
+* **ui:** the chat title and model name fill the bar up to the right buttons ([15ed448](https://github.com/AnyRouterHQ/AnyRouterApp/commit/15ed448a387b46f426d3ee308d28d678cd9112c1))
+
+
+### Refactoring
+
+* **ui:** the reply footer uses the shared Copy button ([e28141f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e28141f2356a0023ba4bda4db1b50d08794737af))
+
 ## [0.1.6](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.5...v0.1.6) (2026-12-02)
 
 
