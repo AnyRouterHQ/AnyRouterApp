@@ -1,0 +1,132 @@
+import SwiftData
+import SwiftUI
+
+/// Sheet wrapper: the Artifacts list in its own navigation stack with a Close button.
+struct ArtifactsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ArtifactsScreen()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                }
+        }
+    }
+}
+
+/// The Artifacts list: what the chats on this device made, then what the signed-in user has on AnyRouter. A published
+/// device artifact is one row, in the first section.
+struct ArtifactsScreen: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query(sort: \ArtifactRecord.updatedAt, order: .reverse) private var records: [ArtifactRecord]
+    @State private var remote = ArtifactListLogic.RemoteState.loading
+    @State private var query = ""
+    @State private var signInError: String?
+
+    var body: some View {
+        let signedIn = app.account.state.isSignedIn
+        let items = ArtifactListLogic.items(local: records, remote: ArtifactListLogic.remoteItems(signedIn: signedIn, state: remote))
+        let sections = ArtifactListLogic.sections(items, query: query)
+        List {
+            Section("On this device") {
+                if sections.onDevice.isEmpty {
+                    Text(query.isEmpty ? "Artifacts made in your chats show up here." : "No matches on this device.")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("artifacts.device.empty")
+                }
+                ForEach(sections.onDevice) { row($0) }
+            }
+            Section("On AnyRouter") {
+                ForEach(sections.onAnyRouter) { row($0) }
+                if let note = ArtifactListLogic.note(signedIn: signedIn, online: app.network.isOnline, state: remote) {
+                    noteRows(note)
+                }
+                if let signInError { ErrorLabel(signInError) }
+            }
+        }
+        .navigationTitle("Artifacts")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: "Search artifacts")
+        .refreshable { await load() }
+        .task(id: signedIn) { await load() }
+        .navigationDestination(for: ArtifactListItem.self) { item in
+            ArtifactViewer(item: item, record: records.first { $0.localID == item.localID })
+        }
+    }
+
+    private func row(_ item: ArtifactListItem) -> some View {
+        NavigationLink(value: item) {
+            Label {
+                VStack(alignment: .leading) {
+                    Text(item.title).font(.headline)
+                    Text("\(ArtifactListLogic.subtitle(item)) · \(item.updatedAt.formatted(.relative(presentation: .named)))")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: ArtifactListLogic.symbol(item.kind))
+            }
+        }
+        .accessibilityIdentifier("artifacts.row.\(item.id)")
+        .swipeActions {
+            if let id = item.localID, let title = ArtifactListLogic.deleteTitle(item) {
+                Button(role: .destructive) { delete(id) } label: { Label(title, systemImage: "trash") }
+            }
+            if let url = ArtifactListLogic.shareURL(item) {
+                ShareLink(item: url) { Label("Share Link", systemImage: "square.and.arrow.up") }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func noteRows(_ note: ArtifactListLogic.RemoteNote) -> some View {
+        switch note {
+        case .signIn:
+            Button { signIn() } label: { Label("Sign in to see your AnyRouter artifacts", systemImage: "person.crop.circle") }
+                .accessibilityIdentifier("artifacts.signin")
+        case .offline:
+            Label("You're offline. Your AnyRouter artifacts show when you're back online.", systemImage: "wifi.slash")
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("artifacts.offline")
+        case .loading:
+            LabeledContent("Loading") { ProgressView() }
+                .accessibilityIdentifier("artifacts.loading")
+        case .empty:
+            Text("Nothing published yet.")
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("artifacts.remote.empty")
+        case .failed(let message):
+            ErrorLabel(message)
+            Button("Try Again") { Task { await load() } }
+                .accessibilityIdentifier("artifacts.retry")
+        }
+    }
+
+    private func load() async {
+        guard app.account.state.isSignedIn else { return }
+        if case .loaded = remote {} else { remote = .loading }
+        do {
+            remote = .loaded(try await app.listArtifacts())
+        } catch {
+            // Leaving the screen cancels the request; that is not a failure to show.
+            if !Task.isCancelled { remote = .failed(error.localizedDescription) }
+        }
+    }
+
+    private func signIn() {
+        signInError = nil
+        Task {
+            do { try await app.account.signIn() } catch { signInError = error.localizedDescription }
+        }
+    }
+
+    /// The device's copy goes: the record and its files. A published page stays on AnyRouter and moves to that section.
+    private func delete(_ id: UUID) {
+        guard let record = records.first(where: { $0.localID == id }) else { return }
+        context.delete(record)
+        try? context.save()
+        ArtifactFiles.shared.delete(id)
+    }
+}

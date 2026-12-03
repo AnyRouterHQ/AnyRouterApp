@@ -59,6 +59,8 @@ final class AppState {
     @ObservationIgnored var cloudOCR: (String?) -> (any ImageTextReading)? = { _ in nil }
     /// The sign-in key, read only by the Skills page to sync the user's hub skills. Never handed to a model or a tool.
     @ObservationIgnored private(set) var tokens: (any TokenStoring)?
+    /// Lists the signed-in user's artifacts on AnyRouter for the Artifacts screen. Never handed to a model or a tool.
+    @ObservationIgnored var listArtifacts: @Sendable () async throws -> [RemoteArtifact] = { throw AnyRouterError.signedOut }
     /// The one reporting door. Views and engines call this, never a vendor SDK.
     let telemetry: any Telemetry
     /// Saved crash, hang and metric payloads (Settings, Diagnostics).
@@ -89,6 +91,7 @@ final class AppState {
             warmUp = { _ in }
             demo.models.decisionSource = DemoDecisionsService()
             decisions = DecisionsStore(service: DemoDecisionsService(), models: demo.models)
+            listArtifacts = { DemoData.remoteArtifacts() }
             return
         }
         let telemetry = dependencies.makeTelemetry()
@@ -182,6 +185,7 @@ final class AppState {
         decisions = DecisionsStore(service: AnyRouterDecisionsAdapter(engine: anyRouter), models: modelStore)
         tools.decisions = AnyRouterDecisionsAdapter(engine: anyRouter)
         cloudOCR = { AnyRouterOCRReader(engine: anyRouter, filename: $0) }
+        listArtifacts = { try await ArtifactsClient().list(tokens: tokenStore) }
         account = accountAdapter
         let hubSignpost = Perf.signposter.beginInterval("launch.hub")
         // Voice models download on the same background session as chat models, so they finish while the app is away.

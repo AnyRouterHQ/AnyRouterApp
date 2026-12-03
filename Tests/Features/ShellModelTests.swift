@@ -58,6 +58,22 @@ struct ShellModelTests {
         #expect(!shell.isAppsPresented)
     }
 
+    @Test func artifactsIsASheetThatReplacesAppsAndIsDismissedByPickingAThread() {
+        let shell = ShellModel()
+        shell.isSidebarOpen = true
+        shell.open(.apps, closeSidebar: false)
+        shell.open(.artifacts, closeSidebar: true)
+        #expect(shell.isArtifactsPresented && !shell.isAppsPresented && !shell.isSidebarOpen)
+        shell.select(threadID: UUID(), closeSidebar: false)
+        #expect(!shell.isArtifactsPresented)
+        shell.open(.artifacts, closeSidebar: false)
+        shell.newChat(closeSidebar: false)
+        #expect(!shell.isArtifactsPresented)
+        shell.open(.artifacts, closeSidebar: false)
+        shell.useTheApp()
+        #expect(!shell.isArtifactsPresented)
+    }
+
     @Test func decideAboutOpensTheAppsSheetWithTheTextUntilItIsTaken() {
         let shell = ShellModel()
         shell.decide(about: "Should I reply?")

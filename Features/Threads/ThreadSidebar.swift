@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// Sidebar: a header row (logo, app name, search), then a plain list (Apps, pinned and recent chats) and a bottom bar
+/// Sidebar: a header row (logo, app name, search), then a plain list (Apps, Artifacts, pinned and recent chats) and a bottom bar
 /// with Settings and New chat. On iPhone it fills the drawer, on iPad the split-view column. Everything starts on one
 /// leading edge and trailing items end on one trailing edge, `margin` from the sides, as in a stock list.
 struct ThreadSidebar: View {
@@ -42,6 +42,7 @@ struct ThreadSidebar: View {
     private var content: some View {
         List(selection: selection) {
             appsRow
+            artifactsRow
             if sections.isEmpty {
                 Text("No chats yet")
                     .foregroundStyle(.secondary)
@@ -181,6 +182,17 @@ struct ThreadSidebar: View {
         .foregroundStyle(.primary)
         .rowInsets()
         .accessibilityIdentifier("sidebar-apps")
+    }
+
+    private var artifactsRow: some View {
+        Button { shell.open(.artifacts, closeSidebar: isDrawer) } label: {
+            Label("Artifacts", systemImage: "square.stack.3d.up")
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: rowHeight)
+        }
+        .foregroundStyle(.primary)
+        .rowInsets()
+        .accessibilityIdentifier("sidebar-artifacts")
     }
 
     private func rows(_ items: [ThreadRecord]) -> some View {

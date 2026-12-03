@@ -4,8 +4,8 @@ import Observation
 /// Navigation state shared by the shell, sidebar and screens.
 @MainActor @Observable
 final class ShellModel {
-    /// Places the chat can send you. The hub and the Apps list are sheets over the chat, not screens of their own.
-    enum Route: Hashable, Sendable { case chat, hub, apps, extract }
+    /// Places the chat can send you. The hub, the Apps list and Artifacts are sheets over the chat, not screens of their own.
+    enum Route: Hashable, Sendable { case chat, hub, apps, extract, artifacts }
 
     /// `nil` means a new, empty chat. The thread record is created on the first send.
     var selectedThreadID: UUID?
@@ -15,6 +15,7 @@ final class ShellModel {
     var isHubPresented = false
     var isAppsPresented = false
     var isExtractPresented = false
+    var isArtifactsPresented = false
     /// The photo or PDF the composer opened Extract with, taken once by the Extract screen.
     private(set) var extractSeed: ExtractSeed?
     /// Text from the composer waiting for the Apps sheet to open the custom decision on it.
@@ -73,6 +74,7 @@ final class ShellModel {
         isHubPresented = false
         isAppsPresented = false
         isExtractPresented = false
+        isArtifactsPresented = false
         if closeSidebar { isSidebarOpen = false }
     }
 
@@ -81,6 +83,7 @@ final class ShellModel {
         isHubPresented = false
         isAppsPresented = false
         isExtractPresented = false
+        isArtifactsPresented = false
         if closeSidebar { isSidebarOpen = false }
     }
 
@@ -90,6 +93,7 @@ final class ShellModel {
         isSettingsPresented = false
         isAppsPresented = false
         isExtractPresented = false
+        isArtifactsPresented = false
         isModelPickerPresented = false
         isSearchPresented = false
         openHubAfterPicker = false
@@ -111,6 +115,7 @@ final class ShellModel {
         isHubPresented = route == .hub
         isAppsPresented = route == .apps
         isExtractPresented = route == .extract
+        isArtifactsPresented = route == .artifacts
         if closeSidebar { isSidebarOpen = false }
     }
 

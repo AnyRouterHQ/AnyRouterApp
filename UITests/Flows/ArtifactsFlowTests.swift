@@ -1,0 +1,102 @@
+import XCTest
+
+/// Artifacts: open the list from the sidebar on demo data, see the device rows and the AnyRouter rows, and open one of
+/// each kind of viewer. Screenshots go to the result bundle and, when SCREENSHOT_DIR is set, to `artifacts/` under it.
+@MainActor
+final class ArtifactsFlowTests: XCTestCase {
+    private let pageRow = "artifacts.row.00000000-0000-0000-0000-0000000A27F1"
+    private let notesRow = "artifacts.row.00000000-0000-0000-0000-0000000A27F2"
+    private let sheetRow = "artifacts.row.demoPriceSheet02"
+    private let checklistRow = "artifacts.row.demoChecklist03"
+    private var shots = 0
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func openArtifacts(_ app: XCUIApplication) {
+        let row = app.buttons["sidebar-artifacts"]
+        app.revealSidebar(whenVisible: row)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Artifacts"].waitForExistence(timeout: 10), "Artifacts opens from the sidebar")
+    }
+
+    private func shot(_ name: String) {
+        sleep(1)
+        shots += 1
+        let label = String(format: "%02d-%@", shots, name)
+        let screenshot = XCUIScreen.main.screenshot()
+        let attachment = XCTAttachment(screenshot: screenshot)
+        attachment.name = "artifacts-\(label)"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
+        let folder = URL(fileURLWithPath: dir).appendingPathComponent("artifacts")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? screenshot.pngRepresentation.write(to: folder.appendingPathComponent("\(label).png"))
+    }
+
+    /// Apple's audit of the screen: hit areas, contrast, clipped text, Dynamic Type. The two notes `AccessibilityAuditTests`
+    /// lets through (system secondary text, partial Dynamic Type) are let through here too.
+    private func audit(_ app: XCUIApplication, _ screen: String) {
+        sleep(1)
+        var found: [String] = []
+        do {
+            try app.performAccessibilityAudit(for: [.hitRegion, .contrast, .textClipped, .dynamicType]) { issue in
+                let line = "\(issue.compactDescription) | id=\(issue.element?.identifier ?? "") label=\(issue.element?.label ?? "")"
+                if !line.contains("Contrast nearly passed"), !line.contains("Dynamic Type font sizes are partially unsupported") {
+                    found.append(line)
+                }
+                return true
+            }
+        } catch {
+            XCTFail("\(screen): the audit itself failed: \(error)")
+        }
+        XCTAssertTrue(found.isEmpty, "\(screen): \(found.joined(separator: "\n"))")
+    }
+
+    func testTheListShowsDeviceAndAnyRouterArtifactsAndOpensEach() {
+        let app = XCUIApplication.launchedOnDemoData()
+        openArtifacts(app)
+        for id in [pageRow, notesRow, sheetRow, checklistRow] {
+            XCTAssertTrue(app.element(id).waitForExistence(timeout: 10), "\(id) is listed")
+        }
+        XCTAssertFalse(app.element("artifacts.row.demoLisbonPlan01").exists, "a published device artifact is one row, not two")
+        shot("list")
+        audit(app, "list")
+
+        app.element(notesRow).tap()
+        XCTAssertTrue(app.navigationBars["Launch notes"].waitForExistence(timeout: 10), "the notes open")
+        XCTAssertTrue(app.element("artifacts.viewer.text").waitForExistence(timeout: 5), "Markdown shows as text")
+        XCTAssertFalse(app.element("artifacts.open").exists, "an unpublished artifact has no AnyRouter link")
+        shot("markdown")
+        audit(app, "markdown viewer")
+        app.goBack(from: "Launch notes", to: "Artifacts")
+
+        app.element(pageRow).tap()
+        XCTAssertTrue(app.navigationBars["Lisbon in three days"].waitForExistence(timeout: 10), "the page opens")
+        let page = app.webViews.firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 20), "a page shows in a web view")
+        let heading = page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Alfama")).firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 20), "the web view drew the page's own file")
+        XCTAssertTrue(app.element("artifacts.open").exists, "a published artifact links to its page on AnyRouter")
+        shot("page")
+        app.goBack(from: "Lisbon in three days", to: "Artifacts")
+
+        app.element(sheetRow).tap()
+        XCTAssertTrue(app.navigationBars["Model price sheet"].waitForExistence(timeout: 10), "an AnyRouter artifact opens")
+        XCTAssertTrue(app.element("artifacts.open.row").waitForExistence(timeout: 5), "it links to its page on AnyRouter")
+        shot("anyrouter-only")
+        audit(app, "AnyRouter artifact")
+    }
+
+    func testSignedOutTheDeviceRowsStayAndAnyRouterAsksForSignIn() {
+        let app = XCUIApplication.launchedOnDemoData(extra: ["-ARDemoSignedOut", "YES"])
+        openArtifacts(app)
+        XCTAssertTrue(app.element(notesRow).waitForExistence(timeout: 10), "device artifacts need no account")
+        XCTAssertTrue(app.element("artifacts.signin").waitForExistence(timeout: 5), "the AnyRouter section asks for sign-in")
+        XCTAssertFalse(app.element(sheetRow).exists, "no AnyRouter rows while signed out")
+        shot("signed-out")
+        audit(app, "signed out")
+    }
+}

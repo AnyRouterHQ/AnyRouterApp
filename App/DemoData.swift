@@ -198,6 +198,7 @@ enum DemoData {
             }
         }
         insertSwitchThread(in: context, at: now)
+        insertArtifacts(in: context, at: now)
         if tools { insertToolThread(in: context, at: now) }
         if sources { insertSourcesThread(in: context, at: now) }
         if parts { insertPartsThread(in: context, at: now) }
@@ -225,6 +226,76 @@ enum DemoData {
         try store.add("My dog is called Mochi.", kind: .fact, origin: .askedInChat, now: now.addingTimeInterval(-10))
         try store.add("A relaxed 3 day plan for Lisbon: Alfama, Belem, Sintra.", kind: .chatSummary, origin: .extracted,
                       scope: .deviceOnly, sourceThreadID: lisbon?.id, now: now)
+    }
+
+    // MARK: Artifacts
+
+    static let pageArtifactID = UUID(uuidString: "00000000-0000-0000-0000-0000000A27F1") ?? UUID()
+    static let notesArtifactID = UUID(uuidString: "00000000-0000-0000-0000-0000000A27F2") ?? UUID()
+    /// The AnyRouter id of the published demo page: the same row on the device and in the published list.
+    static let publishedArtifactID = "demoLisbonPlan01"
+
+    private static let artifactPage = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Lisbon in three days</title>
+        <style>
+        :root { color-scheme: light dark; }
+        body { font: -apple-system-body; margin: 24px; }
+        </style>
+        </head>
+        <body>
+        <h1>Lisbon in three days</h1>
+        <ol>
+        <li>Alfama on foot, then tram 28 in the evening.</li>
+        <li>Belem and a pastel de nata.</li>
+        <li>A day trip to Sintra.</li>
+        </ol>
+        </body>
+        </html>
+        """
+
+    private static let artifactNotes = """
+        # Launch notes
+
+        - Launch moves to Friday.
+        - Design review is done.
+        - Two bugs are left in onboarding.
+        """
+
+    /// Two artifacts on the device for the Artifacts list: a page that is also published, and notes that are not.
+    @MainActor
+    private static func insertArtifacts(in context: ModelContext, at now: Date) {
+        let files = ArtifactFiles.shared
+        let page = ArtifactRecord(
+            localID: pageArtifactID, title: "Lisbon in three days", entryPath: "index.html", filePaths: ["index.html"],
+            createdAt: now.addingTimeInterval(-7_200))
+        page.remoteID = publishedArtifactID
+        page.remoteVersion = 1
+        page.visibility = .unlisted
+        let notes = ArtifactRecord(
+            localID: notesArtifactID, title: "Launch notes", entryPath: "notes.md", filePaths: ["notes.md"],
+            createdAt: now.addingTimeInterval(-86_400))
+        try? files.write(artifactPage, to: page.entryPath, in: page.localID)
+        try? files.write(artifactNotes, to: notes.entryPath, in: notes.localID)
+        context.insert(page)
+        context.insert(notes)
+    }
+
+    /// What the signed-in demo user has on AnyRouter: the published demo page and two artifacts made elsewhere.
+    static func remoteArtifacts() -> [RemoteArtifact] {
+        let now = Date()
+        return [
+            RemoteArtifact(id: publishedArtifactID, title: "Lisbon in three days", kind: .page, visibility: .unlisted,
+                           updatedAt: now.addingTimeInterval(-7_200)),
+            RemoteArtifact(id: "demoPriceSheet02", title: "Model price sheet", kind: .sheet, visibility: .public,
+                           updatedAt: now.addingTimeInterval(-3 * 86_400)),
+            RemoteArtifact(id: "demoChecklist03", title: "Launch checklist", kind: .document, visibility: .private,
+                           updatedAt: now.addingTimeInterval(-9 * 86_400)),
+        ]
     }
 
     static let switchThreadTitle = "Switch models in a chat"
