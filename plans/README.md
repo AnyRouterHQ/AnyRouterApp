@@ -8,7 +8,7 @@ Scope of this run (operator request): professional UI/UX, more model kinds, keep
 
 | # | Plan | Priority | Effort | Risk | Depends on | Status |
 |---|---|---|---|---|---|---|
-| 006 | [Chrome polish: New chat glyph, large-text drawer, Chat/Task caption, Apps journey](006-chrome-polish-header-drawer-apps.md) | P1 | S | LOW | none | TODO |
+| 006 | [Chrome polish: New chat glyph, large-text drawer, Chat/Task caption, Apps journey](006-chrome-polish-header-drawer-apps.md) | P1 | S | LOW | none | DONE (CI pending; verify-ui not yet run) |
 | 001 | [One shared live camera (AVCaptureSession) for composer, Decisions and OCR](001-shared-camera-capture.md) | P1 | M | MED | none | TODO |
 | 003 | [Apps consolidation: one data-driven list, cut 2 apps, Paste into the composer, save custom decisions](003-apps-consolidation.md) | P1 | M | MED | none | TODO |
 | 002 | [Scan Text (OCR) app and one on-device OCR path](002-ocr-app-one-ocr-path.md) | P1 | M | MED | 001 (soft), 003 (soft) | TODO |
