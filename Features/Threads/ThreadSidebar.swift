@@ -140,16 +140,7 @@ struct ThreadSidebar: View {
                 .accessibilityLabel("Settings")
                 .accessibilityIdentifier("sidebar.settings")
                 Spacer()
-                Button { shell.newChat(closeSidebar: isDrawer) } label: {
-                    Label("New chat", systemImage: "plus")
-                        .font(.body.weight(.medium))
-                        // Never cut: at large text the capsule grows instead (the audit flagged "New chat" clipped).
-                        .fixedSize()
-                        .padding(.horizontal, 16)
-                        .frame(minHeight: controlSize)
-                        .glassEffect(.regular.interactive(), in: .capsule)
-                        .contentShape(.capsule)
-                }
+                Button { shell.newChat(closeSidebar: isDrawer) } label: { newChatLabel }
                 .accessibilityIdentifier("sidebar.compose")
             }
             .buttonStyle(.plain)
@@ -157,6 +148,28 @@ struct ThreadSidebar: View {
         }
         .padding(.horizontal, Self.margin)
         .padding(.vertical, 8)
+    }
+
+    @ViewBuilder private var newChatLabel: some View {
+        if typeSize.isAccessibilitySize {
+            // Icon only at accessibility sizes: the gear plus a text capsule is wider than the drawer there.
+            // The Label keeps "New chat" as the accessibility label.
+            Label("New chat", systemImage: "square.and.pencil")
+                .labelStyle(.iconOnly)
+                .font(.body.weight(.medium))
+                .frame(width: controlSize, height: controlSize)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .contentShape(.circle)
+        } else {
+            Label("New chat", systemImage: "square.and.pencil")
+                .font(.body.weight(.medium))
+                // Never cut: at large text the capsule grows instead (the audit flagged "New chat" clipped).
+                .fixedSize()
+                .padding(.horizontal, 16)
+                .frame(minHeight: controlSize)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .contentShape(.capsule)
+        }
     }
 
     private var appsRow: some View {

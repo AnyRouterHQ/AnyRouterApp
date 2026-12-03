@@ -49,11 +49,12 @@ struct ChatScreen: View {
             }
                 // Plain title and model name, no shared glass behind them (operator).
                 .sharedBackgroundVisibility(.hidden)
-            // Outside the shared glass, with a 44 pt hit target. A bare plus was on screen and not tappable: its
+            // The plus is taken by the composer's attach menu, so New chat uses the system compose symbol.
+        // Outside the shared glass, with a 44 pt hit target. A bare plus was on screen and not tappable: its
             // accessibility frame reached the download capsule, so the hit center was covered (verify-ui 46599393298).
             if showsNewChat {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "plus") }
+                    Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "square.and.pencil") }
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                         .foregroundStyle(.primary)
