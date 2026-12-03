@@ -5,14 +5,20 @@ import UIKit
 struct CameraCaptureView: View {
     var onFinish: ([Data]) -> Void
     private let controller: any CameraController
+    private let scansPages: Bool
     @State private var model: CameraCaptureModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
 
-    init(limit: Int, controller: any CameraController = AVCameraController(), onFinish: @escaping ([Data]) -> Void) {
+    /// `scansPages` (Paper only): the page in view is outlined, and held still it is photographed and handed over.
+    init(
+        limit: Int, scansPages: Bool = false, controller: any CameraController = AVCameraController(),
+        onFinish: @escaping ([Data]) -> Void
+    ) {
         self.onFinish = onFinish
         self.controller = controller
-        _model = State(initialValue: CameraCaptureModel(controller: controller, limit: limit))
+        self.scansPages = scansPages
+        _model = State(initialValue: CameraCaptureModel(controller: controller, limit: limit, scansPages: scansPages))
     }
 
     var body: some View {
@@ -31,6 +37,7 @@ struct CameraCaptureView: View {
                 }
                 .padding(.bottom, 8)
             }
+            .navigationTitle(scansPages ? CameraLogic.pageHint : "")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
@@ -49,6 +56,11 @@ struct CameraCaptureView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await model.open() } }
         }
+        .onChange(of: model.capturedPage) { _, captured in
+            guard captured else { return }
+            onFinish(model.photos)
+            dismiss()
+        }
         .onDisappear { Task { await model.close() } }
     }
 
@@ -56,6 +68,15 @@ struct CameraCaptureView: View {
         switch model.permission {
         case .authorized:
             CameraPreview(controller: controller)
+                .overlay {
+                    if let page = model.page {
+                        CameraPageOutline(page: page)
+                            .fill(.tint.opacity(0.15))
+                            .stroke(.tint, lineWidth: 3)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
                 .ignoresSafeArea()
                 .accessibilityIdentifier("camera.preview")
         case .notDetermined:
@@ -107,6 +128,18 @@ struct CameraCaptureView: View {
             }
             .padding(.horizontal)
         }
+    }
+}
+
+/// A Shape because the border follows the four moving corners of the page in view, which no system view draws.
+private struct CameraPageOutline: Shape {
+    let page: CameraPage
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addLines(page.corners.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) })
+        path.closeSubpath()
+        return path
     }
 }
 

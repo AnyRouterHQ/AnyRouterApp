@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 import SwiftUI
 import Testing
 import UIKit
@@ -40,6 +41,14 @@ struct PaperFormulaTests {
     @MainActor @Test func aFormulaWithAPartUnderTheLineHasADescent() {
         #expect(PaperMathImage.descent(#"\frac{a}{b}"#, size: 17) > 0)
         #expect(PaperMathImage.descent(#"\frac{a"#, size: 17) == 0, "no formula, no descent")
+    }
+
+    @MainActor @Test func aPageIsExportedAsAOnePagePDFOfLetterWidth() throws {
+        let data = try PaperPDF(markdown: PaperDemoPage.reply, title: "Gaussian integral").data()
+        let document = try #require(PDFDocument(data: data))
+        #expect(document.pageCount == 1)
+        let box = try #require(document.page(at: 0)).bounds(for: .mediaBox)
+        #expect(abs(box.width - PaperPDF.width) < 1 && box.height > 200, "as wide as a Letter page and as tall as the text")
     }
 
     @Test func theInlineProviderDrawsFormulasAndLoadsNothingElse() async throws {

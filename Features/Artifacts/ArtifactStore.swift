@@ -19,9 +19,21 @@ final class ArtifactStore {
 
     func create(_ arguments: JSONValue) throws -> String {
         let draft = try ArtifactToolLogic.draft(from: arguments)
-        let record = ArtifactRecord(title: draft.title, entryPath: draft.entryPath, filePaths: draft.files.keys.sorted(), createdAt: now())
+        let record = try insert(title: draft.title, entryPath: draft.entryPath, files: draft.files)
+        return ArtifactToolLogic.reply(id: record.localID, title: record.title, kind: record.kind, files: record.filePaths.count, revision: 1)
+    }
+
+    /// One text file the person saved from a mini app (a Paper page), as an artifact on this device.
+    @discardableResult
+    func save(title: String, entryPath: String, text: String) throws -> ArtifactRecord {
+        if let problem = ArtifactPaths.problem(paths: [entryPath], entry: entryPath) { throw BuiltInToolError(problem) }
+        return try insert(title: title, entryPath: entryPath, files: [entryPath: text])
+    }
+
+    private func insert(title: String, entryPath: String, files drafts: [String: String]) throws -> ArtifactRecord {
+        let record = ArtifactRecord(title: title, entryPath: entryPath, filePaths: drafts.keys.sorted(), createdAt: now())
         do {
-            for (path, text) in draft.files { try files.write(text, to: path, in: record.localID) }
+            for (path, text) in drafts { try files.write(text, to: path, in: record.localID) }
         } catch {
             files.delete(record.localID)
             throw BuiltInToolError("The files could not be saved: \(error.localizedDescription)")
@@ -29,7 +41,7 @@ final class ArtifactStore {
         context.insert(record)
         record.message = reply
         try context.save()
-        return ArtifactToolLogic.reply(id: record.localID, title: record.title, kind: record.kind, files: record.filePaths.count, revision: 1)
+        return record
     }
 
     func update(_ arguments: JSONValue) throws -> String {

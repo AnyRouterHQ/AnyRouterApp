@@ -144,6 +144,19 @@ struct ArtifactStoreTests {
         }
     }
 
+    /// A page saved from Paper: one Markdown file, listed like any artifact and tied to no chat.
+    @Test func aSavedPageIsAMarkdownArtifactOnThisDevice() throws {
+        let page = "# Gaussian integral\n\n$$x^2$$"
+        let record = try store().save(title: "Gaussian integral", entryPath: PaperLogic.artifactPath, text: page)
+        #expect(record.title == "Gaussian integral" && record.entryPath == "paper.md" && record.kind == .markdown)
+        #expect(record.filePaths == ["paper.md"] && record.message == nil && record.createdAt == date)
+        #expect(files.data(of: "paper.md", in: record.localID) == Data(page.utf8))
+        #expect(try context.fetch(FetchDescriptor<ArtifactRecord>()).count == 1)
+        #expect(throws: BuiltInToolError.self) { try store().save(title: "T", entryPath: "../paper.md", text: page) }
+        #expect(throws: BuiltInToolError.self) { try store().save(title: "T", entryPath: "notes.txt", text: page) }
+        #expect(try context.fetch(FetchDescriptor<ArtifactRecord>()).count == 1, "a refused save leaves nothing")
+    }
+
     @Test func theToolsRunWithoutAskingThroughTheChatsToolHost() async throws {
         let store = store()
         let tools = store.tools

@@ -135,6 +135,19 @@ enum PaperLogic {
         return "\(model.shortName) reads the page on this device and writes it out again with its formulas."
     }
 
+    static let artifactPath = "paper.md"
+    static let titleLength = 60
+
+    /// The title of a saved or exported page: its first line of text without Markdown marks, else the name of what
+    /// was scanned. Characters a file name cannot hold are left out, since the PDF is named after it.
+    static func title(markdown: String, sourceName: String?) -> String {
+        let marks = CharacterSet(charactersIn: "#*_`>|-/\\:$ \t")
+        let lines = markdown.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: marks) }
+        let candidates = [lines.first { !$0.isEmpty }, sourceName].compactMap { $0 }.map { $0.filter { !"/\\:".contains($0) } }
+        guard let name = candidates.first(where: { !$0.isEmpty }) else { return "Page" }
+        return String(name.prefix(titleLength))
+    }
+
     /// A new chat with the page in the composer; with a preset its prompt goes in front. It is never sent by itself.
     static func chatRequest(markdown: String, presetID: String?) -> InboundChat {
         InboundChat(text: markdown.trimmingCharacters(in: .whitespacesAndNewlines), presetID: presetID, sendNow: false)

@@ -150,4 +150,62 @@ struct CameraCaptureModelTests {
         await model.close()
         #expect(fake.stopCount == 1)
     }
+
+    // MARK: Page scan (Paper only)
+
+    private let sheet = CameraPage(
+        topLeft: CGPoint(x: 0.2, y: 0.2), topRight: CGPoint(x: 0.8, y: 0.2),
+        bottomRight: CGPoint(x: 0.8, y: 0.8), bottomLeft: CGPoint(x: 0.2, y: 0.8))
+
+    /// A camera that scans pages, with a clock the test moves.
+    private func scanner(_ fake: FakeCameraController, time: @escaping () -> TimeInterval) -> CameraCaptureModel {
+        CameraCaptureModel(controller: fake, limit: 1, scansPages: true, clock: time)
+    }
+
+    @Test func aPageHeldStillIsPhotographedWithoutATap() async throws {
+        let fake = FakeCameraController()
+        fake.results = [.success(Data([7]))]
+        var now: TimeInterval = 100
+        let model = scanner(fake) { now }
+        await model.open()
+        let frame = try #require(fake.onPage, "a scanning camera watches the feed for a page")
+        frame(sheet)
+        #expect(model.page == sheet && model.pageCapture == nil, "the page is outlined, and not yet taken")
+        now = 100.6
+        frame(sheet)
+        #expect(model.pageCapture == nil)
+        now = 101.1
+        frame(sheet)
+        await model.pageCapture?.value
+        #expect(model.photos == [Data([7])] && model.capturedPage)
+        frame(sheet)
+        #expect(model.photos.count == 1, "the limit is one page: nothing more is taken")
+    }
+
+    @Test func aPageThatIsLostIsNotPhotographedAndAFailedPhotoIsNotHandedOver() async throws {
+        let fake = FakeCameraController()
+        var now: TimeInterval = 5
+        let model = scanner(fake) { now }
+        await model.open()
+        let frame = try #require(fake.onPage)
+        frame(sheet)
+        now = 5.5
+        frame(nil)
+        #expect(model.page == nil)
+        now = 6.2
+        frame(sheet)
+        #expect(model.pageCapture == nil, "the second starts again after the page was lost")
+        now = 7.3
+        frame(sheet)
+        await model.pageCapture?.value
+        #expect(!model.capturedPage && model.photos.isEmpty && model.errorText == CameraLogic.captureFailedText)
+    }
+
+    /// The composer and Decisions use the same camera: it must never look for pages or shoot by itself.
+    @Test func aCameraThatDoesNotScanPagesNeverWatchesTheFeed() async {
+        let (model, fake) = make { $0.results = [.success(Data([1]))] }
+        await model.open()
+        #expect(fake.onPage == nil)
+        #expect(model.page == nil && !model.capturedPage && model.pageCapture == nil)
+    }
 }

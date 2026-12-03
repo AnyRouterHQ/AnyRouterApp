@@ -101,6 +101,11 @@ final class PaperTests: XCTestCase {
             app.scrollPage(under: app.navigationBars["Paper"], until: copy)
             XCTAssertTrue(copy.isHittable, "Copy is under the page")
             XCTAssertTrue(app.buttons["paper.send"].exists)
+            XCTAssertTrue(app.buttons["paper.pdf"].exists, "the page can be exported as a PDF")
+            let save = app.buttons["paper.save"]
+            XCTAssertTrue(save.exists)
+            save.tap()
+            XCTAssertTrue(app.buttons["Saved to Artifacts"].waitForExistence(timeout: 5), "the page is now an artifact on this device")
             evidence(app, "\(appearance)-03-actions")
             app.terminate()
         }

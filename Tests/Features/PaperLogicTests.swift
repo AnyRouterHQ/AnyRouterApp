@@ -135,6 +135,16 @@ struct PaperLogicTests {
         }
     }
 
+    @Test func aSavedPageIsNamedAfterItsFirstLine() {
+        #expect(PaperLogic.title(markdown: "\n# Gaussian integral\n\ntext", sourceName: "Scan") == "Gaussian integral")
+        #expect(PaperLogic.title(markdown: "---\n**Notes: 1/2**", sourceName: nil) == "Notes 12", "a PDF is named after it")
+        #expect(PaperLogic.title(markdown: " \n---", sourceName: "Scan") == "Scan")
+        #expect(PaperLogic.title(markdown: "", sourceName: nil) == "Page")
+        #expect(PaperLogic.title(markdown: "", sourceName: "/") == "Page")
+        #expect(PaperLogic.title(markdown: String(repeating: "a", count: 90), sourceName: nil).count == PaperLogic.titleLength)
+        #expect(PaperLogic.artifactPath == "paper.md")
+    }
+
     @Test func aPageGoesToANewChatWithoutBeingSent() {
         let request = PaperLogic.chatRequest(markdown: "\n# T\n", presetID: "translate")
         #expect(request.text == "# T" && request.presetID == "translate" && !request.sendNow)

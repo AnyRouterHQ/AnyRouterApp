@@ -34,12 +34,16 @@ struct PaperScreen: View {
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(ShellModel.self) private var shell
+    @Environment(\.modelContext) private var context
     @State private var session = PaperSession()
     @State private var mode = PaperViewMode.page
     @State private var showsPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showsFiles = false
     @State private var showsScanner = false
+    @State private var showsCamera = false
+    /// The page text that was last saved as an artifact: the row says so until the page changes.
+    @State private var savedText: String?
     @State private var showsModelPicker = false
     @State private var waiting: PaperSource?
     @State private var isReady = false
@@ -87,9 +91,13 @@ struct PaperScreen: View {
                 session.errorMessage = error.localizedDescription
             }
         }
+        .fullScreenCover(isPresented: $showsCamera) {
+            CameraCaptureView(limit: 1, scansPages: true) { photos in
+                if !photos.isEmpty { read(.images(photos, name: "Scan")) }
+            }
+        }
         .fullScreenCover(isPresented: $showsScanner) {
-            // The system document camera outlines the page live, takes the photo when the page is steady and
-            // straightens it, which is the whole capture this app needs.
+            // The system document camera: several pages in one go, each straightened.
             DocumentScanner(
                 onScan: { pages in read(.images(pages, name: "Scan")) },
                 onFailure: { session.errorMessage = $0 })
@@ -134,14 +142,17 @@ struct PaperScreen: View {
                     .accessibilityIdentifier("paper.photos")
                 Button("Files", systemImage: "folder") { showsFiles = true }
                     .accessibilityIdentifier("paper.files")
+                Button("Document Scanner", systemImage: "doc.viewfinder") { showsScanner = true }
+                    .disabled(!DocumentScanner.isAvailable)
+                    .accessibilityIdentifier("paper.scanner")
             } label: {
-                Label("Choose a Photo or PDF", systemImage: "doc.badge.plus")
+                Label("Choose a Photo, PDF or Scanner", systemImage: "doc.badge.plus")
             }
             .accessibilityIdentifier("paper.source")
             if case .reading(let page, let total) = session.phase {
                 ProgressView(PaperLogic.progress(page: page, of: total))
             } else if !session.hasPage {
-                Text("Point the camera at a page of notes, a worksheet or a paper. The camera finds the edge of the page and takes the photo by itself. The page is then written out again as clean text, tables and formulas.")
+                Text("Point the camera at a page of notes, a worksheet or a paper. The camera outlines the page and takes the photo by itself once the page is held still. The page is then written out again as clean text, tables and formulas.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -201,6 +212,15 @@ struct PaperScreen: View {
         Section {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = session.markdown }
                 .accessibilityIdentifier("paper.copy")
+            Button(isSaved ? "Saved to Artifacts" : "Save as Artifact", systemImage: isSaved ? "checkmark" : "square.and.arrow.down") {
+                saveArtifact()
+            }
+            .disabled(isSaved)
+            .accessibilityIdentifier("paper.save")
+            ShareLink(item: PaperPDF(markdown: session.markdown, title: pageTitle), preview: SharePreview(pageTitle)) {
+                Label("Export PDF", systemImage: "doc.richtext")
+            }
+            .accessibilityIdentifier("paper.pdf")
             Menu {
                 Button("New Chat", systemImage: "bubble.left") { send(preset: nil) }
                     .accessibilityIdentifier("paper.send.chat")
@@ -230,15 +250,30 @@ struct PaperScreen: View {
     }
 
     private var canScan: Bool {
-        !session.isReading && (DemoData.isEnabled || DocumentScanner.isAvailable)
+        !session.isReading && (DemoData.isEnabled || AVCameraController.isAvailable)
     }
+
+    private var pageTitle: String {
+        PaperLogic.title(markdown: session.markdown, sourceName: session.sourceName)
+    }
+
+    private var isSaved: Bool { savedText == session.markdown }
 
     private func scan() {
         // The Simulator has no camera, so a demo run scans the sample page.
         if DemoData.isEnabled {
             read(.images([PaperDemoPage.image()], name: PaperDemoPage.name))
         } else {
-            showsScanner = true
+            showsCamera = true
+        }
+    }
+
+    private func saveArtifact() {
+        do {
+            try ArtifactStore(context: context).save(title: pageTitle, entryPath: PaperLogic.artifactPath, text: session.markdown)
+            savedText = session.markdown
+        } catch {
+            session.errorMessage = error.localizedDescription
         }
     }
 

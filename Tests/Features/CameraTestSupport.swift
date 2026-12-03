@@ -56,6 +56,11 @@ final class FakeCameraController: CameraController {
         gate = nil
     }
 
+    /// What the model gave to be told about pages. A test calls it as the camera would for each frame.
+    private(set) var onPage: (@MainActor (CameraPage?) -> Void)?
+
+    func watchPage(_ onPage: @escaping @MainActor (CameraPage?) -> Void) { self.onPage = onPage }
+
     func bindPreview(_ layer: AVCaptureVideoPreviewLayer) {}
     func updatePreviewRotation() {}
 }

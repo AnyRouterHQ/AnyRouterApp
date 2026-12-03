@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import Foundation
+import Vision
 
 enum CameraFailure: Error, Equatable { case noCamera, cannotConfigure, captureFailed }
 
@@ -15,6 +16,8 @@ protocol CameraController: AnyObject {
     func capture(flash: Bool) async throws -> Data
     func bindPreview(_ layer: AVCaptureVideoPreviewLayer)
     func updatePreviewRotation()
+    /// Looks for a page in the camera feed and reports its corners in the preview, or nil when no page is in view.
+    func watchPage(_ onPage: @escaping @MainActor (CameraPage?) -> Void)
 }
 
 @MainActor
@@ -29,6 +32,8 @@ final class AVCameraController: CameraController {
     private var rotation: AVCaptureDevice.RotationCoordinator?
     /// The system keeps the delegate only weakly while a photo is in flight.
     private var inFlight: PhotoDelegate?
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private var watcher: PageWatcher?
 
     var hasCamera: Bool { Self.isAvailable }
 
@@ -104,6 +109,32 @@ final class AVCameraController: CameraController {
         if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
     }
 
+    func watchPage(_ onPage: @escaping @MainActor (CameraPage?) -> Void) {
+        guard watcher == nil, session.canAddOutput(videoOutput) else { return }
+        let watcher = PageWatcher { [weak self] page in
+            Task { @MainActor in onPage(page.flatMap { self?.inPreview($0) }) }
+        }
+        self.watcher = watcher
+        videoOutput.setSampleBufferDelegate(watcher, queue: watcher.queue)
+        session.beginConfiguration()
+        session.addOutput(videoOutput)
+        session.commitConfiguration()
+    }
+
+    /// A page in the camera's own frame, as fractions of the preview. The layer knows the rotation, the mirroring and
+    /// the part of the frame that the fill cuts off.
+    private func inPreview(_ page: CameraPage) -> CameraPage? {
+        guard let layer = previewLayer, layer.bounds.width > 0, layer.bounds.height > 0 else { return nil }
+        let bounds = layer.bounds
+        func place(_ point: CGPoint) -> CGPoint {
+            let onLayer = layer.layerPointConverted(fromCaptureDevicePoint: point)
+            return CGPoint(x: onLayer.x / bounds.width, y: onLayer.y / bounds.height)
+        }
+        return CameraPage(
+            topLeft: place(page.topLeft), topRight: place(page.topRight),
+            bottomRight: place(page.bottomRight), bottomLeft: place(page.bottomLeft))
+    }
+
     private func configure() throws {
         guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
             ?? AVCaptureDevice.default(for: .video) else { throw CameraFailure.noCamera }
@@ -143,5 +174,31 @@ private final class PhotoDelegate: NSObject, AVCapturePhotoCaptureDelegate {
         } else {
             continuation.resume(throwing: CameraFailure.captureFailed)
         }
+    }
+}
+
+/// Finds the page in camera frames, on its own queue. Frames that come sooner than `pageReadInterval` are skipped, and
+/// the camera drops the ones that arrive while a frame is being read.
+private final class PageWatcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
+    let queue = DispatchQueue(label: "camera.page")
+    private let onPage: @Sendable (CameraPage?) -> Void
+    /// Only touched on `queue`.
+    private var lastRead = -Double.infinity
+
+    init(onPage: @escaping @Sendable (CameraPage?) -> Void) { self.onPage = onPage }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        guard time - lastRead >= CameraLogic.pageReadInterval, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        lastRead = time
+        let request = VNDetectDocumentSegmentationRequest()
+        try? VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up).perform([request])
+        // Vision counts from the bottom left, the camera from the top left.
+        func flipped(_ point: CGPoint) -> CGPoint { CGPoint(x: point.x, y: 1 - point.y) }
+        onPage(request.results?.first.map { found in
+            CameraPage(
+                topLeft: flipped(found.topLeft), topRight: flipped(found.topRight),
+                bottomRight: flipped(found.bottomRight), bottomLeft: flipped(found.bottomLeft))
+        })
     }
 }
