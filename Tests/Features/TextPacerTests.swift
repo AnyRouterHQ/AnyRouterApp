@@ -57,7 +57,6 @@ struct TextPacerTests {
         }
         if let rest = pacer.flush() { shown += rest }
         #expect(shown == (0..<300).map { "\($0) " }.joined())
-        #expect(!pacer.hasPending)
     }
 
     @Test func flushReturnsWhatIsHeldOnceAndNothingAfter() {

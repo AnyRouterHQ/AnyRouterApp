@@ -176,9 +176,7 @@ struct ChatScreen: View {
         model.toolRouter = { [app] question, names in
             guard app.account.state.isSignedIn else { return nil }
             guard let headline = await app.decisions.pickTool(question: question, names: names) else { return nil }
-            if headline.compare(ToolSidecar.none, options: .caseInsensitive) == .orderedSame { return [] }
-            let chosen = names.filter { $0.compare(headline, options: .caseInsensitive) == .orderedSame }
-            return chosen.isEmpty ? nil : chosen
+            return ToolSidecar.apply(headline: headline, to: names)
         }
         model.extractor = AppleMemoryExtractor()
         Task { _ = await OnDeviceEmbedder.shared.prepare() }

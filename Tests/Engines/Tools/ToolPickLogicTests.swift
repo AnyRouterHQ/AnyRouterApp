@@ -83,12 +83,12 @@ struct ToolPickLogicTests {
     }
 
     @Test func aDecisionModelCanDeclineEveryToolOrKeepOne() {
-        let specs = candidates
-        let question = ToolSidecar.decisionQuestion(names: specs.map(\.name))
-        #expect(question.kind == .choice(options: specs.map(\.name) + ["none"]))
-        #expect(ToolSidecar.apply(headline: "none", to: specs)?.isEmpty == true)
-        #expect(ToolSidecar.apply(headline: "calculator", to: specs)?.map(\.name) == ["calculator"])
-        #expect(ToolSidecar.apply(headline: "not-a-tool", to: specs) == nil)
+        let names = candidates.map(\.name)
+        let question = ToolSidecar.decisionQuestion(names: names)
+        #expect(question.kind == .choice(options: names + ["none"]))
+        #expect(ToolSidecar.apply(headline: "None", to: names)?.isEmpty == true)
+        #expect(ToolSidecar.apply(headline: "Calculator", to: names) == ["calculator"])
+        #expect(ToolSidecar.apply(headline: "not-a-tool", to: names) == nil)
     }
 
     /// Between compactions the chat keeps the names it picked, so the tool list a model reads does not change.

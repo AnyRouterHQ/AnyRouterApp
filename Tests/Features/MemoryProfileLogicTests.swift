@@ -58,12 +58,12 @@ struct MemoryProfileLogicTests {
     @Test func privateCloudComputeIsCloudForDeviceOnlyMemories() {
         let pcc = ApplePCCLogic.descriptor(.available(contextSize: 32_768))
         let onDevice = testModel(id: "apple/foundation", source: .apple)
-        #expect(MemoryProfileLogic.isCloud(pcc))
-        #expect(!MemoryProfileLogic.isCloud(onDevice))
-        #expect(MemoryProfileLogic.isCloud(testModel(id: "anyrouter/x", source: .anyrouter)))
-        #expect(!MemoryProfileLogic.isCloud(testModel(id: "gguf/x", source: .gguf)))
-        #expect(!MemoryProfileLogic.allows(.deviceOnly, toCloud: MemoryProfileLogic.isCloud(pcc), deviceMemoriesInCloud: false))
-        #expect(MemoryProfileLogic.allows(.deviceOnly, toCloud: MemoryProfileLogic.isCloud(onDevice), deviceMemoriesInCloud: false))
-        #expect(MemoryProfileLogic.allows(.everywhere, toCloud: MemoryProfileLogic.isCloud(pcc), deviceMemoriesInCloud: false))
+        #expect(OfflineLogic.needsNetwork(pcc))
+        #expect(!OfflineLogic.needsNetwork(onDevice))
+        #expect(OfflineLogic.needsNetwork(testModel(id: "anyrouter/x", source: .anyrouter)))
+        #expect(!OfflineLogic.needsNetwork(testModel(id: "gguf/x", source: .gguf)))
+        #expect(!MemoryProfileLogic.allows(.deviceOnly, toCloud: OfflineLogic.needsNetwork(pcc), deviceMemoriesInCloud: false))
+        #expect(MemoryProfileLogic.allows(.deviceOnly, toCloud: OfflineLogic.needsNetwork(onDevice), deviceMemoriesInCloud: false))
+        #expect(MemoryProfileLogic.allows(.everywhere, toCloud: OfflineLogic.needsNetwork(pcc), deviceMemoriesInCloud: false))
     }
 }

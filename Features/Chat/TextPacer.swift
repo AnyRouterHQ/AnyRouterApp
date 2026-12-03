@@ -16,8 +16,6 @@ struct TextPacer: Equatable {
         self.smooth = smooth
     }
 
-    var hasPending: Bool { !pending.isEmpty }
-
     mutating func add(_ piece: String, now: TimeInterval) -> String? {
         pending += piece
         guard !started else { return nil }

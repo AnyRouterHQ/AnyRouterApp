@@ -8,6 +8,10 @@ struct PromptAssemblerLogicTests {
         ModelMessage(role: .user, content: "Question 5"),
     ]
 
+    private var turnTokens: Int {
+        turns.reduce(0) { $0 + TokenCountLogic.estimate($1.content) + PromptAssembler.perMessageTokens }
+    }
+
     @Test func theSystemMessageHoldsTheBaseThenInstructionsThenProfileAndNothingThatChanges() {
         let base = AppPrompt.text + "\n\n"
         let plain = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", summary: nil, turns: turns)
@@ -17,10 +21,11 @@ struct PromptAssemblerLogicTests {
         #expect(PromptAssembler.assemble(instructions: nil, profile: "P", summary: nil, turns: turns).systemPrompt == base + "P")
         let bare = PromptAssembler.assemble(instructions: nil, profile: nil, summary: nil, turns: turns)
         #expect(bare.systemPrompt == AppPrompt.text, "a chat with nothing of its own still starts with the base prompt")
-        #expect(bare.used[.base] == TokenCountLogic.estimate(AppPrompt.text))
+        #expect(bare.total == TokenCountLogic.estimate(AppPrompt.text) + turnTokens)
         let withSkills = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", skills: "S", summary: nil, turns: turns)
         #expect(withSkills.systemPrompt == base + "Be brief.\n\nP\n\nS")
-        #expect(withSkills.used[.skills] == TokenCountLogic.estimate("S"))
+        #expect(withSkills.total == TokenCountLogic.estimate(AppPrompt.text) + TokenCountLogic.estimate("Be brief.")
+                + TokenCountLogic.estimate("P") + TokenCountLogic.estimate("S") + turnTokens)
     }
 
     @Test func theSummaryGoesWithTheFirstQuestionSoRolesStillAlternate() {
@@ -65,11 +70,9 @@ struct PromptAssemblerLogicTests {
 
     @Test func theReportCountsEverySectionAndTheirSum() {
         let prompt = PromptAssembler.assemble(instructions: "Be brief.", profile: nil, summary: "S", turns: turns)
-        #expect(prompt.used[.instructions] == TokenCountLogic.estimate("Be brief."))
-        #expect(prompt.used[.profile] == 0)
-        #expect(prompt.used[.summary] == TokenCountLogic.estimate(PromptAssembler.summaryHeading + "\nS"))
-        #expect(prompt.used[.turns] == turns.reduce(0) { $0 + TokenCountLogic.estimate($1.content) + PromptAssembler.perMessageTokens })
-        #expect(prompt.total == PromptSection.allCases.reduce(0) { $0 + (prompt.used[$1] ?? 0) })
+        let parts = [TokenCountLogic.estimate(AppPrompt.text), TokenCountLogic.estimate("Be brief."), 0,
+                     TokenCountLogic.estimate(PromptAssembler.summaryHeading + "\nS"), turnTokens]
+        #expect(prompt.total == parts.reduce(0, +))
     }
 
     @Test func theBudgetFollowsTheEngineWindow() {

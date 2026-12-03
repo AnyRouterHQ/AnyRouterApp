@@ -46,38 +46,38 @@ struct ReplyFooterTests {
         var metadata = ResponseMetadata()
         metadata.servedModelName = "Nemotron 3.5 Bolt E4B"
         let footer = try #require(make(name: "AnyRouter", id: ModelDescriptor.autoRouterID, metadata: metadata))
-        #expect(footer.modelLabel == "Nemotron 3.5")
+        #expect(footer.summary.model == "Nemotron 3.5")
     }
 
     @Test func theLabelFallsBackToTheRequestedName() throws {
         let f1 = try #require(make(name: "Claude Haiku 4.5"))
-        #expect(f1.modelLabel == "Haiku 4.5")
+        #expect(f1.summary.model == "Haiku 4.5")
     }
 
     @Test func theLabelFallsBackToANameMadeFromTheServedId() throws {
         var metadata = ResponseMetadata()
         metadata.servedModelID = "nvidia/nemotron-3.5-bolt-e4b"
         let f2 = try #require(make(metadata: metadata))
-        #expect(f2.modelLabel == "Nemotron 3.5")
+        #expect(f2.summary.model == "Nemotron 3.5")
     }
 
     @Test func theLabelFallsBackToANameMadeFromTheRequestedId() throws {
         let f3 = try #require(make(id: "openai/gpt-6.2-sol"))
-        #expect(f3.modelLabel == "Gpt 6.2 Sol")
+        #expect(f3.summary.model == "Gpt 6.2 Sol")
     }
 
     @Test func anAppleReplyShowsTheLogoInsteadOfTheWord() throws {
         let footer = try #require(make(name: "Apple Intelligence"))
         #expect(footer.summary.showsAppleLogo)
-        let cloud = FooterSummary(model: "Apple Cloud", price: nil, speed: "12 tok/s")
+        let cloud = FooterSummary(model: "Apple Cloud")
         #expect(cloud.showsAppleLogo)
     }
 
     @Test func noNameAnywhereMeansNoLabel() throws {
         let f4 = try #require(make())
-        #expect(f4.modelLabel == nil)
+        #expect(f4.summary.model == nil)
         let f5 = try #require(make(name: ""))
-        #expect(f5.modelLabel == nil)
+        #expect(f5.summary.model == nil)
     }
 
     private func meta(
@@ -91,45 +91,6 @@ struct ReplyFooterTests {
         return value
     }
 
-    @Test func aPaidReplyReadsModelPriceAndSpeed() throws {
-        let metadata = meta(cost: "0.0012", completion: 84, ttft: 400, total: 2400)
-        let footer = try #require(make(name: "Claude Haiku 4.5", metadata: metadata))
-        #expect(footer.summary.parts == ["Haiku 4.5", "$0.0012", "42 tok/s"])
-        #expect(footer.summary.line == "Haiku 4.5 · $0.0012 · 42 tok/s")
-    }
-
-    @Test func aFreeReplyShowsNoPrice() throws {
-        let metadata = meta(cost: "0", completion: 84, ttft: 400, total: 2400)
-        let footer = try #require(make(name: "Nemotron 3.5 Bolt E4B", metadata: metadata))
-        #expect(footer.summary.price == nil)
-        #expect(footer.summary.line == "Nemotron 3.5 · 42 tok/s")
-    }
-
-    @Test func aLocalOrAppleReplyShowsNoPrice() throws {
-        var local = meta(cost: "0", completion: 40, ttft: 500, total: 1500)
-        local.provider = "On device"
-        let footer = try #require(make(name: "Apple Intelligence", id: "apple/foundation", metadata: local))
-        #expect(footer.summary.line == "Apple · 40 tok/s")
-    }
-
-    @Test func aMissingCostOrSpeedLeavesThePartOut() throws {
-        let noSpeed = try #require(make(name: "Claude Haiku 4.5", metadata: meta(cost: "0.5")))
-        #expect(noSpeed.summary.parts == ["Haiku 4.5", "$0.50"])
-        let nothing = try #require(make(name: "Claude Haiku 4.5", metadata: ResponseMetadata()))
-        #expect(nothing.summary.parts == ["Haiku 4.5"])
-    }
-
-    @Test func withoutAModelNameThePriceStandsAlone() throws {
-        let footer = try #require(make(metadata: meta(cost: "0.5")))
-        #expect(footer.summary.line == "$0.50")
-    }
-
-    @Test func noNameAndNoMetadataMeansNoLine() throws {
-        let footer = try #require(make())
-        #expect(footer.summary.parts.isEmpty)
-        #expect(footer.summary.line == nil)
-    }
-
     @Test func speedIsRoundedToWholeTokensPerSecond() {
         #expect(ResponseFormat.speed(41.6) == "42 tok/s")
         #expect(ResponseFormat.speed(7.2) == "7 tok/s")
@@ -138,20 +99,18 @@ struct ReplyFooterTests {
     @Test func withTheSettingOffOnlyTheNameStaysAndNothingOpens() throws {
         let metadata = meta(cost: "0.0012", completion: 84, ttft: 400, total: 2400)
         let footer = try #require(make(details: false, name: "Claude Haiku 4.5", metadata: metadata))
-        #expect(footer.summary.line == "Haiku 4.5")
+        #expect(footer.caption == "Haiku 4.5")
         #expect(footer.details == nil)
-        #expect(!footer.hasDetails)
-        let bare = try #require(make(details: false, name: "Claude Haiku 4.5"))
-        #expect(bare.summary.line == "Haiku 4.5")
+        #expect(!footer.showsMore)
     }
 
     @Test func theSheetOpensWhenSomethingIsStored() throws {
-        #expect(try #require(make(metadata: timed())).hasDetails)
-        #expect(try #require(make()).hasDetails == false)
-        #expect(try #require(make(metadata: ResponseMetadata())).hasDetails == false)
+        #expect(try #require(make(metadata: timed())).showsMore)
+        #expect(try #require(make()).showsMore == false)
+        #expect(try #require(make(metadata: ResponseMetadata())).showsMore == false)
         let call = ToolCall(id: "c", name: "calculator", argumentsJSON: "{}")
         let step = ToolStep(call: call, result: ToolResult(callID: "c", name: "calculator", text: "2", isError: false))
-        #expect(try #require(make(steps: [step])).hasDetails, "tool calls alone are worth a sheet")
+        #expect(try #require(make(steps: [step])).showsMore, "tool calls alone are worth a sheet")
     }
 
     @Test func theRowCaptionIsOnlyTheModelNameAndCostAndSpeedLiveInTheSheet() throws {

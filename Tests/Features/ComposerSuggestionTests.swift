@@ -281,22 +281,18 @@ struct ComposerSuggestionTests {
         #expect(ids(shown) == ["preset.fix", "preset.reply", "more"])
     }
 
-    @Test func aStarterTapFillsTheComposerAndNeverReadsTheClipboard() async throws {
+    @Test func aStarterTapFillsTheComposer() async throws {
         let vm = try await chat()
-        var reads = 0
-        let task = vm.choose(preset("plan"), mode: .starters, clipboardText: { reads += 1; return "secret" })
-        #expect(task == nil)
+        vm.choose(preset("plan"), mode: .starters)
         #expect(vm.input == "plan:\n")
         #expect(vm.placeholder == nil, "no blank, so the cursor goes to the end")
-        #expect(reads == 0, "the text is only read for a clipboard tap")
     }
 
     @Test func aStarterTapPrefillsTheFieldAtItsFirstBlankAndSendsNothing() async throws {
         let vm = try await chat()
         var plan = preset("plan-day")
         plan.prompt = "Plan my day. Here is what I need to do: [your tasks]. Start at [8:00]."
-        let task = vm.choose(plan, mode: .starters, clipboardText: { "" })
-        #expect(task == nil)
+        vm.choose(plan, mode: .starters)
         #expect(vm.input == plan.prompt)
         let blank = try #require(vm.placeholder)
         #expect(vm.input[blank] == "[your tasks]")
@@ -327,25 +323,16 @@ struct ComposerSuggestionTests {
         let paragraph = "This sentence has a few mistakes in it, please fix them."
         vm.input = paragraph
         vm.inputChanged(from: "", to: paragraph)
-        vm.choose(preset("fix", offered: true), mode: .pasted, clipboardText: { Issue.record("must not read the clipboard"); return "" })
+        vm.choose(preset("fix", offered: true), mode: .pasted)
         #expect(vm.input == "fix:\n" + paragraph)
         #expect(!vm.pasteOffered)
-    }
-
-    @Test func aClipboardTapReadsTheClipboardOnceAndSends() async throws {
-        let vm = try await chat()
-        var reads = 0
-        let task = vm.choose(preset("fix", offered: true), mode: .clipboard, clipboardText: { reads += 1; return "Teh quick fox" })
-        await task?.value
-        #expect(reads == 1)
-        #expect(vm.messages.first?.content == "fix:\nTeh quick fox")
     }
 
     @Test func aPresetWithPickersOpensItsChoicesInEveryMode() async throws {
         for mode in [ComposerSuggestionMode.starters, .clipboard, .pasted] {
             let vm = try await chat()
             vm.input = "A long enough message to reply to, honestly."
-            vm.choose(preset("reply", offered: true, options: true), mode: mode, clipboardText: { "A long enough message to reply to, honestly." })
+            vm.choose(preset("reply", offered: true, options: true), mode: mode)
             #expect(vm.presetNeedingChoices?.id == "reply")
         }
     }

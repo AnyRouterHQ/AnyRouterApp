@@ -41,8 +41,6 @@ enum CompactionLogic {
         Add nothing new. Reply with the summary only.
         """
 
-    private static let perMessageTokens = 4
-
     /// The room a model has for one chat, in tokens. A local model is held to what the device can run (`FitPlanner`),
     /// not to the length it was trained for. Nil when the model does not say.
     /// MLX's KV cache size for a model: its compaction window, so the two are one number and nothing rotates out before
@@ -108,7 +106,7 @@ enum CompactionLogic {
         }
         var chosen: [ModelMessage] = []
         for message in candidates {
-            let cost = TokenCountLogic.estimate(clipped(message.content)) + perMessageTokens
+            let cost = TokenCountLogic.estimate(clipped(message.content)) + PromptAssembler.perMessageTokens
             if chosen.count >= minimumToFold, used + cost > budget { break }
             chosen.append(message)
             used += cost

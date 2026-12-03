@@ -38,18 +38,13 @@ extension ChatViewModel {
         }
     }
 
-    /// A preset chip was tapped. `clipboardText` is read by the caller, in the person's own tap, only for `.clipboard`.
-    @discardableResult
-    func choose(_ preset: PromptPreset, mode: ComposerSuggestionMode, clipboardText: () -> String) -> Task<Void, Never>? {
+    /// A preset chip was tapped. The clipboard row's quick send is handled by the caller; a clipboard tap that gets here fills the field like a starter.
+    func choose(_ preset: PromptPreset, mode: ComposerSuggestionMode) {
         switch mode {
-        case .starters:
+        case .starters, .clipboard:
             usePreset(preset)
-            return nil
-        case .clipboard:
-            return useClipboard(preset, text: clipboardText())
         case .pasted:
             applyToPaste(preset)
-            return nil
         }
     }
 }

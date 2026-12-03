@@ -2,12 +2,6 @@ import Foundation
 
 struct FooterSummary: Equatable {
     var model: String?
-    var price: String?
-    var speed: String?
-
-    var parts: [String] { [model, price, speed].compactMap { $0 } }
-
-    var line: String? { parts.isEmpty ? nil : parts.joined(separator: " · ") }
 
     var showsAppleLogo: Bool { model == "Apple" || model == "Apple Cloud" }
 
@@ -17,12 +11,6 @@ struct FooterSummary: Equatable {
         case "Apple Cloud": "Cloud"
         default: model
         }
-    }
-
-    static func make(modelLabel: String?, metadata: ResponseMetadata?, showsDetails: Bool) -> FooterSummary {
-        guard showsDetails, let metadata else { return FooterSummary(model: modelLabel) }
-        let price = metadata.costUSD.flatMap { $0 > 0 ? PriceFormat.cost($0) : nil }
-        return FooterSummary(model: modelLabel, price: price, speed: metadata.tokensPerSecond.map(ResponseFormat.speed))
     }
 }
 
@@ -63,16 +51,13 @@ struct ReplyFooter: Equatable {
     }
 
     var actions: [Action]
-    var modelLabel: String?
     var summary: FooterSummary
     var sources: [Source]
     var details: ReplyDetails?
 
-    var hasDetails: Bool { details != nil }
-
     var caption: String? { summary.captionWithoutAppleWord }
 
-    var showsMore: Bool { hasDetails }
+    var showsMore: Bool { details != nil }
 
     static let maxFavicons = 3
 
@@ -102,8 +87,7 @@ struct ReplyFooter: Equatable {
         let all = ReplyDetails.make(
             requestedName: requestedName, requestedID: requestedID, metadata: metadata, steps: steps, reasoningMs: reasoningMs)
         return ReplyFooter(
-            actions: actions, modelLabel: label,
-            summary: FooterSummary.make(modelLabel: label, metadata: metadata, showsDetails: showsDetails),
+            actions: actions, summary: FooterSummary(model: label),
             sources: ReplySources.extract(from: steps), details: showsDetails && !all.isEmpty ? all : nil)
     }
 

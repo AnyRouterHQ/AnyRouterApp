@@ -273,7 +273,7 @@ struct Composer: View {
         // Reading the clipboard here is the person's own tap. The row itself never reads the text.
         let clipboard = { UIPasteboard.general.string ?? "" }
         guard let action = preset.action else {
-            model.choose(preset, mode: mode == .clipboard ? .starters : mode, clipboardText: clipboard)
+            model.choose(preset, mode: mode)
             return
         }
         switch action {

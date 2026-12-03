@@ -1,9 +1,5 @@
 import Foundation
 
-enum PromptSection: String, CaseIterable, Sendable {
-    case base, instructions, profile, skills, summary, turns
-}
-
 struct PromptBudget: Equatable, Sendable {
     var profile: Int
     var memoryHits: Int
@@ -24,9 +20,7 @@ struct PromptBudget: Equatable, Sendable {
 struct AssembledPrompt: Equatable, Sendable {
     var systemPrompt: String
     var messages: [ModelMessage]
-    var used: [PromptSection: Int]
-
-    var total: Int { used.values.reduce(0, +) }
+    var total: Int
 }
 
 enum PromptAssembler {
@@ -42,15 +36,9 @@ enum PromptAssembler {
         if let summaryText, let first = messages.firstIndex(where: { $0.role == .user }) {
             messages[first].content = summaryText + "\n\n" + messages[first].content
         }
-        let used: [PromptSection: Int] = [
-            .base: TokenCountLogic.estimate(AppPrompt.text),
-            .instructions: tokens(instructions),
-            .profile: tokens(profile),
-            .skills: tokens(skills),
-            .summary: tokens(summaryText),
-            .turns: turns.reduce(0) { $0 + TokenCountLogic.estimate($1) + perMessageTokens },
-        ]
-        return AssembledPrompt(systemPrompt: system, messages: messages, used: used)
+        let total = TokenCountLogic.estimate(AppPrompt.text) + tokens(instructions) + tokens(profile) + tokens(skills) + tokens(summaryText)
+            + turns.reduce(0) { $0 + TokenCountLogic.estimate($1) + perMessageTokens }
+        return AssembledPrompt(systemPrompt: system, messages: messages, total: total)
     }
 
     static func injectedContext(_ parts: String?...) -> String? {

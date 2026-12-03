@@ -28,12 +28,6 @@ enum MemoryProfileLogic {
             .map { Frozen(id: $0.id, text: $0.text) }
     }
 
-    /// Whether a model runs off this device, for memory scope: AnyRouter models, and Apple Intelligence on Private Cloud
-    /// Compute. The user's "this device" means this device; Apple's servers are not it, however private (PLAN D34).
-    static func isCloud(_ model: ModelDescriptor) -> Bool {
-        model.source == .anyrouter || model.id == ApplePCCLogic.modelID
-    }
-
     static func allows(_ scope: MemoryScope, toCloud: Bool, deviceMemoriesInCloud: Bool) -> Bool {
         !toCloud || scope == .everywhere || deviceMemoriesInCloud
     }

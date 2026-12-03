@@ -5,10 +5,6 @@ import Foundation
 enum ToolSidecar {
     static let none = "none"
 
-    static func local(_ question: String, from specs: [ToolSpec], max: Int) -> [ToolSpec] {
-        ToolPickLogic.pick(question, from: specs, max: max)
-    }
-
     /// What a decision model is asked. `none` is a real option, so a simple question can decline every tool.
     static func decisionQuestion(names: [String]) -> DecisionQuestion {
         DecisionQuestion(
@@ -19,9 +15,9 @@ enum ToolSidecar {
 
     /// The decision model's headline, applied to the tools that were already candidates. An unknown headline
     /// leaves the choice to the caller.
-    static func apply(headline: String, to specs: [ToolSpec]) -> [ToolSpec]? {
+    static func apply(headline: String, to names: [String]) -> [String]? {
         if headline.compare(none, options: .caseInsensitive) == .orderedSame { return [] }
-        let match = specs.filter { $0.name.compare(headline, options: .caseInsensitive) == .orderedSame }
+        let match = names.filter { $0.compare(headline, options: .caseInsensitive) == .orderedSame }
         return match.isEmpty ? nil : match
     }
 }
