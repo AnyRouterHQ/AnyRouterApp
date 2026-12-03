@@ -1,7 +1,7 @@
 import Foundation
 
 enum TranscriptEvent: Equatable, Sendable {
-    case preparing(Double?)
+    case preparing
     case level(Float)
     case language(VoiceLanguage)
     case partial(String)

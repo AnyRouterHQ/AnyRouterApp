@@ -105,13 +105,6 @@ struct HFSearchResult: Hashable, Sendable, Identifiable, Decodable {
     var id: String
     var downloads: Int?
     var likes: Int?
-    var pipelineTag: String?
-    var tags: [String]?
-
-    private enum CodingKeys: String, CodingKey {
-        case id, downloads, likes, tags
-        case pipelineTag = "pipeline_tag"
-    }
 }
 
 struct HuggingFaceAPI: Sendable {

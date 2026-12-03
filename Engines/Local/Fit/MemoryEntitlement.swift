@@ -48,12 +48,6 @@ enum MemoryEntitlement {
         return nil
     }
 
-    /// True or false when the executable's signature says; nil when it has no readable signature (unsigned builds,
-    /// the Simulator).
-    static func isSigned(executable: URL) -> Bool? {
-        signedEntitlements(executable: executable).map { ($0[key] as? Bool) == true }
-    }
-
     /// The entitlements in the executable's signature; nil when it has no readable signature.
     static func signedEntitlements(executable: URL) -> [String: Any]? {
         guard let handle = try? FileHandle(forReadingFrom: executable) else { return nil }
@@ -68,11 +62,6 @@ enum MemoryEntitlement {
               let entitlements = entitlements(inSignature: blob)
         else { return nil }
         return entitlements
-    }
-
-    /// The running app. Reads a few hundred KB once; call off the main actor.
-    static func isSignedForThisApp() -> Bool? {
-        Bundle.main.executableURL.flatMap { isSigned(executable: $0) }
     }
 
     /// Each kernel entitlement Diagnostics shows, true or false; nil for all when the signature cannot be read.

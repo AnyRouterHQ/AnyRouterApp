@@ -140,7 +140,7 @@ enum WhisperSessionRunner {
         var audioActive = false
         do {
             if await stoppedBeforeStart(job) { return }
-            out.yield(.preparing(nil))
+            out.yield(.preparing)
             let live: any WhisperBackend
             if let loaded = backend {
                 live = loaded

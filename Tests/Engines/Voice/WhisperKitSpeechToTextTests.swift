@@ -63,7 +63,7 @@ struct WhisperKitSpeechToTextTests {
         await engine.finish()
         let all = try await events.value
 
-        #expect(withoutLevels(all) == [.preparing(nil), .language(.vietnamese), .partial("Xin chào"), .final("Xin chào")])
+        #expect(withoutLevels(all) == [.preparing, .language(.vietnamese), .partial("Xin chào"), .final("Xin chào")])
         let firstLevel = try #require(all.firstIndex { if case .level = $0 { true } else { false } })
         let language = try #require(all.firstIndex(of: .language(.vietnamese)))
         #expect(firstLevel < language)
@@ -81,7 +81,7 @@ struct WhisperKitSpeechToTextTests {
         await engine.finish()
         let all = try await events.value
 
-        #expect(withoutLevels(all) == [.preparing(nil), .language(.english), .partial("Xin chào"), .final("Xin chào")])
+        #expect(withoutLevels(all) == [.preparing, .language(.english), .partial("Xin chào"), .final("Xin chào")])
         #expect(fake.detectCalls == 0)
         #expect(fake.transcribeCalls.allSatisfy { $0.language == "en" })
     }
@@ -95,7 +95,7 @@ struct WhisperKitSpeechToTextTests {
         await settle { fake.reads > 3 }
         await engine.finish()
 
-        #expect(withoutLevels(try await events.value) == [.preparing(nil), .final("")])
+        #expect(withoutLevels(try await events.value) == [.preparing, .final("")])
         #expect(fake.detectCalls == 0)
         #expect(fake.transcribeCalls.isEmpty)
     }
@@ -112,7 +112,7 @@ struct WhisperKitSpeechToTextTests {
         loads.release()
         await stopping.value
 
-        #expect(try await events.value == [.preparing(nil), .final("")])
+        #expect(try await events.value == [.preparing, .final("")])
         #expect(fake.startCount == 0)
     }
 

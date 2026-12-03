@@ -41,7 +41,7 @@ struct VoiceModelDownloaderTests {
         let storage = downloader.storage
         #expect(try Data(contentsOf: storage.fileURL(id: model.id, path: "enc/one.bin")) == hello)
         #expect(try Data(contentsOf: storage.fileURL(id: model.id, path: "two.bin")) == world)
-        #expect(storage.manifest(model.id)?.sizeBytes == 11 && storage.installedBytes(model.id) == 11)
+        #expect(storage.manifest(model.id)?.files.reduce(0) { $0 + $1.size } == 11)
         #expect(!storage.isDownloading(model.id), "the marker goes with the job")
         #expect(!FileManager.default.fileExists(atPath: storage.partialFileURL(id: model.id, path: "two.bin").path), "nothing is left in the partial folder")
         #expect(transport.enqueued.sorted() == ["enc/one.bin", "two.bin"], "every file is queued at once")

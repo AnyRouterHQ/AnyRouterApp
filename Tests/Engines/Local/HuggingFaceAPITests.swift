@@ -90,7 +90,6 @@ struct HuggingFaceAPITests {
         let results = try await api.search(query: "qwen", format: .gguf)
         #expect(results.map(\.id) == ["unsloth/Qwen3-4B-GGUF"])
         #expect(results.first?.downloads == 10)
-        #expect(results.first?.pipelineTag == "text-generation")
     }
 
     @Test func listFilesSendsTheRequestedRevision() async throws {

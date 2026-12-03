@@ -40,6 +40,10 @@ struct MemoryEntitlementTests {
         return out
     }
 
+    private func isSigned(executable: URL) -> Bool? {
+        MemoryEntitlement.signedEntitlements(executable: executable).map { ($0[MemoryEntitlement.key] as? Bool) == true }
+    }
+
     private func write(_ data: Data) throws -> URL {
         let url = makeTempDirectory().appending(path: "executable")
         try data.write(to: url)
@@ -48,22 +52,22 @@ struct MemoryEntitlementTests {
 
     @Test func theEntitlementIsFoundInASignedExecutable() throws {
         let signed = try Self.machO(signature: Self.signature([MemoryEntitlement.key: true, "application-identifier": "x"]))
-        #expect(MemoryEntitlement.isSigned(executable: try write(signed)) == true)
+        #expect(isSigned(executable: try write(signed)) == true)
     }
 
     @Test func aSignatureWithoutTheKeyOrWithItOffMeansTheStandardLimit() throws {
         let without = try Self.machO(signature: Self.signature(["application-identifier": "x"]))
-        #expect(MemoryEntitlement.isSigned(executable: try write(without)) == false)
+        #expect(isSigned(executable: try write(without)) == false)
         let off = try Self.machO(signature: Self.signature([MemoryEntitlement.key: false]))
-        #expect(MemoryEntitlement.isSigned(executable: try write(off)) == false)
+        #expect(isSigned(executable: try write(off)) == false)
     }
 
     @Test func anUnsignedOrUnreadableExecutableIsUnknownNotMissing() throws {
-        #expect(MemoryEntitlement.isSigned(executable: try write(Self.machO(signature: nil))) == nil)
-        #expect(MemoryEntitlement.isSigned(executable: try write(Data("not a binary at all, just text".utf8))) == nil)
-        #expect(MemoryEntitlement.isSigned(executable: makeTempDirectory().appending(path: "missing")) == nil)
+        #expect(isSigned(executable: try write(Self.machO(signature: nil))) == nil)
+        #expect(isSigned(executable: try write(Data("not a binary at all, just text".utf8))) == nil)
+        #expect(isSigned(executable: makeTempDirectory().appending(path: "missing")) == nil)
         let noEntitlementsBlob = try Self.machO(signature: Self.signature(nil))
-        #expect(MemoryEntitlement.isSigned(executable: try write(noEntitlementsBlob)) == nil)
+        #expect(isSigned(executable: try write(noEntitlementsBlob)) == nil)
     }
 
     @Test func parsingFindsTheSignatureCommandAndRejectsBrokenInput() throws {
@@ -77,11 +81,6 @@ struct MemoryEntitlementTests {
         #expect(MemoryEntitlement.entitlements(inSignature: Data(count: 40)) == nil, "no signature magic")
         let broken = Self.be(0xFADE_0CC0) + Self.be(40) + Self.be(1) + Self.be(5) + Self.be(900)
         #expect(MemoryEntitlement.entitlements(inSignature: broken) == nil, "an offset past the end")
-    }
-
-    @Test func theRunningTestHostGivesAnAnswerWithoutCrashing() {
-        // The Simulator test host is ad-hoc signed: any of true, false or nil is fine. It must not trap or hang.
-        _ = MemoryEntitlement.isSignedForThisApp()
     }
 
     @Test func theExtendedAddressSpaceIsReadFromTheSameSignature() throws {

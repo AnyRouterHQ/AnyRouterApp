@@ -138,7 +138,7 @@ final class SystemSpeechToText: SpeechToText {
         do {
             var candidates = try await Self.plan(request)
             let modules = candidates.map(\.transcriber.module)
-            session.out.yield(.preparing(nil))
+            session.out.yield(.preparing)
             if let installation = try await AssetInventory.assetInstallationRequest(supporting: modules) {
                 try await installation.downloadAndInstall()
             }

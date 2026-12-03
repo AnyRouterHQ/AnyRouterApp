@@ -10,8 +10,6 @@ struct VoiceInstalledManifest: Codable, Equatable, Sendable {
     var id: String
     var files: [File]
     var completedAt: Date
-
-    var sizeBytes: Int64 { files.reduce(0) { $0 + $1.size } }
 }
 
 /// Where voice models live: `Application Support/Voice/<id>/`, kept out of iCloud backup. The folder is what an engine
@@ -122,8 +120,6 @@ struct VoiceModelStorage: Sendable {
         for name in names { try? base.delete(folder: name) }
         return names
     }
-
-    func installedBytes(_ id: String) -> Int64 { manifest(id)?.sizeBytes ?? 0 }
 
     private func downloadingURL(_ id: String) -> URL {
         directory(for: id).appending(path: Self.downloadingName)

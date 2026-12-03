@@ -181,13 +181,6 @@ enum FitPlanner {
         return estimate(withProjector, memory: memory)
     }
 
-    /// The context to load with: the largest that fits the budget, or nil when even the minimum does not.
-    /// Models that run well get headroom; tight ones use the whole budget.
-    static func pickContext(_ profile: ModelMemoryProfile, memory: DeviceMemory) -> Int? {
-        let estimate = estimate(profile, memory: memory)
-        return estimate.verdict == .wontFit ? nil : estimate.context
-    }
-
     /// Replies are short on a small context so the prompt keeps room.
     static func maxReply(forContext context: Int) -> Int {
         max(64, min(512, context / 8))

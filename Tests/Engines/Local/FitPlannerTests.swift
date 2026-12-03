@@ -199,9 +199,9 @@ struct FitPlannerTests {
     }
 
     @Test func theContextIsTheLargestThatFitsInSteps() {
-        let picked = FitPlanner.pickContext(dense4, memory: memory(4.5))
+        let picked = FitPlanner.estimate(dense4, memory: memory(4.5)).context
         #expect(picked == 6656)
-        #expect(picked.map { $0 % FitPlanner.contextStep } == 0)
+        #expect(picked % FitPlanner.contextStep == 0)
         let total = dense4.fileBytes + dense4.kvBytes(context: 6656) + FitPlanner.overheadBytes
         let next = dense4.fileBytes + dense4.kvBytes(context: 6656 + FitPlanner.contextStep) + FitPlanner.overheadBytes
         #expect(total <= 4_500_000_000 && next > 4_500_000_000)
@@ -209,12 +209,12 @@ struct FitPlannerTests {
 
     @Test func theContextNeverExceedsTheModelsOwnLimitOrTheAppCap() {
         let short = ModelMemoryProfile(fileBytes: 400_000_000, fullKVBytesPerToken: 10_000, trainedContext: 2048, activeFraction: nil)
-        #expect(FitPlanner.pickContext(short, memory: memory(12)) == 2048)
-        #expect(FitPlanner.pickContext(dense06, memory: memory(12)) == FitPlanner.maxContext)
+        #expect(FitPlanner.estimate(short, memory: memory(12)).context == 2048)
+        #expect(FitPlanner.estimate(dense06, memory: memory(12)).context == FitPlanner.maxContext)
     }
 
-    @Test func noContextIsPickedWhenTheModelWillNotFit() {
-        #expect(FitPlanner.pickContext(dense4, memory: memory(3)) == nil)
+    @Test func aModelThatWillNotFitIsRefused() {
+        #expect(verdict(dense4, 3) == .wontFit)
     }
 
     @Test func moreMemoryNeverLowersTheVerdictAndNeverShrinksTheContextInTheSameMode() {

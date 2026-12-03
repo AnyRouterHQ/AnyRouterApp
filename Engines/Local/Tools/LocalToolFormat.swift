@@ -3,7 +3,7 @@ import Foundation
 /// How an on-device model writes a tool call, and how the app asks for one. llama.cpp and MLX only generate text, so the
 /// app describes the tools in the system prompt in the form the model was trained on and reads the calls back out of
 /// the text (`LocalToolParser`). A model family with no entry here gets no tools.
-enum LocalToolFormat: String, CaseIterable, Sendable {
+enum LocalToolFormat: String, Sendable {
     /// Qwen and other Hermes-style models: `<tool_call>{"name": ..., "arguments": {...}}</tool_call>`.
     case qwen
     /// Llama 3.1 and later: a bare JSON object, `{"name": ..., "parameters": {...}}`, after an optional `<|python_tag|>`.

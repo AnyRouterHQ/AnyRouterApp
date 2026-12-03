@@ -61,9 +61,4 @@ final class SystemTextToSpeech: NSObject, TextToSpeech, AVSpeechSynthesizerDeleg
         let regionMatch = region.map { voice.language.hasSuffix("-" + $0) } ?? false
         return voice.quality.rawValue * 10 + (regionMatch ? 1 : 0)
     }
-
-    static func hasOnlyBasicVoice(for language: VoiceLanguage) -> Bool {
-        guard let voice = voice(for: language) else { return false }
-        return voice.quality == .default
-    }
 }

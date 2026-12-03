@@ -33,7 +33,7 @@ final class LocalModelHub: ModelHubService {
          service: CatalogService = CatalogService(),
          defaults: UserDefaults = .standard,
          memory: @escaping @Sendable () -> DeviceMemory = { DeviceMemory.current(mappable: true) },
-         entitlementSigned: @escaping @Sendable () -> Bool? = { MemoryEntitlement.isSignedForThisApp() },
+         entitlementSigned: @escaping @Sendable () -> Bool? = { MemoryEntitlement.kernelEntitlementsForThisApp()?.increasedMemory },
          unloadModel: @escaping @Sendable (String) async -> Void = { _ in }) {
         self.downloads = downloads
         self.service = service

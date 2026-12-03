@@ -103,17 +103,6 @@ struct LocalModelStorageTests {
         #expect(!FileManager.default.fileExists(atPath: storage.directory(forEntryID: half.id).path))
     }
 
-    @Test func diskUsageCountsTheModelFolderAndTheRoot() throws {
-        let storage = makeStorage()
-        let entry = sampleGGUF()
-        let text = String(repeating: "x", count: 20_000)
-        try stage(storage, entry: entry, files: ["model-Q4_K_M.gguf": text])
-        try ModelInstaller.verifyAndInstall(job(entry, ["model-Q4_K_M.gguf": text]), storage: storage)
-        #expect(storage.diskUsageBytes(entryID: entry.id) >= 20_000)
-        #expect(storage.totalDiskUsageBytes() >= storage.diskUsageBytes(entryID: entry.id))
-        #expect(storage.diskUsageBytes(entryID: "gguf/none/none/none.gguf") == 0)
-    }
-
     @Test func prepareRootExcludesModelsFromBackup() throws {
         let storage = makeStorage()
         try storage.prepareRoot()

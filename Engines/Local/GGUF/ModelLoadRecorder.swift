@@ -19,9 +19,6 @@ final class ModelLoadRecorder: Sendable {
         state = Mutex(State(trace: ModelLoadTrace(model: (model as NSString).lastPathComponent)))
     }
 
-    /// True once a load began under this recorder: the weights were not loaded yet.
-    var hasStarted: Bool { state.withLock { !$0.trace.stages.isEmpty } }
-
     /// Started, and not finished, stopped or failed yet.
     var isOpen: Bool {
         state.withLock { state in

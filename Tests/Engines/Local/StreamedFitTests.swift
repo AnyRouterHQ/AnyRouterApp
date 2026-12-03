@@ -31,7 +31,7 @@ struct StreamedFitTests {
             #expect(estimate.verdict == .streamed(maxContext: 8192, maxReply: 512), "\(deviceClass.rawValue) GB \(kind)")
             #expect(estimate.streamsFromStorage)
             #expect(estimate.streamsOn == nil)
-            #expect(FitPlanner.pickContext(inkling, memory: deviceClass.memory(kind)) == 8192)
+            #expect(estimate.context == 8192)
         }
     }
 
@@ -48,7 +48,7 @@ struct StreamedFitTests {
         let model = ModelDescriptor(
             id: "inkling", source: .gguf, displayName: "Inkling", contextLength: 1_048_576, capabilities: [.chat],
             sizeBytes: nil, isInstalled: true)
-        let planned = FitPlanner.pickContext(inkling, memory: DeviceClass.gb12.memory(.standard))
+        let planned = FitPlanner.estimate(inkling, memory: DeviceClass.gb12.memory(.standard)).context
         #expect(planned == CompactionLogic.window(for: model), "a smaller loaded context would trim the prompt before compaction runs")
     }
 

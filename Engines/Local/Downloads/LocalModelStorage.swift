@@ -173,14 +173,6 @@ struct LocalModelStorage: Sendable {
         .sorted { $0.entry.id < $1.entry.id }
     }
 
-    func diskUsageBytes(entryID id: String) -> Int64 {
-        Self.directorySize(directory(forEntryID: id))
-    }
-
-    func totalDiskUsageBytes() -> Int64 {
-        Self.directorySize(root)
-    }
-
     func folders() -> [ModelFolder] {
         let fm = FileManager.default
         let dirs = (try? fm.contentsOfDirectory(
