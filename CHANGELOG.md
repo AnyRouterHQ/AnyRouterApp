@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.8](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.7...v0.1.8) (2026-12-03)
+
+
+### Features
+
+* **auth:** add the Clerk iOS SDK and start it at launch ([8075727](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8075727c5b3a78308636c0f43a1dc7b6e916a12f))
+* **auth:** claim the Clerk web credentials domain ([897f4aa](https://github.com/AnyRouterHQ/AnyRouterApp/commit/897f4aae856ca3c0e40d2ef08e25024099893607))
+* **auth:** sign in with Clerk and mint the device key with its session ([baf190b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/baf190b89e69697d7aff8495ca2c8271ea6321c4))
+* **ui:** one quiet line for a model switch, thinking and mode change ([f471ee5](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f471ee589de1757c23c349f9c66a7088346c9821))
+
+
+### Bug Fixes
+
+* **auth:** start Clerk on the main actor ([9922e73](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9922e735f534407954268f3c2bf015c6e7cad1b2))
+* **ci:** drop associated-domains from the ad-hoc copy with PlistBuddy ([95b2bf2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/95b2bf25d3d98b77cca2b1c3391bb091b93f0693))
+* **ci:** TestFlight signing turns on the App ID capabilities the app claims ([577b099](https://github.com/AnyRouterHQ/AnyRouterApp/commit/577b099b907ab5559f1fa6e2bdd6583443dd0403))
+* **ui:** launcher rows wrap, large text keeps the greeting, tests skip the Chat/Task switch ([10355c6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/10355c62305f1bcf63643c794446be5355e98278))
+
 ## [0.1.7](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.6...v0.1.7) (2026-12-03)
 
 
