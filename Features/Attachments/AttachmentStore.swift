@@ -34,8 +34,6 @@ struct AttachmentStore: Sendable {
         try? Data(contentsOf: attachment.url(in: root))
     }
 
-    func extractedText(for attachment: ChatAttachment) -> String? { attachment.extractedText }
-
     func adopt(_ attachment: ChatAttachment, intoThread thread: UUID) throws -> ChatAttachment {
         let name = (attachment.relativePath as NSString).lastPathComponent
         let folder = thread.uuidString

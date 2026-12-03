@@ -131,11 +131,6 @@ final class ToolRegistry {
 
     var searchMatch: WebSearchBinding.Match? { WebSearchBinding.find(in: integrations.enabledTools) }
 
-    /// The AnyRouter scrape tool `fetch_url` prefers while signed in. Only while `fetch_url` itself is on.
-    var scrapeMatch: WebSearchBinding.Match? {
-        isBuiltInEnabled(FetchURLTool.toolName) ? WebSearchBinding.findScrape(in: integrations.enabledTools) : nil
-    }
-
     var tools: [RegisteredTool] {
         var list: [RegisteredTool] = []
         if searchMatch != nil {

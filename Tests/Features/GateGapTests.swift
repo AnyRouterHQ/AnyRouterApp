@@ -88,12 +88,12 @@ struct IntegrationsStoreGapTests {
     @Test func aToolHostExistsOnlyWhenAConnectedServerHasAToolTurnedOn() async throws {
         let store = makeStore()
         let server = try addServer(store)
-        #expect(store.makeToolHost(approver: Deny()) == nil)
+        #expect(store.makeToolHost(enabled: store.enabledTools, approver: Deny()) == nil)
         await store.refresh(server)
-        let host = try #require(store.makeToolHost(approver: Deny()))
+        let host = try #require(store.makeToolHost(enabled: store.enabledTools, approver: Deny()))
         #expect(host.specs.count == 5)
         for tool in store.state(for: server).tools { store.setEnabled(false, tool: tool, on: server) }
-        #expect(store.makeToolHost(approver: Deny()) == nil)
+        #expect(store.makeToolHost(enabled: store.enabledTools, approver: Deny()) == nil)
     }
 }
 

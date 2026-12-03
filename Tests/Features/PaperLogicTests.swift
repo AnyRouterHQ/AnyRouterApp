@@ -136,7 +136,6 @@ struct PaperLogicTests {
     }
 
     @Test func aPageGoesToANewChatWithoutBeingSent() {
-        #expect(!PaperLogic.canUse(" \n") && PaperLogic.canUse("x"))
         let request = PaperLogic.chatRequest(markdown: "\n# T\n", presetID: "translate")
         #expect(request.text == "# T" && request.presetID == "translate" && !request.sendNow)
         #expect(PaperLogic.chatRequest(markdown: "x", presetID: nil).presetID == nil)

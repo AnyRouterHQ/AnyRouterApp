@@ -33,7 +33,6 @@ struct AttachmentStoreTests {
         let attachment = try temp.attachment("hello")
         #expect(attachment.relativePath.hasPrefix("_pending/") && attachment.relativePath.hasSuffix(".txt"))
         #expect(temp.store.data(for: attachment) == Data("hello".utf8))
-        #expect(temp.store.extractedText(for: attachment) == "hello")
     }
 
     @Test func aFileWithoutAnExtensionHasNoDot() throws {

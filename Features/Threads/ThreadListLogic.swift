@@ -26,8 +26,7 @@ enum ThreadListLogic {
         return trimmed.count > 48 ? String(trimmed.prefix(48)) + "…" : trimmed
     }
 
-    static func renamed(_ proposed: String, current: String) -> String {
-        let trimmed = proposed.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? current : trimmed
+    static func renamed(_ proposed: String) -> String {
+        proposed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

@@ -8,15 +8,6 @@ enum ARPalette {
     /// of the hosting window, which turns system blue once a chat shows a photo or file card (quickLookPreview), so
     /// pinning it at the root pinned the blue (the reply-parts thread in screenshots 46014514092).
     static let tint = Color("AccentColor")
-
-    /// Text and symbols on a surface filled with the tint (prominent buttons use `prominentLabel()`).
-    static let onTint = Color.accentForeground
-
-    // Meaning, not decoration: use these names so a status looks the same on every screen.
-    static let destructive = Color.red
-    static let warning = Color.orange
-    static let success = Color.green
-    static let secondaryText = Color.secondary
 }
 
 extension SettingsDestination {

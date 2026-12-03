@@ -18,17 +18,16 @@ final class FakePasteboard: PasteboardProbe, @unchecked Sendable {
 
 struct ClipboardLaunchLogicTests {
     @Test func textCopiedSinceTheLastOfferIsOfferedWhenTheMessageIsEmpty() {
-        #expect(ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: 4, hasStrings: true, composerEmpty: true))
-        #expect(ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: nil, hasStrings: true, composerEmpty: true), "first launch")
+        #expect(ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: 4, composerEmpty: true))
+        #expect(ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: nil, composerEmpty: true), "first launch")
     }
 
     @Test func theSameClipboardIsNotOfferedTwice() {
-        #expect(!ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: 5, hasStrings: true, composerEmpty: true))
+        #expect(!ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: 5, composerEmpty: true))
     }
 
-    @Test func nothingIsOfferedWithoutTextOrWithAMessageInProgress() {
-        #expect(!ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: 4, hasStrings: false, composerEmpty: true))
-        #expect(!ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: 4, hasStrings: true, composerEmpty: false))
+    @Test func nothingIsOfferedWithAMessageInProgress() {
+        #expect(!ClipboardLaunchLogic.shouldOffer(changeCount: 5, lastSeen: 4, composerEmpty: false))
     }
 }
 

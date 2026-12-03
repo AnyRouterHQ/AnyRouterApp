@@ -27,8 +27,8 @@ struct ExtractLogicTests {
     }
 
     @Test func addingAFieldTrimsItAndIgnoresBlankAndRepeatedNames() {
-        var fields = ExtractLogic.adding(FieldSpec("  Tip ", .money, hint: "gratuity"), to: [])
-        #expect(fields == [FieldSpec("Tip", .money, hint: "gratuity")])
+        var fields = ExtractLogic.adding(FieldSpec("  Tip ", .money), to: [])
+        #expect(fields == [FieldSpec("Tip", .money)])
         fields = ExtractLogic.adding(FieldSpec("tip"), to: fields)
         fields = ExtractLogic.adding(FieldSpec("   "), to: fields)
         #expect(fields.count == 1)
@@ -55,12 +55,12 @@ struct ExtractLogicTests {
         #expect(ExtractLogic.cutNote(limit: 6, total: 7) == "Only the first 6 of 7 characters are sent to this model.")
     }
 
-    @Test func thePromptListsEveryFieldWithItsKindAndHintThenTheDocument() {
+    @Test func thePromptListsEveryFieldWithItsKindThenTheDocument() {
         let prompt = ExtractLogic.prompt(
-            fields: [receipt, FieldSpec("Date", .date, hint: "printed top right"), FieldSpec("Tip", .money, hint: "")],
+            fields: [receipt, FieldSpec("Date", .date), FieldSpec("Tip", .money)],
             text: "CAFE 12\nTotal 5.00")
         #expect(prompt.contains("- Merchant (text)\n"))
-        #expect(prompt.contains("- Date (a date written as YYYY-MM-DD): printed top right\n"))
+        #expect(prompt.contains("- Date (a date written as YYYY-MM-DD)\n"))
         #expect(prompt.contains("- Tip (an amount with its currency)\n"))
         #expect(prompt.contains(##"[{"name": "<field name>", "value": "<the value>", "quote": "<the words in the document it came from>"}]"##))
         #expect(prompt.contains("copy each quote exactly"))

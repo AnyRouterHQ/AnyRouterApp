@@ -46,14 +46,6 @@ struct AttachmentLogicTests {
         #expect(!exact.truncated)
     }
 
-    @Test func imagesFitTheLongSideAndNeverGrow() {
-        #expect(AttachmentLogic.fittedSize(width: 4096, height: 2048) == (2048, 1024))
-        #expect(AttachmentLogic.fittedSize(width: 1000, height: 3000) == (683, 2048))
-        #expect(AttachmentLogic.fittedSize(width: 800, height: 600) == (800, 600))
-        #expect(AttachmentLogic.fittedSize(width: 0, height: 0) == (0, 0))
-        #expect(AttachmentLogic.fittedSize(width: 5000, height: 1) == (2048, 1))
-    }
-
     @Test func namesLoseFolderPartsAndFallBackWhenEmpty() {
         #expect(AttachmentLogic.displayName("../etc/notes.txt", fallback: "File") == "notes.txt")
         #expect(AttachmentLogic.displayName("  ", fallback: "File") == "File")

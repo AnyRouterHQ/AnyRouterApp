@@ -49,8 +49,8 @@ struct ThreadListLogicTests {
         #expect(ThreadListLogic.title(fromFirstMessage: long) == String(repeating: "x", count: 48) + "…")
     }
 
-    @Test func renameKeepsOldTitleWhenBlank() {
-        #expect(ThreadListLogic.renamed("  ", current: "Keep") == "Keep")
-        #expect(ThreadListLogic.renamed(" New ", current: "Keep") == "New")
+    @Test func renameTrimsTheProposedTitle() {
+        #expect(ThreadListLogic.renamed("  ").isEmpty)
+        #expect(ThreadListLogic.renamed(" New ") == "New")
     }
 }

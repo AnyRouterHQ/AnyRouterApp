@@ -178,7 +178,7 @@ final class IntegrationsToolHostTests: XCTestCase {
             anyRouterToken: { nil }, session: MCPStubProtocol.session()
         )
         let approver = ScriptedApprover(.allowOnce)
-        XCTAssertNil(store.makeToolHost(approver: approver), "nothing connected yet")
+        XCTAssertNil(store.makeToolHost(enabled: store.enabledTools, approver: approver), "nothing connected yet")
 
         let url = MCPStubProtocol.register(standardMCPHandler())
         let server = try store.addServer(name: "Alpha", urlString: url.absoluteString, token: "")
@@ -186,12 +186,12 @@ final class IntegrationsToolHostTests: XCTestCase {
         let tools = store.state(for: server).tools
         for tool in tools where tool.name != "get_credits" { store.setEnabled(false, tool: tool, on: server) }
 
-        let host = try XCTUnwrap(store.makeToolHost(approver: approver))
+        let host = try XCTUnwrap(store.makeToolHost(enabled: store.enabledTools, approver: approver))
         XCTAssertEqual(host.specs.map(\.name), ["get_credits"])
         let result = await host.execute(ToolCall(id: "c", name: "get_credits", argumentsJSON: "{}"))
         XCTAssertFalse(result.isError)
 
         store.setEnabled(false, tool: try XCTUnwrap(tools.first { $0.name == "get_credits" }), on: server)
-        XCTAssertNil(store.makeToolHost(approver: approver))
+        XCTAssertNil(store.makeToolHost(enabled: store.enabledTools, approver: approver))
     }
 }

@@ -135,10 +135,6 @@ enum PaperLogic {
         return "\(model.shortName) reads the page on this device and writes it out again with its formulas."
     }
 
-    static func canUse(_ markdown: String) -> Bool {
-        !markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     /// A new chat with the page in the composer; with a preset its prompt goes in front. It is never sent by itself.
     static func chatRequest(markdown: String, presetID: String?) -> InboundChat {
         InboundChat(text: markdown.trimmingCharacters(in: .whitespacesAndNewlines), presetID: presetID, sendNow: false)

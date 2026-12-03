@@ -54,7 +54,7 @@ final class ClipboardLauncher {
         let kind = ClipboardLaunchLogic.kind(hasStrings: probe.hasStrings, hasURLs: probe.hasURLs, hasImages: probe.hasImages)
         contentKind = count == (defaults.object(forKey: Self.ownCopyKey) as? Int) ? nil : kind
         if let kind, ClipboardLaunchLogic.shouldOffer(
-            changeCount: count, lastSeen: defaults.object(forKey: Self.seenKey) as? Int, hasStrings: true,
+            changeCount: count, lastSeen: defaults.object(forKey: Self.seenKey) as? Int,
             composerEmpty: composerEmpty) {
             defaults.set(count, forKey: Self.seenKey)
             offeredKind = kind

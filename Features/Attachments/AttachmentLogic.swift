@@ -69,13 +69,6 @@ enum AttachmentLogic {
         return (String(text.prefix(AttachmentPrompt.maxCharacters)), true)
     }
 
-    static func fittedSize(width: Int, height: Int, maxSide: Int = maxImageSide) -> (width: Int, height: Int) {
-        let longest = max(width, height)
-        guard longest > maxSide, longest > 0 else { return (width, height) }
-        let scale = Double(maxSide) / Double(longest)
-        return (max(1, Int((Double(width) * scale).rounded())), max(1, Int((Double(height) * scale).rounded())))
-    }
-
     static func displayName(_ name: String, fallback: String) -> String {
         let cleaned = name.components(separatedBy: CharacterSet(charactersIn: "/\\:")).last?
             .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

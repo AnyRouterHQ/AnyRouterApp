@@ -5,19 +5,6 @@ import Testing
 struct CameraLogicTests {
     private func shot(_ n: UInt8) -> CameraShot { CameraShot(id: UUID(), data: Data([n])) }
 
-    @Test func noCameraBeatsEveryAuthorizationBecauseSettingsCannotFixIt() {
-        for authorization in [CameraAuthorization.notDetermined, .authorized, .denied, .restricted] {
-            #expect(CameraLogic.permission(authorization, hasCamera: false) == .unavailable)
-        }
-    }
-
-    @Test func eachAuthorizationKeepsItsMeaningWhenThereIsACamera() {
-        #expect(CameraLogic.permission(.notDetermined, hasCamera: true) == .notDetermined)
-        #expect(CameraLogic.permission(.authorized, hasCamera: true) == .authorized)
-        #expect(CameraLogic.permission(.denied, hasCamera: true) == .denied)
-        #expect(CameraLogic.permission(.restricted, hasCamera: true) == .restricted)
-    }
-
     @Test func theShutterNeedsAccessRoomAndNoShotInFlight() {
         #expect(CameraLogic.canTakePhoto(permission: .authorized, shots: 0, limit: 4, isCapturing: false))
         #expect(!CameraLogic.canTakePhoto(permission: .denied, shots: 0, limit: 4, isCapturing: false))

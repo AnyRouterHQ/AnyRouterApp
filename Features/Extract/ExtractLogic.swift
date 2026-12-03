@@ -32,7 +32,7 @@ enum ExtractLogic {
         let name = field.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let taken = fields.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
         guard !name.isEmpty, !taken else { return fields }
-        return fields + [FieldSpec(name, field.kind, hint: field.hint)]
+        return fields + [FieldSpec(name, field.kind)]
     }
 
     static func canExtract(text: String, fields: [FieldSpec]) -> Bool {
@@ -75,9 +75,7 @@ enum ExtractLogic {
     }
 
     private static func fieldLine(_ field: FieldSpec) -> String {
-        var line = "- \(field.name) (\(field.kind.instruction))"
-        if let hint = field.hint, !hint.isEmpty { line += ": \(hint)" }
-        return line
+        "- \(field.name) (\(field.kind.instruction))"
     }
 
     private struct Entry: Decodable {

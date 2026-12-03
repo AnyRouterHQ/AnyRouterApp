@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 final class FakeCameraController: CameraController {
     var hasCamera = true
-    var authorization: CameraAuthorization = .authorized
+    var authorization: CameraPermission = .authorized
     var hasFlash = true
     var grantsAccess = true
     var startError: (any Error)?

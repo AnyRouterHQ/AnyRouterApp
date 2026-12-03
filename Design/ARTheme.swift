@@ -11,8 +11,6 @@ enum ARTheme {
     static let contentMaxWidth: CGFloat = 720
     /// One control size for rows and hand-made glass circles: the HIG's 44 pt target. Read it through `@ScaledMetric`.
     static let controlSize: CGFloat = 44
-    /// The composer row: the one-line field and the + beside it. Read it through `@ScaledMetric`.
-    static let composerRowHeight: CGFloat = 48
 }
 
 extension View {

@@ -1,6 +1,6 @@
 import Foundation
 
-struct FieldSpec: Identifiable, Hashable, Codable, Sendable {
+struct FieldSpec: Identifiable, Hashable, Sendable {
     enum Kind: String, CaseIterable, Codable, Sendable {
         case text, number, date, money
 
@@ -25,14 +25,12 @@ struct FieldSpec: Identifiable, Hashable, Codable, Sendable {
 
     var name: String
     var kind: Kind
-    var hint: String?
 
     var id: String { name }
 
-    init(_ name: String, _ kind: Kind = .text, hint: String? = nil) {
+    init(_ name: String, _ kind: Kind = .text) {
         self.name = name
         self.kind = kind
-        self.hint = hint
     }
 }
 

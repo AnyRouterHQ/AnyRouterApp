@@ -6,7 +6,7 @@ enum CameraFailure: Error, Equatable { case noCamera, cannotConfigure, captureFa
 @MainActor
 protocol CameraController: AnyObject {
     var hasCamera: Bool { get }
-    var authorization: CameraAuthorization { get }
+    var authorization: CameraPermission { get }
     var hasFlash: Bool { get }
     func requestAccess() async -> Bool
     func start() async throws
@@ -32,7 +32,7 @@ final class AVCameraController: CameraController {
 
     var hasCamera: Bool { Self.isAvailable }
 
-    var authorization: CameraAuthorization {
+    var authorization: CameraPermission {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .notDetermined: return .notDetermined
         case .authorized: return .authorized

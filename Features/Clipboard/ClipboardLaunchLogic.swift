@@ -35,8 +35,8 @@ enum ClipboardKind: String, Equatable, Sendable {
 }
 
 enum ClipboardLaunchLogic {
-    static func shouldOffer(changeCount: Int, lastSeen: Int?, hasStrings: Bool, composerEmpty: Bool) -> Bool {
-        hasStrings && composerEmpty && changeCount != lastSeen
+    static func shouldOffer(changeCount: Int, lastSeen: Int?, composerEmpty: Bool) -> Bool {
+        composerEmpty && changeCount != lastSeen
     }
 
     static func kind(hasStrings: Bool, hasURLs: Bool, hasImages: Bool) -> ClipboardKind? {

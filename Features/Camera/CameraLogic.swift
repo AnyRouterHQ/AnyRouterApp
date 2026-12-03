@@ -1,7 +1,5 @@
 import Foundation
 
-enum CameraAuthorization: Equatable { case notDetermined, authorized, denied, restricted }
-
 enum CameraPermission: Equatable { case notDetermined, authorized, denied, restricted, unavailable }
 
 struct CameraShot: Identifiable, Equatable {
@@ -13,17 +11,6 @@ enum CameraLogic {
     static let captureFailedText = "The photo could not be taken. Try again."
     static let startFailedText = "The camera could not start. Close it and try again."
     static let flipFailedText = "The camera could not switch. Try again."
-
-    /// No camera wins over any authorization: a Simulator or an iPad without one cannot be fixed in Settings.
-    static func permission(_ authorization: CameraAuthorization, hasCamera: Bool) -> CameraPermission {
-        guard hasCamera else { return .unavailable }
-        switch authorization {
-        case .notDetermined: return .notDetermined
-        case .authorized: return .authorized
-        case .denied: return .denied
-        case .restricted: return .restricted
-        }
-    }
 
     static func canTakePhoto(permission: CameraPermission, shots: Int, limit: Int, isCapturing: Bool) -> Bool {
         permission == .authorized && shots < limit && !isCapturing

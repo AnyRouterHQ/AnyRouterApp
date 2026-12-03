@@ -74,6 +74,7 @@ final class CameraCaptureModel {
     func close() async { await controller.stop() }
 
     private func currentPermission() -> CameraPermission {
-        CameraLogic.permission(controller.authorization, hasCamera: controller.hasCamera)
+        // No camera wins over any authorization: a Simulator or an iPad without one cannot be fixed in Settings.
+        controller.hasCamera ? controller.authorization : .unavailable
     }
 }

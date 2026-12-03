@@ -10,7 +10,7 @@ enum ThreadActions {
 
     /// An empty name keeps the old title. A new title is the user's: a generated one never replaces it.
     static func rename(_ thread: ThreadRecord, to proposed: String) {
-        let title = ThreadListLogic.renamed(proposed, current: "")
+        let title = ThreadListLogic.renamed(proposed)
         guard !title.isEmpty else { return }
         thread.title = title
         thread.titleSource = .user

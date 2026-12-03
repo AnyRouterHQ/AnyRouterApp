@@ -190,11 +190,7 @@ final class IntegrationsStore {
         }
     }
 
-    func makeToolHost(approver: any ToolApproving) -> MCPToolHost? {
-        makeToolHost(enabled: enabledTools, approver: approver)
-    }
-
-    /// Same for a chosen list of tools. `reserved` are names other tool sources already use.
+    /// A host for a chosen list of tools. `reserved` are names other tool sources already use.
     func makeToolHost(
         enabled: [(server: MCPServer, tool: MCPTool)],
         approver: any ToolApproving,

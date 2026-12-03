@@ -192,7 +192,7 @@ final class AnyRouterSignInConnectTests: XCTestCase {
         XCTAssertEqual(store.state(for: .anyRouter).status, .needsSignIn)
         XCTAssertTrue(store.state(for: .anyRouter).tools.isEmpty)
         XCTAssertTrue(store.enabledTools.isEmpty)
-        XCTAssertNil(store.makeToolHost(approver: NeverAsked()))
+        XCTAssertNil(store.makeToolHost(enabled: store.enabledTools, approver: NeverAsked()))
     }
 
     func testASignOutWhileConnectingWinsOverTheLateAnswer() async {
