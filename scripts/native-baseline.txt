@@ -1,1 +1,16 @@
-Features/Chat/Composer.swift:1
+Design/CardSurface.swift:1
+Design/SettingsIcon.swift:1
+Design/StatusBanner.swift:1
+Features/Attachments/AttachmentCard.swift:2
+Features/Attachments/AttachmentViews.swift:4
+Features/Camera/CameraCaptureView.swift:3
+Features/Chat/ChatScreen.swift:1
+Features/Chat/Composer.swift:3
+Features/Chat/MarkdownTheme.swift:1
+Features/Chat/MentionSuggestions.swift:1
+Features/Chat/MessageViews.swift:1
+Features/Chat/SourcesView.swift:1
+Features/Decisions/DecisionPhotoSection.swift:1
+Features/ModelPicker/ModelLabel.swift:1
+Features/Threads/ThreadMenuPreview.swift:1
+Features/Threads/ThreadSidebar.swift:1

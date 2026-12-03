@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 BASELINE=scripts/native-baseline.txt
-PATTERN='ARColor\.|\.font\(\.ar|RoundedRectangle\(cornerRadius|Capsule\(\)|\.onTapGesture|\.shadow\(|ARIconButton|ARSearchField|ARChip|ARSectionTitle'
+PATTERN='ARColor\.|\.font\(\.ar|RoundedRectangle\(cornerRadius|Capsule\(\)|\.onTapGesture|\.shadow\(|ARIconButton|ARSearchField|ARChip|ARSectionTitle|\.rect\(cornerRadius|\.cornerRadius\(|\.system\(size|\.frame\(width: ?[0-9]'
 
 current=$(grep -rcE "$PATTERN" App Features Design --include='*.swift' | grep -v ':0$' | sort || true)
 
