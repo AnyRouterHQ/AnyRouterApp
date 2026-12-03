@@ -273,6 +273,9 @@ struct Composer: View {
         // Reading the clipboard here is the person's own tap. The row itself never reads the text.
         let clipboard = { UIPasteboard.general.string ?? "" }
         guard let action = preset.action else {
+            // Focus first, in the tap's own update: the row leaves in the update that fills the field, and a focus
+            // request made inside that update (focusTick) is dropped while the tapped button goes away (issue #83).
+            if !preset.hasOptions { focused.wrappedValue = true }
             model.choose(preset, mode: mode)
             return
         }
