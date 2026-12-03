@@ -102,30 +102,29 @@ final class ChatViewModel {
 
     func setToolsEnabled(_ on: Bool) {
         toolsDisabled = !on
-        guard let thread else { return }
-        thread.toolsDisabled = !on
-        try? context.save()
+        saveFlag { $0.toolsDisabled = !on }
     }
 
     func setMemoryOff(_ off: Bool) {
         memoryOff = off
-        guard let thread else { return }
-        thread.memoryOff = off
-        try? context.save()
+        saveFlag { $0.memoryOff = off }
     }
 
     func setChatInstructions(_ text: String?) {
         let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         chatInstructions = trimmed.isEmpty ? nil : trimmed
-        guard let thread else { return }
-        thread.instructions = chatInstructions
-        try? context.save()
+        saveFlag { $0.instructions = chatInstructions }
     }
 
     func setThinkingEnabled(_ on: Bool) {
         thinkingEnabled = on
+        saveFlag { $0.thinkingEnabled = on }
+    }
+
+    /// The chat's own switches live on the view model for a draft chat too; a saved chat keeps them on its record.
+    private func saveFlag(_ write: (ThreadRecord) -> Void) {
         guard let thread else { return }
-        thread.thinkingEnabled = on
+        write(thread)
         try? context.save()
     }
 
@@ -666,13 +665,13 @@ final class ChatViewModel {
         let presetSteps = SkillPickLogic.preset(presetSkill, budget: model.source == .anyrouter ? budget.skills : budget.skillSteps)
         let deviceSkill = presetSteps == nil && model.source != .anyrouter && toolsEnabled && mentions.isEmpty
             ? deviceSkillSteps(for: thread, model: model) : nil
-        let question = thread.messages.filter { $0.role == .user }.max { $0.createdAt < $1.createdAt }
+        let question = Self.newestQuestion(in: thread)
         if resuming == nil {
             question?.injectedContext = PromptAssembler.injectedContext(recallBlock, presetSteps ?? deviceSkill, ComposerMention.hint(for: mentions))
         }
-        let live = CompactionLogic.context(messages: turns(of: thread, for: model).filter { $0.id != replyID }, compaction: thread.compactions.last)
-        let prompt = PromptAssembler.assemble(
-            instructions: instructions, profile: profile, skills: skills, summary: live.summary, turns: live.messages)
+        let prompt = ReplyStreamLogic.prompt(
+            turns: turns(of: thread, for: model), excluding: replyID, compaction: thread.compactions.last,
+            instructions: instructions, profile: profile, skills: skills)
         let history = prompt.messages
         context.insert(assistant)
         assistant.thread = thread
@@ -711,13 +710,8 @@ final class ChatViewModel {
             if model.source == .anyrouter { toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             let picksAgain = thread.toolPick.isEmpty || thread.toolPickCompactions != thread.compactions.count
-            if model.source != .anyrouter, let asked = question?.content {
-                if picksAgain, let routedNames {
-                    toolContext.toolPick = .kept(routedNames)
-                } else {
-                    toolContext.toolPick = picksAgain ? .fresh(question: asked) : .kept(thread.toolPick)
-                }
-            }
+            toolContext.toolPick = ReplyStreamLogic.toolPick(
+                source: model.source, question: question?.content, picksAgain: picksAgain, routed: routedNames, kept: thread.toolPick)
             let runID = run.id
             let subagent = model.source == .anyrouter && toolsEnabled && subagentsEnabled() ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
             host = toolHost(toolContext).map { base -> any ToolHost in
@@ -777,10 +771,9 @@ final class ChatViewModel {
                 }
                 // The request as the chat is saved now. The system message stays as it was: a summary goes with the first
                 // kept question.
-                let rebuilt = CompactionLogic.context(
-                    messages: self.turns(of: thread, for: model).filter { $0.id != assistant.id }, compaction: thread.compactions.last)
-                let sent = PromptAssembler.assemble(
-                    instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary, turns: rebuilt.messages).messages
+                let sent = ReplyStreamLogic.prompt(
+                    turns: self.turns(of: thread, for: model), excluding: assistant.id, compaction: thread.compactions.last,
+                    instructions: instructions, profile: profile, skills: skills).messages
                 stream = Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: sent), host: tools, settings: params).run()
             }
             var failure: ReplyFailure?
@@ -998,6 +991,10 @@ final class ChatViewModel {
         model.isDeleted || model.modelContext == nil
     }
 
+    private static func newestQuestion(in thread: ThreadRecord) -> MessageRecord? {
+        thread.messages.filter { $0.role == .user }.max { $0.createdAt < $1.createdAt }
+    }
+
     private func abandon(_ replyID: UUID) {
         LiveReplies.shared.end(replyID)
         endRun()
@@ -1138,7 +1135,7 @@ final class ChatViewModel {
 
     private func memoryRecall(for thread: ThreadRecord, model: ModelDescriptor) -> [MemoryRecallLogic.Hit] {
         guard settings.useMemory, !thread.memoryOff,
-              let question = thread.messages.filter({ $0.role == .user }).max(by: { $0.createdAt < $1.createdAt }) else { return [] }
+              let question = Self.newestQuestion(in: thread) else { return [] }
         let records = MemoryStore(context: context).items.filter { record in
             (record.kind == .fact || (record.kind == .chatSummary && record.sourceThreadID != thread.id))
                 && record.sourceMessageID != question.id
@@ -1181,7 +1178,7 @@ final class ChatViewModel {
     }
 
     private func deviceSkillSteps(for thread: ThreadRecord, model: ModelDescriptor) -> String? {
-        let question = thread.messages.filter { $0.role == .user }.max(by: { $0.createdAt < $1.createdAt })?.content
+        let question = Self.newestQuestion(in: thread)?.content
         let skills = SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills())
         return SkillPickLogic.pick(question, from: skills, budget: PromptBudget.forModel(model).skillSteps)
     }
