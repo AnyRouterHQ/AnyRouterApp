@@ -49,6 +49,11 @@ packages:
   clerk-ios:
     url: https://github.com/clerk/clerk-ios
     exactVersion: 1.8.0
+  # LaTeX formulas in the Paper app (MIT, no package dependencies). It typesets with Core Text and its own math fonts:
+  # no web view and no script. Pinned exactly; the page view is its only user.
+  SwiftMath:
+    url: https://github.com/mgriebling/SwiftMath
+    exactVersion: 1.8.0
 targets:
   AnyRouter:
     type: application
@@ -109,6 +114,8 @@ targets:
         product: ClerkKit
       - package: clerk-ios
         product: ClerkKitUI
+      - package: SwiftMath
+        product: SwiftMath
       # The Control Center and Lock Screen controls and the share extension, embedded in the app's PlugIns folder.
       - target: AnyRouterControls
       - target: AnyRouterShare

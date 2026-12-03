@@ -108,6 +108,12 @@ struct LicenseNotice: Identifiable, Equatable {
             url: "https://github.com/gonzalezreal/swift-markdown-ui"
         ),
         LicenseNotice(
+            name: "SwiftMath",
+            copyright: ["Copyright (c) 2023 Computer Inspirations", "Copyright (c) 2013 MathChat"],
+            license: "MIT License. Math fonts: SIL Open Font License and GUST Font License.",
+            url: "https://github.com/mgriebling/SwiftMath"
+        ),
+        LicenseNotice(
             name: "llama.cpp",
             copyright: ["Copyright (c) 2023-2026 The ggml authors"],
             license: "MIT License",

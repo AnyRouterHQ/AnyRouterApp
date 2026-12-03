@@ -19,6 +19,7 @@ struct AppsSheet: View {
                 .navigationDestination(for: AppsRoute.self) { route in
                     switch route {
                     case .extract: ExtractScreen()
+                    case .paper: PaperScreen()
                     case .decision, .saved, .custom, .inProgress: AppRunnerEntry(route: route, showsRecent: $showsRecent)
                     }
                 }
@@ -68,7 +69,7 @@ struct AppRunnerEntry: View {
         case .decision(let id): store.start(store.apps.first { $0.id == id })
         case .saved(let id): store.start(store.savedApps.first { $0.id == id })
         case .custom: store.start(nil)
-        case .extract, .inProgress: break
+        case .extract, .paper, .inProgress: break
         }
         started = true
     }

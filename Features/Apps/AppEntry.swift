@@ -7,12 +7,14 @@ enum AppsRoute: Hashable, Sendable {
     case saved(String)
     case custom
     case extract
+    case paper
     case inProgress
 }
 
 /// One row of the Apps list. Adding an app is one more case here and one more case in `AppsLogic`.
 enum AppEntry: Hashable, Identifiable, Sendable {
     case extract
+    case paper
     case customDecision
     /// A bundled app.
     case decision(DecisionApp)
@@ -23,6 +25,7 @@ enum AppEntry: Hashable, Identifiable, Sendable {
     var id: String {
         switch self {
         case .extract: "extract"
+        case .paper: "paper"
         case .customDecision: "custom"
         case .decision(let app): "decision-\(app.id)"
         case .saved(let app): app.id
@@ -32,6 +35,7 @@ enum AppEntry: Hashable, Identifiable, Sendable {
     var route: AppsRoute {
         switch self {
         case .extract: .extract
+        case .paper: .paper
         case .customDecision: .custom
         case .decision(let app): .decision(app.id)
         case .saved(let app): .saved(app.id)

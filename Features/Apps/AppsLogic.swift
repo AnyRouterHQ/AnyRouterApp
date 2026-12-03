@@ -30,18 +30,23 @@ enum AppsLogic {
         decide += saved.map { AppEntry.saved($0) }
         decide += bundled.map { AppEntry.decision($0) }
         return [
-            AppsSection(id: "read", title: "Read & extract", entries: [.extract]),
+            AppsSection(id: "read", title: "Read & extract", entries: [.paper, .extract]),
             AppsSection(id: "decide", title: "Decide", entries: decide),
         ]
     }
 
-    /// Extract runs on any chat model, so it never needs sign-in. A decision runs on the cloud decision service.
+    /// Paper and Extract run on this device or on any model, so they never need sign-in. A decision runs on the cloud
+    /// decision service.
     static func row(_ entry: AppEntry, signedIn: Bool) -> AppRowModel {
         switch entry {
         case .extract:
             AppRowModel(
                 title: "Extract", subtitle: "Fields from a receipt, bill, invoice or email", symbol: "doc.text.magnifyingglass",
                 needsSignIn: false, identifier: "apps-extract")
+        case .paper:
+            AppRowModel(
+                title: "Paper", subtitle: "Scan a page into clean text, tables and formulas", symbol: "doc.viewfinder",
+                needsSignIn: false, identifier: "apps-paper")
         case .customDecision:
             decisionRow("Custom decision", "Write your own questions", "slider.horizontal.3", "apps-tile-custom", signedIn)
         case .decision(let app):

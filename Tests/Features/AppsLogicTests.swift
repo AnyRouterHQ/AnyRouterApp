@@ -15,12 +15,12 @@ struct AppsLogicTests {
 
     // MARK: Sections
 
-    /// Extract reads, the rest decides; the custom decision leads the decisions because it is the one that always works.
+    /// Paper and Extract read, the rest decides; the custom decision leads the decisions because it is the one that always works.
     @Test func theListHasReadThenDecideWithTheCustomDecisionFirst() throws {
         let apps = try bundled()
         let sections = AppsLogic.sections(bundled: apps, saved: [savedApp("saved-2"), savedApp("saved-1")])
         #expect(sections.map(\.title) == ["Read & extract", "Decide"])
-        #expect(sections[0].entries == [.extract])
+        #expect(sections[0].entries == [.paper, .extract])
         let decide = sections[1].entries
         #expect(decide.first == .customDecision)
         #expect(Array(decide.dropFirst().prefix(2)) == [.saved(savedApp("saved-2")), .saved(savedApp("saved-1"))], "saved apps keep the order given")
@@ -38,6 +38,7 @@ struct AppsLogicTests {
         let entries = AppsLogic.sections(bundled: apps, saved: [savedApp("saved-1")]).flatMap(\.entries)
         #expect(Set(entries.map(\.id)).count == entries.count)
         #expect(AppEntry.extract.route == .extract && AppEntry.customDecision.route == .custom)
+        #expect(AppEntry.paper.route == .paper && AppEntry.paper.id == "paper")
         #expect(AppEntry.decision(apps[0]).route == .decision(apps[0].id))
         #expect(AppEntry.saved(savedApp("saved-1")).route == .saved("saved-1"))
         #expect(AppEntry.decision(apps[0]).id == "decision-\(apps[0].id)" && AppEntry.saved(savedApp("saved-1")).id == "saved-1")
@@ -51,6 +52,9 @@ struct AppsLogicTests {
         #expect(AppsLogic.row(.extract, signedIn: true) == AppRowModel(
             title: "Extract", subtitle: "Fields from a receipt, bill, invoice or email", symbol: "doc.text.magnifyingglass",
             needsSignIn: false, identifier: "apps-extract"))
+        #expect(AppsLogic.row(.paper, signedIn: true) == AppRowModel(
+            title: "Paper", subtitle: "Scan a page into clean text, tables and formulas", symbol: "doc.viewfinder",
+            needsSignIn: false, identifier: "apps-paper"))
         #expect(AppsLogic.row(.customDecision, signedIn: true) == AppRowModel(
             title: "Custom decision", subtitle: "Write your own questions", symbol: "slider.horizontal.3",
             needsSignIn: false, identifier: "apps-tile-custom"))
@@ -61,15 +65,17 @@ struct AppsLogicTests {
         #expect(mine.title == "Refunds" && mine.subtitle == "Paste or snap, then Run" && mine.identifier == "apps-saved-7")
     }
 
-    /// Signed out, a decision cannot run, so its row says so; Extract runs on any chat model and does not.
+    /// Signed out, a decision cannot run, so its row says so; Extract and Paper run on this device and do not.
     @Test func signedOutDecisionRowsSayToSignInAndExtractDoesNot() throws {
         let email = try #require(try bundled().first { $0.id == "email-triage" })
         for entry in [AppEntry.customDecision, .decision(email), .saved(savedApp("saved-1"))] {
             let row = AppsLogic.row(entry, signedIn: false)
             #expect(row.needsSignIn && row.subtitle == "Sign in to run" && row.subtitle == AppsLogic.signInSubtitle)
         }
-        let extract = AppsLogic.row(.extract, signedIn: false)
-        #expect(!extract.needsSignIn && extract.subtitle != AppsLogic.signInSubtitle)
+        for entry in [AppEntry.extract, .paper] {
+            let row = AppsLogic.row(entry, signedIn: false)
+            #expect(!row.needsSignIn && row.subtitle != AppsLogic.signInSubtitle)
+        }
     }
 
     // MARK: Save as app

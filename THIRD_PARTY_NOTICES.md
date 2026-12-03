@@ -4,6 +4,10 @@
 
 Markdown rendering uses swift-markdown-ui (https://github.com/gonzalezreal/swift-markdown-ui), licensed under the MIT License. Copyright (c) 2020 Guillermo Gonzalez.
 
+## SwiftMath
+
+Formulas in the Paper app are typeset by SwiftMath (https://github.com/mgriebling/SwiftMath), MIT License, Copyright (c) 2023 Computer Inspirations. It is a Swift port of iosMath (https://github.com/kostub/iosMath), MIT License, Copyright (c) 2013 MathChat. Its math fonts are under the SIL Open Font License or the GUST Font License; each font's license is in the package's `mathFonts.bundle`.
+
 ## llama.cpp
 
 The GGUF engine links the official llama.cpp xcframework (https://github.com/ggml-org/llama.cpp), MIT License, Copyright (c) 2023-2026 The ggml authors.
