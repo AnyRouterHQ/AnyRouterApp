@@ -1,5 +1,65 @@
 # Changelog
 
+## [0.1.9](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.8...v0.1.9) (2026-12-03)
+
+
+### Features
+
+* **app:** cut the incident and policy apps ([34524ed](https://github.com/AnyRouterHQ/AnyRouterApp/commit/34524ed56ca79509185289de3d9a6613bd94f38f))
+* **app:** Paper app scans a page into Markdown with typeset formulas ([78aa940](https://github.com/AnyRouterHQ/AnyRouterApp/commit/78aa94017d750e96881d9c4111d82f5e76c4bd60))
+* **app:** Read text opens Paper, and one reader for every photo ([59e2e51](https://github.com/AnyRouterHQ/AnyRouterApp/commit/59e2e518814a26ec7e15e378af0a6c499f6b7cce))
+* **app:** save a custom decision as an app, and say Sign in to run when signed out ([21512a2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/21512a21bea3db64c51238994c33708f8f839489))
+* **remote:** classify image, speech and transcription models ([45c652e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/45c652e2394fbc3a46cacae9edc823c868fe3fa5))
+* **remote:** list the signed-in user's AnyRouter artifacts ([4e3ced6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4e3ced6844d5b291c5f0ff56b4915e3b88015f74))
+* **ui:** add camera rules and their tests ([490e31f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/490e31fa05be530975fb1b4b403eb3a8f6ac56d1))
+* **ui:** add one shared full-screen camera ([6ef93df](https://github.com/AnyRouterHQ/AnyRouterApp/commit/6ef93df8d553af8086642cac347802ff8bc38976))
+* **ui:** Apps is one native, sectioned list ([320ea56](https://github.com/AnyRouterHQ/AnyRouterApp/commit/320ea568cfd27f950117d22f901a15069764cde1))
+* **ui:** Artifacts list in the sidebar, with a viewer ([bdaeb44](https://github.com/AnyRouterHQ/AnyRouterApp/commit/bdaeb4407c21367b0b60f49547af98c6202d6e74))
+* **ui:** filter the model picker by kind when a requirement allows several ([54f0b06](https://github.com/AnyRouterHQ/AnyRouterApp/commit/54f0b06bfbb6171fd1783d8aaa79e3e75cb8f4de))
+* **ui:** left-aligned chat header, model name and a more button in the reply footer row ([c139158](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c139158d7ccb84f86bfb4b72c41823574dbdd5d5)), closes [#79](https://github.com/AnyRouterHQ/AnyRouterApp/issues/79)
+* **ui:** say what Chat and Task do, add Apps journey and Settings large-text pass ([812d844](https://github.com/AnyRouterHQ/AnyRouterApp/commit/812d844559d59fb351f7e8398eda0cc709bbfcdb))
+* **ui:** show what a paste is in the composer, drop the Paste app ([6691a0f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/6691a0fe633d5ea172b10a3445ed81e8e669262a))
+* **ui:** task starters on an empty chat when Task mode is on ([1f26b07](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1f26b07426755352135b1f3a855508621129758a))
+* **ui:** three suggested fills for a preset's selected blank ([89d96c6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/89d96c6368536faf7e64a109aa5c241e046515c7)), closes [#78](https://github.com/AnyRouterHQ/AnyRouterApp/issues/78)
+
+
+### Bug Fixes
+
+* **ci:** add the crash log and build to TestFlight crash issues ([2f5647a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2f5647a11a461261f6f9a155bbc2f0c6a7aa84cc))
+* **ci:** comment of a test expectation is a string literal ([3ecd776](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3ecd776631e55c1ae9af4ddb0fe1bc557561811d))
+* **ci:** composer suggestion state takes every field, so no default is left uncovered ([06a0e66](https://github.com/AnyRouterHQ/AnyRouterApp/commit/06a0e66fe19948784e78d4281fce654f73065b36))
+* **ci:** read bundle capabilities without a limit parameter ([47c564b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/47c564ba2db2c49c8e9d3b9aecf57579680bdcdf))
+* **ci:** run the placeholder fills test on the main actor ([801a30f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/801a30f8dc64188ab6138f7d82d76f0006c9b607))
+* **ci:** run the task preset tests on the main actor ([faed6aa](https://github.com/AnyRouterHQ/AnyRouterApp/commit/faed6aaf923801145ff1b68672ff33e6543f2d88))
+* **local:** trim a photo chat to the context it will really get, read the bundled catalog once ([7476513](https://github.com/AnyRouterHQ/AnyRouterApp/commit/747651354913b7a2bd2baa9a70c982d255f69827))
+* **mcp:** a tool that does not decode no longer empties the tool list ([4a80eaa](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4a80eaabc6b4a48c5da289fa33d3e7680a616a95))
+* **ui:** a custom preset with a bundled id is listed once on the launcher ([e54261f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e54261ff9ea8c28c912976844d1c64fb99ffbb31))
+* **ui:** a decision run saves the form that ran, and Extract ignores a document loaded mid-run ([25b5507](https://github.com/AnyRouterHQ/AnyRouterApp/commit/25b5507ed2a23650f51503d3ce0f1548cfab9fed))
+* **ui:** a reply ends when its chat is left, Stop works before the stream starts, queued messages keep their mentions ([3a2ff26](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3a2ff263f3f20edce2b4d68f4f6f1505bdd046a1))
+* **ui:** dim the chat beside the open drawer and drop the edge hairline ([822aced](https://github.com/AnyRouterHQ/AnyRouterApp/commit/822aced5662f7b01c8eed5132e676f6b70d1b0fb)), closes [#74](https://github.com/AnyRouterHQ/AnyRouterApp/issues/74) [#75](https://github.com/AnyRouterHQ/AnyRouterApp/issues/75)
+* **ui:** hub search of spaces, the installed count in Settings, and a stuck read-aloud row ([0781847](https://github.com/AnyRouterHQ/AnyRouterApp/commit/07818477042572779f304191bbcbbae3032abec8))
+* **ui:** one Open on AnyRouter link per artifact screen ([abb3ade](https://github.com/AnyRouterHQ/AnyRouterApp/commit/abb3ade3f9d9f0f9a57be898ebdee4d4a0b54adc))
+* **ui:** restore import SwiftUI in ReplyFooterView ([5794d92](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5794d929158822b973a27db0a77e6479494c40cc))
+* **ui:** system padding above the Chat / Task switch (fixes [#76](https://github.com/AnyRouterHQ/AnyRouterApp/issues/76)) ([691065f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/691065f5b84cab67fb4229aee55cfc82403bfe23))
+* **ui:** use the compose symbol and an icon-only drawer button at large text ([44a7aaf](https://github.com/AnyRouterHQ/AnyRouterApp/commit/44a7aaf181e96a6858488347678cff396864015e))
+
+
+### Refactoring
+
+* **app:** delete comments that restate the code in App, Core and Design ([77f7c0a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/77f7c0a95e5d9eafb8bc9a32c3a3ed03a9b40742))
+* **core:** delete comments that restate the code in Engines ([c0223c3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c0223c358e3f912b6494bd7d3d6372685a64024d))
+* **core:** delete Usage.reasoning, the mcp telemetry category and ModelRegistry.allModels ([2183c3c](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2183c3c154bdb2b22f8b0e7ad7304e49eb5c9f13))
+* **core:** list catalog models by kind from one fetch ([d1076d8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d1076d8a97fb1891beb751b6dba5802313ecca6b))
+* **design:** one card surface for inline cards ([573e32c](https://github.com/AnyRouterHQ/AnyRouterApp/commit/573e32c7f1f6aa0512dd59ff755f1835dd3624bf))
+* **local:** move device memory fixtures to tests, delete members only tests called ([1d67d07](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1d67d07da4bbab3e497da386a24778ba114edd52))
+* **remote:** headers come from the config, delete members only tests read ([cacefc9](https://github.com/AnyRouterHQ/AnyRouterApp/commit/cacefc97eeaab926442de164f8eac18eb60ff085))
+* **ui:** composer and Decisions use the shared camera ([9d5f527](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9d5f5274d9b21048a9cc696ea67d0db6e67029ed))
+* **ui:** delete comments that restate the code in Features ([dc04c34](https://github.com/AnyRouterHQ/AnyRouterApp/commit/dc04c344a419319a7c2010f1dd7f944f7d73a8c3))
+* **ui:** delete the dead clipboard send path and footer fields only tests read ([9abf6e3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9abf6e33b06ed93301541695a4b1466561700b48))
+* **ui:** delete the old picker sections, the sign-in reducer and services nothing used ([5b47135](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5b47135617260ed175e94e0cb3c0cdaaac182e7c))
+* **ui:** delete unused palette entries, dead parameters and members only tests called ([ed77caf](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ed77caf12c500fbe6539f4675738c57528cd19d4))
+* **ui:** scale fixed sizes with Dynamic Type ([4ab2359](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4ab23595d49a1257fe2175d80a9558df0c4f349d))
+
 ## [0.1.8](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.7...v0.1.8) (2026-12-03)
 
 
