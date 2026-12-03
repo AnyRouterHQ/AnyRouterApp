@@ -20,6 +20,16 @@ final class SettingsJourney: JourneyCase {
     }
 
     /// Demo launches signed in, so the other settings shot never shows these two rows. The hairline is the screenshot.
+    /// Settings root in large text: the rows and the section titles wrap instead of clipping.
+    func testRootAtLargeText() {
+        runPasses([.largeText]) { app, _ in
+            XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
+            openSettings(app)
+            step("settings-root-large")
+            audit(app, "settings-root-large")
+        }
+    }
+
     func testSignedOutAccountRowsStayApart() {
         continueAfterFailure = false
         let app = launch(["-ARDemoSignedOut", "YES", "-ARAppearance", "light"])

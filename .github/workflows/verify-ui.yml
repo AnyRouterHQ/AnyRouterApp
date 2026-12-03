@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       journeys:
-        description: "Comma list of journeys (theme, drawer, composer, model-picker, settings, hub, response-details), all, or none"
+        description: "Comma list of journeys (theme, drawer, composer, model-picker, settings, hub, response-details, apps), all, or none"
         default: all
       flows:
         description: "Comma list of UITests classes (for example KeyboardTests,ThemeTests), all, or none"
@@ -122,6 +122,7 @@ jobs:
                   settings) c=SettingsJourney ;;
                   hub) c=HubJourney ;;
                   response-details) c=ResponseDetailsJourney ;;
+                  apps) c=AppsJourney ;;
                   *) echo "unknown journey: $id"; exit 2 ;;
                 esac
                 only+=("-only-testing:AnyRouterJourneys/$c")
