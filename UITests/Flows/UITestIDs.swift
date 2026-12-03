@@ -12,6 +12,8 @@ enum UITestIDs {
     static let sidebarHeader = "sidebar.header"
     static let hubStorage = "hub.storage"
     static let composerMode = "composer.mode"
+    static let homeGreeting = "home.greeting"
+    static let suggestionPresetPrefix = "composer.suggestion.preset."
 }
 
 

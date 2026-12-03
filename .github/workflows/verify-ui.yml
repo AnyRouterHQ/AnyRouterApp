@@ -14,6 +14,11 @@ on:
       flows:
         description: "Comma list of UITests classes (for example KeyboardTests,ThemeTests), all, or none"
         default: none
+      xcode:
+        description: "Xcode and simulator major version. 27 runs the iOS 27 SDK and simulator, as TestFlight builds do (#83)"
+        type: choice
+        options: ["26", "27"]
+        default: "26"
       ipad:
         description: "Also run on iPad Pro 13-inch and iPad mini simulators, with UITests/PadLayoutTests"
         type: boolean
@@ -33,7 +38,7 @@ permissions:
 
 jobs:
   verify:
-    runs-on: macos-26
+    runs-on: ${{ inputs.xcode == '27' && 'xcode-27' || 'macos-26' }}
     # Each device leg has its own limit (LEG_MINUTES in "Run journeys"): iPhone 50, each iPad 25. This is the backstop.
     timeout-minutes: 130
     env:
@@ -43,10 +48,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Select Xcode 26
+      - name: Select Xcode
+        env:
+          XC: ${{ inputs.xcode || '26' }}
         run: |
-          XCODE=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -z "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls /Applications | grep -i xcode; exit 1; fi
+          XCODE=$(ls -d /Applications/Xcode_$XC*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then echo "No Xcode $XC on this runner"; ls /Applications | grep -i xcode; exit 1; fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
@@ -58,9 +65,9 @@ jobs:
             .build
             SourcePackages
             DerivedData
-          key: spm-dd-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
+          key: spm-dd-${{ runner.os }}-xc${{ inputs.xcode || '26' }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
           restore-keys: |
-            spm-dd-${{ runner.os }}-
+            spm-dd-${{ runner.os }}-xc${{ inputs.xcode || '26' }}-
 
       - name: Install XcodeGen
         run: brew install xcodegen
