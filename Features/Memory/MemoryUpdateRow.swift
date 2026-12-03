@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// "Memory updated" in a reply (agent design 2.3): one trace row; open, it shows the saved text with Undo and Edit.
 struct MemoryUpdateRow: View {
     let update: MemoryUpdate
     let message: MessageRecord

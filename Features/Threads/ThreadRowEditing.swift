@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Rename and delete state for a list of threads. The sidebar and the search screen share it.
 struct ThreadEditing {
     var renaming: ThreadRecord?
     var renameText = ""
@@ -14,8 +13,6 @@ struct ThreadEditing {
 }
 
 extension View {
-    /// The one long-press menu of a chat row (pin, rename, share, archive, delete) with a preview of the chat, plus
-    /// swipe actions for the two quick ones. The sidebar, View all and the archived list all use it.
     func threadActions(_ thread: ThreadRecord, editing: Binding<ThreadEditing>) -> some View {
         modifier(ThreadRowMenu(thread: thread, editing: editing))
     }

@@ -2,7 +2,6 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Sheet wrapper: the Extract form in its own navigation stack with a Close button.
 struct ExtractSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -16,7 +15,6 @@ struct ExtractSheet: View {
     }
 }
 
-/// Typed fields out of a receipt, bill, invoice or email: each answer is linked to the words it came from.
 struct ExtractScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
@@ -114,8 +112,6 @@ struct ExtractScreen: View {
         }
     }
 
-    // MARK: Sections
-
     private var documentSection: some View {
         Section {
             Menu {
@@ -207,9 +203,6 @@ struct ExtractScreen: View {
         }
     }
 
-    // MARK: Controls
-
-    /// The model as the chat header shows it, logo and short name. It opens the chat's picker.
     private var modelPill: some View {
         let model = session.resolvedModel
         return ModelTitle(
@@ -218,9 +211,6 @@ struct ExtractScreen: View {
         ) { showsModelPicker = true }
     }
 
-    // MARK: Text
-
-    /// The line with every field's source marked, and the chosen field's source marked more.
     private func highlighted(_ line: DocumentLine) -> AttributedString {
         var result = AttributedString(line.text)
         func mark(_ ranges: [Range<Int>], with color: Color) {

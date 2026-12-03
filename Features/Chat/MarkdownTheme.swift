@@ -3,8 +3,6 @@ import SwiftUI
 import UIKit
 
 extension Theme {
-    /// Markdown look in system colors. `size` is the body size at the current Dynamic Type setting and reply text size
-    /// (MarkdownUI takes points, so the view passes a scaled value); themes are cached per size and typeface.
     @MainActor static func anyRouter(size: CGFloat, font: ReplyFont = .system) -> Theme {
         let key = ThemeKey(size: Int(size.rounded()), font: font)
         if let cached = themes[key] { return cached }
@@ -62,7 +60,6 @@ extension Theme {
                 configuration.label
                     .padding(.leading, 12)
                     .overlay(alignment: .leading) {
-                        // A rule line, not text: it stays 3 pt.
                         Color(.separator).frame(width: 3)
                     }
                     .markdownTextStyle { ForegroundColor(.secondary) }
@@ -73,7 +70,6 @@ extension Theme {
                     .markdownMargin(top: 4, bottom: 12)
             }
             .table { configuration in
-                // A wide table scrolls sideways instead of squeezing its columns.
                 ScrollView(.horizontal, showsIndicators: false) {
                     configuration.label
                         .fixedSize(horizontal: true, vertical: true)
@@ -85,13 +81,10 @@ extension Theme {
     }
 }
 
-/// Fenced code block: a rounded container with the language on the left and Copy on the right. Long lines scroll
-/// sideways, a block of six lines or more gets line numbers, and keywords, strings and comments are coloured.
 struct CodeBlockView: View {
     let language: String?
     let content: String
 
-    /// From this many lines on, a block shows line numbers.
     static let lineNumberThreshold = 6
 
     @State private var hasMore = false
@@ -128,7 +121,6 @@ struct CodeBlockView: View {
                 .fixedSize(horizontal: true, vertical: true)
                 .padding(12)
             }
-            // A line that runs on fades at the edge instead of being cut mid-word; the fade goes when the end is reached.
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentSize.width - geometry.contentOffset.x - geometry.containerSize.width > 1
             } action: { _, more in
@@ -166,11 +158,9 @@ struct CodeBlockView: View {
     }
 }
 
-/// Copies text to the pasteboard and flips to a check mark for a moment, with a light tap.
 struct CopyButton: View {
     let text: String
     var showsLabel = false
-    /// The symbol's size when there is no label.
     var iconFont: Font = .footnote
     var symbol = "doc.on.doc"
     var tint: HierarchicalShapeStyle = .secondary

@@ -15,8 +15,6 @@ enum ClipboardQuickSend {
         return PresetOptionsLogic.composerText(preset, selection: selection, message: body)
     }
 
-    /// The choice for the device language, or for English when the text is already in it. Nil when the preset offers
-    /// neither, and the first choice then stands.
     static func targetLanguage(for text: String, choices: [PresetOption.Choice], deviceLanguage: String) -> PresetOption.Choice? {
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)

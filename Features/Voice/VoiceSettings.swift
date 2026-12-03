@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Voice preferences, backed by `UserDefaults`. A nil model id means the System engine.
 @MainActor @Observable
 final class VoiceSettings {
     private enum Key {
@@ -36,7 +35,6 @@ final class VoiceSettings {
         set { withMutation(keyPath: \.readRepliesAloud) { defaults.set(newValue, forKey: Key.readAloud) } }
     }
 
-    /// The language picked on the badge in the composer. Nil means detect it.
     var forcedLanguage: VoiceLanguage? {
         get { access(keyPath: \.forcedLanguage); return defaults.string(forKey: Key.forced).map(VoiceLanguage.init) }
         set { withMutation(keyPath: \.forcedLanguage) { defaults.set(newValue?.code, forKey: Key.forced) } }
@@ -57,7 +55,6 @@ final class VoiceSettings {
         set { withMutation(keyPath: \.voiceModeTarget) { defaults.set(newValue, forKey: Key.modeTarget) } }
     }
 
-    /// The language dictation settled on last time, tried first next time.
     var lastLanguage: VoiceLanguage? {
         get { access(keyPath: \.lastLanguage); return defaults.string(forKey: Key.last).map(VoiceLanguage.init) }
         set { withMutation(keyPath: \.lastLanguage) { defaults.set(newValue?.code, forKey: Key.last) } }

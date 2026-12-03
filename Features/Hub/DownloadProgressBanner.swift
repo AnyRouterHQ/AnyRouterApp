@@ -39,7 +39,6 @@ struct DownloadProgressBanner: View {
     }
 }
 
-/// Closes the sheets over the chat. The download keeps running.
 struct UseAppWhileDownloading: View {
     @Environment(ShellModel.self) private var shell
 

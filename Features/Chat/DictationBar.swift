@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Above the field while dictating: the language badge (tap to force a language), a level meter, the state, and cancel.
 struct DictationBar: View {
     let dictation: DictationController
     let hub: VoiceHub
@@ -8,7 +7,6 @@ struct DictationBar: View {
     var body: some View {
         HStack(spacing: 8) {
             languageMenu
-            // A symbol with a variable value is the system's own meter: more of the waves draw as the level rises.
             Image(systemName: "waveform", variableValue: Double(dictation.level))
                 .imageScale(.large)
                 .foregroundStyle(.tint)
@@ -51,7 +49,6 @@ struct DictationBar: View {
     }
 }
 
-/// Shown once, before the system asks for the microphone: what listening means and where the audio goes.
 struct VoicePermissionSheet: View {
     var onContinue: () -> Void
     var onNotNow: () -> Void

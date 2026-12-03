@@ -1,8 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// A reply that did not finish (`MessageRecord.failure`): one status symbol and one plain sentence, the one action
-/// that helps, the rest behind More, and the engine's own words collapsed behind Details.
 struct ReplyFailureView: View {
     let failure: ReplyFailure
     let plan: ReplyFailureLogic.ActionPlan
@@ -30,7 +28,6 @@ struct ReplyFailureView: View {
         }
     }
 
-    /// Side by side while they fit on one line each; stacked and full width at accessibility text sizes.
     private var actions: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
         let stacked = typeSize.isAccessibilitySize

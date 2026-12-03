@@ -1,6 +1,5 @@
 import AppIntents
 
-/// A preset Shortcuts can list and pass to an intent.
 struct PresetEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Preset")
     static let defaultQuery = PresetEntityQuery()
@@ -20,13 +19,11 @@ struct PresetEntityQuery: EntityQuery {
         await Self.visible()
     }
 
-    /// The presets the user sees in the app: their own first, then the built-ins they have not hidden.
     static func visible() async -> [PresetEntity] {
         await MainActor.run { PresetStore().all.filter { $0.action == nil }.map { PresetEntity(id: $0.id, title: $0.title) } }
     }
 }
 
-/// Opens the app on a fresh chat. The text goes into the composer, the preset is applied, and "Send now" sends it.
 struct AskAnyRouterIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask AnyRouter"
     static let description = IntentDescription("Start a new chat with your text and an optional preset.")
@@ -56,7 +53,6 @@ struct AskAnyRouterIntent: AppIntent {
     }
 }
 
-/// Fixes the grammar of the text a Shortcut passes in (for example the clipboard) and sends it right away.
 struct FixMyEnglishIntent: AppIntent {
     static let title: LocalizedStringResource = "Fix my English"
     static let description = IntentDescription("Correct the grammar, spelling and wording of a text.")

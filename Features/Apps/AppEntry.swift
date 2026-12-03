@@ -11,14 +11,11 @@ enum AppsRoute: Hashable, Sendable {
     case inProgress
 }
 
-/// One row of the Apps list. Adding an app is one more case here and one more case in `AppsLogic`.
 enum AppEntry: Hashable, Identifiable, Sendable {
     case extract
     case paper
     case customDecision
-    /// A bundled app.
     case decision(DecisionApp)
-    /// A custom decision the person saved.
     case saved(DecisionApp)
 
     /// Stable: these become UI test identifiers.

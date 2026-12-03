@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// First launch: the logo, one line, then Log in to AnyRouter (system web sheet) or Use local models only.
 struct OnboardingScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models
@@ -62,8 +61,6 @@ struct OnboardingScreen: View {
             .navigationDestination(isPresented: $showsLocalStep) { OnboardingLocalStep(onFinish: onFinish) }
         }
     }
-
-    // MARK: Actions
 
     private static let readableWidth: CGFloat = 560
 

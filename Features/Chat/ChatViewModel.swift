@@ -3,7 +3,6 @@ import Observation
 import SwiftData
 import UIKit
 
-/// Send, stream, stop and regenerate for one thread. A new chat has no thread until the first send.
 @MainActor @Observable
 final class ChatViewModel {
     enum Phase: Equatable { case idle, streaming, compacting }
@@ -11,41 +10,24 @@ final class ChatViewModel {
     var input = ""
     private(set) var phase: Phase = .idle
     private(set) var errorMessage: String?
-    /// Under the messages when the last request left web tools out because the device was offline.
     private(set) var offlineToolNote: String?
-    /// Name of the local model that is loading or reading the prompt, until its first token arrives. Nil otherwise.
-    /// The UI shows "Loading <name>…" and stays usable; Stop cancels.
     private(set) var loadingModelName: String?
     private(set) var thread: ThreadRecord?
-    /// Bumps when the composer should take focus (after a preset fills it).
     private(set) var focusTick = 0
-    /// The blank a preset left in `input` ("[a topic]"), for the composer to select with the focus. Nil after any other fill.
     private(set) var placeholder: Range<String.Index>?
-    /// The preset whose blank `placeholder` is, for its suggested fills (`ComposerPlaceholderChoices`).
     private(set) var placeholderPresetID: String?
-    /// Bumps when the composer should start dictating (a "Start voice" request).
     private(set) var voiceTick = 0
-    /// Per-thread "Enable thinking"; a new chat keeps it here until the first send creates the thread.
     private(set) var thinkingEnabled = false
     private(set) var toolsDisabled = false
-    /// "Don't use memory in this chat". A new chat keeps the choice until the first send creates the thread.
     private(set) var memoryOff = false
-    /// Instructions for this chat only; they replace the global ones. A new chat keeps them until the first send.
     private(set) var chatInstructions: String?
-    /// Model id saved on this thread. `nil` follows the default for new chats.
     private(set) var preferredModelID: String?
-    /// Files and photos waiting under the composer for the next send.
     private(set) var pending: [ChatAttachment] = []
-    /// Attachments still being read (images are shrunk, text and OCR are read off the main actor).
     private(set) var ingesting = 0
-    /// The readers behind `ingesting`, so a caller can wait for them instead of polling.
     @ObservationIgnored private var ingestTasks: [Task<Void, Never>] = []
-    /// Pending files that could not be moved into the thread at the last send. They stay pending, marked.
     private(set) var failedAttachmentIDs: Set<UUID> = []
-    /// Id of the thread a first send creates, so files moved by a send that failed halfway are found again.
     let draftThreadID = UUID()
 
-    /// Called once when the first send creates the thread.
     @ObservationIgnored var onThreadCreated: (@MainActor (UUID) -> Void)?
     /// Called when a reply with text ends, with that text, before a queued message starts the next reply. The end is an
     /// event, not a change of `isStreaming`: a queued send keeps it true from one reply to the next.
@@ -56,15 +38,10 @@ final class ChatViewModel {
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let models: ModelStore
     @ObservationIgnored private let save: (ModelContext) throws -> Void
-    /// Seconds from any steady clock. Injected so timings are testable.
     @ObservationIgnored private let now: () -> TimeInterval
-    /// Builds the tools for one request from what the chat holds: its attachments and the user's own words.
     @ObservationIgnored private let toolHost: @MainActor (ToolContext) -> (any ToolHost)?
-    /// Whether the device has a connection, asked at each send.
     @ObservationIgnored private let isOnline: @MainActor () -> Bool
-    /// Whether an offline request had web tools to leave out, so the chat can say so.
     @ObservationIgnored private let skipsToolsOffline: @MainActor (ToolContext) -> Bool
-    /// Web search for models that run no tool loop (local GGUF and MLX).
     @ObservationIgnored private let webSearch: PreSearcher
     @ObservationIgnored let attachmentStore: AttachmentStore
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -72,29 +49,17 @@ final class ChatViewModel {
     /// screen shows (shortcuts, tests) keep the first-message title.
     @ObservationIgnored var generatesTitles = false
     @ObservationIgnored private(set) var titleTask: Task<Void, Never>?
-    /// Queue mode state, used by ChatViewModel+Queue: a "Send now" message that goes out once the stopped reply ends,
-    /// whether the app is active, and whether a queued send waited for it to become active.
     @ObservationIgnored var promotedItem: QueueItem?
     @ObservationIgnored var isForeground = true
     @ObservationIgnored var sendsWhenActive = false
-    /// Which chat already asked its model to get ready since the last reply (agent v2 U15).
     @ObservationIgnored private var prewarmGate = PrewarmGate()
-    /// The question being answered was already retried once after folding the chat for Apple's window.
     @ObservationIgnored private var retriedAfterCompaction = false
-    /// On-device sentence vectors for recall by meaning. The chat screen sets it; without it recall is BM25 alone.
     @ObservationIgnored var embedder: OnDeviceEmbedder?
-    /// Settings › Integrations › AnyRouter › Subagents. Read at each send, so the switch applies to the next reply.
     @ObservationIgnored var subagentsEnabled: @MainActor () -> Bool = { true }
-    /// Narrows several matches for a small model. Nil keeps the word pick. Empty means no tools.
     @ObservationIgnored var toolRouter: (@MainActor (String, [String]) async -> [String]?)?
-    /// Apple's on-device model for finding what the user says about themselves after a reply (unit M6). The chat screen sets
-    /// it; without it nothing is extracted.
     @ObservationIgnored var extractor: (any MemoryExtracting)?
-    /// The extraction that follows the last reply, so a caller can wait for it.
     @ObservationIgnored private(set) var extractionTask: Task<Void, Never>?
-    /// The run of the reply being written, saved at its step boundaries.
     @ObservationIgnored private var run: AgentRunRecord?
-    /// Asks the user before a tool runs. The chat wraps it so a run that waits is saved (agent design 1.3).
     @ObservationIgnored private let approver: (any ToolApproving)?
 
     init(thread: ThreadRecord?, context: ModelContext, registry: ModelRegistry,
@@ -131,10 +96,8 @@ final class ChatViewModel {
 
     var supportsThinking: Bool { model?.supportsThinking ?? false }
 
-    /// The selected model can call tools, so the composer shows the Tools switch.
     var supportsTools: Bool { model?.capabilities.contains(.tools) ?? false }
 
-    /// Agent mode for this thread. On by default; a new chat keeps the choice until the first send creates the thread.
     var toolsEnabled: Bool { !toolsDisabled }
 
     func setToolsEnabled(_ on: Bool) {
@@ -151,7 +114,6 @@ final class ChatViewModel {
         try? context.save()
     }
 
-    /// Blank text removes the override, so the global instructions apply again.
     func setChatInstructions(_ text: String?) {
         let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         chatInstructions = trimmed.isEmpty ? nil : trimmed
@@ -173,16 +135,12 @@ final class ChatViewModel {
 
     var isStreaming: Bool { phase == .streaming }
 
-    /// Changes when a reply starts or ends and when its local model has finished loading: the moments the memory
-    /// readout can change because of this chat.
     var memoryActivity: Int { (isStreaming ? 1 : 0) | (loadingModelName == nil ? 2 : 0) }
 
     private var resolution: ModelStore.Resolution { models.resolve(preferred: preferredModelID) }
 
-    /// The model the next message goes to.
     var model: ModelDescriptor? { resolution.model }
 
-    /// One line shown when this thread's saved model cannot be used and another one takes over.
     var modelNotice: String? {
         let resolution = resolution
         guard resolution.preferredUnavailable else { return nil }
@@ -194,7 +152,6 @@ final class ChatViewModel {
     /// thread opens with its own model.
     private(set) var modelChoiceCount = 0
 
-    /// Applies to the next message in this thread, is saved on the thread, and becomes the default for new chats.
     func choose(_ model: ModelDescriptor) {
         modelChoiceCount += 1
         preferredModelID = model.id
@@ -209,14 +166,9 @@ final class ChatViewModel {
         }
     }
 
-    // MARK: Compaction
-
-    /// A summary is being written, by hand or because the chat is filling the model's window.
     private(set) var isCompacting = false
-    /// Said under the messages when the chat could not be shortened and goes out as it is. Cleared by the next send.
     private(set) var compactionNote: String?
 
-    /// What the last reply row says while the chat is being shortened, in place of the typing dots.
     var statusNote: String? { isCompacting ? String(localized: "Shortening the conversation…") : nil }
 
     var compactions: [Compaction] {
@@ -226,7 +178,6 @@ final class ChatViewModel {
 
     private var windowTokens: Int? { model.flatMap { CompactionLogic.window(for: $0) } }
 
-    /// The messages a compaction by hand would fold, or nil when the chat is too short to gain from it.
     private func manualPlan() -> CompactionPlan? {
         guard let thread else { return nil }
         return CompactionLogic.plan(
@@ -253,7 +204,6 @@ final class ChatViewModel {
         contextFraction = CompactionLogic.contextFraction(used: prompt.total, window: CompactionLogic.window(for: model))
     }
 
-    /// "Compact conversation" in the chat menu: folds the older messages into a summary written by the current model.
     @discardableResult
     func compactConversation() -> Task<Void, Never>? {
         guard phase == .idle, let thread, let model = self.model, let plan = manualPlan() else { return nil }
@@ -272,7 +222,6 @@ final class ChatViewModel {
         return task
     }
 
-    /// Asks the model for the summary of `plan` and keeps it with the thread. False when nothing came back.
     private func fold(_ plan: CompactionPlan, model: ModelDescriptor, thread: ThreadRecord) async -> Bool {
         isCompacting = true
         defer { isCompacting = false }
@@ -301,21 +250,16 @@ final class ChatViewModel {
 
     var canSend: Bool { phase == .idle && hasContent }
 
-    /// While a reply streams, Send keeps the message in the queue instead.
     var canQueue: Bool { phase == .streaming && hasContent }
 
     private var hasContent: Bool {
         ingesting == 0 && (!input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pending.isEmpty)
     }
 
-    // MARK: Attachments
-
-    /// Under the composer: pending photos and a model that cannot see them.
     var attachmentNote: String? {
         AttachmentLogic.note(for: pending, model: model, alternative: AttachmentLogic.visionAlternative(in: models.models))
     }
 
-    /// A vision model to switch to, offered next to the note.
     var visionAlternative: ModelDescriptor? {
         attachmentNote == nil ? nil : AttachmentLogic.visionAlternative(in: models.models)
     }
@@ -324,35 +268,27 @@ final class ChatViewModel {
         if let alternative = visionAlternative { choose(alternative) }
     }
 
-    /// Photos or camera images as the bytes the system gave us.
     func attachImages(_ images: [(data: Data, filename: String)]) {
         add(images.count) { store, index in try await AttachmentIngest.image(from: images[index].data, filename: images[index].filename, store: store) }
     }
 
-    /// Files from the Files importer.
     func attachFiles(_ urls: [URL]) {
         add(urls.count) { store, index in try await AttachmentIngest.file(at: urls[index], store: store) }
     }
 
-    /// Returns when every attachment started so far has been read, or has failed.
     func finishIngesting() async {
         let running = ingestTasks
         ingestTasks.removeAll()
         for task in running { await task.value }
     }
 
-    // MARK: @ mentions
-
-    /// Plugins and files the user named with @ for the next message. The send takes them.
     private(set) var mentions: [MentionItem] = []
 
-    /// Files the @ list offers: those waiting under the field, then those of this chat.
     var mentionableFiles: [ChatAttachment] {
         var seen = Set<UUID>()
         return (pending + messages.flatMap(\.attachments)).filter { seen.insert($0.id).inserted }
     }
 
-    /// Takes the "@words" out of the field and keeps the choice as a chip.
     func addMention(_ item: MentionItem) {
         let cleaned = ComposerMention.removingQuery(from: input)
         if cleaned != input {
@@ -364,8 +300,6 @@ final class ChatViewModel {
 
     func removeMention(_ item: MentionItem) { mentions.removeAll { $0.id == item.id } }
 
-    /// A preset chosen in the @ list: the "@words" leave the field, and the preset opens its choices with the rest of
-    /// the field as the message.
     func choosePreset(_ preset: PromptPreset) {
         let cleaned = ComposerMention.removingQuery(from: input)
         if cleaned != input {
@@ -382,7 +316,6 @@ final class ChatViewModel {
         attachmentStore.remove(attachment)
     }
 
-    /// Starts one reader per item; each result lands in `pending` in the order the items were picked.
     private func add(_ count: Int, _ read: @escaping @Sendable (AttachmentStore, Int) async throws -> ChatAttachment) {
         let room = max(0, AttachmentLogic.maxPerMessage - pending.count - ingesting)
         if count > room { errorMessage = "You can attach up to \(AttachmentLogic.maxPerMessage) files to a message." }
@@ -408,7 +341,6 @@ final class ChatViewModel {
         }
     }
 
-    /// The last reply can be regenerated, and a failed send can be retried.
     var canRegenerate: Bool {
         guard phase == .idle, let last = messages.last else { return false }
         return last.role == .assistant || last.role == .user
@@ -416,10 +348,8 @@ final class ChatViewModel {
 
     func dismissError() { errorMessage = nil }
 
-    /// Shows a message in the banner above the composer, for what the chat cannot do right now.
     func showError(_ message: String) { errorMessage = message }
 
-    /// The title of a chat whose first message is only files: the first file's name.
     static func attachmentTitle(_ files: [ChatAttachment]) -> String {
         guard let first = files.first else { return "Attachment" }
         return first.filename
@@ -464,8 +394,6 @@ final class ChatViewModel {
         }
     }
 
-    /// The composer took focus: Apple's on-device model loads for the chat's next turn while the person types. Nothing for any
-    /// other model, and nothing again until a reply has used the model.
     @discardableResult
     func composerFocused() -> Task<Void, Never>? {
         let id = thread?.id ?? draftThreadID
@@ -474,7 +402,6 @@ final class ChatViewModel {
         return Task { await chatModel.prewarm(chat: id) }
     }
 
-    /// Keeps the typed message for when the reply ends (see ChatViewModel+Queue).
     func enqueue() {
         guard canQueue, let thread, let adopted = adoptPending(into: thread.id) else { return }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -508,16 +435,11 @@ final class ChatViewModel {
         return true
     }
 
-    /// A preset with pickers (tone, language) waits here for the user's choices. The chat screen shows its sheet.
     var presetNeedingChoices: PromptPreset?
 
-    /// The next send is a quick action on the clipboard: the user message gets the clipboard badge.
     var nextSendFromClipboard = false
 
-    /// True while presets are offered for a paste: set by a paste into the composer, cleared by the next edit that is
-    /// not a paste, by a send, and by a choice.
     private(set) var pasteOffered = false
-    /// The block that was pasted, for `PasteLogic.detect`. Only meaningful while `pasteOffered`.
     private(set) var pastedBlock = ""
     /// Text the app put in the composer itself (a preset, a Shortcut). The change that brings exactly this text is not a paste.
     @ObservationIgnored private var ownText: String?
@@ -538,13 +460,11 @@ final class ChatViewModel {
         focusTick += 1
     }
 
-    /// The suggested fills for the selected blank. Empty once the person typed over it: its words no longer match.
     var placeholderChoices: [String] {
         guard let blank = placeholder, let id = placeholderPresetID, blank.upperBound <= input.endIndex else { return [] }
         return ComposerPlaceholderChoices.choices(for: id, placeholder: String(input[blank]))
     }
 
-    /// Puts a suggested fill in place of the selected blank and selects the next blank, if the prompt has one.
     func fillPlaceholder(_ choice: String) {
         guard let blank = placeholder, blank.upperBound <= input.endIndex else { return }
         let step = ComposerPlaceholderChoices.fill(choice, in: input, replacing: blank)
@@ -555,7 +475,6 @@ final class ChatViewModel {
         focusTick += 1
     }
 
-    /// The composer calls this for every change of `input`. A big block that appears at once is a paste.
     func inputChanged(from old: String, to new: String) {
         let own = ownText
         ownText = nil
@@ -565,10 +484,8 @@ final class ChatViewModel {
         pastedBlock = pasted ?? ""
     }
 
-    /// Applies a preset to what was pasted: the composer gets the prompt, then the text, ready to edit or send.
     func applyToPaste(_ preset: PromptPreset) {
         if preset.hasOptions {
-            // A preset with pickers (Reply to this) asks for its choices, with the pasted text as the message.
             pasteOffered = false
             presetNeedingChoices = preset
         } else {
@@ -577,8 +494,6 @@ final class ChatViewModel {
         }
     }
 
-    /// A preset tapped in the clipboard row, with the text read from the clipboard. A preset with pickers opens its
-    /// choices with the text as the message; any other preset goes out at once.
     @discardableResult
     func useClipboard(_ preset: PromptPreset, text: String) -> Task<Void, Never>? {
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -593,10 +508,6 @@ final class ChatViewModel {
         return send()
     }
 
-    /// Fills the composer with the preset prompt so the user can edit before sending. A preset with pickers opens
-    /// its choices first.
-    /// A preset into the field, never sent: the prompt into an empty field, or around what is already typed. The
-    /// cursor goes to its first blank ("[a topic]"), else to the end.
     func usePreset(_ preset: PromptPreset) {
         if preset.hasOptions {
             presetNeedingChoices = preset
@@ -608,7 +519,6 @@ final class ChatViewModel {
         armSkill(preset.skill)
     }
 
-    /// The choices are made: the prompt for them plus the message goes out as one send.
     @discardableResult
     func finishChoices(_ preset: PromptPreset, selection: PresetSelection, message: String) -> Task<Void, Never>? {
         presetNeedingChoices = nil
@@ -617,13 +527,10 @@ final class ChatViewModel {
         return send()
     }
 
-    /// A chat opened from outside the app: the composer gets the request's text and preset, and the message goes out
-    /// when the request says so.
     @discardableResult
     func start(_ request: InboundChat, preset: PromptPreset?) -> Task<Void, Never>? {
         if !request.files.isEmpty { attachFiles(request.files) }
         if request.asksForText, let preset {
-            // The preset's sheet has the system Paste button; the text so far is its message.
             fill(InboundChatLogic.composerText(preset: nil, text: request.text))
             presetNeedingChoices = preset
             return nil
@@ -650,21 +557,16 @@ final class ChatViewModel {
     func regenerate() -> Task<Void, Never>? {
         guard canRegenerate, let thread, let model = self.model else { return nil }
         if blockedOffline(model) { return nil }
-        // The new reply keeps the rows of what the question saved to memory, so Undo stays at hand.
         var memory: [MemoryUpdate] = []
         if let last = messages.last, last.role == .assistant {
             memory = last.memoryUpdates
             remove(last)
         }
         guard messages.last?.role == .user else { return nil }
-        // The question keeps the steps it was sent with, so a new reply gets them again.
         let skill = SkillPickLogic.presetName(in: messages.last?.injectedContext)
         return startStream(model: model, thread: thread, memory: memory, presetSkill: skill)
     }
 
-    // MARK: - Private
-
-    /// A cloud model cannot answer without a connection: say so, and name the model on the device that can.
     private func blockedOffline(_ model: ModelDescriptor) -> Bool {
         guard !isOnline(), OfflineLogic.needsNetwork(model) else { return false }
         errorMessage = OfflineLogic.modelMessage(for: model, suggestion: OfflineLogic.suggestedModel(in: models.models))
@@ -715,7 +617,6 @@ final class ChatViewModel {
         return created
     }
 
-    /// The chat's attachments, and only the user's own words and files as the texts a tool may trust.
     static func toolContext(for thread: ThreadRecord, modelSource: ModelSource? = nil) -> ToolContext {
         let all = thread.messages.flatMap { $0.attachments }
         let user = thread.messages.filter { $0.role == .user }
@@ -756,38 +657,27 @@ final class ChatViewModel {
         // Read before the reply can be deleted with its chat: a deleted record must not be read.
         let replyID = assistant.id
         LiveReplies.shared.begin(replyID)
-        // The plugins and files the user named with @, and the memories that match the question, go in front of the question
-        // and are stored with it (agent v2 U6); the message stays as typed.
         let recalled = memoryRecall(for: thread, model: model)
         let instructions = InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt)
         let profile = memoryProfile(for: thread, model: model)
         let recallBlock = MemoryRecallLogic.block(recalled)
-        // Cloud models with tools get the skills index and `read_skill` (agent design 4, units K1 and K2): the bundled skills
-        // and the ones the user owns and switched on.
-        // An @mention keeps them, so the system message stays the same from message to message (agent v2 U7).
         let offersSkills = model.source == .anyrouter && toolsEnabled && model.capabilities.contains(.tools)
         let offered = offersSkills ? SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills()) : []
         let skills = offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil
-        // A device engine has no `read_skill`: one matching skill's steps go in front of this question instead (unit K1).
-        // A preset names its skill outright: it goes in for every model source and grants no tool.
         let budget = PromptBudget.forModel(model)
         let presetSteps = SkillPickLogic.preset(presetSkill, budget: model.source == .anyrouter ? budget.skills : budget.skillSteps)
         let deviceSkill = presetSteps == nil && model.source != .anyrouter && toolsEnabled && mentions.isEmpty
             ? deviceSkillSteps(for: thread, model: model) : nil
-        // Written once per send and sent again as it is on every later turn. A resumed run keeps what its question was sent with.
         let question = thread.messages.filter { $0.role == .user }.max { $0.createdAt < $1.createdAt }
         if resuming == nil {
             question?.injectedContext = PromptAssembler.injectedContext(recallBlock, presetSteps ?? deviceSkill, ComposerMention.hint(for: mentions))
         }
-        // What goes out is the summary of the folded part of the chat and the messages after it; a resumed reply is not
-        // part of its own request.
         let live = CompactionLogic.context(messages: turns(of: thread, for: model).filter { $0.id != replyID }, compaction: thread.compactions.last)
         let prompt = PromptAssembler.assemble(
             instructions: instructions, profile: profile, skills: skills, summary: live.summary, turns: live.messages)
         let history = prompt.messages
         context.insert(assistant)
         assistant.thread = thread
-        // The run is saved at its step boundaries (agent design 1.3, unit G2) and deleted when it ends.
         let run = resuming?.run ?? AgentRunRecord(threadID: thread.id, messageID: replyID, modelID: model.id)
         context.insert(run)
         self.run = run
@@ -795,8 +685,6 @@ final class ChatViewModel {
             assistant.memoryUpdates = memory
             assistant.memoryHits = recalled.map { MemoryHit(memoryID: $0.candidate.id, text: $0.candidate.text) }
         }
-        // Saved with the reply before anything streams, and cleared by `finish`: if the app is closed mid-reply, the marker
-        // is what the chat finds after the next launch (agent design 1.3, unit G1). The chat ignores it while it streams.
         assistant.failure = ReplyFailure(kind: .interrupted, detail: String(localized: "The app closed while this reply was being written."))
         try? save(context)
         let params = settings.generationParams
@@ -805,7 +693,6 @@ final class ChatViewModel {
         compactionNote = nil
         var host: (any ToolHost)?
         offlineToolNote = nil
-        // Each round of the reply, and of a subagent it starts, carries the chat's id for the provider's cache (agent v2 U16).
         let chatModel = registry.model(for: model).using(CloudCacheMiddleware(sessionID: thread.id))
         if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains(.tools) {
             var toolContext = Self.toolContext(for: thread, modelSource: model.source)
@@ -821,14 +708,10 @@ final class ChatViewModel {
                 toolContext.memoryTools.append(ReadSkillTool(skills: offered))
                 toolContext.memoryTools.append(ProposeSkillTool(store: SkillProposalStore(context: context, reply: assistant)))
             }
-            // Cloud models keep working notes on the chat, which long runs repeat (agent design 4, unit G5).
             let notes = model.source == .anyrouter ? ChatNotes(context: context, thread: thread) : nil
             if let notes { toolContext.memoryTools.append(NotesTool(notes: notes)) }
             if model.source == .anyrouter { toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
-            // A device model's few tool slots go to the tools the question needs, picked at the chat's first message and
-            // again after a compaction, and kept in between (agent v2 U23). Several matches can be narrowed by the
-            // decision-model sidecar. No match means no tools.
             let picksAgain = thread.toolPick.isEmpty || thread.toolPickCompactions != thread.compactions.count
             if model.source != .anyrouter, let asked = question?.content {
                 if picksAgain, let routedNames {
@@ -838,7 +721,6 @@ final class ChatViewModel {
                 }
             }
             let runID = run.id
-            // Cloud models may hand a research task to a subagent on the same model (PLAN D28 S1).
             let subagent = model.source == .anyrouter && toolsEnabled && subagentsEnabled() ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
             host = toolHost(toolContext).map { base -> any ToolHost in
                 if model.source != .anyrouter, picksAgain {
@@ -846,7 +728,6 @@ final class ChatViewModel {
                     thread.toolPickCompactions = thread.compactions.count
                 }
                 let all = subagent.map { SubagentHost(base: base, runner: $0) as any ToolHost } ?? base
-                // The chat's tools keep their places from its first message; a tool that joins later goes at the end (agent v2 U7).
                 thread.toolSnapshot = ToolSnapshotLogic.extended(thread.toolSnapshot, with: all.specs.map(\.name))
                 return RunRecordingHost(
                     base: all, order: thread.toolSnapshot,
@@ -857,7 +738,6 @@ final class ChatViewModel {
             if skipsToolsOffline(toolContext) { offlineToolNote = OfflineLogic.toolNote }
         }
         let tools = host?.specs.isEmpty == false ? host : nil
-        // A model without a tool loop gets a search run for it when its question needs the web.
         var grounding: (query: String, context: ToolContext)?
         if toolsEnabled, resuming == nil, tools == nil, WebGrounding.appliesTo(model.source), webSearch.isOn(model.source),
             let question = thread.orderedMessages.last(where: { $0.role == .user })?.content,
@@ -878,8 +758,6 @@ final class ChatViewModel {
         let clock = now
         let knownModels = models.models
         let groundingPlan = grounding
-        // Without a search the engine is asked now, as it always was; with one it is asked once the results are in.
-        // A chat that is filling the window is shortened first, so the engine is asked once the summary is in.
         let earlyStream = groundingPlan == nil && autoPlan == nil
             ? Self.opening(
                 Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: history), host: tools, settings: params),
@@ -918,7 +796,6 @@ final class ChatViewModel {
             let pending = PacedText(smooth: !UIAccessibility.isReduceMotionEnabled, clock: clock) { assistant.content += $0 }
             pending.start()
             defer { pending.stop() }
-            // What the model thinks before it answers: sent as reasoning deltas, or inline as <think> in the text.
             var splitter = ReasoningSplitter()
             var thoughts = ReasoningRecorder()
             var thoughtsShownAt: TimeInterval?
@@ -935,14 +812,11 @@ final class ChatViewModel {
                 assistant.reasoning = thoughts.trace
             }
             var checkpoint = AgentRunLogic.Checkpoint(node: .generate, round: run.round)
-            // Time spent waiting on tool calls, left out of the reply's speed.
             var toolStarts: [String: TimeInterval] = [:]
             var toolMs = 0
             do {
                 for try await delta in stream {
-                    // A chunk that was already buffered when the user pressed stop is dropped.
                     if Task.isCancelled { continue }
-                    // The thread can be deleted while it streams; stop writing into models that are gone.
                     if Self.isGone(assistant) || Self.isGone(thread) { break }
                     if case .text = delta {} else { pending.flush() }
                     switch delta {
@@ -976,10 +850,8 @@ final class ChatViewModel {
                     case .metadata(let metadata): reported = metadata
                     case .finish, .wrote: break
                     }
-                    // A tool call and its result are step boundaries: the run is saved there, never per token.
                     if let next = AgentRunLogic.checkpoint(after: delta, from: checkpoint) {
                         checkpoint = next
-                        // A call that waits for the user keeps the run at approve until the answer comes.
                         if run.status != .awaitingApproval { run.node = next.node }
                         run.round = next.round
                         run.updatedAt = Date()
@@ -987,7 +859,6 @@ final class ChatViewModel {
                     }
                 }
             } catch is CancellationError {
-                // Stopped by the user.
             } catch {
                 // Stop can also end the request with a URL error; only a reply the user did not stop has failed.
                 if !Task.isCancelled {
@@ -1001,7 +872,6 @@ final class ChatViewModel {
                 self?.abandon(replyID)
                 return
             }
-            // A tag that never closed or never opened: the held characters are what they were.
             let rest = splitter.finish()
             if !rest.reasoning.isEmpty { showThoughts(rest.reasoning) }
             if !rest.text.isEmpty { pending.add(rest.text) }
@@ -1037,9 +907,6 @@ final class ChatViewModel {
             text: reply.content, done: steps.compactMap(\.result), calls: steps.filter { $0.result == nil }.map(\.call))
     }
 
-    /// A run that waited for the user when the app closed goes on (agent design 1.3). The loop asks again for the waiting
-    /// call, so its card comes back on its step, and Allow or Deny continues the run from `act`. Asked at init and again
-    /// when the model list changes, since a chat restored at launch can open before its model is listed.
     func resumeWaitingRun() {
         guard phase == .idle, let thread,
             let run = (try? context.fetch(FetchDescriptor<AgentRunRecord>()))?
@@ -1051,8 +918,6 @@ final class ChatViewModel {
         _ = startStream(model: model, thread: thread, resuming: (reply, run))
     }
 
-    /// The approver for one run: the run is saved as waiting while the card is up, and the answer lands on the call's
-    /// step. An approved call that runs again after a relaunch is not asked again.
     private func recordingApprover(_ base: any ToolApproving, run: AgentRunRecord, reply: MessageRecord) -> RunRecordingApprover {
         let runID = run.id
         return RunRecordingApprover(
@@ -1061,14 +926,11 @@ final class ChatViewModel {
             answered: { [weak self] request, decision in self?.noteAnswer(request, decision, runID: runID) })
     }
 
-    /// The run of this reply, while it is still the one being written.
     private func liveRun(_ id: UUID) -> AgentRunRecord? {
         guard let run, run.id == id, !Self.isGone(run) else { return nil }
         return run
     }
 
-    /// The subagent a cloud model may start, or nil when the model cannot run one or it would have no web tool. Its tools
-    /// come from a host of their own: no memory or notes, and the plain approver, so its calls are not saved with the run.
     private func subagentRunner(_ model: any ChatModel, thread: ThreadRecord, runID: UUID) -> SubagentRunner? {
         guard model.traits.runsSubagents else { return nil }
         var toolContext = Self.toolContext(for: thread, modelSource: model.descriptor.source)
@@ -1081,7 +943,6 @@ final class ChatViewModel {
             onSteps: { [weak self] call, steps in self?.noteSubagent(steps, of: call, runID: runID) })
     }
 
-    /// The subagent's calls so far, on the row of the call that started it.
     private func noteSubagent(_ steps: [ToolStep], of call: ToolCall, runID: UUID) {
         guard let run = liveRun(runID), let reply = thread?.messages.first(where: { $0.id == run.messageID }) else { return }
         reply.toolSteps = SubagentLogic.nesting(steps, under: call, in: reply.toolSteps)
@@ -1121,9 +982,6 @@ final class ChatViewModel {
         try? save(context)
     }
 
-    /// The chat as `model` reads it: each question starts with the context it was sent with (agent v2 U6). A reply whose
-    /// tool run this model made goes back as the rounds that run sent (agent v2 U5b); any other reply that used tools ends
-    /// with its tool digest (agent design 3.4).
     func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ModelMessage] {
         var steps: [UUID: [ToolStep]] = [:]
         var sent: [UUID: [AgentRound]] = [:]
@@ -1131,8 +989,6 @@ final class ChatViewModel {
             steps[message.id] = message.toolSteps
             if message.modelID == model.id { sent[message.id] = message.sentRounds }
         }
-        // A question's recalled memories go again only while memory may still reach this model: a switch turned off applies
-        // from the next request (agent design E8).
         let scopes = MemoryStore(context: context).items.map { (id: $0.id, scope: $0.scope) }
         let memoryOn = settings.useMemory && !thread.memoryOff
         let contexts = PromptAssembler.replayed(thread.messages.sorted { $0.createdAt < $1.createdAt }, for: model.id) { reply in
@@ -1148,7 +1004,6 @@ final class ChatViewModel {
         model.isDeleted || model.modelContext == nil
     }
 
-    /// The thread was deleted during the reply: nothing to save, the view model just returns to idle.
     private func abandon(_ replyID: UUID) {
         LiveReplies.shared.end(replyID)
         endRun()
@@ -1157,19 +1012,15 @@ final class ChatViewModel {
         loadingModelName = nil
     }
 
-    /// A run that ended has nothing left to resume.
     private func endRun() {
         if let run, !Self.isGone(run) { context.delete(run) }
         run = nil
     }
 
-    /// Seconds between screen updates while text streams in.
     nonisolated static let textInterval: TimeInterval = 0.05
 
     static func milliseconds(_ seconds: TimeInterval) -> Int { max(0, Int((seconds * 1000).rounded())) }
 
-    /// The metadata stored with a reply: what the server reported (or "On device" and cost 0 for
-    /// local and Apple models), plus token counts and the timings measured here.
     static func finalMetadata(
         _ reported: ResponseMetadata?, tokens: Usage?, model: ModelDescriptor,
         ttftMs: Int?, totalMs: Int, toolMs: Int = 0, toolCostUSD: Decimal = 0, toolTokens: (prompt: Int, completion: Int) = (0, 0),
@@ -1190,21 +1041,16 @@ final class ChatViewModel {
         if metadata.promptTokens == nil { metadata.promptTokens = tokens?.input }
         if metadata.completionTokens == nil { metadata.completionTokens = tokens?.output }
         if metadata.decodedTokens == nil { metadata.decodedTokens = tokens?.decoded }
-        // What the provider cache served and stored, and the cost, from the usage when the server's metadata left them out.
         if metadata.cachedTokens == nil, let read = tokens?.cacheRead, read > 0 { metadata.cachedTokens = read }
         if metadata.cacheWriteTokens == nil, let written = tokens?.cacheWrite, written > 0 { metadata.cacheWriteTokens = written }
         if metadata.costUSD == nil { metadata.costUSD = tokens?.costUSD }
         metadata.ttftMs = ttftMs
         metadata.totalMs = totalMs
         if toolMs > 0 { metadata.toolMs = toolMs }
-        // Calls that spend AnyRouter credits (`decide`) count in the reply's cost, on a device reply too.
         if toolCostUSD > 0 { metadata.costUSD = (metadata.costUSD ?? 0) + toolCostUSD }
-        // A subagent's requests count in the reply's tokens.
         return SubagentLogic.adding(toolTokens, to: metadata)
     }
 
-    /// Runs the search with a row in the reply ("Searching the web for …") and returns the results to put in front of the
-    /// question. Without results it returns nil, and without an answer the row is removed.
     private func ground(query: String, context: ToolContext, assistant: MessageRecord) async -> String? {
         let call = ToolCall(
             id: UUID().uuidString, name: WebSearchBinding.name,
@@ -1225,13 +1071,10 @@ final class ChatViewModel {
         assistant.toolSteps = steps
     }
 
-    /// A failed reply stays, even empty, with its failure on it: the chat shows it in place, also after a relaunch, and
-    /// Retry replaces it.
     private func finish(_ assistant: MessageRecord, in thread: ThreadRecord, failure: ReplyFailure?) {
         prewarmGate.replyEnded()
         LiveReplies.shared.end(assistant.id)
         endRun()
-        // Nothing is running any more, so a step without a result was cut off.
         var steps = assistant.toolSteps
         for index in steps.indices where steps[index].result == nil {
             steps[index].result = ToolResult(
@@ -1269,8 +1112,6 @@ final class ChatViewModel {
         queueReplyEnded(failure: failure)
     }
 
-    /// Apple's model said the chat no longer fits its window: fold the older messages once and ask again (agent design
-    /// 3.5). A second failure stays on the reply, with Shorten chat.
     private func retryAfterCompaction(_ failed: MessageRecord, in thread: ThreadRecord) -> Bool {
         guard let model, model.source == .apple, !retriedAfterCompaction,
               let plan = CompactionLogic.plan(
@@ -1290,7 +1131,6 @@ final class ChatViewModel {
         return true
     }
 
-    /// The always-on memory profile for this request. The chat's first send freezes which items it uses.
     private func memoryProfile(for thread: ThreadRecord, model: ModelDescriptor) -> String? {
         let items = MemoryStore(context: context).items.map {
             MemoryProfileLogic.Item(id: $0.id, kind: $0.kind, text: $0.text, scope: $0.scope, createdAt: $0.createdAt)
@@ -1302,8 +1142,6 @@ final class ChatViewModel {
             deviceMemoriesInCloud: settings.deviceMemoriesInCloudChats, budget: PromptBudget.forModel(model).profile)
     }
 
-    /// Facts and chat summaries that match the question (agent design 2.4), by the same switches and scope rules as the
-    /// profile. An item saved from this very question is left out: the question already says it.
     private func memoryRecall(for thread: ThreadRecord, model: ModelDescriptor) -> [MemoryRecallLogic.Hit] {
         guard settings.useMemory, !thread.memoryOff,
               let question = thread.messages.filter({ $0.role == .user }).max(by: { $0.createdAt < $1.createdAt }) else { return [] }
@@ -1340,7 +1178,6 @@ final class ChatViewModel {
         let questionID = question.id
         return Task {
             let found = MemoryExtractionLogic.clean(await extractor.statements(in: text), message: text)
-            // The chat may be deleted while the model works.
             guard !found.isEmpty, !Self.isGone(reply), !Self.isGone(thread) else { return }
             let updates = MemoryStore(context: self.context).rememberExtracted(found, messageID: questionID, thread: thread)
             guard !updates.isEmpty else { return }
@@ -1349,15 +1186,12 @@ final class ChatViewModel {
         }
     }
 
-    /// The steps of the enabled skill that matches the question, if any fits the device budget.
     private func deviceSkillSteps(for thread: ThreadRecord, model: ModelDescriptor) -> String? {
         let question = thread.messages.filter { $0.role == .user }.max(by: { $0.createdAt < $1.createdAt })?.content
         let skills = SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills())
         return SkillPickLogic.pick(question, from: skills, budget: PromptBudget.forModel(model).skillSteps)
     }
 
-    /// The chat loses focus: keep its summary in memory for search_chats and recall in other chats (agent design 2.3).
-    /// Nothing runs for a short chat, one not changed since its last summary, or with memory off.
     @discardableResult
     func summarizeForMemory() -> Task<Void, Never>? {
         guard settings.useMemory, let thread, !thread.memoryOff, phase == .idle, let chat = model else { return nil }
@@ -1380,10 +1214,8 @@ final class ChatViewModel {
         }
     }
 
-    /// The cloud model "Ask a cloud model" would use, or nil when none is usable.
     var escalationModel: ModelDescriptor? { EscalationLogic.cloudModel(in: models.models) }
 
-    /// "Ask a cloud model": the question goes to a cloud model, after the chat showed the notice. Nil when none is usable.
     @discardableResult
     func askCloudModel() -> Task<Void, Never>? {
         guard let cloud = escalationModel else { return nil }
@@ -1391,7 +1223,6 @@ final class ChatViewModel {
         return regenerate()
     }
 
-    /// Asks for a title while the thread still has the one cut from its first message. A failure keeps that one.
     private func startTitle(for thread: ThreadRecord, chat: ModelDescriptor) -> Task<Void, Never>? {
         let plan = TitleLogic.plan(
             source: thread.titleSource, messages: thread.orderedMessages, chat: chat, models: models.models, isOnline: isOnline())
@@ -1399,7 +1230,6 @@ final class ChatViewModel {
         // Holds the view model on purpose: leaving the chat while the model writes must not lose the title.
         return Task {
             let title = await TitleGenerator.title(for: plan, registry: self.registry)
-            // The user may have renamed the chat, or deleted it, while the model wrote.
             guard let title, !Self.isGone(thread), thread.titleSource == .firstMessage else { return }
             thread.title = title
             thread.titleSource = .generated

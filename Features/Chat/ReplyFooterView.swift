@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// The row under a finished reply: the action icons (copy, share, read aloud, regenerate), the sources and memories
-/// icons when there are any, the model name as a short caption, then a "…" button that opens a sheet with every
-/// detail (cost and speed too). All icons share one size and sit on one centre line. At accessibility text sizes, or
-/// when the caption would get too narrow, the caption drops to its own line instead of squeezing the icons. The reply's
-/// long-press menu has Read Aloud and Copy Reply too. What shows, and in which order, comes from `ReplyFooter`.
 struct ReplyFooterRow: View {
     let message: MessageRecord
     let footer: ReplyFooter
@@ -57,7 +52,6 @@ struct ReplyFooterRow: View {
         }
     }
 
-    /// The actions, then the sources and memories icons, all one size.
     private var icons: some View {
         HStack(spacing: 0) {
             actions
@@ -66,7 +60,6 @@ struct ReplyFooterRow: View {
         }
     }
 
-    /// The model name in caption type. One line with an ellipsis inline; it may wrap when it has its own line.
     @ViewBuilder
     private var caption: some View {
         if footer.showsMore {
@@ -80,7 +73,6 @@ struct ReplyFooterRow: View {
         }
     }
 
-    /// Apple Foundation shows the Apple logo, not the word Apple.
     private var captionLabel: some View {
         HStack(spacing: 4) {
             if footer.summary.showsAppleLogo {
@@ -97,7 +89,6 @@ struct ReplyFooterRow: View {
         .padding(.horizontal, 8)
     }
 
-    /// The "…" button; the same sheet as a tap on the caption.
     @ViewBuilder
     private var moreButton: some View {
         if footer.showsMore {
@@ -116,8 +107,6 @@ struct ReplyFooterRow: View {
         ForEach(footer.actions, id: \.self) { action in
             switch action {
             case .copy:
-                // The whole reply; a long press on the reply selects any part of it in place.
-                // A plain square.on.square reads cleaner at the footer's size than the doc stack.
                 CopyButton(text: message.content, iconFont: .title3, symbol: "square.on.square", tint: .primary)
                     .hoverEffect(.highlight)
                     .accessibilityIdentifier("reply.copy")
@@ -170,7 +159,6 @@ struct ReplyFooterRow: View {
         }
     }
 
-    /// "Used 2 memories": what recall put in front of the question, each with Forget.
     @ViewBuilder
     private var memoriesButton: some View {
         let hits = message.memoryHits

@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Settings as a native drill-down: a sheet with a navigation stack and a grouped inset list.
 struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(ShellModel.self) private var shell
@@ -54,7 +53,6 @@ private struct SettingsList: View {
         }
     }
 
-    /// The second line of a row that has one: how much is installed, which cloud model is the default.
     private func subtitle(for destination: SettingsDestination) -> String? {
         switch destination {
         case .localModels:
@@ -72,7 +70,6 @@ private struct SettingsList: View {
     }
 }
 
-/// The single routing switch. Add a case to `SettingsDestination` and a branch here.
 struct SettingsDestinationView: View {
     let destination: SettingsDestination
 

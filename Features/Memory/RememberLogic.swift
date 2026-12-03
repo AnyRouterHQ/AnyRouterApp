@@ -7,7 +7,6 @@ enum RememberLogic {
     struct Candidate: Equatable, Sendable {
         let text: String
         let kind: MemoryKind
-        /// The user asked to remember it.
         let explicit: Bool
     }
 
@@ -46,7 +45,6 @@ enum RememberLogic {
     /// Any other word there makes it a statement about the past ("I remember that day"), not an ask.
     private static let leadWords: Set<String> = ["please", "ok", "okay", "also", "and", "so", "hey", "oh", "lam", "on", "hay", "ban", "a", "nhe", "oi"]
 
-    /// The first statement in the message worth saving, or nil. A question ("Do you remember that film?") is not one.
     static func candidate(in message: String) -> Candidate? {
         for cue in cues {
             guard let range = wordRange(of: cue.phrase, in: message) else { continue }
@@ -86,7 +84,6 @@ enum RememberLogic {
         return nil
     }
 
-    /// The row's words for each outcome.
     static func title(of outcome: MemoryUpdate.Outcome) -> String {
         switch outcome {
         case .saved: String(localized: "Memory updated")

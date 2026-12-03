@@ -1,8 +1,6 @@
 import Foundation
 
 extension ChatViewModel {
-    /// The row above the composer for the chat as it is now. The clipboard, dictation and the @ list live outside the
-    /// view model, so the composer passes them in.
     func suggestions(
         presets: PresetStore, clipboardKind: ClipboardKind?, clipboardContent: ClipboardKind?, isDictating: Bool,
         mentionPanelOpen: Bool

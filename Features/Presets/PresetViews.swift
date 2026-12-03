@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// All presets with search and a category filter, opened from the composer's sparkles button.
 struct PresetSheet: View {
     let store: PresetStore
     var onPick: (PromptPreset) -> Void
@@ -55,7 +54,6 @@ struct PresetSheet: View {
     }
 }
 
-/// Settings page: add, edit and delete your own presets; hide or restore built-ins.
 struct PresetsSettingsSheet: View {
     let store: PresetStore
     @State private var editing: PromptPreset?

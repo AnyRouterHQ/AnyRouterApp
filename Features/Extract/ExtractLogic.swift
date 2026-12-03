@@ -1,6 +1,5 @@
 import Foundation
 
-/// The pure part of Extract: presets, the prompt, reading the model's JSON, and finding each quote in the document text.
 enum ExtractLogic {
     static let customID = "custom"
     static let notFoundNote = "Not found in the text"
@@ -29,9 +28,6 @@ enum ExtractLogic {
 
     static func preset(id: String) -> ExtractPreset? { presets.first { $0.id == id } }
 
-    // MARK: Fields the user adds
-
-    /// `fields` with `field` added, unless its name is blank or already there (names are compared without case).
     static func adding(_ field: FieldSpec, to fields: [FieldSpec]) -> [FieldSpec] {
         let name = field.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let taken = fields.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
@@ -43,8 +39,6 @@ enum ExtractLogic {
         !fields.isEmpty && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    // MARK: Document text sent to the model
-
     /// A phone model has a small context, so it gets less of the document than a cloud model.
     static func characterLimit(for source: ModelSource) -> Int {
         switch source {
@@ -53,7 +47,6 @@ enum ExtractLogic {
         }
     }
 
-    /// The first `limit` characters, and whether anything was cut. Offsets in the cut text are offsets in the full text.
     static func clipped(_ text: String, limit: Int) -> (text: String, isCut: Bool) {
         guard text.count > limit else { return (text, false) }
         return (String(text.prefix(limit)), true)
@@ -62,8 +55,6 @@ enum ExtractLogic {
     static func cutNote(limit: Int, total: Int) -> String {
         "Only the first \(limit) of \(total) characters are sent to this model."
     }
-
-    // MARK: Prompt
 
     static func prompt(fields: [FieldSpec], text: String) -> String {
         let list = fields.map(fieldLine).joined(separator: "\n")
@@ -89,15 +80,12 @@ enum ExtractLogic {
         return line
     }
 
-    // MARK: Reply
-
     private struct Entry: Decodable {
         let name: String
         let value: Loose?
         let quote: String?
     }
 
-    /// A value the model wrote as a string, a number or null.
     private struct Loose: Decodable {
         let text: String
 
@@ -115,8 +103,6 @@ enum ExtractLogic {
         }
     }
 
-    /// One result per requested field, in the order asked. A field the reply leaves out has an empty value and quote.
-    /// Fences and prose around the JSON array are ignored; a reply with no readable array throws.
     static func parse(_ reply: String, fields: [FieldSpec], in text: String) throws -> [ExtractedField] {
         let entries = try entries(in: reply)
         return fields.map { spec in
@@ -127,7 +113,6 @@ enum ExtractLogic {
         }
     }
 
-    /// The first `[...]` in the reply that reads as a list of fields. Prose such as "see [1]" before it is skipped.
     private static func entries(in reply: String) throws -> [Entry] {
         let bytes = Array(reply.utf8)
         var from = 0
@@ -141,7 +126,6 @@ enum ExtractLogic {
         throw ExtractError.unreadable
     }
 
-    /// The `]` that closes the `[` at `open`, skipping brackets inside JSON strings.
     private static func closingBracket(in bytes: [UInt8], from open: Int) -> Int? {
         var depth = 0
         var inString = false
@@ -168,10 +152,6 @@ enum ExtractLogic {
         return nil
     }
 
-    // MARK: Finding the quote
-
-    /// The quote's character offsets in `text`: an exact match first, then one that ignores case and treats any run of
-    /// whitespace as one space. Nil for an empty quote or one that is not there.
     static func locate(_ quote: String, in text: String) -> Range<Int>? {
         let needle = Array(quote.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !needle.isEmpty else { return nil }
@@ -193,8 +173,6 @@ enum ExtractLogic {
         return nil
     }
 
-    /// Lowercased characters with each whitespace run as one space and none at the start, each with the offset of the
-    /// original character it came from.
     private static func fold(_ characters: [Character]) -> [(character: Character, origin: Int)] {
         var folded: [(character: Character, origin: Int)] = []
         for (offset, character) in characters.enumerated() {
@@ -207,8 +185,6 @@ enum ExtractLogic {
         return folded
     }
 
-    // MARK: Showing the source
-
     static func lines(of text: String) -> [DocumentLine] {
         var start = 0
         return text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).enumerated().map { index, line in
@@ -217,12 +193,10 @@ enum ExtractLogic {
         }
     }
 
-    /// The id of the line a character offset falls on.
     static func lineID(containing offset: Int, in lines: [DocumentLine]) -> Int? {
         lines.last { $0.start <= offset }?.id
     }
 
-    /// The parts of `ranges` that fall on `line`, as offsets inside the line.
     static func localRanges(_ ranges: [Range<Int>], in line: DocumentLine) -> [Range<Int>] {
         ranges.compactMap { range in
             let lower = max(range.lowerBound, line.start)
@@ -231,22 +205,17 @@ enum ExtractLogic {
         }
     }
 
-    /// A character range as string indices, or nil when it does not fit the text.
     static func stringRange(_ range: Range<Int>, in text: String) -> Range<String.Index>? {
         guard range.lowerBound >= 0, range.upperBound <= text.count else { return nil }
         let lower = text.index(text.startIndex, offsetBy: range.lowerBound)
         return lower..<text.index(lower, offsetBy: range.count)
     }
 
-    // MARK: Results
-
-    /// What the row says under a value that cannot be tied to the document.
     static func note(for field: ExtractedField) -> String? {
         if field.value.isEmpty { return noValueNote }
         return field.source == nil ? notFoundNote : nil
     }
 
-    /// The fields as "Name: value" lines, for Share.
     static func exported(_ fields: [ExtractedField]) -> String {
         fields.filter { !$0.value.isEmpty }.map { "\($0.name): \($0.value)" }.joined(separator: "\n")
     }

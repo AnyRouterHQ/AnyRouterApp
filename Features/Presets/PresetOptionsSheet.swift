@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// One menu picker per option of a preset (tone, language, people, tip).
 struct PresetOptionPickers: View {
     let options: [PresetOption]
     @Binding var selection: PresetSelection
@@ -19,7 +18,6 @@ struct PresetOptionPickers: View {
     }
 }
 
-/// The choices for a preset with pickers (tone, language) and the message to answer. The confirm button sends it.
 struct PresetOptionsSheet: View {
     let preset: PromptPreset
     var onConfirm: (PresetSelection, String) -> Void

@@ -1,6 +1,5 @@
 import Foundation
 
-/// What to ask for a chat's title, whether and where to ask it, and how to clean the answer. Pure: the chat only runs the request.
 struct TitlePlan: Equatable {
     var model: ModelDescriptor
     var system: String
@@ -8,7 +7,6 @@ struct TitlePlan: Equatable {
 }
 
 enum TitleLogic {
-    /// The title is asked to stay this short.
     static let maxTokens = 24
     static let maxLength = 60
     /// Each side of the exchange is cut to this many characters in the request, so a small window is enough.
@@ -40,8 +38,6 @@ enum TitleLogic {
         return OfflineLogic.needsNetwork(chat) && !isOnline ? nil : chat
     }
 
-    /// The title from the model's raw answer: no thinking, one line, no label, no quotes, no closing period, short.
-    /// Nil when nothing is left.
     static func clean(_ raw: String) -> String? {
         var splitter = ReasoningSplitter()
         let answer = splitter.feed(raw).text + splitter.finish().text

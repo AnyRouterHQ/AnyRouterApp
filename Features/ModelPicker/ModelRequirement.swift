@@ -1,11 +1,7 @@
 import Foundation
 
-/// What a model must do to be listed in the picker. The chat takes every chat model; a mini app narrows the list, and
-/// a model that does not meet it is hidden, not dimmed.
 struct ModelRequirement: Equatable, Sendable {
-    /// The kinds that may be picked, in display order. The first is the one the picker opens on.
     var kinds: [ModelKind]
-    /// Every listed model must read all of these (a photo is attached, so `.image`).
     var requiredInputs: Set<Modality> = []
 
     static let chat = ModelRequirement(kinds: [.chat])
@@ -17,7 +13,6 @@ struct ModelRequirement: Equatable, Sendable {
     /// Only chat models run on the device, so a requirement without chat lists no local model.
     var allowsLocal: Bool { kinds.contains(.chat) }
 
-    /// The models of `kind` that meet the requirement, usable or not, in list order. A kind it does not allow lists none.
     func models(_ lists: [ModelKind: [ModelDescriptor]], kind: ModelKind) -> [ModelDescriptor] {
         guard kinds.contains(kind), let listed = lists[kind] else { return [] }
         return listed.filter(accepts)
@@ -33,14 +28,12 @@ struct ModelRequirement: Equatable, Sendable {
 }
 
 extension ModelStore {
-    /// The models the picker and a mini app consider for `requirement`, of `kind` (the requirement's first kind when nil).
     func listed(for requirement: ModelRequirement, kind: ModelKind? = nil) -> [ModelDescriptor] {
         guard let kind else { return listed(for: requirement, kind: requirement.kinds[0]) }
         return requirement.models([kind: models(of: kind)], kind: kind)
     }
 }
 
-/// Which model a mini app runs.
 enum MiniAppModelChoice {
     /// The first of `ids` (wire ids: the person's pick, then the app's preferred and fallback models) that is in
     /// `candidates` and usable now, else the first usable candidate. Usable means signed in for a cloud model and
@@ -55,7 +48,6 @@ enum MiniAppModelChoice {
     }
 }
 
-/// The model the person picked in each mini app, by app key, as a wire id. Kept apart from the chat's default model.
 struct MiniAppModelPicks {
     private let defaults: UserDefaults
 

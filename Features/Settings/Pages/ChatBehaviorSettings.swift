@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// What the app does when it opens: the keyboard and when a new chat starts.
 struct ChatBehaviorSettings: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.openURL) private var openURL

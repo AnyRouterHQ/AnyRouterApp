@@ -1,6 +1,5 @@
 import Foundation
 
-/// Runs a title request on the engine the plan names.
 enum TitleGenerator {
     /// The cleaned title, or nil when the engine failed, was cancelled, or answered with nothing usable.
     @MainActor

@@ -1,8 +1,6 @@
 import Foundation
 
-/// Turns what the share extension left (a payload in the App Group inbox, or a link) into a request for a fresh chat.
 enum ShareImportLogic {
-    /// The shared text and the link, one under the other. Nil when there is neither.
     static func text(of payload: SharedPayload) -> String? {
         let parts = [payload.text, payload.url].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
         let joined = parts.filter { !$0.isEmpty }.joined(separator: "\n")

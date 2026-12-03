@@ -1,11 +1,9 @@
 import Foundation
 
-/// Why a reply did not finish. Stored on the reply (`MessageRecord.failure`), so a failed reply reads the same after a relaunch.
 struct ReplyFailure: Codable, Equatable, Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case offline, timeout, signedOut, outOfCredits, rateLimited, modelUnavailable, contextTooLong
         case toolFailed, localOutOfMemory, localLoadFailed, localNeedsMemoryCapability, cancelled, unknown
-        /// Set when a reply starts and cleared when it ends: still there after a launch, the app closed while it was written.
         case interrupted
 
         /// A kind this build does not know (saved by a newer one) reads as unknown instead of failing the whole reply.
@@ -15,22 +13,16 @@ struct ReplyFailure: Codable, Equatable, Sendable {
         }
     }
 
-    /// What the reply offers to do about it.
     enum Action: Hashable, Sendable {
         case retry, signIn, chooseModel, shortenChat, openSettings
-        /// A reply from a model on this device asks a cloud model instead, after a notice (agent design X1).
         case askCloudModel
     }
 
     var kind: Kind
-    /// The engine's own words, shown behind Details.
     var detail: String
 }
 
-/// Engine errors in, one plain sentence and one action out. The raw text is kept as the detail.
 enum ReplyFailureLogic {
-    /// `hasMemoryEntitlement`: whether this install is signed with either memory entitlement, nil when its signature
-    /// cannot be read. Consulted only when the error is the address-space failure.
     static func classify(_ error: any Error, hasMemoryEntitlement: Bool? = nil) -> ReplyFailure {
         let text = error.localizedDescription
         let missing = missingMemoryCapability(errorText: text, hasMemoryEntitlement: isAddressSpaceFailure(text) ? hasMemoryEntitlement : nil)
@@ -61,7 +53,6 @@ enum ReplyFailureLogic {
         }
     }
 
-    /// One short sentence for the reply.
     static func message(for kind: ReplyFailure.Kind) -> String {
         switch kind {
         case .offline: String(localized: "You're offline. Connect to the internet, then try again.")
@@ -100,9 +91,6 @@ enum ReplyFailureLogic {
         }
     }
 
-    /// The action that fixes it, then Retry when that is something else and the reply can still be retried. A device
-    /// model that could not answer (too long a chat, too little memory, not loaded) can hand the question to a cloud
-    /// model when `canAskCloud`; the app never does that by itself.
     static func actions(for kind: ReplyFailure.Kind, canRetry: Bool, canAskCloud: Bool = false) -> [ReplyFailure.Action] {
         let escalates = canAskCloud && [.contextTooLong, .localOutOfMemory, .localLoadFailed, .localNeedsMemoryCapability, .modelUnavailable].contains(kind)
         return fixes(for: kind, canRetry: canRetry) + (escalates ? [.askCloudModel] : [])
@@ -143,8 +131,6 @@ enum ReplyFailureLogic {
         case .askCloudModel: String(localized: "Ask a cloud model")
         }
     }
-
-    // MARK: - Private
 
     private static func kind(of code: URLError.Code) -> ReplyFailure.Kind {
         switch code {

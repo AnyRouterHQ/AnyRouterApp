@@ -13,9 +13,7 @@ final class SkillsModel {
     }
 
     private(set) var pending: PendingImport?
-    /// The reason the last action was refused, shown at the top of the page.
     private(set) var failure: String?
-    /// What the last sync changed.
     private(set) var syncNote: String?
     private(set) var isWorking = false
 
@@ -27,7 +25,6 @@ final class SkillsModel {
         self.hub = hub
     }
 
-    /// Fetches and parses the file at `text`, then waits for approval in `pending`.
     func importFromURL(_ text: String) async {
         failure = nil
         pending = nil
@@ -62,7 +59,6 @@ final class SkillsModel {
         }
     }
 
-    /// Runs a write; a refusal shows at the top of the page.
     func perform(_ work: () throws -> Void) {
         failure = nil
         do { try work() } catch { failure = error.localizedDescription }

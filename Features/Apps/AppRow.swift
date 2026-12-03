@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// One row of the Apps list: a native link with a symbol, the app's name and one line under it.
 struct AppRow: View {
     let model: AppRowModel
     let route: AppsRoute
@@ -19,7 +18,6 @@ struct AppRow: View {
         .accessibilityIdentifier(model.identifier)
     }
 
-    /// A lock, not a color, marks a row that needs sign-in.
     @ViewBuilder
     private var subtitle: some View {
         if model.needsSignIn {

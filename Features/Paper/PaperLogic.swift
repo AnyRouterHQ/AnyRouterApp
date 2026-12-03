@@ -1,6 +1,5 @@
 import Foundation
 
-/// How a page is read: by a model that reads images, which keeps formulas, or by Vision on this device.
 enum PaperReader: String, CaseIterable, Identifiable, Sendable {
     case model, device
 
@@ -39,17 +38,12 @@ enum PaperError: Error, Equatable, LocalizedError {
     }
 }
 
-/// The rules of the Paper app: what the model is asked, what is kept of its answer, and what the screen says.
 enum PaperLogic {
-    /// The key the Paper app's model pick is remembered under.
     static let pickKey = "paper"
-    /// Any chat model that reads images, on this device or on AnyRouter.
     static let requirement = ModelRequirement(kinds: [.chat], requiredInputs: [.image])
     static let maxPages = 6
-    /// Longest side of the page a model gets, in pixels.
     static let pageSide = 2000
     static let previewSide = 1600
-    /// What the model answers for a page without text.
     static let noTextReply = "NO_TEXT"
     static let request = "Copy this page."
 
@@ -66,8 +60,6 @@ enum PaperLogic {
 
         If the page has no text, answer with exactly NO_TEXT.
         """#
-
-    // MARK: The model's answer
 
     /// The page in a model's answer, or nil when it found no text. The answer is only ever text: a code block around
     /// the whole page is opened, formulas are written with dollars, and nothing in it is run.
@@ -89,12 +81,9 @@ enum PaperLogic {
         return isMarkdown || isBare ? inner.joined(separator: "\n") : text
     }
 
-    /// Several pages: one after another with a rule between.
     static func join(_ pages: [String]) -> String {
         pages.joined(separator: "\n\n---\n\n")
     }
-
-    // MARK: Pages
 
     static func limited(_ pages: [Data]) -> [Data] { Array(pages.prefix(maxPages)) }
 
@@ -106,12 +95,10 @@ enum PaperLogic {
         total > 1 ? "Reading page \(page) of \(total)" : "Reading the page"
     }
 
-    /// The name a page section gets for photos from the library or from another app.
     static func photosName(count: Int) -> String {
         count == 1 ? "Photo" : "\(count) photos"
     }
 
-    /// The photos behind file URLs (a share from another app); a file that cannot be read is skipped.
     static func images(from urls: [URL]) -> [Data] {
         urls.compactMap { try? Data(contentsOf: $0) }
     }
@@ -126,8 +113,6 @@ enum PaperLogic {
         return read.rendered
     }
 
-    // MARK: Reader
-
     /// A model reads the page only when the person chose a model and one that reads images can run now. A cloud model
     /// waits for the one-time consent (`CloudConsentLogic`); until then the page stays on the device.
     static func plan(reader: PaperReader, model: ModelDescriptor?, cloudAccepted: Bool) -> PaperPlan {
@@ -135,7 +120,6 @@ enum PaperLogic {
         return CloudConsentLogic.needsConsent(source: model.source, accepted: cloudAccepted) ? .askFirst(model) : .model(model)
     }
 
-    /// Said under the reader choice, before any page is read: where the page goes and what comes back.
     static func note(reader: PaperReader, model: ModelDescriptor?) -> String {
         guard reader == .model else {
             return "The page is read on this device and never leaves it. Text and tables are kept; formulas come out as plain text."
@@ -150,8 +134,6 @@ enum PaperLogic {
         }
         return "\(model.shortName) reads the page on this device and writes it out again with its formulas."
     }
-
-    // MARK: Using the page
 
     static func canUse(_ markdown: String) -> Bool {
         !markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

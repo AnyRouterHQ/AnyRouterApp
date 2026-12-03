@@ -1,12 +1,9 @@
 import Foundation
 import SwiftData
 
-/// Makes and changes local artifacts for `create_artifact` and `update_artifact`. The files go to `ArtifactFiles` and
-/// nothing leaves the device.
 @MainActor
 final class ArtifactStore {
     private let context: ModelContext
-    /// The reply whose calls made the artifact; nil outside a chat.
     private let reply: MessageRecord?
     private let files: ArtifactFiles
     private let now: () -> Date
@@ -18,7 +15,6 @@ final class ArtifactStore {
         self.now = now
     }
 
-    /// The two tools a chat offers, both backed by this store.
     var tools: [any BuiltInTool] { [CreateArtifactTool(store: self), UpdateArtifactTool(store: self)] }
 
     func create(_ arguments: JSONValue) throws -> String {

@@ -27,7 +27,6 @@ enum SkillProposalLogic {
         }
     }
 
-    /// The row's words for each state.
     static func title(of proposal: SkillProposal) -> String {
         switch proposal.state {
         case .pending: String(localized: "Skill proposed: \(proposal.draft.name)")

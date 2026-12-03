@@ -1,12 +1,10 @@
 import Foundation
 
-/// How long the app may stay in the background before it opens on a new chat instead of the last conversation.
 enum NewChatDelay: String, CaseIterable, Identifiable, Sendable {
     case immediately, oneMinute, fiveMinutes, fifteenMinutes, oneHour, never
 
     var id: String { rawValue }
 
-    /// Switching apps and coming back keeps the conversation; a new chat after time away is opt-in.
     static let standard = NewChatDelay.never
 
     var title: String {
@@ -20,7 +18,6 @@ enum NewChatDelay: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Nil for `never`.
     var seconds: TimeInterval? {
         switch self {
         case .immediately: 0
@@ -34,9 +31,7 @@ enum NewChatDelay: String, CaseIterable, Identifiable, Sendable {
 }
 
 enum ResumeDecision: Equatable, Sendable {
-    /// Keep showing the conversation that was open.
     case resume
-    /// Open an empty chat (the home screen with its presets). No thread is stored until the first send.
     case fresh
 }
 

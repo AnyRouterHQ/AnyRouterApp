@@ -7,14 +7,12 @@ final class LocalModelPrompts {
     var pendingDelete: LocalModelEntry?
 }
 
-/// Swipe actions and context menu shared by Local Models and Browse models.
 @MainActor
 struct LocalModelActions {
     let hub: any ModelHubService
     let models: ModelStore
     let memory: MemoryMonitor
     let prompts: LocalModelPrompts
-    /// "iPhone" or "iPad".
     let device: String
 
     @ViewBuilder
@@ -67,7 +65,6 @@ struct LocalModelActions {
     }
 }
 
-/// The confirmation dialogs behind `LocalModelPrompts`.
 struct LocalModelDialogs: ViewModifier {
     let prompts: LocalModelPrompts
     let hub: any ModelHubService

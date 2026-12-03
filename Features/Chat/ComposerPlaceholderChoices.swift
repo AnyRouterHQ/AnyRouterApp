@@ -1,11 +1,8 @@
 import SwiftUI
 
-/// Up to three suggested fills for a preset's blank ("[a topic]"), so a tap replaces the selected text instead of
-/// deleting it and typing. Only the built-in presets have them; a blank the person wrote has none.
 enum ComposerPlaceholderChoices {
     static let maxChoices = 3
 
-    /// Preset id, then the blank's words without the brackets.
     private static let table: [String: [String: [String]]] = [
         "surprise-me": [
             "a topic you like, or anything": ["The deep ocean", "Ancient Rome", "Human memory"],
@@ -39,13 +36,11 @@ enum ComposerPlaceholderChoices {
         ],
     ]
 
-    /// The fills for a blank, in order. `placeholder` is the selected text, with or without its square brackets.
     static func choices(for presetID: String, placeholder: String) -> [String] {
         let words = placeholder.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
         return Array((table[presetID]?[words] ?? []).prefix(maxChoices))
     }
 
-    /// The text with `choice` in place of the blank, and the next blank after it, if the prompt has one.
     static func fill(_ choice: String, in text: String, replacing blank: Range<String.Index>) -> (text: String, next: Range<String.Index>?) {
         let filled = text.replacingCharacters(in: blank, with: choice)
         let tailStart = filled.index(filled.startIndex, offsetBy: text.distance(from: text.startIndex, to: blank.lowerBound) + choice.count)
@@ -57,8 +52,6 @@ enum ComposerPlaceholderChoices {
     }
 }
 
-/// The row of fills over the composer while a blank is selected: stock bordered capsule buttons, in the place the
-/// suggestion chips take. `ComposerSuggestionLogic` decides when it shows.
 struct ComposerFillRow: View {
     let choices: [String]
     var onPick: (String) -> Void

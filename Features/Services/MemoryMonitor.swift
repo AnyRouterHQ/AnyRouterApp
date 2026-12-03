@@ -1,26 +1,19 @@
 import Foundation
 import Observation
 
-/// What the app uses and how much is left before the system ends it.
 struct MemoryReadout: Equatable, Sendable {
     var footprintBytes: Int64
     var availableBytes: Int64
 }
 
-/// Everything the memory budget is made of, for Settings > Diagnostics: read from the real device, nothing assumed.
 struct MemoryDiagnostics: Equatable, Sendable {
     var footprintBytes: Int64
     var availableBytes: Int64
     var physicalBytes: Int64
-    /// What a model may use: the process limit minus the app's own baseline.
     var budgetBytes: Int64
-    /// Footprint plus available, the most this app may use. Zero when the system does not report it.
     var limitBytes: Int64
-    /// Whether the increased memory limit is signed into this install. Nil when the signature cannot be read.
     var entitlementSigned: Bool?
-    /// Whether the extended address space is signed into this install, read the same way.
     var extendedAddressingSigned: Bool? = nil
-    /// The largest file the app can open in one piece right now. Nil where it is not measured (the Simulator).
     var mappableBytes: Int64? = nil
     /// Whether iOS gives this install the large address space (64 GB). The kernel grants it for either entitlement, not
     /// only the extended one (proc_apply_jit_and_vm_policies in XNU's bsd/kern/kern_exec.c). Without it no file over about
@@ -29,7 +22,6 @@ struct MemoryDiagnostics: Equatable, Sendable {
         guard let entitlementSigned, let extendedAddressingSigned else { return nil }
         return entitlementSigned || extendedAddressingSigned
     }
-    /// What the fit check says here for each installed local model and each experimental one, with the rule that decided.
     var modelChecks: [ModelCheck] = []
 
     struct ModelCheck: Equatable, Sendable {
@@ -41,12 +33,9 @@ struct MemoryDiagnostics: Equatable, Sendable {
         footprintBytes: 0, availableBytes: 0, physicalBytes: 0, budgetBytes: 0, limitBytes: 0, entitlementSigned: nil)
 }
 
-/// Live memory of the app while a local model is loaded, with an unload action. The App layer supplies the readings and
-/// the engines' unload, so the UI knows no engine types.
 @MainActor @Observable
 final class MemoryMonitor {
     private(set) var readout = MemoryReadout(footprintBytes: 0, availableBytes: 0)
-    /// Id of the local model whose weights are in memory, nil when none.
     private(set) var loadedModelID: String?
 
     @ObservationIgnored private let read: @Sendable () -> MemoryReadout
@@ -54,7 +43,6 @@ final class MemoryMonitor {
     @ObservationIgnored private let unloadAll: @Sendable () async -> Void
     @ObservationIgnored private let readDiagnostics: @Sendable () -> MemoryDiagnostics
     @ObservationIgnored private var backgroundTimer: Task<Void, Never>?
-    /// Scene id to "is in the background".
     @ObservationIgnored private var scenes: [UUID: Bool] = [:]
 
     init(read: @escaping @Sendable () -> MemoryReadout,
@@ -68,7 +56,6 @@ final class MemoryMonitor {
         self.readout = read()
     }
 
-    /// Reads nothing and has nothing loaded. For previews, tests and demo data.
     static func inert() -> MemoryMonitor {
         MemoryMonitor(read: { MemoryReadout(footprintBytes: 0, availableBytes: 0) }, loaded: { nil }, unload: {})
     }
@@ -101,7 +88,6 @@ final class MemoryMonitor {
         reschedule(after: delay)
     }
 
-    /// A window was closed: it no longer counts as using the model.
     func sceneClosed(_ id: UUID, after delay: Duration = .seconds(300)) {
         scenes[id] = nil
         reschedule(after: delay)

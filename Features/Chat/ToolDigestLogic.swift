@@ -14,8 +14,6 @@ enum ToolDigestLogic {
         return "[Tools: " + parts.joined(separator: "; ") + "]"
     }
 
-    /// The chat as a model reads it. A reply with the rounds its run sent goes back as those rounds (agent v2 U5b); any
-    /// other reply that used tools ends with its digest.
     static func turns(_ messages: [ModelMessage], steps: [UUID: [ToolStep]], sent: [UUID: [AgentRound]] = [:]) -> [ModelMessage] {
         messages.map { message in
             if let rounds = sent[message.id], !rounds.isEmpty {

@@ -2,33 +2,23 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Chat input: a round "+" menu and a capsule field with one round button inside (voice, send or stop).
 struct Composer: View {
     @Bindable var model: ChatViewModel
     var hasModel: Bool
     var presets: PresetStore?
     @State private var showsPresets = false
-    /// The details of what the device found in the last paste (the "JSON" chip).
     @State private var showsPasteDetails = false
     @State private var showsPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showsCamera = false
     @State private var showsFiles = false
-    /// The @ list was opened from the + menu instead of by typing an @.
     @State private var showsPluginList = false
-    /// The field's selection, set to a preset's first blank ("[a topic]") when the preset fills the field.
     @State private var selection: TextSelection?
-    /// "Answer offline" found nothing installed: the smallest model that fits, waiting for a yes.
     @State private var offerDownload: LocalModelEntry?
-    /// The speech model the voice button offered, while its download cover is up.
     @State private var voiceGate: VoiceModel?
-    /// The cover closed because the model is in: listen as soon as it is gone.
     @State private var listensAfterGate = false
-    /// What "Answer offline" did, said under the field until the next edit.
     @State private var deviceNote: String?
-    /// A send to a cloud model waiting for the one-time OK (`CloudConsentLogic`).
     @State private var pendingCloudSend: PendingSend?
-    /// Counts the person's Stop taps, for a firmer tap than the send one.
     @State private var stopCount = 0
     /// Owned by the chat screen so a tap outside the card can dismiss the keyboard.
     var focused: FocusState<Bool>.Binding
@@ -39,14 +29,9 @@ struct Composer: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var glassSpace
-    /// Half the one-line field height (48 pt), so one line is a capsule.
     @ScaledMetric(relativeTo: .body) private var fieldRadius: CGFloat = 24
-    /// The round button keeps its 44 pt minimum at the default size and grows with Dynamic Type.
     @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 44
-    /// Between the field's edge and the 44 pt hit area of its button. The 36 pt circle in that area then sits 6 pt
-    /// inside the 48 pt field, concentric with its ends.
     private let fieldInset: CGFloat = 2
-    /// The + circle is as tall as the one-line field (48 pt), so the two read as one row.
     private var plusSize: CGFloat { buttonSize + 2 * fieldInset }
 
     // Outside `body`: inline, this binding put the modifier chain past the type checker's time limit (CI 46059650902).
@@ -63,7 +48,6 @@ struct Composer: View {
         case preset(PromptPreset)
     }
 
-    /// Every send from the composer passes here, so a cloud model asks once before the first message leaves the device.
     private func send(_ pending: PendingSend) {
         if CloudConsentLogic.needsConsent(source: model.model?.source, accepted: settings.cloudSharingAccepted) {
             pendingCloudSend = pending
@@ -152,7 +136,6 @@ struct Composer: View {
                         .padding(.top)
                 }
                 HStack(alignment: .bottom, spacing: 8) {
-                    // As tall as a one-line field and bottom aligned, so the + stays centred on its last line.
                     plusMenu
                     HStack(alignment: .bottom, spacing: 6) {
                         TextField("", text: $model.input, selection: $selection,
@@ -162,13 +145,11 @@ struct Composer: View {
                             .focused(focused)
                             .accessibilityIdentifier("composer.input")
                             .submitLabel(.return)
-                            // Hardware keyboards: Return sends, Shift-Return adds a line.
                             .onKeyPress(.return, phases: .down) { press in
                                 guard !press.modifiers.contains(.shift) else { return .ignored }
                                 if model.canSend { send(.send) } else if model.canQueue { model.enqueue() }
                                 return .handled
                             }
-                            // As tall as the button on one line, so the placeholder sits in the middle of the field.
                             .padding(.vertical, 11)
                             .frame(minHeight: buttonSize)
                         trailingButton
@@ -188,7 +169,6 @@ struct Composer: View {
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: suggestions)
         .readableWidth()
         .padding(.bottom, 8)
-        // Send, stop and the buttons beside the field keep the keyboard up.
         .keepsKeyboardOnTap()
         .onChange(of: model.focusTick) {
             focused.wrappedValue = true
@@ -200,10 +180,8 @@ struct Composer: View {
             if new != old { deviceNote = nil }
             if !new.isEmpty { app.clipboard.dismiss() }
             if showsPluginList, new != old { showsPluginList = false }
-            // New input cuts off the voice that is reading a reply.
             if new != old { app.speaker.stop() }
         }
-        // Dictation ends with the screen: leaving the chat, or the app going to the background, keeps the words so far.
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { app.dictation.finish() } else { app.clipboard.check(composerEmpty: model.input.isEmpty) }
         }
@@ -285,8 +263,6 @@ struct Composer: View {
         }
     }
 
-    /// A preset was chosen in the row, the More menu or the presets sheet. One of the copy's own actions sends the copy; a
-    /// phone use case runs its action; any other preset fills the composer the way its mode says.
     private func pick(_ preset: PromptPreset, mode: ComposerSuggestionMode) {
         if mode == .clipboard, let kind = app.clipboard.contentKind ?? app.clipboard.offeredKind,
            ComposerSuggestionLogic.actsOnClipboard(preset, kind: kind, tools: model.supportsTools, vision: model.model?.supportsVision == true) {
@@ -297,7 +273,6 @@ struct Composer: View {
         // Reading the clipboard here is the person's own tap. The row itself never reads the text.
         let clipboard = { UIPasteboard.general.string ?? "" }
         guard let action = preset.action else {
-            // Not one of the copy's actions: it fills the composer like a starter instead of sending the copy.
             model.choose(preset, mode: mode == .clipboard ? .starters : mode, clipboardText: clipboard)
             return
         }
@@ -327,7 +302,6 @@ struct Composer: View {
         app.clipboard.dismiss()
     }
 
-    /// A quick action on the copy: read it in this tap and send at once. A refused read keeps the offer.
     private func quickSend(_ preset: PromptPreset, kind: ClipboardKind) {
         switch kind {
         case .text, .link:
@@ -353,7 +327,6 @@ struct Composer: View {
         }
     }
 
-    /// The chips above the field, or nil. Decided by `ComposerSuggestionLogic`.
     private var suggestions: ComposerSuggestions? {
         guard let presets else { return nil }
         return model.suggestions(presets: presets, clipboardKind: app.clipboard.offeredKind, clipboardContent: app.clipboard.contentKind,
@@ -361,13 +334,10 @@ struct Composer: View {
                                  mentionPanelOpen: mentionQuery != nil || showsPluginList)
     }
 
-    /// The words after an @ the user is typing, when the list has something to offer this model.
     private var mentionQuery: String? {
         mentionRows.isEmpty ? nil : ComposerMention.query(in: model.input)
     }
 
-    /// Every plugin with its switch and the files of this chat, and the presets with pickers, minus what is already
-    /// chosen. A model without tools sees the plugins and files disabled, with the reason.
     private var mentionRows: [MentionItem] {
         let modelSource = model.model?.source
         let chosen = Set(model.mentions.map(\.id))
@@ -392,7 +362,6 @@ struct Composer: View {
         }
     }
 
-    /// Opens Extract on the newest photo or PDF waiting in the composer, or empty when there is none.
     private func openExtract() {
         let file = model.pending.last { $0.kind == .image || $0.kind == .pdf }
         let seed = file.flatMap { file in
@@ -401,8 +370,6 @@ struct Composer: View {
         shell.presentExtract(seed: seed)
     }
 
-    /// Round button outside the field: camera, photos and files, Read text, presets, plugins, the thinking switch, the Tools
-    /// submenu and the memory readout, in that order from the top.
     private var plusMenu: some View {
         Menu {
             Section {
@@ -413,12 +380,10 @@ struct Composer: View {
                     .accessibilityIdentifier("composer.add-photos")
                 Button("Files", systemImage: "folder") { showsFiles = true }
                     .accessibilityIdentifier("composer.add-files")
-                // Opens Paper on its device reader: scan or pick a page, then copy it or send it to a chat.
                 Button("Read text", systemImage: "text.viewfinder") { shell.presentPaper(images: []) }
                     .accessibilityIdentifier("composer.read-text")
                 Button("Extract fields", systemImage: "doc.text.magnifyingglass") { openExtract() }
                     .accessibilityIdentifier("composer.extract")
-                // The composer text becomes the state of a custom decision.
                 Button("Decide about this", systemImage: "checklist") { shell.decide(about: model.input) }
                     .disabled(model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .accessibilityIdentifier("composer.decide")
@@ -463,9 +428,6 @@ struct Composer: View {
         .accessibilityLabel("Add")
     }
 
-    /// The round button at the end of the field. A tinted circle of about 36 pt in a 44 pt hit area, a fill on the field's
-    /// glass rather than a second glass layer: voice while empty, send with text or an attachment, stop while a reply
-    /// streams. While a reply streams with text queued, Queue is the one prominent button and Stop sits beside it plain.
     private var trailingButton: some View {
         let action = ComposerAction.current(isStreaming: model.isStreaming, hasInput: !model.input.isEmpty,
                                             hasAttachments: !model.pending.isEmpty, isDictating: app.dictation.isActive)
@@ -533,11 +495,9 @@ private struct ComposerHaptics: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // A light tap when a send starts a reply (not on every reply end).
             .sensoryFeedback(.impact(weight: .light), trigger: isStreaming) { _, streaming in streaming }
             .sensoryFeedback(.impact(weight: .medium), trigger: stopCount)
             .sensoryFeedback(.selection, trigger: modelChoiceCount)
-            // An error appearing, not each change of its text.
             .sensoryFeedback(.error, trigger: errorMessage) { old, new in old == nil && new != nil }
     }
 }

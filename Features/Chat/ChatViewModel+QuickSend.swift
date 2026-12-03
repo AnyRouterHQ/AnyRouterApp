@@ -20,7 +20,6 @@ extension ChatViewModel {
         return task
     }
 
-    /// A quick action on a copied image: it is attached, then the prompt goes out with it.
     @discardableResult
     func quickSend(_ preset: PromptPreset, image: Data) -> Task<Void, Never> {
         attachImages([(data: image, filename: "Clipboard.png")])

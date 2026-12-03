@@ -4,7 +4,6 @@ import Foundation
 /// Pure and built from localized phrases: each phrase, and each way of joining two or three of them, is its own string,
 /// so a translation can reorder the words.
 enum ToolSummary {
-    /// Phrases shown before the rest fold into "N more steps".
     static let maxPhrases = 2
 
     private enum Kind: Hashable {
@@ -12,7 +11,6 @@ enum ToolSummary {
         case other(String)
     }
 
-    /// The summary of `steps`, in the order each kind of call first appears. Empty for no steps.
     static func text(for steps: [ToolStep]) -> String {
         var groups: [(kind: Kind, count: Int)] = []
         for step in steps {

@@ -2,8 +2,6 @@
 import SwiftUI
 import UIKit
 
-/// The one full-screen camera: several photos per visit, flash, flip, and a clear message when access is off.
-/// `onFinish` gets every kept photo once, then the view closes itself.
 struct CameraCaptureView: View {
     var onFinish: ([Data]) -> Void
     private let controller: any CameraController
@@ -140,7 +138,6 @@ private struct CameraPreview: UIViewRepresentable {
     func updateUIView(_ host: Host, context: Context) {}
 }
 
-/// A small preview of one shot with its remove button.
 private struct CameraShotThumbnail: View {
     let data: Data
     let remove: () -> Void

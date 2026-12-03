@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Sheet wrapper: the Artifacts list in its own navigation stack with a Close button.
 struct ArtifactsSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -15,8 +14,6 @@ struct ArtifactsSheet: View {
     }
 }
 
-/// The Artifacts list: what the chats on this device made, then what the signed-in user has on AnyRouter. A published
-/// device artifact is one row, in the first section.
 struct ArtifactsScreen: View {
     @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context
@@ -110,7 +107,6 @@ struct ArtifactsScreen: View {
         do {
             remote = .loaded(try await app.listArtifacts())
         } catch {
-            // Leaving the screen cancels the request; that is not a failure to show.
             if !Task.isCancelled { remote = .failed(error.localizedDescription) }
         }
     }
@@ -122,7 +118,6 @@ struct ArtifactsScreen: View {
         }
     }
 
-    /// The device's copy goes: the record and its files. A published page stays on AnyRouter and moves to that section.
     private func delete(_ id: UUID) {
         guard let record = records.first(where: { $0.localID == id }) else { return }
         context.delete(record)

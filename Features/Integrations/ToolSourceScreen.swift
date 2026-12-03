@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// One source: what it is, who receives what its tools send, its tools with a switch each, and removal for custom servers.
 struct ToolSourceScreen: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -45,8 +44,6 @@ struct ToolSourceScreen: View {
             Text("Its saved token is deleted from this device.")
         }
     }
-
-    // MARK: Connection
 
     @ViewBuilder
     private func connection(_ server: MCPServer) -> some View {
@@ -102,8 +99,6 @@ struct ToolSourceScreen: View {
             isChecking = false
         }
     }
-
-    // MARK: Tools
 
     @ViewBuilder
     private var toolsSection: some View {

@@ -1,9 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// The tool calls of a reply, in order. While a call runs, or before the answer starts, every call is a row.
-/// Once the answer has started they fold into one sentence ("Searched the web and read 3 pages") that opens to the rows.
-/// A failed or denied call stays as its own row under the sentence.
 struct ToolChainView: View {
     let steps: [ToolStep]
     let answerStarted: Bool
@@ -53,7 +50,6 @@ struct ToolStepRow: View {
     @Environment(AppState.self) private var app
     @Environment(\.openURL) private var openURL
 
-    /// The approval the app waits for on this call, if any.
     private var approval: ToolApprovalRequest? {
         guard let request = app.toolApprovals.pending?.request, request.call.id == step.call.id else { return nil }
         return request
@@ -116,7 +112,6 @@ struct ToolStepRow: View {
     }
 }
 
-/// Arguments or a result in monospace, cut to a few lines until "Show more" is tapped.
 private struct ToolDetailText: View {
     let title: String
     let text: String

@@ -1,10 +1,7 @@
 import SwiftUI
 
-/// One artifact, opened from the list. A device artifact shows its entry file; one that is only on AnyRouter shows what
-/// the list knows and a link to its page.
 struct ArtifactViewer: View {
     let item: ArtifactListItem
-    /// The device's record, when the artifact has files here.
     let record: ArtifactRecord?
 
     var body: some View {

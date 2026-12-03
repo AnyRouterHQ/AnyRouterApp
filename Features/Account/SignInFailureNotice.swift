@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// A sign-in failure as one plain line, with the server's own text behind "Details" and a Copy button.
 struct SignInFailureNotice: View {
     let raw: String
     var tint: Color = .red

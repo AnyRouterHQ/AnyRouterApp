@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// Text of the approval prompt. Pure, so it is easy to test.
 enum ToolApprovalPrompt {
-    /// Longest argument text the message shows.
     static let maxArgumentCharacters = 300
 
     static func title(for request: ToolApprovalRequest) -> String {
@@ -12,7 +10,6 @@ enum ToolApprovalPrompt {
     /// Longest address the message shows; an address is never cut short of this, because the user decides on it.
     static let maxAddressCharacters = 2_000
 
-    /// The server name, then the reason and the full addresses when there are any, else the arguments as compact JSON.
     static func message(for request: ToolApprovalRequest) -> String {
         var lines = [request.serverName]
         if let reason = request.reason { lines.append(reason) }

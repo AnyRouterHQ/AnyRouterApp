@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The models a router (like AnyRouter) picks from, in failover order.
 struct RouterDetailSheet: View {
     let router: ModelDescriptor
     var source: any RoutingPreviewSource = AnyRouterRoutingPreview()
@@ -56,7 +55,6 @@ struct RouterDetailSheet: View {
 enum RouterDetailLogic {
     static let footer = "AnyRouter tries these in order and falls back to the next one if a model is busy or fails."
 
-    /// "OpenAI · $0.2 / $1.2 per 1M · 1M ctx"
     static func detail(_ member: RoutingMember) -> String {
         var parts: [String] = []
         if let provider = member.provider { parts.append(provider) }

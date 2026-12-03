@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Settings › Local Models › Voice: the engines that listen (speech to text) and speak (text to speech). The System rows
-/// are always there. A downloaded model is used only when it is installed, selected, and covers the language.
 struct VoiceModelsScreen: View {
     @Environment(AppState.self) private var app
     @State private var sampleIsPlaying = false
@@ -22,8 +20,6 @@ struct VoiceModelsScreen: View {
         .accessibilityIdentifier("voice.list")
         .onDisappear { if sampleIsPlaying { hub.textToSpeech(for: VoiceLanguage.device).engine.stop() } }
     }
-
-    // MARK: Sections
 
     private func modelSection(_ kind: VoiceModelKind, title: String, footer: String) -> some View {
         let recommended = hub.recommended(kind)
@@ -74,7 +70,6 @@ struct VoiceModelsScreen: View {
         }
     }
 
-    /// Speaks a sample in the device language with the engine that would read a reply in that language.
     private func toggleSample() async {
         let speaker = app.speaker
         if sampleIsPlaying {
@@ -98,8 +93,6 @@ struct VoiceModelsScreen: View {
     }
 }
 
-/// One engine or model as a `ListRow`: name, languages, size and licence, how it fits, and Get, progress or the check
-/// mark. A wrapper because it owns the delete confirmation and the select and download actions.
 private struct VoiceModelRow: View {
     let model: VoiceModel
     let hub: VoiceHub

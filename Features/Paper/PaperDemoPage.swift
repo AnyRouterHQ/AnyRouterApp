@@ -21,7 +21,6 @@ enum PaperDemoPage {
         - Pythagoras: $a^2 + b^2 = c^2$
         """##
 
-    /// A page of notes drawn in black on white, as a PNG.
     static func image() -> Data {
         let size = CGSize(width: 900, height: 1200)
         let format = UIGraphicsImageRendererFormat()
@@ -38,7 +37,6 @@ enum PaperDemoPage {
     }
 }
 
-/// The demo's reader on this device: it answers with the sample page whatever the photo shows.
 struct PaperDemoReader: ImageTextReading {
     func read(_ image: Data) async throws -> ImageText {
         ImageText(text: PaperDemoPage.reply)

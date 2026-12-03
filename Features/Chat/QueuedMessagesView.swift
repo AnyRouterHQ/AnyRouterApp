@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Messages waiting for the reply to end, as compact rows above the composer. A held queue (after Stop or a failed
-/// reply) shows "Send queued (n)".
 struct QueuedMessagesView: View {
     let model: ChatViewModel
     @State private var editing: QueueItem?

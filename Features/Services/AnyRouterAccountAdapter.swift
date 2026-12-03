@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Bridges lane B's `AnyRouterAuth` to the UI's `AccountService`.
 @MainActor @Observable
 final class AnyRouterAccountAdapter: AccountService {
     private let auth: AnyRouterAuth
@@ -15,7 +14,6 @@ final class AnyRouterAccountAdapter: AccountService {
 
     struct SignInFailed: LocalizedError {
         let message: String
-        /// The server was briefly unavailable; the same request is worth another try.
         var isBusy = false
         var errorDescription: String? { message }
     }
@@ -26,7 +24,6 @@ final class AnyRouterAccountAdapter: AccountService {
         self.loader = loader
         self.telemetry = telemetry
         self.cache = cache
-        // Stale while revalidating: a signed-in person sees the last summary at once, `refreshSummary` replaces it.
         if auth.isSignedIn, let data = cache?.data(forKey: Self.summaryCacheKey) {
             summary = try? JSONDecoder().decode(AccountSummary.self, from: data)
         }
@@ -55,7 +52,6 @@ final class AnyRouterAccountAdapter: AccountService {
         forgetSummary()
     }
 
-    /// Signed out by any path: the menu, a 401, or a key the Keychain no longer has.
     func forgetSummary() {
         summary = nil
         cache?.removeObject(forKey: Self.summaryCacheKey)
@@ -69,7 +65,6 @@ final class AnyRouterAccountAdapter: AccountService {
             forgetSummary()
             return
         }
-        // A failed reload keeps the last good summary.
         guard let loaded = await loader.load(token: token) else { return }
         summary = loaded
         cache?.set(try? JSONEncoder().encode(loaded), forKey: Self.summaryCacheKey)

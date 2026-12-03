@@ -7,7 +7,6 @@ import UIKit
 enum LogoImage {
     private static var cache: [String: UIImage] = [:]
 
-    /// `side` is the longest side in points. Nil when the app has no image by that name.
     static func make(_ name: String, side: CGFloat, template: Bool) -> UIImage? {
         let key = "\(name)|\(Int((side * 4).rounded()))|\(template)"
         if let hit = cache[key] { return hit }

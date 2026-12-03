@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Shown when a signed-out person taps a cloud model: why to sign in, and the two ways to do it.
 struct CloudSignInSheet: View {
     let model: ModelDescriptor
     let error: String?

@@ -28,7 +28,6 @@ struct ModelFilterForm: View {
         .formSwitches()
         .navigationTitle("Filters")
         .navigationBarTitleDisplayMode(.inline)
-        // Done goes back to the list, like the back button.
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
     }
 
@@ -71,7 +70,6 @@ struct ModelFilterForm: View {
     }
 }
 
-/// Pick any number of providers.
 private struct ProviderFilterList: View {
     let providers: [(name: String, count: Int)]
     @Binding var selection: Set<String>

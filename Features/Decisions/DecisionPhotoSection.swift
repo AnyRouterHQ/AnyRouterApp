@@ -2,7 +2,6 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// The photo row of a decision: thumbnails with remove buttons, and one Add menu for Photos, Files and the live camera.
 struct DecisionPhotoSection: View {
     let store: DecisionsStore
     @State private var picked: [PhotosPickerItem] = []
@@ -83,7 +82,6 @@ struct DecisionPhotoSection: View {
     }
 }
 
-/// A small preview of one photo with its remove button.
 private struct DecisionThumbnail: View {
     let data: Data
     let remove: () -> Void

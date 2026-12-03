@@ -5,7 +5,6 @@ import Foundation
 // They stay `.write`, not a read, so a relaunch never runs a finished call again and saves a second copy
 // (`AgentRunLogic.settled`), and the agent never batches them with reads.
 
-/// `create_artifact`.
 struct CreateArtifactTool: BuiltInTool {
     let store: ArtifactStore
     let sideEffect = ToolSideEffect.write
@@ -19,7 +18,6 @@ struct CreateArtifactTool: BuiltInTool {
     func run(_ arguments: JSONValue) async throws -> String { try await store.create(arguments) }
 }
 
-/// `update_artifact`.
 struct UpdateArtifactTool: BuiltInTool {
     let store: ArtifactStore
     let sideEffect = ToolSideEffect.write

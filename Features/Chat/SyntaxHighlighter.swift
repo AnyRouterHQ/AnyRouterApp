@@ -1,8 +1,5 @@
 import Foundation
 
-/// A small tokenizer for code blocks: keywords, strings and comments, nothing else. It is not a parser, so an
-/// odd corner may be coloured wrong, but it never changes the text: the tokens always join back to the input.
-/// A language it does not know, or code over `limit` characters, stays plain.
 enum SyntaxHighlighter {
     enum Kind: Equatable { case plain, keyword, string, comment }
 
@@ -24,7 +21,6 @@ enum SyntaxHighlighter {
         var lineComments: [[Character]] = []
         var blockComment: (open: [Character], close: [Character])?
         var quotes: Set<Character> = ["\"", "'"]
-        /// Quote characters whose strings may run over several lines.
         var multilineQuotes: Set<Character> = []
         var tripleQuotes = false
         var caseInsensitive = false
@@ -143,8 +139,6 @@ enum SyntaxHighlighter {
         }
         return chars.count
     }
-
-    // MARK: Keywords
 
     private static let swiftKeywords: Set<String> = [
         "actor", "any", "as", "associatedtype", "async", "await", "break", "case", "catch", "class", "continue", "default",

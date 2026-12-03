@@ -7,9 +7,7 @@ import UIKit
 /// and "Copy Reply" (the whole reply) after the system's own items.
 struct SelectableReplyBlock: View, Equatable {
     let text: String
-    /// The body size at the default text size; the fonts scale from it with Dynamic Type.
     let size: CGFloat
-    /// The size MarkdownReply lays the other blocks out at. Only compared, so a text size change redraws the block.
     let scaledSize: CGFloat
     let font: ReplyFont
 
@@ -24,12 +22,10 @@ extension EnvironmentValues {
     @Entry var replyMenuActions: ReplyMenuActions? = nil
 }
 
-/// What the selection menu of a reply can do with the whole reply.
 struct ReplyMenuActions: Sendable {
     var isReading: @MainActor @Sendable () -> Bool
     var readAloud: @MainActor @Sendable () -> Void
     var copyReply: @MainActor @Sendable () -> Void
-    /// Saves the selected text to memory. Nil while memory is off.
     var remember: (@MainActor @Sendable (String) -> Void)?
 }
 

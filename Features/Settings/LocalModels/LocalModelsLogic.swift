@@ -5,7 +5,6 @@ import Foundation
 enum LocalModelsLogic {
     static let disclaimer = "On-device models can give inaccurate or incomplete answers. Double-check important information. Models are provided by their publishers through Hugging Face."
 
-    /// Installed models, A to Z.
     static func installed(_ catalog: [LocalModelEntry], state: (String) -> DownloadState) -> [LocalModelEntry] {
         catalog.filter { state($0.id) == .installed }
             .sorted { $0.descriptor.displayName.localizedCaseInsensitiveCompare($1.descriptor.displayName) == .orderedAscending }
@@ -17,7 +16,6 @@ enum LocalModelsLogic {
         var freeBytes: Int64?
     }
 
-    /// Sum of the installed models' file sizes. A model with no known size counts as zero.
     static func storage(installed: [LocalModelEntry], freeBytes: Int64?) -> Storage {
         Storage(
             modelCount: installed.count,
@@ -39,13 +37,11 @@ enum LocalModelsLogic {
         return Array(picks) + tries
     }
 
-    /// One sentence for the Delete All Models confirmation.
     static func deleteAllMessage(_ storage: Storage, device: String) -> String {
         let noun = storage.modelCount == 1 ? "model" : "models"
         return "This removes \(storage.modelCount) \(noun) (\(FitFormat.gigabytes(storage.usedBytes))) from this \(device). You can download them again later."
     }
 
-    /// Apple Intelligence as the System row shows it: ready, or why not.
     static func appleStatus(_ model: ModelDescriptor) -> String {
         if model.isInstalled { return "Available · Built in" }
         return model.summary.map { "Not available · \($0)" } ?? "Not available on this device"

@@ -2,7 +2,6 @@ import SwiftUI
 
 /// "Voice Mode is ready" over the top of the app when the download finished while the app was in front (or the person came
 /// back to it). A custom floating control, so it carries its own glass: no system banner can sit inside the app's window.
-/// Start asks the composer to listen (`VoiceHub.startRequests`). It goes away on its own after a few seconds in front.
 struct VoiceReadyBanner: View {
     @Environment(AppState.self) private var app
     @Environment(\.scenePhase) private var scenePhase
@@ -41,7 +40,6 @@ struct VoiceReadyBanner: View {
             try? await Task.sleep(for: .seconds(10))
             if !Task.isCancelled { app.voice.dismissReady() }
         }
-        // Listening has started (this banner's Start, or the voice button): it has done its job.
         .onChange(of: app.dictation.isActive) { _, active in
             if active { app.voice.dismissReady() }
         }

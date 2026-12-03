@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Where Local Models gets its list: the shared catalog and the Hugging Face repos added by hand. Each source opens its own page.
 struct CatalogSourcesScreen: View {
     @Environment(AppState.self) private var app
 
@@ -78,7 +77,6 @@ struct CatalogSourcesScreen: View {
     }
 }
 
-/// One source: what it is and where it points, its models, and the settings that belong to it.
 struct CatalogSourceDetailScreen: View {
     let sourceID: String
 

@@ -1,6 +1,5 @@
 import Foundation
 
-/// Short lines shown under the home greeting when it is tapped. Plain and friendly.
 enum HomeTips {
     static let all: [String] = [
         "Long-press a message to copy it",
@@ -35,7 +34,6 @@ enum HomeTips {
         "Not sure where to start? Ask what I can do",
     ]
 
-    /// A random tip that differs from `current`, so two taps never show the same line twice in a row.
     static func next(after current: String?, using generator: inout some RandomNumberGenerator) -> String {
         let pool = all.filter { $0 != current }
         return pool.randomElement(using: &generator) ?? all[0]

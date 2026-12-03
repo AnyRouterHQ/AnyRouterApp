@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// "Used 2 memories" under a reply opens this list: what was put in front of the question, each with Forget.
 struct MemoriesUsedSheet: View {
     let hits: [MemoryHit]
     @Environment(\.dismiss) private var dismiss

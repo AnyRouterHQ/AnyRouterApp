@@ -3,21 +3,16 @@ import Foundation
 
 enum CameraFailure: Error, Equatable { case noCamera, cannotConfigure, captureFailed }
 
-/// The camera as the capture model sees it. The real one wraps AVFoundation; tests use a fake.
 @MainActor
 protocol CameraController: AnyObject {
     var hasCamera: Bool { get }
     var authorization: CameraAuthorization { get }
     var hasFlash: Bool { get }
     func requestAccess() async -> Bool
-    /// Idempotent: configures once, then (re)starts the session.
     func start() async throws
     func stop() async
-    /// Back and front. Does nothing when the device has only one camera.
     func flip() async throws
-    /// JPEG bytes.
     func capture(flash: Bool) async throws -> Data
-    /// Shows the session in the layer and keeps its rotation right.
     func bindPreview(_ layer: AVCaptureVideoPreviewLayer)
     func updatePreviewRotation()
 }

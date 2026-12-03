@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The approval of a tool call, inline under the call's row (decision D27): who receives it, why it asks, and the
-/// same three answers as the system dialog. It answers the app's one `ToolApprovalCenter`, so the tool loop resumes
-/// exactly as it does from the dialog.
 struct ToolApprovalCard: View {
     let request: ToolApprovalRequest
     let answer: (ToolDecision) -> Void

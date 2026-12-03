@@ -1,10 +1,8 @@
 import MarkdownUI
 import SwiftUI
 
-/// The page as it reads: Markdown through the chat's renderer and theme, with each formula typeset as a picture.
 struct PaperPageView: View {
     let markdown: String
-    /// Scales with Dynamic Type; formulas are typeset at the same size as the text.
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
 
     var body: some View {
@@ -38,7 +36,6 @@ struct PaperFormulaProvider: ImageProvider {
     }
 }
 
-/// A formula inside a line of text.
 struct PaperInlineFormulaProvider: InlineImageProvider {
     let size: CGFloat
 

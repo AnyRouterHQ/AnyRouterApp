@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// Thread mutations behind the sidebar's swipe actions, context menu and Settings.
 @MainActor
 enum ThreadActions {
     static func togglePin(_ thread: ThreadRecord) { thread.isPinned.toggle() }

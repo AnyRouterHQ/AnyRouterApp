@@ -1,7 +1,5 @@
 import Foundation
 
-/// What the shell shows while a model download is running. Derived from download states. A paused or failed
-/// download is not shown: nothing is moving, so the rest of the app needs no reminder.
 struct DownloadBanner: Equatable, Sendable {
     var title: String
     var detail: String

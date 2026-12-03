@@ -1,27 +1,21 @@
 import Foundation
 
-/// A row of the @ list: a plugin (a tool source) or a file of this chat.
 struct MentionItem: Identifiable, Hashable, Sendable {
     enum Kind: Hashable, Sendable {
         case plugin(sourceID: String)
         case file(attachmentID: UUID, filename: String)
-        /// A preset with pickers (Reply to this). It opens its choices instead of becoming a chip.
         case preset(presetID: String)
     }
 
     var kind: Kind
     var title: String
-    /// Grey text at the end of the row.
     var trailing: String
     var icon: ToolSource.Icon
-    /// A plugin's switch: on or off. Nil for rows that have none.
     var isOn: Bool? = nil
-    /// Why the row cannot be chosen, shown in place of the grey text. Nil when it can.
     var unavailableReason: String? = nil
 
     var isAvailable: Bool { unavailableReason == nil }
 
-    /// The grey text at the end of the row: the reason, else the kind and a plugin's switch.
     var detail: String {
         if let unavailableReason { return unavailableReason }
         guard let isOn else { return trailing }
@@ -36,7 +30,6 @@ struct MentionItem: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// The source this mention turns on for the next message. A file is read by an on-device tool. A preset turns none on.
     var forcedSourceID: String? {
         switch kind {
         case .plugin(let sourceID): sourceID
@@ -46,20 +39,14 @@ struct MentionItem: Identifiable, Hashable, Sendable {
     }
 }
 
-/// The @ list above the composer: what the words after an @ ask for, which rows match, and what a choice does.
-/// Pure, so it is tested without a view.
 enum ComposerMention {
     static let prompt = "Type to search plugins, presets and files"
     static let pluginLabel = "Plugin"
     static let presetLabel = "Preset"
     static let fileLabel = "File"
-    /// The files the list offers at most.
     static let maxFiles = 8
-    /// In place of the kind on plugin and file rows when the model cannot call tools.
     static let noToolsReason = "This model has no tools"
 
-    /// The words typed after an @ that ends the text and starts a word (not the @ of an address).
-    /// Nil when the text has no such @ or a space ended the word.
     static func query(in text: String) -> String? {
         guard let at = text.lastIndex(of: "@") else { return nil }
         if at != text.startIndex, !text[text.index(before: at)].isWhitespace { return nil }
@@ -68,8 +55,6 @@ enum ComposerMention {
         return String(rest)
     }
 
-    /// Plugins first, then presets with pickers, then the newest files.
-    /// `isOn` reads a plugin's switch. `unavailableReason` disables the plugin and file rows (a file is read by a tool).
     static func items(
         sources: [ToolSource], files: [ChatAttachment], presets: [PromptPreset] = [],
         isOn: ((ToolSource) -> Bool)? = nil, unavailableReason: String? = nil
@@ -99,7 +84,6 @@ enum ComposerMention {
         }
     }
 
-    /// Rows whose name has a word starting with the query come first, then rows that contain it. Case and accents do not matter.
     static func filter(_ items: [MentionItem], query: String) -> [MentionItem] {
         let wanted = fold(query)
         guard !wanted.isEmpty else { return items }
@@ -120,7 +104,6 @@ enum ComposerMention {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).trimmingCharacters(in: .whitespaces)
     }
 
-    /// The text without the "@words" being typed, and without the space in front of it.
     static func removingQuery(from text: String) -> String {
         guard query(in: text) != nil, let at = text.lastIndex(of: "@") else { return text }
         return String(text[..<at]).trimmingCharacters(in: .whitespaces)
@@ -130,7 +113,6 @@ enum ComposerMention {
         Set(mentions.compactMap(\.forcedSourceID))
     }
 
-    /// One sentence that tells the model what the user asked for.
     static func hint(for mentions: [MentionItem]) -> String? {
         let plugins = mentions.compactMap { item -> String? in
             if case .plugin = item.kind { return item.title }

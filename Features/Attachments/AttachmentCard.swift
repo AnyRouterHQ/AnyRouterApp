@@ -1,7 +1,6 @@
 import QuickLookThumbnailing
 import SwiftUI
 
-/// A file in a message: its first-page thumbnail or a symbol, the name, and "Document · PDF · 16 KB" under it.
 struct AttachmentCard: View {
     let attachment: ChatAttachment
     let store: AttachmentStore
@@ -23,8 +22,6 @@ struct AttachmentCard: View {
     }
 }
 
-/// A square thumbnail of a stored file made by the system (a PDF's first page, the start of a text file). Until it is
-/// ready, and for a file the system cannot draw, the symbol of its kind.
 struct FileThumbnail: View {
     let attachment: ChatAttachment
     let store: AttachmentStore
@@ -54,7 +51,6 @@ struct FileThumbnail: View {
 /// UIImage is immutable once made; this carries it out of the system's callback.
 private struct ThumbnailBox: @unchecked Sendable { let image: UIImage? }
 
-/// QLThumbnailGenerator behind one async call.
 enum ThumbnailMaker {
     static func image(for url: URL, side: CGFloat, scale: CGFloat) async -> UIImage? {
         let request = QLThumbnailGenerator.Request(

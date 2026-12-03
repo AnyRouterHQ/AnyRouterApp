@@ -1,6 +1,5 @@
 import Foundation
 
-/// The two tabs of the picker. The sheet opens on the tab of the current model.
 enum PickerTab: String, CaseIterable, Identifiable {
     case local, anyrouter
 
@@ -12,7 +11,6 @@ enum PickerTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// How the AnyRouter tab is ordered. Top this week uses the server's 7-day usage ranking (by tokens).
 enum PickerSort: String, CaseIterable, Identifiable {
     case topUsage, newest, cheapest, free, name
 
@@ -29,16 +27,11 @@ enum PickerSort: String, CaseIterable, Identifiable {
     }
 }
 
-/// Everything the AnyRouter tab shows: the models the person starred, a short curated section, then the rest in the chosen order.
-/// AnyRouter's own presets (`anyrouter/auto` and the others) are models like any other here: no group of their own, no place at the top.
 struct CloudList: Equatable {
     var topPicks: [ModelDescriptor]
     var rest: [ModelDescriptor]
-    /// Starred models that can be used, in the order they were starred. They lead the list.
     var starred: [ModelDescriptor] = []
-    /// The short view only: the model in use when it is not on the list, so it never disappears.
     var current: ModelDescriptor? = nil
-    /// The short view only: how many more models "Show all models" adds.
     var moreCount = 0
     var isShort = false
 
@@ -46,12 +39,8 @@ struct CloudList: Equatable {
 }
 
 enum CloudListLogic {
-    /// How many models the short view lists under "Top this week".
     static let topCount = 10
 
-    /// `usageRank` maps a wire id to its place in the weekly usage order (0 is most used).
-    /// `signedIn` false lists the public catalog for a person who has not signed in yet; tapping a row asks them to.
-    /// `showUnusable` keeps models the user cannot route to (dimmed, after the usable ones).
     static func arrange(
         models: [ModelDescriptor], query: String, sort: PickerSort,
         usageRank: [String: Int], showUnusable: Bool, picks: [ModelDescriptor] = [],
@@ -78,13 +67,11 @@ enum CloudListLogic {
             return model.id != ModelDescriptor.byokRouterID
         }
         candidates.sort { lhs, rhs in
-            // Usable models first, then the chosen order.
             if lhs.isInstalled != rhs.isInstalled { return lhs.isInstalled }
             return precedes(lhs, rhs, sort: sort, usageRank: usageRank)
         }
         let starred = searching ? [] : prefs.starred.compactMap { wire in candidates.first { $0.wireID == wire && $0.isInstalled } }
         let starredIDs = Set(starred.map(\.id))
-        // A search always looks through the whole catalog.
         if short && !searching {
             return shortList(models: models, candidates: candidates, starred: starred, usageRank: usageRank, currentID: currentID)
         }
@@ -95,8 +82,6 @@ enum CloudListLogic {
         return CloudList(topPicks: topPicks, rest: candidates.filter { !shownIDs.contains($0.id) }, starred: starred)
     }
 
-    /// The top models of the week, the model in use, and a count of what "Show all models" adds.
-    /// `candidates` are already filtered and in the chosen order. Starred models stay in their own section.
     private static func shortList(
         models: [ModelDescriptor], candidates: [ModelDescriptor], starred: [ModelDescriptor],
         usageRank: [String: Int], currentID: String?

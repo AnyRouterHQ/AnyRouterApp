@@ -32,7 +32,6 @@ enum SkillLogic {
         return lines.count > 1 ? lines.joined(separator: "\n") : nil
     }
 
-    /// The body as the model reads it.
     static func read(_ arguments: JSONValue, from skills: [Skill]) throws -> String {
         guard let name = arguments["name"]?.string, let skill = skills.first(where: { $0.name == name }) else {
             throw BuiltInToolError("No skill has that name. Use a name from the skills list.")

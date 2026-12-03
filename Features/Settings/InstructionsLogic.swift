@@ -1,7 +1,5 @@
 import Foundation
 
-/// Custom instructions: what a model is told before the conversation. One global text in Settings, and an optional
-/// text for a single chat that replaces it.
 enum InstructionsLogic {
     struct Template: Identifiable, Equatable, Sendable {
         var id: String
@@ -23,7 +21,6 @@ enum InstructionsLogic {
     /// Beyond this many characters the note warns that small on-device models lose room for the conversation.
     static let longLimit = 1500
 
-    /// What a chat sends: this chat's own instructions, else the global ones, else none. Blank text counts as none.
     static func effective(chat: String?, global: String) -> String? {
         for candidate in [chat ?? "", global] {
             let text = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -32,8 +29,6 @@ enum InstructionsLogic {
         return nil
     }
 
-    /// A template added to what is written: it fills an empty editor, goes after existing text with a blank line,
-    /// and is not added twice.
     static func inserting(_ template: Template, into text: String) -> String {
         let current = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if current.isEmpty { return template.text }
@@ -41,7 +36,6 @@ enum InstructionsLogic {
         return current + "\n\n" + template.text
     }
 
-    /// "182 characters", with a warning once the text is long.
     static func countText(_ text: String) -> String {
         let count = text.trimmingCharacters(in: .whitespacesAndNewlines).count
         let base = "\(count) \(count == 1 ? "character" : "characters")"
@@ -55,13 +49,11 @@ enum InstructionsLogic {
         return "Used by every model: \(defaultModelName) (your default), Apple Intelligence, on-device models and AnyRouter models."
     }
 
-    /// The small tag in a chat's header when it has its own instructions.
     static func headerTag(chat: String?) -> String? {
         guard let chat, !chat.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return "Custom instructions"
     }
 
-    /// One line under the Custom instructions row in Response Customization.
     static func summary(global: String) -> String {
         let text = global.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return "Off" }

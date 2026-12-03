@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The icon of a tool source: an SF Symbol, or a bundled template image, in one square so a list of them lines up. It
-/// follows the text size.
 struct ToolSourceIcon: View {
     let icon: ToolSource.Icon
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 20

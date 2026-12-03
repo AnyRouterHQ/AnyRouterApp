@@ -1,6 +1,5 @@
 import Foundation
 
-/// How the person hears that Voice Mode is ready. No views and no system calls here.
 enum VoiceReadyLogic {
     enum Permission: Equatable, Sendable {
         case notDetermined
@@ -9,11 +8,8 @@ enum VoiceReadyLogic {
     }
 
     enum Announcement: Equatable, Sendable {
-        /// The app is in front: the banner and a haptic.
         case banner
-        /// The app is away and may send notifications: one local notification.
         case notification
-        /// The app is away and may not notify: the banner waits for the next visit.
         case nothing
     }
 

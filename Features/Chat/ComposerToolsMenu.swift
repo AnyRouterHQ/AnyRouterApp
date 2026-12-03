@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The Tools row of the composer's + menu: this chat's switch, then one submenu per source group with the same source
-/// and tool switches as Settings › Integrations.
 struct ComposerToolsMenu: View {
     @Bindable var model: ChatViewModel
     @Environment(AppState.self) private var app

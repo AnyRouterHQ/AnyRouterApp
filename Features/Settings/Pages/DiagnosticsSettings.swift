@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Crash, hang and metric reports MetricKit delivered to this device, newest first, each shareable as JSON.
 struct DiagnosticsSettings: View {
     @Environment(AppState.self) private var appState
     @State private var records: [DiagnosticRecord] = []

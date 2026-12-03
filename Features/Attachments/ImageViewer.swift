@@ -1,8 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// A photo of a message on the whole screen: pinch or double-tap to zoom, drag to move it when zoomed, pull it down or
-/// up to close it, and share it from the corner.
 struct ImageViewer: View {
     let attachment: ChatAttachment
     let store: AttachmentStore
@@ -106,7 +104,6 @@ struct ZoomableImage: UIViewRepresentable {
     }
 }
 
-/// A scroll view whose one subview is the photo, fitted to the screen whenever it is not zoomed.
 final class ZoomScrollView: UIScrollView {
     let imageView = UIImageView()
 

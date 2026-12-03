@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Sidebar plus chat. iPhone: a wide drawer the chat slides away from. iPad: a persistent sidebar column.
 struct AppShell: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -23,7 +22,6 @@ struct AppShell: View {
         .sheet(isPresented: Bindable(shell).isExtractPresented) { ExtractSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isArtifactsPresented) { ArtifactsSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isPaperPresented) { PaperSheet().presentationSizing(.page) }
-        // Chat search is its own screen: full screen on iPhone, a page sheet in a regular-width window.
         .fullScreenCover(isPresented: searchBinding(whenRegular: false)) { ThreadSearchScreen() }
         .sheet(isPresented: searchBinding(whenRegular: true)) { ThreadSearchScreen().presentationSizing(.page) }
         // Only the iPhone drawer uses `isSidebarOpen`. It starts closed whenever the window becomes compact.
@@ -32,7 +30,6 @@ struct AppShell: View {
         .onChange(of: shell.selectedThreadID) { _, id in storedThread = id?.uuidString ?? "" }
     }
 
-    /// One of the two search presentations: the one that fits the window shows, the other stays closed.
     private func searchBinding(whenRegular: Bool) -> Binding<Bool> {
         Binding(
             get: { shell.isSearchPresented && isRegular == whenRegular },
@@ -57,11 +54,9 @@ struct AppShell: View {
     }
 }
 
-/// A regular-width window: the system split view. The system toggles the sidebar from the toolbar.
 private struct PadShell: View {
     @Environment(ShellModel.self) private var shell
 
-    /// `.automatic` is the system's choice for the window: the sidebar beside the chat in landscape, tucked away in portrait.
     @State private var visibility = NavigationSplitViewVisibility.automatic
     @State private var isPortrait = false
 
@@ -77,7 +72,6 @@ private struct PadShell: View {
         .onChange(of: isPortrait) { visibility = .automatic }
         // In portrait the sidebar floats over the chat, so picking a chat closes it.
         .onChange(of: shell.selectedThreadID) { if isPortrait { visibility = .detailOnly } }
-        // View > Toggle Sidebar. `.automatic` shows the sidebar except in portrait.
         .onChange(of: shell.sidebarToggleRequest) {
             let showing = visibility == .all || visibility == .doubleColumn || (visibility == .automatic && !isPortrait)
             visibility = showing ? .detailOnly : .all
@@ -89,11 +83,8 @@ private struct PhoneShell: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Full screen width, measured on the container that ignores the safe area.
     @State private var screenWidth: CGFloat = 390
-    /// Finger offset while a drag is tracked; the drawer follows it directly, without animation.
     @State private var dragX: CGFloat = 0
-    /// nil until the first movement decides whether the drag belongs to the drawer.
     @State private var tracking: Bool?
 
     private var settle: Animation {
@@ -122,9 +113,7 @@ private struct PhoneShell: View {
         .contentShape(Rectangle())
         .simultaneousGesture(drag(width: width))
         .animation(settle, value: shell.isSidebarOpen)
-        // Opening the drawer ends the composer's editing.
         .onChange(of: shell.isSidebarOpen) { _, open in if open { KeyboardDismissal.endEditing() } }
-        // View > Toggle Sidebar from a hardware keyboard.
         .onChange(of: shell.sidebarToggleRequest) { setOpen(!shell.isSidebarOpen) }
     }
 
@@ -142,7 +131,6 @@ private struct PhoneShell: View {
             .background(Color(.systemBackground))
             .allowsHitTesting(!shell.isSidebarOpen)
             .accessibilityHidden(shell.isSidebarOpen)
-            // Concentric with the display corners while the drawer is open or moving; no clip when closed.
             .clipShape(progress > 0.001 ? AnyShape(ConcentricRectangle()) : AnyShape(Rectangle()))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("main.container")

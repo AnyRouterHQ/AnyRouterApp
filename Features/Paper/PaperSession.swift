@@ -11,18 +11,15 @@ final class PaperSession {
         case reading(page: Int, of: Int)
     }
 
-    /// The page, which the person can edit. Copy, Share and Send to Chat use it as it is now.
     var markdown = ""
     /// A read gave a page. Kept apart from `markdown`, so the page stays on screen while its text is edited to nothing.
     private(set) var hasPage = false
     private(set) var sourceName: String?
-    /// The scanned pages, small, for the Photo view.
     private(set) var previews: [UIImage] = []
     private(set) var phase = Phase.idle
     var errorMessage: String?
     private(set) var note: String?
     private(set) var reader: PaperReader
-    /// The last pages given, so they can be read again another way.
     private(set) var source: PaperSource?
     private var pickedID: String?
     private let picks: MiniAppModelPicks
@@ -31,9 +28,7 @@ final class PaperSession {
 
     var models: ModelStore?
     var deviceReader: any ImageTextReading = VisionTextReader()
-    /// One page, as a JPEG, read by a model into Markdown.
     var askModel: @MainActor (Data, ModelDescriptor) async throws -> String = { _, _ in throw HeadlessError.noModel }
-    /// The person agreed that cloud models get what is sent to them (Settings, Privacy).
     var cloudAccepted: @MainActor () -> Bool = { false }
 
     init(picks: MiniAppModelPicks = MiniAppModelPicks(), defaults: UserDefaults = .standard) {
@@ -43,13 +38,10 @@ final class PaperSession {
         reader = defaults.string(forKey: Self.readerKey).flatMap(PaperReader.init(rawValue:)) ?? .model
     }
 
-    // MARK: What is on screen
-
     var isReading: Bool { phase != .idle }
 
     var canReadAgain: Bool { source != nil && !isReading }
 
-    /// The person's pick, else the first model that reads images and can run now.
     var resolvedModel: ModelDescriptor? {
         guard let models else { return nil }
         return MiniAppModelChoice.choose([pickedID], from: models.listed(for: PaperLogic.requirement))
@@ -58,8 +50,6 @@ final class PaperSession {
     var plan: PaperPlan {
         PaperLogic.plan(reader: reader, model: resolvedModel, cloudAccepted: cloudAccepted())
     }
-
-    // MARK: Choices
 
     func choose(_ model: ModelDescriptor) {
         pickedID = model.wireID
@@ -76,9 +66,6 @@ final class PaperSession {
         reader = .device
     }
 
-    // MARK: Pages
-
-    /// The pages in a file from the Files importer, or nil with a message when it cannot be opened.
     func source(file url: URL) -> PaperSource? {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }

@@ -33,9 +33,6 @@ enum MemoryRecallLogic {
         "nhé", "những", "sao", "thì", "tôi", "và", "với", "toi", "la", "cua", "va", "co", "khong", "mot", "voi", "gi",
     ]
 
-    /// The best items for the question, at most three, whole, within the budget.
-    /// `semantic`: how far each item stands out from the others by meaning (MemoryEmbeddingLogic.standout); empty
-    /// without on-device embeddings, which leaves plain BM25.
     static func recall(_ question: String, from candidates: [Candidate], budget: Int, semantic: [UUID: Double] = [:]) -> [Hit] {
         var hits: [Hit] = []
         var lines = [heading]
@@ -77,12 +74,10 @@ enum MemoryRecallLogic {
         }.sorted { $0.score > $1.score }
     }
 
-    /// The words that say what a text is about: no stop words, no case, tone marks or English plural.
     static func contentTerms(_ text: String) -> Set<String> {
         Set(words(text).filter { !stopWords.contains($0) }.map(fold))
     }
 
-    /// The footer's words: "Used 1 memory", "Used 3 memories".
     static func usedLabel(_ count: Int) -> String {
         count == 1 ? String(localized: "Used 1 memory") : String(localized: "Used \(count) memories")
     }

@@ -1,13 +1,11 @@
 import Foundation
 
-/// One place Local Models gets its list from: the shared catalog, or a Hugging Face repo the person added.
 struct LocalCatalogSource: Identifiable, Hashable {
     enum Kind: Hashable { case sharedCatalog, huggingFaceRepo }
 
     var id: String
     var kind: Kind
     var title: String
-    /// The catalog file's URL, or the repo id.
     var address: String
     /// "GGUF" or "MLX" for a repo. Nil for the catalog, which has both.
     var format: String?

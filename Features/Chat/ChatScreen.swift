@@ -1,8 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Chat page: two system toolbar buttons around the model title, a message list that runs under both bars, and a glass
-/// composer. Rebuilds its view model when the thread changes.
 struct ChatScreen: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.modelContext) private var context
@@ -43,7 +41,6 @@ struct ChatScreen: View {
             ToolbarItem(placement: .principal) {
                 modelTitle.frame(maxWidth: .infinity, alignment: .leading)
             }
-                // Plain title and model name, no shared glass behind them (operator).
                 .sharedBackgroundVisibility(.hidden)
             // The plus is taken by the composer's attach menu, so New chat uses the system compose symbol.
         // Outside the shared glass, with a 44 pt hit target. A bare plus was on screen and not tappable: its
@@ -77,7 +74,6 @@ struct ChatScreen: View {
                         }
                         if let fraction = chat?.contextFraction {
                             let meter = CompactionLogic.meter(fraction: fraction)
-                            // Read-only: the meter sits beside the action that frees the room.
                             Button(meter.text, systemImage: meter.symbol) {}
                                 .disabled(true)
                                 .accessibilityIdentifier("chat.context")
@@ -120,12 +116,10 @@ struct ChatScreen: View {
         }
     }
 
-    /// The launcher has nothing to leave. New chat appears once a message exists.
     private var showsNewChat: Bool {
         chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true
     }
 
-    /// The chat's title once it has a reply (`ChatHeaderLogic.title`); nil on the start screen.
     private var headerTitle: String? {
         ChatHeaderLogic.title(chat?.thread?.title, hasReply: chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false)
     }
@@ -140,7 +134,6 @@ struct ChatScreen: View {
         ) { shell.isModelPickerPresented = true }
             // A popover under the title on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
             .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
-                // Regular width shows a popover, which closes with a tap outside; compact shows a sheet.
                 ModelPickerSheet(currentID: chat?.model?.id, showsClose: sizeClass != .regular) { chat?.choose($0) }
                     .frame(minWidth: sizeClass == .regular ? 400 : nil, idealWidth: sizeClass == .regular ? 440 : nil,
                            minHeight: sizeClass == .regular ? 520 : nil, idealHeight: sizeClass == .regular ? 640 : nil)
@@ -198,7 +191,6 @@ struct ChatScreen: View {
     private func applyInbound() {
         guard let chat, chat.thread == nil, let request = shell.takeInbound() else { return }
         chat.start(request, preset: request.presetID.flatMap { app.presets.preset(id: $0) })
-        // Shared photos are read on this device, in Paper, over the new chat.
         if !request.readsTextFrom.isEmpty { shell.presentPaper(images: PaperLogic.images(from: request.readsTextFrom)) }
     }
 
@@ -218,15 +210,10 @@ private struct ChatContent: View {
     let showsDetails: Bool
     @FocusState private var composerFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
-    /// A tapped-in tip that replaces the model subtitle until the chat changes.
     @State private var tip: String?
-    /// The notice before a question leaves the device for a cloud model ("Ask a cloud model").
     @State private var showsCloudNotice = false
-    /// The list follows the reply while true (see `ScrollFollow`).
     @State private var following = true
-    /// The end marker of the list is on screen.
     @State private var atBottom = true
-    /// The list's height without the keyboard (`ScrollFollow.keyboardFreeHeight`), and the height of the last question.
     @State private var visibleHeight: CGFloat = 0
     @State private var questionHeight: CGFloat = 0
     /// The sent question that holds the top of the view (D27) until the reader scrolls. Layout after the send (the new rows,
@@ -255,9 +242,7 @@ private struct ChatContent: View {
         }
         .refreshesMemory(app.memory, activity: chat.memoryActivity)
         .prewarmsOnFocus(composerFocused, chat: chat)
-        // Queued messages never go out while the app is in the background; they go when it is active again.
         .onChange(of: scenePhase) { _, phase in chat.setForeground(phase == .active) }
-        // A new reply cuts off the voice of the last one; "Read replies aloud" then follows the new reply as it arrives.
         .onChange(of: chat.isStreaming) { _, streaming in
             if streaming { app.speaker.stop() }
             shell.isReplyStreaming = streaming
@@ -274,7 +259,6 @@ private struct ChatContent: View {
         } message: {
             Text(EscalationLogic.noticeMessage)
         }
-        // A preset with pickers (Reply to this) asks for its choices before it sends.
         .sheet(item: $chat.presetNeedingChoices) { preset in
             PresetOptionsSheet(preset: preset, message: chat.input) { selection, message in
                 chat.finishChoices(preset, selection: selection, message: message)
@@ -282,13 +266,11 @@ private struct ChatContent: View {
         }
     }
 
-    /// "Read replies aloud": feeds the reply being written to the speaker. Its end comes from `onReplyEnded`.
     private func followReply() {
         guard chat.isStreaming, app.voice.settings.readRepliesAloud, let last = chat.messages.last, last.role == .assistant else { return }
         app.speaker.follow(messageID: last.id, text: last.content, isFinal: false, hub: app.voice)
     }
 
-    /// The model mark sits beside the name only on the model line, not beside a tip.
     private var showsModelMark: Bool { tip == nil && chat.model != nil }
 
     /// With the keyboard up and the @ list open there is little room above the composer. The greeting then gives way
@@ -297,7 +279,6 @@ private struct ChatContent: View {
         ViewThatFits(in: .vertical) {
             homeGreeting(showsLogo: true)
             homeGreeting(showsLogo: false)
-            // The greeting alone, before giving the whole space away.
             VStack {
                 Spacer()
                 Text(HomeLogic.greeting)
@@ -316,7 +297,6 @@ private struct ChatContent: View {
         VStack(spacing: 12) {
             Spacer()
             if showsLogo { ARLogoMark(size: 56) }
-            // A hidden gem: tapping the greeting swaps the line below for a tip. Not announced as a button.
             Button { tip = HomeTips.next(after: tip ?? subtitle) } label: {
                 Text(HomeLogic.greeting)
                     .font(.largeTitle.bold())
@@ -330,7 +310,6 @@ private struct ChatContent: View {
             .accessibilityHint("Shows a tip")
             .accessibilityIdentifier("home.greeting")
             HStack(spacing: 6) {
-                // The name used to take the whole row, so the mark sat on the left and the words sat in the middle.
                 if showsModelMark { Spacer(minLength: 0) }
                 if showsModelMark, let model = chat.model {
                     ModelLogo(brand: ModelBrand.resolve(model), size: greetingLogoSize)
@@ -388,7 +367,6 @@ private struct ChatContent: View {
         }
     }
 
-    /// The last few anchor events, for the `-ARAnchorProbe` text.
     private func probe(_ event: String) {
         guard Self.probesAnchor else { return }
         probeEvents = Array((probeEvents + [event]).suffix(10))
@@ -502,11 +480,9 @@ private struct ChatContent: View {
         }
         .onScrollPhaseChange { old, new in
             probe("\(old)>\(new)")
-            // The reader's own scroll lets go of the anchored question.
             if new == .tracking || new == .interacting { anchoredQuestion = nil }
             following = ScrollFollow.following(from: old, to: new, atBottom: atBottom, was: following)
         }
-        // A send or a regenerate puts the question at the top while the reply streams; anything else shows the end.
         .onChange(of: messages.count) {
             settle(proxy, .messagesChanged(isStreaming: chat.isStreaming, lastIsQuestion: lastIsQuestion), lastQuestionID)
         }
@@ -549,7 +525,6 @@ private struct ChatContent: View {
     }
 }
 
-/// The list's geometry behind decision D27's minimum height, for the `-ARAnchorProbe` text.
 private struct AnchorProbeGeometry: Equatable {
     var container: CGFloat = 0
     var top: CGFloat = 0

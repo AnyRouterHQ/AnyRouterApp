@@ -1,9 +1,6 @@
 import Foundation
 
-/// Row text and search for the model lists. Pure, so it is tested without UI.
-/// Sorting and filtering of families live in `FamilyLogic`.
 enum HubListOptions {
-    /// A family matches a search by name, publisher, summary or tag.
     static func matches(_ family: LocalModelFamily, _ needle: String) -> Bool {
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         return family.name.range(of: needle, options: options) != nil
@@ -21,7 +18,6 @@ enum HubListOptions {
         }
     }
 
-    /// "GGUF · 4B · Q4_K_M · 2.5 GB · Uses ~3.1 GB": format, parameters, quantization, file size, memory.
     static func detailLine(_ entry: LocalModelEntry) -> String {
         var parts = [engineName(entry.descriptor.source)]
         parts += [entry.parameters, entry.quantization].compactMap { $0 }
@@ -30,7 +26,6 @@ enum HubListOptions {
         return parts.joined(separator: " · ")
     }
 
-    /// Short fit status for a row, or nil when nothing is known. `device` is "iPhone" or "iPad".
     static func fitStatus(_ entry: LocalModelEntry, device: String) -> String? {
         if let reason = entry.unavailableReason { return reason }
         if let detail = entry.fitDetail, let badge = FitText.badge(detail, device: device) { return badge }

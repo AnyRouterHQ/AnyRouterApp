@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Privacy summary, the diagnostics opt-out, deleting the conversation history, and a link to the full text.
 struct PrivacySettings: View {
     @Environment(AppSettings.self) private var settings
     @Environment(ShellModel.self) private var shell

@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// One quiet line in the conversation: a symbol and a caption between two hairlines, in the secondary color.
-/// A compaction is the exception: `CompactionDivider`, which opens to the summary.
 struct ChatEventRow: View {
     let event: ChatEvent
 

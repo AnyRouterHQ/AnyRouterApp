@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// How replies look and read: the reply text, custom instructions and the line under each reply. Length and sampling are under Advanced.
 struct ResponseCustomizationSettings: View {
     @Environment(AppSettings.self) private var settings
 
@@ -69,7 +68,6 @@ struct ResponseCustomizationSettings: View {
     }
 }
 
-/// Length and sampling, kept off the main page: most people never change them.
 struct ResponseAdvancedSettings: View {
     @Environment(AppSettings.self) private var settings
     @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 110

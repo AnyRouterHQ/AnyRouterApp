@@ -1,6 +1,5 @@
 import AppIntents
 
-/// A model Shortcuts can list: Apple's, the downloaded ones and the AnyRouter ones that are ready.
 struct ModelEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Model")
     static let defaultQuery = ModelEntityQuery()
@@ -49,9 +48,6 @@ enum TranslationLanguage: String, AppEnum, CaseIterable {
         .chinese: "Chinese", .french: "French", .spanish: "Spanish", .german: "German",
     ]
 }
-
-// The intents below answer the Shortcut with a string and never open the app. They run in the app's process without a
-// window, on the same engines as the chat, and refuse a cloud model while the device is offline.
 
 struct RunPresetIntent: AppIntent {
     static let title: LocalizedStringResource = "Run preset on text"

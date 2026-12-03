@@ -27,7 +27,6 @@ enum HeadlessError: Error, Equatable, LocalizedError, CustomLocalizedStringResou
     var localizedStringResource: LocalizedStringResource { LocalizedStringResource(stringLiteral: message) }
 }
 
-/// The choices a headless run makes: which model answers and what the prompt is. Pure, so it is tested without engines.
 enum HeadlessLogic {
     /// An asked-for model is used as it is, or the run fails: offline, a cloud model is refused with the name of a model on
     /// the device. Without one, the app's default answers, and offline a cloud default gives way to a model on the device.
@@ -61,7 +60,6 @@ enum HeadlessLogic {
         return selection
     }
 
-    /// The prompt for a preset run on a text: the preset's words, then the text.
     static func prompt(preset: PromptPreset, choices: [String: String], text: String) -> String {
         PresetOptionsLogic.composerText(preset, selection: selection(for: preset, choices: choices), message: text)
     }

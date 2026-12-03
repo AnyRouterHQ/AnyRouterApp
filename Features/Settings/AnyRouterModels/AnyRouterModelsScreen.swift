@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Settings › AnyRouter Models: the cloud models this account can use. Search, sort and filter; swipe to star or hide;
-/// long-press to make one the default. Starred models lead here and in the model picker.
 struct AnyRouterModelsScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models
@@ -153,7 +151,6 @@ struct AnyRouterModelsScreen: View {
         }
     }
 
-    /// A router's detail screen can open the list of models it picks from.
     private func showRouting(for model: ModelDescriptor) -> (() -> Void)? {
         guard model.isRouter, (model.cloud?.memberCount ?? 0) > 0 else { return nil }
         return { routerDetail = model }
@@ -172,7 +169,6 @@ struct AnyRouterModelsScreen: View {
     }
 }
 
-/// The models the person hid, with a way back.
 struct HiddenModelsScreen: View {
     @Environment(ModelStore.self) private var models
 

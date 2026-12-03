@@ -1,25 +1,19 @@
 import Foundation
 
-/// A piece of work the model handed to another run of a model, with the steps that run took and what it answered.
 struct Subagent: Equatable, Identifiable {
     let id: String
     let title: String
-    /// "Haiku 4.5": the short name of the model it ran on, when the call named one.
     let modelLabel: String?
     let steps: [ToolStep]
-    /// What it answered, once it is done.
     let result: String?
     let status: TraceStatus
 }
 
-/// Reads a subagent out of the delegate tool call that started it. Pure, so the card is tested without a model.
 enum SubagentLogic {
-    /// The tool a model calls to hand work to a subagent. Its `children` are the subagent's own steps.
     static let toolName = "delegate_task"
 
     static func isSubagent(_ step: ToolStep) -> Bool { step.call.name == toolName }
 
-    /// Nil for any call that is not a delegation.
     static func make(_ step: ToolStep) -> Subagent? {
         guard isSubagent(step) else { return nil }
         var title = ""
@@ -36,7 +30,6 @@ enum SubagentLogic {
             result: status == .done ? step.result?.text : nil, status: status)
     }
 
-    /// "Subagent · Research · 4 steps". A subagent that has not made a call yet has no count.
     static func heading(_ subagent: Subagent) -> String {
         switch subagent.steps.count {
         case 0: String(localized: "Subagent · \(subagent.title)")
@@ -45,14 +38,8 @@ enum SubagentLogic {
         }
     }
 
-    // MARK: Running one (PLAN D28 S1, cloud models only)
-
-    /// Model requests a subagent may make: three that may call tools, then one that must answer.
     static let maxRounds = 4
-    /// Prompt and completion tokens of all its requests; the round that reaches it is the last with tools.
     static let tokenBudget = 30_000
-    /// The only tools a subagent gets: web search, the page reader, the clock and the calculator. Never memory, notes,
-    /// `decide`, a write, an external tool or another subagent.
     static let childToolNames: Set<String> = [WebSearchBinding.name, FetchURLTool.toolName, CurrentDateTimeTool().name, CalculatorTool().name]
     static let missingTaskText = "Missing the \"task\" argument."
     static let noSummaryText = "The subagent stopped without a summary."
@@ -67,7 +54,6 @@ enum SubagentLogic {
         schema: ##"{"type":"object","properties":{"task":{"type":"string","description":"The question, with everything the helper needs to know."},"title":{"type":"string","description":"Two to four words the user sees, such as Compare prices."},"hints":{"type":"string","description":"Where to look or what to leave out."}},"required":["task"]}"##,
         sideEffect: .read)
 
-    /// The subagent's system prompt. It never sees the chat, the user's instructions or memory.
     static let instructions = """
         You research one task for another assistant, who reads only your last message. Use the tools to find the facts, \
         then answer in one short summary of at most 300 words. End with a line "Sources:" and the address of each page \
@@ -80,7 +66,6 @@ enum SubagentLogic {
         specs.contains { $0.name == WebSearchBinding.name || $0.name == FetchURLTool.toolName }
     }
 
-    /// The subagent's only message: the task, then the hints. Nil when the call has no task.
     static func message(from argumentsJSON: String) -> String? {
         let arguments = MCPToolHost.arguments(from: argumentsJSON)
         guard let task = arguments?["task"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !task.isEmpty else { return nil }
@@ -88,8 +73,6 @@ enum SubagentLogic {
         return task + "\n\nHints: " + hints
     }
 
-    /// What the parent reads: the summary, then each page the subagent read that the summary does not name. Nil when it
-    /// wrote no summary.
     static func answer(_ summary: String, steps: [ToolStep]) -> String? {
         let text = summary.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
@@ -98,7 +81,6 @@ enum SubagentLogic {
         return text + "\n\nPages read:\n" + unnamed.map { "- " + $0 }.joined(separator: "\n")
     }
 
-    /// The addresses of the pages the subagent read without an error, in order and without repeats.
     static func pagesRead(_ steps: [ToolStep]) -> [String] {
         var seen = Set<String>()
         return steps.filter { $0.call.name == FetchURLTool.toolName && $0.result?.isError == false }
@@ -114,7 +96,6 @@ enum SubagentLogic {
         return updated
     }
 
-    /// A subagent step still running when the reply ended was cut off, like a call of the reply itself.
     static func settled(_ steps: [ToolStep]) -> [ToolStep] {
         steps.map { step in
             var settled = step
@@ -128,7 +109,6 @@ enum SubagentLogic {
         }
     }
 
-    /// The tokens the reply's calls used on their own requests (its subagents').
     static func spentTokens(_ steps: [ToolStep]) -> (prompt: Int, completion: Int) {
         steps.reduce((prompt: 0, completion: 0)) { sum, step in
             (sum.prompt + (step.result?.promptTokens ?? 0), sum.completion + (step.result?.completionTokens ?? 0))

@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// The chat's notes on the main actor, where the thread lives.
 @MainActor
 final class ChatNotes {
     private let context: ModelContext

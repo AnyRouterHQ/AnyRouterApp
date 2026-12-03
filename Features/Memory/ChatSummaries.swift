@@ -2,12 +2,10 @@ import Foundation
 import SwiftData
 
 extension MemoryStore {
-    /// The chat's one summary item, if it has one.
     func summary(of threadID: UUID) -> MemoryRecord? {
         items.first { $0.kind == .chatSummary && $0.sourceThreadID == threadID }
     }
 
-    /// Saves the chat's summary, or replaces the one it had.
     func storeSummary(_ text: String, for thread: ThreadRecord, scope: MemoryScope, now: Date = Date()) throws {
         if let existing = summary(of: thread.id) {
             existing.text = text
@@ -20,7 +18,6 @@ extension MemoryStore {
     }
 }
 
-/// Runs a summary request without tools and returns the cleaned summary, or nil.
 enum ChatSummaryGenerator {
     @MainActor
     static func summary(for plan: ChatSummaryPlan, registry: ModelRegistry) async -> String? {

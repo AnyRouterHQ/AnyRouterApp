@@ -1,15 +1,9 @@
 import MarkdownUI
 import SwiftUI
 
-/// An assistant reply as markdown blocks. Each block is an equatable view, so while a reply streams only the
-/// last block is parsed and laid out again; the blocks above it are skipped. Headings, lists and paragraphs are
-/// selectable in place by range (`SelectableReplyBlock`); a selection stays inside one block. Code, quotes and tables
-/// keep MarkdownUI's views. The footer's Copy and the selection menu's Copy Reply copy the whole reply.
 struct MarkdownReply: View {
     let text: String
-    /// Scales with Dynamic Type. Passed to the blocks as a value, so a size change redraws them.
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = 17
-    /// Settings, Response Customization: the reply text size and typeface.
     @Environment(AppSettings.self) private var settings
 
     var body: some View {

@@ -6,11 +6,9 @@ import Foundation
 enum StorageInventoryLogic {
     struct Item: Identifiable, Equatable, Sendable {
         enum Kind: Equatable, Sendable {
-            /// An installed model the catalog lists.
             case installed
             /// An installed model whose catalog entry is gone. It still loads from its manifest.
             case offCatalog
-            /// A download that started and did not finish.
             case partial
             /// Files no manifest or download record explains, or a photo add-on whose model is gone.
             case orphan
@@ -21,9 +19,7 @@ enum StorageInventoryLogic {
         var name: String
         var bytes: Int64
         var kind: Kind
-        /// Its own folder first, then the photo add-on that only it uses.
         var folders: [String]
-        /// GGUF or MLX for an installed model, nil for anything else.
         var source: ModelSource?
         /// A download is moving files in this folder right now: it cannot be deleted from the storage list.
         var isRunning: Bool
@@ -31,8 +27,6 @@ enum StorageInventoryLogic {
 
     static let offCatalogNote = "No longer in the catalog"
 
-    /// One row per model or leftover, biggest first. `names` maps known entry ids (photo add-ons too) to their titles.
-    /// `running` holds the folder names of downloads in flight.
     static func items(folders: [ModelFolder], names: [String: String], running: Set<String>) -> [Item] {
         let models = folders.filter { $0.manifest.map { !$0.isProjectorOnly } == true }
         var rows: [String: Item] = [:]
@@ -95,12 +89,10 @@ enum StorageInventoryLogic {
         items.sorted { ($0.bytes, $1.name) > ($1.bytes, $0.name) }
     }
 
-    /// "Qwen3-0.6B-GGUF" for "unsloth/Qwen3-0.6B-GGUF".
     static func repoName(_ repo: String) -> String {
         repo.split(separator: "/").last.map(String.init) ?? repo
     }
 
-    /// The line under a row's name. Nil for a model the catalog lists.
     static func note(_ item: Item) -> String? {
         if item.isRunning { return "Downloading" }
         switch item.kind {
@@ -111,7 +103,6 @@ enum StorageInventoryLogic {
         }
     }
 
-    /// Downloads that stopped part way and are not moving now.
     static func unfinished(_ items: [Item]) -> [Item] {
         items.filter { $0.kind == .partial && !$0.isRunning }
     }
@@ -120,13 +111,11 @@ enum StorageInventoryLogic {
         items.reduce(0) { $0 + max(0, $1.bytes) }
     }
 
-    /// The storage row at the top of Local Models: "Models use 3.4 GB · 21.0 GB free".
     static func summary(_ items: [Item], freeBytes: Int64?) -> String {
         let used = "Models use \(FitFormat.gigabytes(totalBytes(items)))"
         return freeBytes.map { "\(used) · \(FitFormat.gigabytes($0)) free" } ?? used
     }
 
-    /// Installed models the catalog no longer lists, as Local Models rows: they still load, and Delete works from disk.
     static func offCatalogEntries(_ items: [Item]) -> [LocalModelEntry] {
         items.compactMap { item in
             guard item.kind == .offCatalog, let source = item.source else { return nil }
@@ -148,7 +137,6 @@ enum StorageInventoryLogic {
 }
 
 extension LocalModelStorage {
-    /// The launch clean-up: removes the folders `StorageInventoryLogic.leftovers` names and returns them. Safe to run again.
     func removeLeftovers(running: Set<String>) -> [String] {
         let names = StorageInventoryLogic.leftovers(folders(), running: running)
         for name in names { try? delete(folder: name) }

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Whether the voice button first offers a speech model to download, and what its button says.
 enum VoiceModeGateLogic {
     /// The recommended speech model, or nil to dictate at once: nothing fits this device, a downloaded speech model is
     /// already installed, or the person chose Not Now before.
@@ -11,7 +10,6 @@ enum VoiceModeGateLogic {
         return declined ? nil : recommended
     }
 
-    /// The model's real download size, from the catalog.
     static func sizeLabel(_ model: VoiceModel) -> String {
         ByteCountFormatter.string(fromByteCount: model.sizeBytes, countStyle: .file)
     }
@@ -20,7 +18,6 @@ enum VoiceModeGateLogic {
         "Download (\(sizeLabel(model)))"
     }
 
-    /// The model named plainly: "Whisper Base · 99 languages · 150 MB".
     static func headline(_ model: VoiceModel) -> String {
         [model.title, model.languageSummary, sizeLabel(model)].joined(separator: " · ")
     }
@@ -31,7 +28,6 @@ enum VoiceModeGateLogic {
         models.filter { !$0.isSystem && $0.kind == .stt && VoiceFit.verdict($0, memory: memory) != .wontFit }
     }
 
-    /// One entry of the picker: the headline plus "Recommended" for this device's pick, or the fit note when it is tight.
     static func optionTitle(_ model: VoiceModel, recommended: VoiceModel?, memory: DeviceMemory) -> String {
         var parts = [headline(model)]
         if model.id == recommended?.id {
@@ -124,7 +120,6 @@ struct VoiceModeGate: View {
         }
     }
 
-    /// "Choose another model": the downloadable speech models that fit this phone, the same catalog and fit as Settings.
     @ViewBuilder
     private var chooser: some View {
         let memory = DeviceMemory.current()

@@ -1,8 +1,6 @@
 import Foundation
 import SwiftData
 
-/// Writes from the chat: "Remember that …" in a message, "Remember" on selected reply text, and Undo and Edit on the
-/// reply's "Memory updated" row.
 extension MemoryStore {
     /// Every item, or none when the store cannot be read: reading memory never stops a reply.
     var items: [MemoryRecord] { (try? all()) ?? [] }
@@ -25,7 +23,6 @@ extension MemoryStore {
             .filter { $0.outcome == .saved }
     }
 
-    /// "Remember" on text selected in a reply: a pinned note, shown as a row on that reply.
     func pin(_ text: String, from reply: MessageRecord) throws {
         let source = reply.modelID.flatMap { ModelSource(rawValue: String($0.prefix { $0 != "/" })) } ?? .apple
         let update = save(text, kind: .note, origin: .askedInChat, source: source, threadID: reply.thread?.id, messageID: reply.id)
@@ -48,7 +45,6 @@ extension MemoryStore {
         }
     }
 
-    /// Deletes the saved item, or saves a removed one again as it was, and marks the row undone.
     func undo(_ update: MemoryUpdate, on message: MessageRecord) throws {
         if update.outcome == .removed {
             try add(update.text, kind: update.kind ?? .note, origin: .modelTool, scope: update.scope ?? .deviceOnly)
@@ -61,7 +57,6 @@ extension MemoryStore {
         try context.save()
     }
 
-    /// Changes the saved item's text; the row shows the new text.
     func edit(_ update: MemoryUpdate, to text: String, on message: MessageRecord) throws {
         guard let record = try record(update.memoryID) else { return }
         try edit(record, text: text)
@@ -71,7 +66,6 @@ extension MemoryStore {
         try context.save()
     }
 
-    /// "Forget" on a memory a reply used. One already deleted is gone either way.
     func forget(_ id: UUID) throws {
         guard let record = try record(id) else { return }
         try delete(record)

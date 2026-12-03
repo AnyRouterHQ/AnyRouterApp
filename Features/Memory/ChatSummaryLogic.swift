@@ -1,7 +1,5 @@
 import Foundation
 
-/// A chat's one summary in memory (agent design 2.3, unit M6): what search_chats shows and what recall finds in other
-/// chats. Written when the chat loses focus, at most once per change of the chat.
 struct ChatSummaryPlan: Equatable {
     var model: ModelDescriptor
     var system: String
@@ -23,7 +21,6 @@ enum ChatSummaryLogic {
 
     enum Action: Equatable {
         case skip
-        /// The chat was shortened before: its compaction summary is the chat summary, no model call.
         case store(String)
         case ask(ChatSummaryPlan)
     }
@@ -45,7 +42,6 @@ enum ChatSummaryLogic {
         return .ask(ChatSummaryPlan(model: model, system: systemPrompt, messages: [ModelMessage(role: .user, content: text)]))
     }
 
-    /// The summary from the model's answer: no thinking, no label, trimmed and capped. Nil when nothing is left.
     static func clean(_ raw: String) -> String? {
         var splitter = ReasoningSplitter()
         var text = (splitter.feed(raw).text + splitter.finish().text).trimmingCharacters(in: .whitespacesAndNewlines)

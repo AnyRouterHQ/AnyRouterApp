@@ -1,15 +1,12 @@
 import Foundation
 import Vision
 
-/// What one on-device pass read in an image: its text in reading order, and each table as rows of cell text.
-/// The `ocr_image` tool and the Extract screen read images through the same reader.
 struct ImageText: Equatable, Sendable {
     var text: String
     var tables: [[[String]]] = []
 
     var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && tables.isEmpty }
 
-    /// The text, then each table as Markdown rows with the first row as its header.
     var rendered: String {
         var parts: [String] = []
         let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -31,7 +28,6 @@ struct ImageText: Equatable, Sendable {
     }
 }
 
-/// Reads the text in an image's bytes. Tests pass a fake; the app uses `VisionTextReader`.
 protocol ImageTextReading: Sendable {
     func read(_ image: Data) async throws -> ImageText
 }

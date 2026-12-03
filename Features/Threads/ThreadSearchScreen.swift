@@ -1,11 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// The one page the search screen pushes.
 private enum SearchRoute: Hashable { case archived }
 
-/// Full-screen chat search: the system search field on top, the conversation list below.
-/// Blank shows the latest chats; typing replaces them with matches and the text around each match.
 struct ThreadSearchScreen: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.horizontalSizeClass) private var sizeClass

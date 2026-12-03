@@ -1,10 +1,6 @@
 import Foundation
 
-/// The two-level model browser's rules, with no UI: grouping, fit summaries, the recommended size, sorting and filtering.
 enum FamilyLogic {
-    // MARK: Grouping
-
-    /// Families in catalog order, from the entries of the catalog. Deprecated entries and entries with no family are left out.
     static func families(from entries: [LocalModelEntry]) -> [LocalModelFamily] {
         var order: [String] = []
         var grouped: [String: [LocalModelEntry]] = [:]
@@ -24,24 +20,19 @@ enum FamilyLogic {
         }
     }
 
-    /// Entries that belong to no family and are not deprecated.
     static func ungrouped(_ entries: [LocalModelEntry]) -> [LocalModelEntry] {
         entries.filter { $0.familyID == nil && !$0.isDeprecated }
     }
 
-    /// Catalog tag names for a set of capabilities: everything but plain chat, with "reasoning" shown as "thinking".
     static func tags(from capabilities: Set<String>) -> [String] {
         capabilities.subtracting(["chat"]).map { $0 == "reasoning" ? "thinking" : $0 }.sorted()
     }
-
-    // MARK: Fit
 
     /// A size the device can run: not too big, and not blocked for another reason (MLX in the Simulator).
     static func canRun(_ entry: LocalModelEntry) -> Bool {
         entry.fit != .wontFit && entry.unavailableReason == nil
     }
 
-    /// "3 of 4 sizes fit" for the family row.
     static func fitSummary(_ family: LocalModelFamily, device: String) -> String {
         let total = family.variants.count
         let fitting = family.variants.filter(canRun).count
@@ -53,17 +44,11 @@ enum FamilyLogic {
         }
     }
 
-    // MARK: Recommended
-
-    /// The best size for this device: among the sizes that run well (with headroom), the biggest model; on a tie the
-    /// GGUF one (the engine tested the most), then the larger file. Nil when nothing runs well.
     static func recommendedVariantID(in family: LocalModelFamily) -> String? {
         let candidates = family.variants.filter { $0.fit == .fits && $0.unavailableReason == nil }
         return candidates.max { quality($0) < quality($1) }?.id
     }
 
-    /// The short list at the top of the local models: each family's recommended size, with catalog top picks first, then by
-    /// quality (bigger model, GGUF, bigger file). At most `limit`.
     static func recommendedEntries(from families: [LocalModelFamily], limit: Int = 5) -> [LocalModelEntry] {
         let picks: [(entry: LocalModelEntry, topPick: Bool)] = families.compactMap { family in
             guard let id = recommendedVariantID(in: family), let entry = family.variants.first(where: { $0.id == id })
@@ -78,12 +63,10 @@ enum FamilyLogic {
         return ordered.prefix(max(0, limit)).map(\.element.entry)
     }
 
-    /// Compared in order: parameter count, GGUF over MLX, then file size. Tuples of Comparable compare lexicographically.
     private static func quality(_ entry: LocalModelEntry) -> (Double, Int, Int64) {
         (entry.parameterBillions ?? 0, entry.descriptor.source == .gguf ? 1 : 0, entry.descriptor.sizeBytes ?? 0)
     }
 
-    /// Parses "4B", "E2B", "0.6B", "700M" into billions. Nil when it is not a size.
     static func billions(of parameters: String?) -> Double? {
         guard let parameters else { return nil }
         var text = parameters.trimmingCharacters(in: .whitespaces).uppercased()
@@ -92,14 +75,10 @@ enum FamilyLogic {
         return unit == "B" ? value : value / 1000
     }
 
-    // MARK: Sort
-
-    /// Whether the family carries a top-pick badge from the catalog.
     static func isTopPick(_ family: LocalModelFamily) -> Bool {
         !Set(family.badges).isDisjoint(with: ["best", "recommended"])
     }
 
-    /// Whether the catalog marks the family experimental (slow, or less accurate than its full-size model).
     static func isExperimental(_ family: LocalModelFamily) -> Bool {
         family.badges.contains(CatalogBadge.experimental.label.lowercased())
     }
@@ -111,8 +90,6 @@ enum FamilyLogic {
     static func newestDate(_ family: LocalModelFamily) -> String {
         family.variants.compactMap(\.releasedAt).max() ?? ""
     }
-
-    // MARK: Sort and filter
 
     /// Families with at least one size that passes the filter, in the chosen order. The sizes are not narrowed here:
     /// the family row summarizes all of them, and `variants(of:filter:)` gives the ones to show in the detail.
@@ -142,7 +119,6 @@ enum FamilyLogic {
         }
     }
 
-    /// The sizes of one family to show in its detail, smallest model first, GGUF before MLX at the same size.
     static func variants(of family: LocalModelFamily, filter: FamilyFilter) -> [LocalModelEntry] {
         family.variants.filter { filter.keeps($0) }.enumerated().sorted { l, r in
             let (a, b) = (l.element.parameterBillions ?? 0, r.element.parameterBillions ?? 0)
@@ -153,7 +129,6 @@ enum FamilyLogic {
         }.map(\.element)
     }
 
-    /// Tags worth a filter toggle: the ones some family has.
     static func tags(in families: [LocalModelFamily]) -> [String] {
         Set(families.flatMap(\.tags)).sorted()
     }
@@ -187,7 +162,6 @@ enum SizeBucket: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Decimal gigabytes, as the file sizes are shown.
     func contains(_ bytes: Int64) -> Bool {
         switch self {
         case .underOneGB: bytes < 1_000_000_000
@@ -205,15 +179,12 @@ struct FamilyFilter: Equatable, Sendable {
     var tags: Set<String> = []
     var sizes: Set<SizeBucket> = []
 
-    /// True when the filter differs from what the screen starts with.
     var isChanged: Bool { self != FamilyFilter() }
 
-    /// A family must have every selected tag.
     func keeps(tags familyTags: [String]) -> Bool {
         tags.isSubset(of: Set(familyTags))
     }
 
-    /// One size passes the fit, engine and size-bucket filters.
     func keeps(_ entry: LocalModelEntry) -> Bool {
         if fitsOnly && !FamilyLogic.canRun(entry) { return false }
         if !engines.isEmpty && !engines.contains(entry.descriptor.source) { return false }

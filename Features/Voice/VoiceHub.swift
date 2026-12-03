@@ -11,11 +11,9 @@ final class VoiceHub {
 
     let settings: VoiceSettings
     let downloader: VoiceModelDownloader
-    /// The speech model that finished downloading for Voice Mode and has not been shown as ready yet.
     private(set) var readyModelID: String?
     /// Bumped when the person taps Start on the "ready" banner. The composer starts listening on each change.
     private(set) var startRequests = 0
-    /// Everything in the voice folder, biggest first, for Settings › Local Models › Storage. Read by `rescanStorage`.
     private(set) var storageItems: [StorageInventoryLogic.Item] = []
 
     @ObservationIgnored private let loadCatalog: () throws -> [VoiceModel]
@@ -48,8 +46,6 @@ final class VoiceHub {
         downloader.onFinished = { [weak self] id, outcome in self?.downloadEnded(id, outcome) }
     }
 
-    // MARK: Catalog
-
     /// The bundled catalog, read once. It is tested to decode, so a failure here is a broken build and shows as an empty list.
     var catalog: [VoiceModel] {
         if let cachedCatalog { return cachedCatalog }
@@ -58,7 +54,6 @@ final class VoiceHub {
         return loaded
     }
 
-    /// The System row first, then the downloads by catalog order.
     func models(_ kind: VoiceModelKind) -> [VoiceModel] {
         [.system(kind)] + catalog.filter { $0.kind == kind }.sorted { ($0.order ?? Int.max) < ($1.order ?? Int.max) }
     }
@@ -76,9 +71,6 @@ final class VoiceHub {
             declined: settings.voiceModeDeclined, pending: pendingOffer)
     }
 
-    // MARK: Voice Mode download
-
-    /// What the voice button shows about the Voice Mode download (`VoiceDownloadState`).
     var voiceDownload: VoiceDownloadState {
         VoiceDownloadLogic.state(
             target: settings.voiceModeTarget, finished: readyModelID, models: catalog,
@@ -96,7 +88,6 @@ final class VoiceHub {
         return task
     }
 
-    /// Stops the Voice Mode download and throws away what was fetched.
     func cancelVoiceModeDownload(_ model: VoiceModel) { downloader.cancel(model) }
 
     /// Takes up the voice downloads that were running when the app was last open, then drops what a cancelled or failed
@@ -108,9 +99,6 @@ final class VoiceHub {
         Task.detached(priority: .utility) { _ = storage.removeLeftovers(running: active) }
     }
 
-    // MARK: Storage
-
-    /// Reads the voice folder again.
     func rescanStorage() async {
         let storage = downloader.storage
         let folders = await Task.detached(priority: .utility) { storage.folders() }.value
@@ -134,10 +122,8 @@ final class VoiceHub {
         await rescanStorage()
     }
 
-    /// The "ready" state has been shown.
     func dismissReady() { readyModelID = nil }
 
-    /// Start on the "ready" banner.
     func requestStart() {
         startRequests += 1
         readyModelID = nil
@@ -181,8 +167,6 @@ final class VoiceHub {
         }
     }
 
-    // MARK: Selection
-
     func selectedID(_ kind: VoiceModelKind) -> String {
         (kind == .stt ? settings.selectedSTT : settings.selectedTTS) ?? VoiceModel.systemID
     }
@@ -193,8 +177,6 @@ final class VoiceHub {
     }
 
     func isSelected(_ model: VoiceModel) -> Bool { selectedID(model.kind) == model.id }
-
-    // MARK: Engines
 
     func register(speechToText factory: @escaping SpeechToTextFactory, for kind: VoiceEngineKind) { sttFactories[kind] = factory }
     func register(textToSpeech factory: @escaping TextToSpeechFactory, for kind: VoiceEngineKind) { ttsFactories[kind] = factory }

@@ -1,12 +1,8 @@
 import Foundation
 
-/// Titles and text for the tool rows in a message. Pure, so it is easy to test.
 enum ToolRowLogic {
-    /// Result text of a call that was cut off by Stop.
     static let cancelledText = "Cancelled"
-    /// Result text of an approved write or external call that had no result when the app closed (agent design 1.3).
     static let unfinishedText = "This may not have finished. Check, then try again."
-    /// Longest result text a row shows.
     static let maxResultCharacters = 2_000
     private static let link = try! NSRegularExpression(pattern: #"https?://[^\s)\]>"']+"#)
 
@@ -17,11 +13,8 @@ enum ToolRowLogic {
         return result.text == cancelledText ? .cancelled : .failed
     }
 
-    /// Longest query or expression shown in a title.
     static let maxTitleArgument = 60
 
-    /// What the row says, for example "Searched the web for “swift 7”". Failed and cancelled calls say so at the end.
-    /// A call that cost credits adds the cost.
     static func title(for step: ToolStep) -> String {
         let running = status(of: step) == .running
         return sentence(for: step, phrase: displayPhrase(for: step.call, sourceID: step.sourceID, running: running) + cost(of: step))
@@ -42,7 +35,6 @@ enum ToolRowLogic {
         }
     }
 
-    /// " · $0.0004" for a call that cost credits (`decide`), else nothing.
     private static func cost(of step: ToolStep) -> String {
         step.result?.costUSD.flatMap { $0 > 0 ? " \u{00B7} " + PriceFormat.cost($0) : nil } ?? ""
     }
@@ -80,8 +72,6 @@ enum ToolRowLogic {
         }
     }
 
-    /// The row's words. The app's own tools and the usual MCP tools get a sentence of their own; the rest share the
-    /// digest's words.
     private static func displayPhrase(for call: ToolCall, sourceID: String?, running: Bool) -> String {
         let args = arguments(of: call)
         func text(_ key: String) -> String? {
@@ -124,7 +114,6 @@ enum ToolRowLogic {
         }
     }
 
-    /// `firecrawl_list_models` as "list models": snake_case spelled out, the server's name dropped from either end.
     private static func humanized(_ toolName: String, sourceID: String?) -> String {
         var words = toolName.split(whereSeparator: { $0 == "_" || $0 == "-" }).map { $0.lowercased() }
         var servers = Set(ToolSourceCatalog.publicSources.map { $0.id.lowercased() })
@@ -135,7 +124,6 @@ enum ToolRowLogic {
         return words.isEmpty ? toolName : words.joined(separator: " ")
     }
 
-    /// The handle of an x.com or twitter.com status link ("https://x.com/swiftlang/status/1" gives "swiftlang").
     private static func postAuthor(_ text: String) -> String? {
         guard let url = URL(string: text), let host = url.host()?.lowercased() else { return nil }
         let hosts = ["x.com", "twitter.com"]
@@ -147,7 +135,6 @@ enum ToolRowLogic {
         return parts[0]
     }
 
-    /// A short line about what a finished call returned, where the result shows it cheaply and for sure.
     static func resultHint(for step: ToolStep) -> String? {
         guard status(of: step) == .done, let text = step.result?.text else { return nil }
         switch step.call.name.lowercased() {
@@ -169,13 +156,11 @@ enum ToolRowLogic {
         }
     }
 
-    /// A result as the open row shows it: JSON indented, anything else as it came, cut at the limit.
     static func displayResult(_ text: String) -> String {
         let first = text.trimmingCharacters(in: .whitespacesAndNewlines).first
         return clipped(first == "{" || first == "[" ? prettyJSON(text) : text)
     }
 
-    /// The tool the app lists itself (a public web service), with the source it belongs to.
     private static func pinned(_ toolName: String) -> (source: ToolSource, tool: PinnedTool)? {
         for source in ToolSourceCatalog.publicSources {
             if let tool = source.tools.first(where: { $0.name == toolName }) { return (source, tool) }
@@ -183,22 +168,15 @@ enum ToolRowLogic {
         return nil
     }
 
-    /// The icon of the tool's source, the same one Settings > Integrations and the @ list show (the Exa logo for
-    /// `web_search_exa`). Tools the app does not list get an SF Symbol from `symbol(for:)`.
-    /// `sourceID` is the source the tool host named when the call was made: the AnyRouter mark for AnyRouter tools, a
-    /// public service's logo, the server icon for a custom server. Without it (replies saved earlier) the tool's name decides.
     static func icon(for toolName: String, sourceID: String? = nil) -> ToolSource.Icon {
         if let sourceID {
             if sourceID == ToolSourceCatalog.anyRouter.id { return ToolSourceCatalog.anyRouter.icon }
             if let source = ToolSourceCatalog.publicSources.first(where: { $0.id == sourceID }) { return source.icon }
-            // The app's own tools keep the symbol that says what each one does; any other id is a custom server.
             if sourceID != ToolSourceCatalog.device.id { return ToolSourceCatalog.customIcon }
         }
         return pinned(toolName)?.source.icon ?? .symbol(symbol(for: toolName))
     }
 
-    /// The tool's name as a person reads it: "Web search", "Read page"; a listed tool uses its title; others get
-    /// their id spelled out.
     static func displayName(for toolName: String) -> String {
         if let pin = pinned(toolName) { return pin.tool.title }
         switch toolName.lowercased() {
@@ -214,7 +192,6 @@ enum ToolRowLogic {
         }
     }
 
-    /// An SF Symbol for a tool without a logo: our own built-ins first, then the words in its name.
     static func symbol(for toolName: String) -> String {
         switch toolName.lowercased() {
         case "web_search": return "magnifyingglass"
@@ -227,7 +204,6 @@ enum ToolRowLogic {
         }
     }
 
-    /// The call's main argument in a few words: the query, the page, the expression. Nil when there is none to show.
     static func summary(for call: ToolCall) -> String? {
         let args = arguments(of: call)
         func text(_ key: String) -> String? {
@@ -247,7 +223,6 @@ enum ToolRowLogic {
         }
     }
 
-    /// A result or argument text is long enough to be cut in the row until the user asks for more.
     static func exceedsPreview(_ text: String, lines: Int = 6, characters: Int = 400) -> Bool {
         text.count > characters || text.split(separator: "\n", omittingEmptySubsequences: false).count > lines
     }
@@ -259,14 +234,12 @@ enum ToolRowLogic {
         return object
     }
 
-    /// Host and path of a URL without scheme or query: `https://example.com/a?b=1` becomes `example.com/a`.
     private static func shortURL(_ text: String) -> String? {
         guard let url = URL(string: text), let host = url.host() else { return nil }
         let path = url.path == "/" ? "" : url.path
         return truncated(host + path)
     }
 
-    /// Host and path like `shortURL`, cut in the middle so the end of a long link stays visible.
     private static func displayURL(_ text: String) -> String? {
         guard let url = URL(string: text), let host = url.host() else { return nil }
         let path = url.path == "/" ? "" : url.path
@@ -285,7 +258,6 @@ enum ToolRowLogic {
         return String(flat.prefix(maxTitleArgument)).trimmingCharacters(in: .whitespaces) + "…"
     }
 
-    /// Indented JSON with sorted keys. Text that is not JSON comes back unchanged.
     static func prettyJSON(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let data = trimmed.data(using: .utf8),

@@ -1,11 +1,8 @@
 import Foundation
 
-/// What the round button at the end of the composer field does right now.
 enum ComposerAction: Equatable {
     case voice, send, stop
-    /// A reply is streaming and a message is typed: it waits in the queue. Stop has its own button beside this one.
     case queue
-    /// Dictation is running: the same button ends it and keeps the words.
     case stopDictation
 
     /// A reply in progress shows stop, or the queue button when something is typed. Text or an attachment shows send, even while it cannot be sent yet

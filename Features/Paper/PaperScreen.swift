@@ -2,7 +2,6 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The three ways to look at a read page.
 enum PaperViewMode: String, CaseIterable, Identifiable {
     case page, markdown, photo
 
@@ -17,7 +16,6 @@ enum PaperViewMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// Sheet wrapper for "Read text" in the chat: Paper on its device reader, in its own navigation stack with a Close button.
 struct PaperSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -31,9 +29,7 @@ struct PaperSheet: View {
     }
 }
 
-/// A page of notes, a worksheet or a paper, scanned and written out again as clean text, tables and formulas.
 struct PaperScreen: View {
-    /// Opened from "Read text": this visit reads on the device until the person picks a model.
     var readsOnDevice = false
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
@@ -45,7 +41,6 @@ struct PaperScreen: View {
     @State private var showsFiles = false
     @State private var showsScanner = false
     @State private var showsModelPicker = false
-    /// Pages waiting for the one-time OK before a cloud model gets them (`CloudConsentLogic`).
     @State private var waiting: PaperSource?
     @State private var isReady = false
 
@@ -127,13 +122,10 @@ struct PaperScreen: View {
             guard !isReady else { return }
             isReady = true
             if readsOnDevice { session.readOnDeviceThisVisit() }
-            // Photos the chat already had in hand: the copied image, or photos shared from another app.
             let seed = shell.takePaperSeed()
             if !seed.isEmpty { read(.images(seed, name: PaperLogic.photosName(count: seed.count))) }
         }
     }
-
-    // MARK: Sections
 
     private var sourceSection: some View {
         Section {
@@ -225,9 +217,6 @@ struct PaperScreen: View {
         }
     }
 
-    // MARK: Controls
-
-    /// The model as the chat header shows it. It opens the picker, which lists only models that read images.
     private var modelPill: some View {
         let model = session.resolvedModel
         return ModelTitle(
@@ -244,8 +233,6 @@ struct PaperScreen: View {
         !session.isReading && (DemoData.isEnabled || DocumentScanner.isAvailable)
     }
 
-    // MARK: Actions
-
     private func scan() {
         // The Simulator has no camera, so a demo run scans the sample page.
         if DemoData.isEnabled {
@@ -255,7 +242,6 @@ struct PaperScreen: View {
         }
     }
 
-    /// Reads the pages, after the one-time OK when they would go to a cloud model.
     private func read(_ source: PaperSource) {
         if case .askFirst = session.plan {
             waiting = source

@@ -1,13 +1,10 @@
 import Foundation
 
-/// One group of models in the picker.
 struct PickerSection: Identifiable, Equatable {
     enum Kind: Hashable {
         case apple
-        /// AnyRouter's own routers, "AnyRouter" (auto) first.
         case anyrouter
         case local
-        /// Other cloud models, one group per provider.
         case provider(String)
     }
 
@@ -36,7 +33,6 @@ struct PickerSection: Identifiable, Equatable {
 enum ModelPickerLogic {
     static let autoSubtitle = "Picks the best model for each message"
 
-    /// Routers after "AnyRouter" (auto), in this order. Others follow alphabetically.
     private static let routerOrder = ["coding", "agent", "free", "latest", "decision"]
 
     private static let providerNames = [
@@ -80,7 +76,6 @@ enum ModelPickerLogic {
         return result.filter { !$0.models.isEmpty || (!searching && $0.kind == .anyrouter) }
     }
 
-    /// Short caption under a model name.
     static func subtitle(for model: ModelDescriptor) -> String {
         switch model.source {
         case .apple: return "On device"
@@ -95,7 +90,6 @@ enum ModelPickerLogic {
         }
     }
 
-    /// First sentence of a provider description, capped so it fits one line.
     static func shortSummary(_ text: String) -> String {
         let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
         let sentence = line.range(of: ". ").map { String(line[..<$0.lowerBound]) } ?? line
@@ -106,8 +100,6 @@ enum ModelPickerLogic {
     static func providerTitle(_ name: String) -> String {
         providerNames[name] ?? name.prefix(1).uppercased() + name.dropFirst()
     }
-
-    // MARK: - Private
 
     /// Matches the name, the short name or the provider-qualified id. The `anyrouter/` prefix is
     /// not searched, or every cloud model would match "anyrouter".

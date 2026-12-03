@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The one row of a reply's trace (decision D27): reasoning, the tool chain and each call, subagents, compaction.
-/// An icon, one or two lines of words, the status, a chevron. The rows share the metrics below, so their texts line up;
-/// expanded content starts under the text: `TraceRowMetrics.contentInset`.
 struct TraceRow<Icon: View, Title: View>: View {
     let status: TraceStatus?
     let isExpanded: Bool
@@ -40,7 +37,6 @@ extension TraceRow where Icon == Image {
     }
 }
 
-/// The trailing mark of a status. Done shows a check; a folded summary passes no status instead.
 struct TraceStatusGlyph: View {
     let status: TraceStatus
 
@@ -62,6 +58,5 @@ struct TraceStatusGlyph: View {
 enum TraceRowMetrics {
     static let symbolWidth: CGFloat = 22
     static let spacing: CGFloat = 8
-    /// Where the expanded content starts: under the row's text.
     static let contentInset: CGFloat = symbolWidth + spacing
 }

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The global custom instructions: one text every chat starts with. A chat can replace it from its own menu.
 struct CustomInstructionsScreen: View {
     @Environment(AppSettings.self) private var settings
     @Environment(ModelStore.self) private var models
@@ -49,7 +48,6 @@ struct CustomInstructionsScreen: View {
     }
 }
 
-/// Instructions for one chat, from its menu. They replace the global ones for this chat only.
 struct ChatInstructionsSheet: View {
     let global: String
     var onSave: (String?) -> Void

@@ -22,7 +22,6 @@ enum SkillImportLogic {
     static let previewLines = 6
     static let previewCharacters = 400
 
-    /// The link as typed, trimmed. Only https links are fetched.
     static func url(from text: String) throws -> URL {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed), url.scheme?.lowercased() == "https", url.host?.isEmpty == false else {
@@ -31,7 +30,6 @@ enum SkillImportLogic {
         return url
     }
 
-    /// Checks a response before its body is read. `finalURL` is where redirects ended; `length` is -1 when unknown.
     static func check(finalURL: URL?, status: Int, contentType: String?, length: Int64) throws {
         guard finalURL?.scheme?.lowercased() == "https" else { throw SkillImportError.notHTTPS }
         guard (200..<300).contains(status) else { throw SkillImportError.http(status) }
@@ -45,7 +43,6 @@ enum SkillImportLogic {
         return text
     }
 
-    /// What the user reads before saving: the name, the description and the first lines of the steps.
     static func preview(_ draft: SkillDraft) -> String {
         let lines = draft.body.split(separator: "\n", omittingEmptySubsequences: false)
         var excerpt = lines.prefix(previewLines).joined(separator: "\n")

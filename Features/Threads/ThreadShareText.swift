@@ -31,7 +31,6 @@ enum ThreadShareText {
         return (stem.isEmpty ? "Chat" : stem) + ".md"
     }
 
-    /// Writes the text to a fresh temporary folder under the title's file name and returns the file.
     static func writeFile(title: String, text: String, in root: URL = FileManager.default.temporaryDirectory) throws -> URL {
         let folder = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -41,7 +40,6 @@ enum ThreadShareText {
     }
 }
 
-/// What a share sheet receives: a file named after the chat, or the plain text where a file does not fit.
 struct ThreadShareItem: Transferable {
     let title: String
     let text: String

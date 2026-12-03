@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// Sheet wrapper: the Apps list in its own navigation stack with a Close button and the Recent list one tap away.
 struct AppsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -75,7 +74,6 @@ struct AppRunnerEntry: View {
     }
 }
 
-/// The Apps list: Read & extract, then Decide. Each row opens straight into "paste or snap, then Run".
 struct AppsScreen: View {
     @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context

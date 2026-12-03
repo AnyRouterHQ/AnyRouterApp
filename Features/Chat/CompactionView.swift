@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The mark between the messages that were folded into a summary and the ones after them, as a trace row:
-/// "Compacted conversation · 12 messages summarized". The messages above it stay readable; a tap opens the summary the
-/// model works from.
 struct CompactionDivider: View {
     let compaction: Compaction
     @State private var expanded = false

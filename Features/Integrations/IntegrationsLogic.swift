@@ -6,7 +6,6 @@ enum IntegrationsLogic {
         case notHTTPS
         case invalid
         case duplicate
-        /// Not a URL problem, but it ends the same "could not add this server" path.
         case keychain
 
         var errorDescription: String? {
@@ -37,7 +36,6 @@ enum IntegrationsLogic {
         }
     }
 
-    /// Name suggested from the host, `mcp.example.com` becomes `example.com`.
     static func defaultName(for url: URL) -> String {
         let host = url.host() ?? "Server"
         for prefix in ["mcp.", "www."] where host.hasPrefix(prefix) && host.count > prefix.count + 2 {
@@ -46,7 +44,6 @@ enum IntegrationsLogic {
         return host
     }
 
-    /// One line for a server row: "Connected · 3 tools", "Sign in to connect", or the error text.
     static func statusText(_ status: IntegrationsStore.Status, toolCount: Int) -> String {
         switch status {
         case .idle: return "Not connected"
@@ -57,7 +54,6 @@ enum IntegrationsLogic {
         }
     }
 
-    /// Key of the per-tool on/off switch.
     static func toolKey(serverID: String, toolName: String) -> String {
         "\(serverID)/\(toolName)"
     }

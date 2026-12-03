@@ -7,16 +7,13 @@ enum AccountState: Equatable, Sendable {
     case signedIn(label: String?)
 }
 
-/// What the UI needs from AnyRouter sign-in. Lane B conforms (`@MainActor @Observable` class).
 @MainActor
 protocol AccountService: AnyObject {
     var state: AccountState { get }
-    /// Profile and spend for the account card. Nil until loaded, or when signed out.
     var summary: AccountSummary? { get }
     /// Opens the browser sign-in (`.signIn`) or sign-up (`.signUp`). Both end signed in. Returns on cancel without an error.
     func signIn(mode: AuthMode) async throws
     func signOut() async
-    /// Reloads `summary`. Does nothing when signed out.
     func refreshSummary() async
 }
 
@@ -31,7 +28,6 @@ extension AccountState {
     }
 }
 
-/// Default until an engine lane provides the real service.
 @MainActor @Observable
 final class UnavailableAccountService: AccountService {
     private(set) var state: AccountState = .signedOut

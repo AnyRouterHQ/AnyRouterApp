@@ -1,16 +1,11 @@
 import SwiftData
 import SwiftUI
 
-/// Sidebar: a header row (logo, app name, search), then a plain list (Apps, Artifacts, pinned and recent chats) and a bottom bar
-/// with Settings and New chat. On iPhone it fills the drawer, on iPad the split-view column. Everything starts on one
-/// leading edge and trailing items end on one trailing edge, `margin` from the sides, as in a stock list.
 struct ThreadSidebar: View {
-    /// True when shown as a drawer over the chat (iPhone). Picking something then closes it.
     let isDrawer: Bool
 
     @Environment(ShellModel.self) private var shell
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Row and hit-area heights grow with Dynamic Type instead of clipping the text.
     @ScaledMetric(relativeTo: .body) private var rowHeight = ARTheme.controlSize
     @ScaledMetric(relativeTo: .body) private var controlSize = ARTheme.controlSize
     @ScaledMetric(relativeTo: .title3) private var logoSize: CGFloat = 22
@@ -77,7 +72,6 @@ struct ThreadSidebar: View {
         .threadEditingDialogs($editing)
     }
 
-    /// The list's side margin: every row's text, the header and the bottom bar line up on it.
     fileprivate static let margin: CGFloat = 16
 
     private var titleRow: some View {
@@ -127,7 +121,6 @@ struct ThreadSidebar: View {
         .selectionDisabled()
     }
 
-    /// Settings and New chat: sibling glass in one container, both `ARTheme.controlSize` tall (design review P3).
     private var bottomBar: some View {
         GlassEffectContainer(spacing: 8) {
             HStack {
@@ -217,7 +210,6 @@ struct ThreadSidebar: View {
 }
 
 private extension View {
-    /// Row text on the list's margin; the open chat's highlight sits 8 pt inside the drawer edges.
     func rowInsets() -> some View {
         listRowInsets(EdgeInsets(top: 0, leading: ThreadSidebar.margin, bottom: 0, trailing: ThreadSidebar.margin))
             .listRowSeparator(.hidden)

@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Drives the full-screen camera: permission, the photos taken this visit, flash and errors.
 @MainActor @Observable
 final class CameraCaptureModel {
     private(set) var permission: CameraPermission = .notDetermined
@@ -27,7 +26,6 @@ final class CameraCaptureModel {
         CameraLogic.canTakePhoto(permission: permission, shots: shots.count, limit: limit, isCapturing: isCapturing)
     }
 
-    /// Asks for access when it was never asked, then starts. Safe to call again, for example after Settings.
     func open() async {
         permission = currentPermission()
         if permission == .notDetermined {

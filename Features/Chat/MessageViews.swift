@@ -2,21 +2,15 @@ import SwiftData
 import SwiftUI
 import UIKit
 
-/// One message row: user text in a rounded bubble, assistant reply as plain markdown with actions.
 struct MessageRow: View {
     let message: MessageRecord
     let isStreamingThis: Bool
     let showsRegenerate: Bool
     var onRegenerate: () -> Void
-    /// Setting "Show response details": cost and speed under the reply.
     var showsDetails: Bool
-    /// A local model that is loading: shown instead of the typing dots until its first token.
     var loadingModelName: String?
-    /// What the model is doing before the answer starts, when it is not just waiting: "Shortening the conversation…".
     var statusNote: String?
-    /// Retry, Sign in, Choose another model, … from a failed reply.
     var onFailureAction: (ReplyFailure.Action) -> Void
-    /// A cloud model can take over a device reply that failed ("Ask a cloud model").
     var canAskCloud: Bool
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
@@ -101,16 +95,13 @@ struct MessageRow: View {
         let answerStarted = !message.content.isEmpty
         let thinking = parts.contains { if case .reasoning(_, true) = $0 { true } else { false } }
         return VStack(alignment: .leading, spacing: 6) {
-            // What the question saved to memory leads the reply's trace.
             ForEach(message.memoryUpdates) { update in MemoryUpdateRow(update: update, message: message) }
-            // A skill the model proposed waits here for Save or Discard.
             ForEach(message.skillProposals) { proposal in SkillProposalRow(proposal: proposal, message: message) }
             ForEach(parts) { part in
                 switch part {
                 case .reasoning(let trace, let isStreaming): ReasoningRow(trace: trace, isStreaming: isStreaming)
                 case .toolStep(let calls): ToolChainView(steps: calls, answerStarted: answerStarted)
                 case .subagent(let subagent): SubagentCard(subagent: subagent)
-                // Read Aloud and Copy Reply in the selection menu of the reply's text.
                 case .text(let text):
                     MarkdownReply(text: text).environment(\.replyMenuActions, replyMenu)
                         .accessibilityActions {
@@ -147,7 +138,6 @@ struct MessageRow: View {
                 }
             }
             if !isStreamingThis, let failure = message.failure {
-                // Retry only on the last reply: it replaces that reply.
                 ReplyFailureView(
                     failure: failure,
                     plan: ReplyFailureLogic.plan(
@@ -173,7 +163,6 @@ struct MessageRow: View {
     }
 }
 
-/// The SF Symbols "typing" animation, shown before the first token arrives. Still under Reduce Motion.
 struct TypingDots: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

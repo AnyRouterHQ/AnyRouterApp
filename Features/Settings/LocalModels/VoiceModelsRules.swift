@@ -1,10 +1,8 @@
 import Foundation
 
-/// What a row in Settings › Local Models › Voice says and offers. No views here.
 enum VoiceModelsRules {
     struct Row: Equatable {
         var detail: String
-        /// The line under the detail: fit, or which languages go to the System engine.
         var note: String?
         var isDefault: Bool
         var isRecommended: Bool
@@ -29,7 +27,6 @@ enum VoiceModelsRules {
             canDelete: !model.isSystem && (installed || state.isFailed))
     }
 
-    /// "99 languages · 217 MB · MIT".
     static func detail(_ model: VoiceModel) -> String {
         if model.isSystem { return model.summary ?? "Built in" }
         return [model.languageSummary, FitFormat.gigabytes(model.sizeBytes), model.license].joined(separator: " · ")
@@ -45,7 +42,6 @@ enum VoiceModelsRules {
         return verdict == .runsWell ? nil : verdict.title
     }
 
-    /// The languages to mention: English, Vietnamese and the device's own.
     static func wantedLanguages(deviceLanguages: [String]) -> [VoiceLanguage] {
         DictationRules.languageMenu(deviceLanguages: deviceLanguages)
     }

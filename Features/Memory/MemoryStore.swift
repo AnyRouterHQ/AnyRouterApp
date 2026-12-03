@@ -9,7 +9,6 @@ struct MemoryCap: Equatable, Sendable {
 }
 
 extension MemoryKind {
-    /// The order the Memory page shows its groups.
     static let pageOrder: [MemoryKind] = [.profile, .preference, .note, .fact, .chatSummary]
     /// The kinds the Add menu offers. Chat summaries are written by the app.
     static let addable: [MemoryKind] = [.profile, .preference, .note, .fact]
@@ -34,10 +33,8 @@ extension MemoryKind {
         }
     }
 
-    /// Most characters one item may have.
     var textLimit: Int { self == .chatSummary ? 600 : 280 }
 
-    /// 60 items of About you, Preferences and Pinned notes together, 500 facts, no cap on chat summaries.
     var cap: MemoryCap? {
         switch self {
         case .profile, .preference, .note:
@@ -65,7 +62,6 @@ enum MemoryError: Error, Equatable, LocalizedError {
     case empty
     case tooLong(limit: Int)
     case duplicate
-    /// `oldestUnused` are short excerpts of the items the user may want to delete first.
     case full(name: String, limit: Int, oldestUnused: [String])
 
     var errorDescription: String? {
@@ -83,20 +79,16 @@ enum MemoryError: Error, Equatable, LocalizedError {
     }
 }
 
-/// The items of one kind, as the page shows them.
 struct MemoryGroup: Identifiable {
     let kind: MemoryKind
     let records: [MemoryRecord]
     var id: MemoryKind { kind }
 }
 
-/// Reads and writes the user's memory. Every write is checked here, so Settings, the chat and the model tools share
-/// one set of rules.
 @MainActor
 struct MemoryStore {
     let context: ModelContext
 
-    /// Saves a new item. Typed in Settings is `everywhere`: the page says it goes to the model you chat with.
     @discardableResult
     func add(
         _ text: String, kind: MemoryKind, origin: MemoryOrigin = .typedInSettings, scope: MemoryScope = .everywhere,
@@ -157,7 +149,6 @@ struct MemoryStore {
 
     func list() throws -> [MemoryGroup] { Self.groups(try all()) }
 
-    /// Groups in page order, newest edit first inside a group. Empty groups are left out.
     static func groups(_ records: [MemoryRecord]) -> [MemoryGroup] {
         MemoryKind.pageOrder.compactMap { kind in
             let items = records.filter { $0.kind == kind }.sorted { $0.updatedAt > $1.updatedAt }
@@ -165,7 +156,6 @@ struct MemoryStore {
         }
     }
 
-    /// "From the chat Trip to Da Lat" when the chat is known, else how the item was saved.
     static func sourceText(of record: MemoryRecord, threadTitle: String?) -> String {
         if record.sourceThreadID != nil, let threadTitle { return "From the chat \(threadTitle)" }
         return record.origin.label
@@ -188,7 +178,6 @@ struct MemoryStore {
         return records.contains { fold($0.text) == folded }
     }
 
-    /// Items never used first, then the ones used longest ago.
     private static func oldestUnused(_ records: [MemoryRecord]) -> [String] {
         func key(_ record: MemoryRecord) -> (Int, Date) { (record.useCount > 0 ? 1 : 0, record.lastTouched) }
         return records.sorted { key($0) < key($1) }.prefix(3).map(excerpt)

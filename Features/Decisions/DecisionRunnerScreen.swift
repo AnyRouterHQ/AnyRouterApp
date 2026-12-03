@@ -1,15 +1,12 @@
 import SwiftUI
 
-/// One screen for every app and the custom decision: paste, add photos, press Run, read the answer.
 struct DecisionRunnerScreen: View {
     @Environment(AppState.self) private var app
     @Binding var showsRecent: Bool
-    /// The one focus owner for every text input here, so Run can dismiss the keyboard.
     @FocusState private var focus: DecisionField?
     @State private var showsQuestions = false
     @Environment(ShellModel.self) private var shell
     @State private var showsModelPicker = false
-    /// "Save as app": the name alert, the name typed in it, and why the last save failed.
     @State private var showsSaveApp = false
     @State private var appName = ""
     @State private var saveError: String?
@@ -42,7 +39,6 @@ struct DecisionRunnerScreen: View {
         // Large: inline, the title, the model pill and Recent shared one bar and the pill read "Gemi…cision 1" on iPhone.
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            // Signed out there is no decision model to pick; Run says why it is off.
             if store.isSignedIn {
                 ToolbarItem(placement: .topBarTrailing) { modelPill(store) }
             }
@@ -80,9 +76,6 @@ struct DecisionRunnerScreen: View {
         }
     }
 
-    // MARK: Input
-
-    /// Photos, or the "can't read photos" line when the model is text only; it opens the picker.
     @ViewBuilder
     private func photoSection(_ store: DecisionsStore) -> some View {
         if store.showsImageInput || !store.images.isEmpty {
@@ -96,7 +89,6 @@ struct DecisionRunnerScreen: View {
         }
     }
 
-    /// One-tap samples. They sit above the field and fill it (and, for the custom decision, the questions).
     private func samplesRow(_ store: DecisionsStore) -> some View {
         Section {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -151,9 +143,6 @@ struct DecisionRunnerScreen: View {
         }
     }
 
-    // MARK: Toolbar and Run
-
-    /// The model as the chat header shows it, logo and short name. It opens the picker with decision models only.
     private func modelPill(_ store: DecisionsStore) -> some View {
         let model = store.selectedModel
         return ModelTitle(
@@ -161,8 +150,6 @@ struct DecisionRunnerScreen: View {
             identifier: "decisions-model"
         ) { showsModelPicker = true }
     }
-
-    // MARK: Result
 
     @ViewBuilder
     private func resultSections(_ store: DecisionsStore) -> some View {
@@ -227,7 +214,6 @@ private struct QuestionRow: View {
     }
 }
 
-/// One question's answer: a bar for each likely option, the top one in bold, or the answer in words when it has no bars.
 private struct AnswerCard: View {
     let answer: DecisionAnswer
 

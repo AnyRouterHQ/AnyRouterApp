@@ -1,10 +1,8 @@
 import Foundation
 import Observation
 
-/// Reports whether the device has a usable connection. `SystemPathMonitor` is the real one; tests pass a fake.
 @MainActor
 protocol PathMonitoring {
-    /// Calls `update` with the current state and again on every change. `true` means a usable path.
     func start(_ update: @escaping @MainActor @Sendable (Bool) -> Void)
     func stop()
 }
@@ -14,7 +12,6 @@ protocol PathMonitoring {
 @MainActor @Observable
 final class NetworkStatus {
     private(set) var isOnline = true
-    /// The monitor has reported at least once, so `isOnline` is a real answer and not the assumption.
     private(set) var hasReported = false
     @ObservationIgnored private let monitor: any PathMonitoring
     @ObservationIgnored private var isRunning = false

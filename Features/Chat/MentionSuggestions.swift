@@ -1,12 +1,8 @@
 import SwiftUI
 
-/// The @ list above the composer: a glass panel with one row per plugin or file, the kind in grey at the end.
-/// Choosing a row keeps the keyboard up, because the panel sits inside the composer.
 struct MentionSuggestions: View {
     let items: [MentionItem]
-    /// The composer's glass namespace, so the panel morphs in and out of the composer's container.
     let glassNamespace: Namespace.ID
-    /// Set when the list was opened from the + menu: it has no @ to end it, so it gets a close button.
     var onClose: (() -> Void)?
     let onPick: (MentionItem) -> Void
 
@@ -37,7 +33,6 @@ struct MentionSuggestions: View {
                         HStack {
                             Label { Text(item.title) } icon: { ToolSourceIcon(icon: item.icon) }
                             Spacer()
-                            // The reason or the switch is words, not only a dimmed row.
                             Text(item.detail).font(.subheadline).foregroundStyle(.secondary)
                         }
                         .frame(minHeight: rowHeight)
@@ -61,7 +56,6 @@ struct MentionSuggestions: View {
     }
 }
 
-/// The plugins and files already chosen for the next message, each removable.
 struct MentionChips: View {
     let mentions: [MentionItem]
     let onRemove: (MentionItem) -> Void

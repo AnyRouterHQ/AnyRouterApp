@@ -1,6 +1,5 @@
 import Foundation
 
-/// One thing to pull out of a document: a name, what kind of value it is, and an optional hint for the model.
 struct FieldSpec: Identifiable, Hashable, Codable, Sendable {
     enum Kind: String, CaseIterable, Codable, Sendable {
         case text, number, date, money
@@ -14,7 +13,6 @@ struct FieldSpec: Identifiable, Hashable, Codable, Sendable {
             }
         }
 
-        /// How the prompt describes the value to the model.
         var instruction: String {
             switch self {
             case .text: "text"
@@ -38,12 +36,10 @@ struct FieldSpec: Identifiable, Hashable, Codable, Sendable {
     }
 }
 
-/// A named list of fields for one kind of document. "custom" starts empty and the user adds fields.
 struct ExtractPreset: Identifiable, Hashable, Sendable {
     let id: String
     let title: String
     let fields: [FieldSpec]
-    /// Wire ids of the model to ask first and the one to fall back to (`MiniAppModelChoice`).
     var preferredModel = "anyrouter/auto"
     var fallbackModel = "apple/foundation"
 
@@ -74,7 +70,6 @@ enum ExtractError: Error, Equatable, LocalizedError {
     }
 }
 
-/// One line of the document text with the character offset where it starts, so a field can scroll to and mark its source.
 struct DocumentLine: Identifiable, Equatable, Sendable {
     let id: Int
     let start: Int

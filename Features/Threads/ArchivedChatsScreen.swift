@@ -1,8 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// The chats the user archived, newest first, pushed from "Archived chats" at the end of View all.
-/// Each row has the same menu as everywhere, with Unarchive in place of Archive.
 struct ArchivedChatsScreen: View {
     @Environment(ShellModel.self) private var shell
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]

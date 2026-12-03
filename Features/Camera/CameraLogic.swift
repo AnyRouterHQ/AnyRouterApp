@@ -1,12 +1,9 @@
 import Foundation
 
-/// What the system says about camera access. The controller maps AVFoundation onto this.
 enum CameraAuthorization: Equatable { case notDetermined, authorized, denied, restricted }
 
-/// What the camera screen may do: the authorization, or "no camera at all".
 enum CameraPermission: Equatable { case notDetermined, authorized, denied, restricted, unavailable }
 
-/// One photo taken in this visit.
 struct CameraShot: Identifiable, Equatable {
     let id: UUID
     let data: Data
@@ -32,13 +29,11 @@ enum CameraLogic {
         permission == .authorized && shots < limit && !isCapturing
     }
 
-    /// Appends while there is room. A full list comes back unchanged.
     static func adding(_ data: Data, to shots: [CameraShot], limit: Int, id: UUID) -> [CameraShot] {
         guard shots.count < limit else { return shots }
         return shots + [CameraShot(id: id, data: data)]
     }
 
-    /// Retake: dropping a shot frees its slot.
     static func removing(_ id: UUID, from shots: [CameraShot]) -> [CameraShot] {
         shots.filter { $0.id != id }
     }
@@ -51,7 +46,6 @@ enum CameraLogic {
         }
     }
 
-    /// Nil when there is nothing to explain (allowed, or not asked yet).
     static func message(for permission: CameraPermission) -> String? {
         switch permission {
         case .authorized, .notDetermined: return nil

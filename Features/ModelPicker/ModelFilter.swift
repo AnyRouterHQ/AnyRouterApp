@@ -1,13 +1,10 @@
 import Foundation
 
-/// Filters of the AnyRouter tab. Pure data, so every combination is tested without a view.
-/// The default is the "nothing chosen" state: only models the user can route to are shown.
 struct ModelFilter: Equatable, Codable, Sendable {
     enum MaxPrice: String, Codable, CaseIterable, Identifiable, Sendable {
         case any, upTo1, upTo5
 
         var id: String { rawValue }
-        /// USD per 1M input tokens, nil for no limit.
         var limit: Decimal? {
             switch self {
             case .any: nil
@@ -32,13 +29,9 @@ struct ModelFilter: Equatable, Codable, Sendable {
     var reasoning = false
     var longContext = false
     var maxInputPrice: MaxPrice = .any
-    /// Provider prefixes of the wire id ("openai", "anthropic"). Empty means all.
     var providers: Set<String> = []
-    /// Always on in the picker, which lists models that need a key under Not available (01be7d1); no control sets it
-    /// any more. Kept for `CloudListLogic`'s other callers.
     var hideNeedsKey = true
 
-    /// How many settings differ from the default. Shown on the filter button.
     var activeCount: Int {
         [freeOnly, vision, tools, reasoning, longContext, maxInputPrice != .any, !providers.isEmpty]
             .filter { $0 }.count
@@ -65,7 +58,6 @@ struct ModelFilter: Equatable, Codable, Sendable {
 
     static func provider(of model: ModelDescriptor) -> String { model.cloudProvider ?? "other" }
 
-    /// Providers that have at least one model in the list, A to Z by display name.
     static func providers(in models: [ModelDescriptor]) -> [(name: String, count: Int)] {
         var counts: [String: Int] = [:]
         for model in models where model.source == .anyrouter { counts[provider(of: model), default: 0] += 1 }
@@ -78,7 +70,6 @@ struct ModelFilter: Equatable, Codable, Sendable {
     }
 }
 
-/// Filters of the Local tab.
 struct LocalFilter: Equatable, Codable, Sendable {
     enum Engine: String, Codable, CaseIterable, Identifiable, Sendable {
         case any, gguf, mlx, apple
@@ -95,15 +86,12 @@ struct LocalFilter: Equatable, Codable, Sendable {
     }
 
     var engine: Engine = .any
-    /// Only models that run well on this device. Models without a fit check pass.
     var fitsOnly = false
-    /// Hides models that cannot be used now, like Apple Intelligence when it is off.
     var hideUnavailable = false
 
     var activeCount: Int { [engine != .any, fitsOnly, hideUnavailable].filter { $0 }.count }
     var isActive: Bool { activeCount > 0 }
 
-    /// `fit` is the device-fit verdict from the hub, nil when there is none.
     func matches(_ model: ModelDescriptor, fit: ModelFit?) -> Bool {
         switch engine {
         case .any: break
@@ -117,7 +105,6 @@ struct LocalFilter: Equatable, Codable, Sendable {
     }
 }
 
-/// Remembers the filters of each tab.
 struct PickerFilterStore {
     static let cloudKey = "picker.filter.anyrouter"
     static let localKey = "picker.filter.local"

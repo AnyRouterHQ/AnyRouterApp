@@ -1,19 +1,12 @@
 import SwiftUI
 
-/// The middle of the chat's top bar, a plain button between the two system glass buttons that opens the picker.
-/// A chat with a reply shows its title on top and the model name under it in smaller type; otherwise the model name
-/// alone, in bold. A long name truncates in the middle.
 struct ModelTitle: View {
     var name: String?
-    /// The chat's title (`ChatHeaderLogic.title`); nil shows only the model.
     var title: String? = nil
-    /// "Instructions" when this chat has its own instructions (`InstructionsLogic.headerTag`), inside the pill.
     var tag: String? = nil
     var isLoading = false
-    /// The model's logo before its name. The mini apps show it; the chat header does not.
     var brand: ModelBrand? = nil
     var identifier = "chat.model-title"
-    /// The chat header sits at the leading edge; the mini apps keep it centred.
     var isLeading = false
     var action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -81,7 +74,6 @@ struct ModelTitle: View {
     }
 }
 
-/// The logo at the size of the headline next to it.
 private struct PillLogo: View {
     let brand: ModelBrand
     @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 20

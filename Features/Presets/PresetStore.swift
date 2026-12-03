@@ -1,13 +1,11 @@
 import Foundation
 import Observation
 
-/// Built-in presets from `presets.json` plus the user's own, stored as one JSON file in Application Support.
 @MainActor @Observable
 final class PresetStore {
     private struct Saved: Codable {
         var custom: [PromptPreset] = []
         var hiddenBuiltIns: Set<String> = []
-        /// The person's choice per built-in preset, over its `offerOnPaste` default.
         var pasteChoices: [String: Bool] = [:]
 
         init(custom: [PromptPreset], hiddenBuiltIns: Set<String>, pasteChoices: [String: Bool]) {
@@ -61,12 +59,10 @@ final class PresetStore {
         URL.applicationSupportDirectory.appendingPathComponent("presets.json")
     }
 
-    /// The built-in presets, or none when the file cannot be read (the UI then shows only the user's own).
     static func bundledOrEmpty(bundle: Bundle? = nil) -> [PromptPreset] {
         do { return try bundled(bundle: bundle) } catch { return [] }
     }
 
-    /// A missing or broken file is a build error, so this throws.
     static func bundled(bundle: Bundle? = nil) throws -> [PromptPreset] {
         let bundle = bundle ?? Bundle(for: Anchor.self)
         guard let url = bundle.url(forResource: "presets", withExtension: "json") else {
@@ -79,7 +75,6 @@ final class PresetStore {
 
     /// Any preset by id, a hidden built-in included: a Shortcut that names one keeps working after the user hides it.
     func preset(id: String) -> PromptPreset? { (custom + builtIns).first { $0.id == id } }
-    /// Custom presets first, then the visible built-ins.
     var all: [PromptPreset] { custom + builtIns.filter { !hiddenBuiltIns.contains($0.id) } }
     var hasHiddenBuiltIns: Bool { !hiddenBuiltIns.isEmpty }
 
@@ -107,8 +102,6 @@ final class PresetStore {
         save()
     }
 
-    /// Whether this preset is offered when text is pasted. A custom preset carries its own flag; a built-in follows
-    /// the person's choice, else its default.
     func offersOnPaste(_ preset: PromptPreset) -> Bool {
         if customIDs.contains(preset.id) { return preset.offerOnPaste }
         return pasteChoices[preset.id] ?? preset.offerOnPaste
@@ -123,7 +116,6 @@ final class PresetStore {
         save()
     }
 
-    /// The presets to show above the keyboard after a paste: visible ones that are switched on.
     var pasteOffered: [PromptPreset] { all.filter { offersOnPaste($0) } }
 
     func resetBuiltIns() {

@@ -1,7 +1,5 @@
 import Foundation
 
-/// What a model's page shows for its optional photo support: one status line when a download is under way and the
-/// action that fits the state. The state is the download state of the add-on (`CatalogEntry.photoAddOn`).
 struct PhotoSupportRow: Equatable {
     enum Action: Equatable {
         case add(title: String)
@@ -24,7 +22,6 @@ struct PhotoSupportRow: Equatable {
         var value: String?
     }
 
-    /// Shown while the add-on downloads, pauses or verifies.
     var status: Status?
     var failure: String?
     var actions: [Action]
@@ -33,7 +30,6 @@ struct PhotoSupportRow: Equatable {
 enum PhotoSupportLogic {
     static let removeTitle = "Remove photo support"
 
-    /// "Add photo support · 346 MB". The size is left out when the catalog has none.
     static func addTitle(sizeBytes: Int64?) -> String {
         guard let size = sizeText(sizeBytes) else { return "Add photo support" }
         return "Add photo support · \(size)"
@@ -69,7 +65,6 @@ enum PhotoSupportLogic {
         roomForProjector && (addOnInstalled ?? true)
     }
 
-    /// The model's capabilities with "vision" set to what it reads now.
     static func capabilities(_ base: ModelCapabilities, readsPhotos: Bool) -> ModelCapabilities {
         var capabilities = base
         if readsPhotos { capabilities.insert(.vision) } else { capabilities.remove(.vision) }

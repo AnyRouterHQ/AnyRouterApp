@@ -4,13 +4,11 @@ import UIKit
 /// SwiftMath behind three calls. It typesets LaTeX with Core Text into a picture; no web view and no script.
 /// The pictures are black on clear and are shown as templates, so a formula takes the color of the text around it.
 enum PaperMathImage {
-    /// The formula at the text size `size`, or nil when SwiftMath cannot parse it.
     static func render(_ latex: String, display: Bool, size: CGFloat) -> UIImage? {
         let math = MTMathImage(latex: latex, fontSize: size, textColor: .black, labelMode: display ? .display : .text)
         return math.asImage().1
     }
 
-    /// The LaTeX itself in a fixed-width font, for a formula that cannot be typeset. Nothing of the page is dropped.
     static func source(_ latex: String, size: CGFloat) -> UIImage {
         let text = NSAttributedString(string: latex, attributes: [
             .font: UIFont.monospacedSystemFont(ofSize: size * 0.88, weight: .regular), .foregroundColor: UIColor.black,

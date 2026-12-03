@@ -11,7 +11,6 @@ struct BlockedImageProvider: ImageProvider {
     }
 }
 
-/// The same rule for images inside a line of text.
 struct BlockedInlineImageProvider: InlineImageProvider {
     struct Blocked: Error {}
 

@@ -13,10 +13,8 @@ enum MemoryProfileLogic {
         let createdAt: Date
     }
 
-    /// The order items meet the budget: pinned notes, then preferences, then About you; newest first in each.
     static let kinds: [MemoryKind] = [.note, .preference, .profile]
 
-    /// One item as a chat froze it: its id, so Forget and Delete still take it out, and its text then.
     struct Frozen: Equatable, Codable, Sendable {
         let id: UUID
         let text: String
@@ -25,7 +23,6 @@ enum MemoryProfileLogic {
     /// Short: on Apple it shares 120 tokens with the items.
     static let heading = "About the user, from memory:"
 
-    /// The items a chat that starts now keeps for its whole life, in the order they meet the budget.
     static func frozen(_ items: [Item]) -> [Frozen] {
         kinds.flatMap { kind in items.filter { $0.kind == kind }.sorted { $0.createdAt > $1.createdAt } }
             .map { Frozen(id: $0.id, text: $0.text) }
@@ -37,12 +34,10 @@ enum MemoryProfileLogic {
         model.source == .anyrouter || model.id == ApplePCCLogic.modelID
     }
 
-    /// A cloud model gets items learned in on-device chats only when the user allowed it.
     static func allows(_ scope: MemoryScope, toCloud: Bool, deviceMemoriesInCloud: Bool) -> Bool {
         !toCloud || scope == .everywhere || deviceMemoriesInCloud
     }
 
-    /// The profile, or nil when no item is left. Items go in whole; one that does not fit is left out, never cut.
     static func render(
         _ items: [Item], frozen: [Frozen], toCloud: Bool, deviceMemoriesInCloud: Bool, budget: Int
     ) -> String? {

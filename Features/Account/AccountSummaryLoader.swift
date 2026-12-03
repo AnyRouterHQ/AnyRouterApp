@@ -1,14 +1,11 @@
 import Foundation
 
-/// Reads the signed-in user's profile and spend. Each call is best effort: a failed one only drops its fields.
 struct AccountSummaryLoader: Sendable {
-    /// Returns the body and HTTP status.
     typealias Fetch = @Sendable (URLRequest) async throws -> (Data, Int)
 
     var baseURL: URL = AnyRouterConfig.standard.baseURL
     var fetch: Fetch = AccountSummaryLoader.urlSessionFetch
 
-    /// Nil when no endpoint answered with data.
     func load(token: String) async -> AccountSummary? {
         async let me = body("me", token: token)
         async let credits = body("credits", token: token)

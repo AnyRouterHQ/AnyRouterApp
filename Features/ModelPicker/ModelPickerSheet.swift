@@ -49,7 +49,6 @@ struct ModelRowView: View {
         }
     }
 
-    /// Accessibility sizes: the name may take as many lines as it needs, and each detail gets its own line.
     private func stackedRow(_ layout: RowLayout) -> some View {
         HStack(alignment: .top, spacing: 12) {
             ModelLogo(brand: row.brand, size: logoSize)
@@ -130,7 +129,6 @@ struct ModelRowView: View {
     }
 }
 
-/// Model picker: a Local tab and an AnyRouter tab, searchable, with a sort menu for cloud models.
 struct ModelPickerSheet: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models
@@ -138,11 +136,8 @@ struct ModelPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
-    /// The model the chat uses now.
     let currentID: String?
-    /// What a model must do to be listed. The chat lists every chat model; a mini app narrows it.
     let requirement: ModelRequirement
-    /// Called with the pick; the chat applies it to the next message.
     let onSelect: (ModelDescriptor) -> Void
     /// A sheet closes with the × button; a popover (iPad) closes with a tap outside, so it has none.
     let showsClose: Bool
@@ -155,7 +150,6 @@ struct ModelPickerSheet: View {
     @State private var debouncedQuery = ""
     @State private var sort: PickerSort = .topUsage
     @State private var signInError: String?
-    /// The cloud model a signed-out person tapped; the sign-in sheet is about it.
     @State private var signInModel: ModelDescriptor?
     @State private var keyExplainer: ModelDescriptor?
     @State private var routerDetail: ModelDescriptor?
@@ -164,7 +158,6 @@ struct ModelPickerSheet: View {
     @State private var cloudFilter: ModelFilter
     @State private var localFilter: LocalFilter
     @State private var showsFilters = false
-    /// "Show all models" was tapped. Searching, sorting and filtering also leave the short view.
     @State private var showsAll = false
 
     private let filterStore: PickerFilterStore
@@ -187,11 +180,9 @@ struct ModelPickerSheet: View {
         _detent = State(initialValue: DemoData.opensPickerAtMedium ? .medium : .large)
     }
 
-    /// What the current tab shows. Built once per body, not once per subview that needs it.
     private struct Shown {
         var local: [ModelDescriptor] = []
         var cloud = CloudList(topPicks: [], rest: [])
-        /// Models of this tab that cannot be picked now, with the reason, for the "Not available" row.
         var unavailable: [PickerUnavailableModel] = []
     }
 
@@ -306,9 +297,6 @@ struct ModelPickerSheet: View {
         }
     }
 
-    // MARK: - Offline
-
-    /// Without a connection the cloud models cannot answer. The picker says so and offers the model on this device.
     private var offlineSection: some View {
         Section {
             Label(OfflineLogic.pickerNote, systemImage: "wifi.slash")
@@ -321,14 +309,10 @@ struct ModelPickerSheet: View {
         }
     }
 
-    // MARK: - Local tab
-
     private var signedIn: Bool { app.account.state.isSignedIn }
 
-    /// Every model that meets the requirement, usable or not. The tabs, filters and suggestions read this list.
     private var listed: [ModelDescriptor] { models.listed(for: requirement, kind: kind) }
 
-    /// Why the cloud list behind this requirement did not load, or nil.
     private var cloudFailure: String? {
         kind == .chat ? models.loadFailures[.anyrouter] : models.kindLoadFailure
     }
@@ -385,7 +369,6 @@ struct ModelPickerSheet: View {
         }
     }
 
-    /// One row at the end of a tab. It pushes the list of what cannot be used, each with its reason.
     @ViewBuilder
     private func notAvailableRow(_ items: [PickerUnavailableModel]) -> some View {
         if !items.isEmpty {
@@ -402,7 +385,6 @@ struct ModelPickerSheet: View {
         }
     }
 
-    /// The tap on a row of the Not available list: the one thing that gets the model going.
     private func fix(_ item: PickerUnavailableModel, _ fix: ModelUnavailableReason.Fix) {
         switch fix {
         case .signIn:
@@ -423,20 +405,16 @@ struct ModelPickerSheet: View {
 
     private func fitBadge(for model: ModelDescriptor) -> String? {
         guard model.source == .gguf || model.source == .mlx else { return nil }
-        // Still installed and loading, but the catalog dropped it: the same words Local Models uses.
         if app.hub.offCatalogModels.contains(where: { $0.id == model.id }) { return StorageInventoryLogic.offCatalogNote }
         guard let detail = app.hub.catalog.first(where: { $0.id == model.id })?.fitDetail else { return nil }
         return FitText.badge(detail, device: DeviceName.current)
     }
-
-    // MARK: - AnyRouter tab
 
     private var cloudAvailability: ModelAvailability {
         ModelAvailabilityLogic.partition(
             listed.filter { $0.source == .anyrouter }, signedIn: signedIn, summary: app.account.summary)
     }
 
-    /// Not available, filtered like the list above it. A search also finds hidden models and AnyRouter BYOK.
     private func cloudUnavailable(_ items: [PickerUnavailableModel]) -> [PickerUnavailableModel] {
         let needle = debouncedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let searching = !needle.isEmpty
@@ -523,7 +501,6 @@ struct ModelPickerSheet: View {
         }
     }
 
-    /// Nothing matches the search or the filters. Filters can be cleared right here.
     private func noMatches(clear: @escaping () -> Void, isFiltered: Bool) -> some View {
         ContentUnavailableView {
             Label(debouncedQuery.isEmpty ? "No matching models" : "No results for “\(debouncedQuery)”", systemImage: "magnifyingglass")
@@ -533,8 +510,6 @@ struct ModelPickerSheet: View {
             if isFiltered { Button("Clear filters", action: clear).buttonStyle(.bordered) }
         }
     }
-
-    // MARK: - Rows
 
     private func modelButton(_ model: ModelDescriptor, fitBadge: String? = nil) -> some View {
         let skipped = app.network.isOffline && OfflineLogic.needsNetwork(model)
@@ -574,7 +549,6 @@ struct ModelPickerSheet: View {
         }
     }
 
-    /// A router's detail screen can open the list of models it picks from.
     private func showRouting(for model: ModelDescriptor) -> (() -> Void)? {
         guard model.isRouter, (model.cloud?.memberCount ?? 0) > 0 else { return nil }
         return { routerDetail = model }
@@ -600,7 +574,6 @@ struct ModelPickerSheet: View {
         return false
     }
 
-    /// Signs in or up from the sheet. After a good sign-in the tapped model becomes the pick.
     private func signIn(_ mode: AuthMode, for model: ModelDescriptor) {
         signInError = nil
         Task {

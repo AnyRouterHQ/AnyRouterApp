@@ -1,14 +1,11 @@
 import Foundation
 import Observation
 
-/// Holds the tool approval the sheet shows and suspends each caller until the user decides.
-/// Requests are served one at a time. A cancelled caller is denied and its request dropped.
 @MainActor @Observable
 final class ToolApprovalCenter: ToolApproving {
     private var queue = ToolApprovalQueue()
     @ObservationIgnored private var waiting: [UUID: CheckedContinuation<ToolDecision, Never>] = [:]
 
-    /// The request on screen.
     var pending: ToolApprovalQueue.Entry? { queue.current }
 
     nonisolated func decide(_ request: ToolApprovalRequest) async -> ToolDecision {
@@ -22,7 +19,6 @@ final class ToolApprovalCenter: ToolApproving {
         }
     }
 
-    /// The user's choice for the request on screen.
     func resolveCurrent(_ decision: ToolDecision) {
         guard let id = queue.current?.id else { return }
         resolve(id, decision)

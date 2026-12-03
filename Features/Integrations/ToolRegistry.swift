@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// One tool as Settings and the chat see it, whatever its source.
 struct RegisteredTool: Identifiable, Hashable, Sendable {
     enum Source: Hashable, Sendable {
         case builtIn
@@ -18,26 +17,19 @@ struct RegisteredTool: Identifiable, Hashable, Sendable {
     var enabled: Bool
 }
 
-/// Merges the built-in tools, the public web services, the AnyRouter MCP server (connected when signed in) and the
-/// custom MCP servers. Built-in and source switches live here; MCP tool switches stay in `IntegrationsStore`.
 @MainActor @Observable
 final class ToolRegistry {
     private static let disabledKey = "tools.disabledBuiltIns"
     private static let sourceKey = "tools.sourceChoices"
 
     let integrations: IntegrationsStore
-    /// Public web services with no account. The app passes `ToolSourceCatalog.publicSources`.
     let publicSources: [ToolSource]
     private let builtIns: [any BuiltInTool]
-    /// Where the chat's photos are stored, for `ocr_image`.
     private let attachmentStore: AttachmentStore
-    /// Reads the text in those photos, for `ocr_image`.
     private let imageReader: any ImageTextReading
-    /// The Decisions service behind the `decide` tool. Set once the AnyRouter engine exists.
     @ObservationIgnored var decisions: (any DecisionsService)?
     @ObservationIgnored private let defaults: UserDefaults
     private(set) var disabledBuiltIns: Set<String>
-    /// What the user chose per source. A source with no entry follows its default.
     private(set) var sourceChoices: [String: Bool]
 
     init(
@@ -63,8 +55,6 @@ final class ToolRegistry {
          WorkspaceListTool(), WorkspaceReadTool(), WorkspaceWriteTool(), WorkspaceEvalTool()]
     }
 
-    // MARK: Switches
-
     func isBuiltInEnabled(_ name: String) -> Bool { !disabledBuiltIns.contains(name) }
 
     func setBuiltIn(_ name: String, enabled: Bool) {
@@ -89,9 +79,6 @@ final class ToolRegistry {
         }
     }
 
-    // MARK: Sources
-
-    /// Every source Settings lists, in section order.
     var sources: [ToolSource] {
         [ToolSourceCatalog.device] + publicSources + [ToolSourceCatalog.anyRouter]
             + integrations.customServers.map(ToolSourceCatalog.custom)
@@ -102,7 +89,6 @@ final class ToolRegistry {
         sources.filter { $0.id != ToolSourceCatalog.anyRouter.id || integrations.signedIn }
     }
 
-    /// The user's choice, else the default for this sign-in state and model.
     func isOn(_ source: ToolSource, modelSource: ModelSource? = nil) -> Bool {
         isOn(source, in: ToolSituation(signedIn: integrations.signedIn, modelSource: modelSource))
     }
@@ -125,7 +111,6 @@ final class ToolRegistry {
         return publicSources.first { $0.server?.id == server.id } ?? ToolSourceCatalog.custom(server)
     }
 
-    /// The MCP tools a chat may use: those of connected servers and public services whose source and tool are on.
     private func activeMCPTools(_ situation: ToolSituation, forced: Set<String> = [], only: Bool = false) -> [(server: MCPServer, tool: MCPTool)] {
         var list = integrations.enabledTools.filter { isOn(source(for: $0.server), in: situation, forced: forced, only: only) }
         for source in publicSources where isOn(source, in: situation, forced: forced, only: only) {
@@ -137,8 +122,6 @@ final class ToolRegistry {
         }
         return list
     }
-
-    // MARK: Listing
 
     /// Every built-in tool Settings lists. `read_attachment` and `ocr_image` are listed always but only offered to a model in
     /// a chat with attachments, or with photos.
@@ -153,7 +136,6 @@ final class ToolRegistry {
         isBuiltInEnabled(FetchURLTool.toolName) ? WebSearchBinding.findScrape(in: integrations.enabledTools) : nil
     }
 
-    /// Everything Settings lists, with its switch state. MCP tools of servers that are not connected are not listed.
     var tools: [RegisteredTool] {
         var list: [RegisteredTool] = []
         if searchMatch != nil {
@@ -196,9 +178,6 @@ final class ToolRegistry {
         return list
     }
 
-    // MARK: Search for models without tools
-
-    /// Exa's search tool is on, so a model that cannot call tools can still have a search run for it.
     func canPreSearch(modelSource: ModelSource) -> Bool {
         let exa = ToolSourceCatalog.exa
         guard let source = publicSources.first(where: { $0.id == exa.id }), let server = source.server,
@@ -220,9 +199,6 @@ final class ToolRegistry {
         return await host.execute(ToolCall(id: UUID().uuidString, name: "web_search_exa", argumentsJSON: arguments))
     }
 
-    // MARK: Host
-
-    /// What one request may use, before the connection is considered.
     private struct HostPlan {
         var match: WebSearchBinding.Match?
         var scrape: WebSearchBinding.Match?
@@ -265,7 +241,6 @@ final class ToolRegistry {
         return HostPlan(match: match, scrape: scrape, builtIns: builtIns, mcpTools: mcpTools)
     }
 
-    /// The device is offline and this request would have used a web tool. The chat tells the reader.
     func skipsOffline(_ context: ToolContext) -> Bool {
         context.isOffline && self.plan(for: context).usesNetwork
     }

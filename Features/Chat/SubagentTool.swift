@@ -1,6 +1,5 @@
 import Foundation
 
-/// The chat's tools plus `delegate_task`, which hands one research task to a subagent and answers with its summary.
 struct SubagentHost: ToolHost {
     let base: any ToolHost
     let runner: SubagentRunner
@@ -21,7 +20,6 @@ struct SubagentHost: ToolHost {
     func recitation() async -> String? { await base.recitation() }
 }
 
-/// A subagent's tools: only those `SubagentLogic.childToolNames` lists. A call to any other tool is refused.
 struct SubagentToolHost: ToolHost {
     let base: any ToolHost
 
@@ -37,9 +35,6 @@ struct SubagentToolHost: ToolHost {
     func sourceID(forTool name: String) -> String? { base.sourceID(forTool: name) }
 }
 
-/// Runs one subagent: the same cloud model on an `Agent` of its own (PLAN D28 S1). The task is its only message, it has
-/// the read tools, at most `SubagentLogic.maxRounds` requests and `SubagentLogic.tokenBudget` tokens. Its calls go to
-/// `onSteps` as they happen, for the row of the call that started it; its cost and tokens come back on the result.
 /// Stopping the parent cancels the call, which ends the subagent's stream and with it the subagent. Device models never
 /// run one: one resident local model would queue behind its parent (`ModelTraits.runsSubagents`).
 struct SubagentRunner: Sendable {
@@ -48,7 +43,6 @@ struct SubagentRunner: Sendable {
     let tools: SubagentToolHost?
     let onSteps: @MainActor @Sendable (ToolCall, [ToolStep]) -> Void
 
-    /// The subagent for one task: its own prompt, tools and limits.
     func agent(_ message: String) -> Agent {
         Agent(
             model: model, prompt: ModelPrompt(system: SubagentLogic.instructions, messages: [ModelMessage(role: .user, content: message)]),
@@ -68,7 +62,6 @@ struct SubagentRunner: Sendable {
                 switch delta {
                 case .text(let piece): summary += piece
                 case .toolCall(let next):
-                    // Text before a call belongs to that round; the summary is what the last round writes.
                     summary = ""
                     steps.append(ToolStep(call: next, result: nil, sourceID: tools?.sourceID(forTool: next.name)))
                     await onSteps(call, steps)

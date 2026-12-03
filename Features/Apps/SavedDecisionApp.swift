@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// A custom decision the person saved as an app. The app is kept as JSON; one that no longer decodes is skipped.
 @Model
 final class SavedDecisionApp {
     @Attribute(.unique) var id: UUID

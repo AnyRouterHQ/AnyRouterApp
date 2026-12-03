@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Sheet wrapper: Local Models in its own navigation stack with a close button.
 struct HubSheet: View {
     @Environment(\.dismiss) private var dismiss
 
@@ -14,8 +13,6 @@ struct HubSheet: View {
     }
 }
 
-/// Browse models: everything in the catalog, searchable, with sort and filters, plus add by link. A stock inset-grouped list.
-/// Local Models pushes it; the caller supplies the navigation stack.
 struct HubScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models
@@ -167,8 +164,6 @@ struct HubScreen: View {
         }
     }
 
-    // MARK: Toolbar
-
     @ToolbarContentBuilder
     private var toolbarContent: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
@@ -232,8 +227,6 @@ struct HubScreen: View {
         )
     }
 
-    // MARK: Rows
-
     /// Who made it and how many sizes fit, then its badges and tags on the second line.
     private func familySubtitle(_ family: LocalModelFamily) -> String {
         let made = [family.publisher, FamilyLogic.fitSummary(family, device: DeviceName.current)].filter { !$0.isEmpty }
@@ -273,7 +266,6 @@ struct HubScreen: View {
     }
 }
 
-/// Hugging Face repo search: pick a repo, then open one of its files or its snapshot.
 struct RepoSearchSheet: View {
     let query: String
 
@@ -327,7 +319,6 @@ struct RepoSearchSheet: View {
     }
 }
 
-/// The files (or snapshot) of one repo as model rows.
 private struct RepoFilesView: View {
     let hit: RepoHit
 
@@ -363,7 +354,6 @@ private struct RepoFilesView: View {
     }
 }
 
-/// Add a model by Hugging Face link or repo id.
 struct AddByLinkSheet: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss

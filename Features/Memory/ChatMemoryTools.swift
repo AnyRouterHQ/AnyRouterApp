@@ -1,9 +1,6 @@
 import Foundation
 import SwiftData
 
-/// The cloud model's `memory` and `search_chats` tools for one reply (agent design 2.4). Built only for an AnyRouter
-/// model while memory is on for the chat. Every write shows on the reply as a row with Undo. The model sees items from
-/// on-device chats, and searches on-device chats, only when the user allowed it.
 @MainActor
 final class ChatMemoryTools {
     private let context: ModelContext
@@ -81,7 +78,6 @@ final class ChatMemoryTools {
         return MemoryToolLogic.render(chats: chats)
     }
 
-    /// The row on the reply, then the words the model reads.
     private func record(_ update: MemoryUpdate) -> String {
         reply.memoryUpdates.append(update)
         try? context.save()
@@ -89,7 +85,6 @@ final class ChatMemoryTools {
     }
 }
 
-/// `memory`: search, add or remove one saved item. A write that never asks: the reply shows each change with Undo.
 struct MemoryTool: BuiltInTool {
     let backend: ChatMemoryTools
     let sideEffect = ToolSideEffect.write
@@ -103,7 +98,6 @@ struct MemoryTool: BuiltInTool {
     func run(_ arguments: JSONValue) async throws -> String { try await backend.memory(arguments) }
 }
 
-/// `search_chats`: earlier chats that mention the query. It reads the user's own chats, so it is a sensitive read.
 struct SearchChatsTool: BuiltInTool {
     let backend: ChatMemoryTools
     let sideEffect = ToolSideEffect.sensitiveRead

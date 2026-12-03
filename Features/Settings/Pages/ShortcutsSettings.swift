@@ -1,8 +1,6 @@
 import AppIntents
 import SwiftUI
 
-/// Settings › Shortcuts & Controls: the system Siri tip and Shortcuts button, the phrases Siri knows, then each way to
-/// reach AnyRouter from outside the app with how to add it.
 struct ShortcutsSettings: View {
     @State private var showsSiriTip = true
 

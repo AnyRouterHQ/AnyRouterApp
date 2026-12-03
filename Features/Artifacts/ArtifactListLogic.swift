@@ -1,8 +1,6 @@
 import Foundation
 
-/// One row of the Artifacts list: an artifact on this device, one on AnyRouter, or the same one in both places.
 struct ArtifactListItem: Identifiable, Hashable, Sendable {
-    /// Where it is. `both` is a device artifact that was published; its AnyRouter id joins the two into one row.
     enum Origin: Hashable, Sendable {
         case local(UUID)
         case remote(String)
@@ -11,10 +9,8 @@ struct ArtifactListItem: Identifiable, Hashable, Sendable {
 
     let origin: Origin
     let title: String
-    /// Nil for a kind the app has no name for.
     let kind: ArtifactKind?
     let updatedAt: Date
-    /// Nil until it is published.
     let visibility: ArtifactVisibility?
 
     var localID: UUID? {
@@ -39,20 +35,16 @@ struct ArtifactListItem: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// Its page on AnyRouter, once published.
     var url: URL? { remoteID.map(ArtifactListLogic.pageURL) }
 }
 
-/// The Artifacts list: which rows, in what order and section, and what each says. No SwiftData query and no network here.
 enum ArtifactListLogic {
-    /// What the app knows of the user's artifacts on AnyRouter.
     enum RemoteState: Equatable, Sendable {
         case loading
         case loaded([RemoteArtifact])
         case failed(String)
     }
 
-    /// The one line the AnyRouter section shows in place of rows, or under them.
     enum RemoteNote: Equatable, Sendable {
         case signIn, offline, loading, empty
         case failed(String)
@@ -63,14 +55,12 @@ enum ArtifactListLogic {
         var onAnyRouter: [ArtifactListItem]
     }
 
-    /// How the viewer shows a device artifact's entry file.
     enum Preview: Equatable, Sendable { case web, markdown, source }
 
     static func pageURL(remoteID: String) -> URL {
         AnyRouterConfig.standard.origin.appending(path: "a").appending(path: remoteID)
     }
 
-    /// The published artifacts to merge: none while signed out or before the list has come.
     static func remoteItems(signedIn: Bool, state: RemoteState) -> [RemoteArtifact] {
         if signedIn, case .loaded(let items) = state { return items }
         return []
@@ -107,7 +97,6 @@ enum ArtifactListLogic {
         return max(date, other)
     }
 
-    /// The rows whose title holds `query` (all of them for a blank one), split by where the files are.
     static func sections(_ items: [ArtifactListItem], query: String) -> Sections {
         let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let shown = words.isEmpty ? items : items.filter { $0.title.localizedStandardContains(words) }
@@ -124,8 +113,6 @@ enum ArtifactListLogic {
         case .failed(let message): return online ? .failed(message) : .offline
         }
     }
-
-    // MARK: What a row says
 
     static func kindName(_ kind: ArtifactKind?) -> String {
         switch kind {
@@ -163,7 +150,6 @@ enum ArtifactListLogic {
         }
     }
 
-    /// Who can open it, in a word. A published artifact whose visibility the app has not seen yet says "Published".
     static func visibilityName(_ item: ArtifactListItem) -> String {
         switch (item.visibility, item.remoteID) {
         case (.private?, _): "Private"
@@ -174,7 +160,6 @@ enum ArtifactListLogic {
         }
     }
 
-    /// The row's second line, before the date: "Page · Unlisted".
     static func subtitle(_ item: ArtifactListItem) -> String {
         "\(kindName(item.kind)) · \(visibilityName(item))"
     }
@@ -184,7 +169,6 @@ enum ArtifactListLogic {
         item.visibility == .unlisted || item.visibility == .public ? item.url : nil
     }
 
-    /// The swipe that removes the device's files: "Delete" ends an unpublished artifact, "Remove" leaves the published page.
     static func deleteTitle(_ item: ArtifactListItem) -> String? {
         switch item.origin {
         case .local: "Delete"

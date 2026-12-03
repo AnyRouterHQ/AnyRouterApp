@@ -1,7 +1,5 @@
 import Foundation
 
-/// Asks a model what the user's message says about the user. The only real one is Apple's on-device model
-/// (AppleMemoryExtractor); tests use a fake.
 protocol MemoryExtracting: Sendable {
     /// At most three short statements the user made about themselves in `message`. Empty when there are none, or when the
     /// model is not ready or fails: saving memories never stops or slows a reply.
@@ -38,9 +36,6 @@ enum MemoryExtractionLogic {
         }
     }
 
-    /// What the model returned, kept only when it is a plain statement the message supports: not a question, not empty or
-    /// over the length limit, sharing a word of three letters or more with the message (a model that invents shares none),
-    /// no repeat, at most three.
     static func clean(_ raw: [String], message: String) -> [String] {
         let said = MemoryRecallLogic.contentTerms(message).filter { $0.count >= 3 }
         var seen = Set<String>()

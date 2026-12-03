@@ -1,6 +1,5 @@
 import Foundation
 
-/// What a pasted string is, found on the device. Only plain text goes on to a decision model.
 enum PasteKind: Equatable, Sendable {
     case json(pretty: String)
     case jwt(header: String, payload: String, expiry: Date?)
@@ -10,7 +9,6 @@ enum PasteKind: Equatable, Sendable {
     case text
 }
 
-/// One labelled line of a detection result.
 struct PasteField: Equatable, Sendable {
     var name: String
     var value: String
@@ -26,8 +24,6 @@ enum PasteLogic {
         if let kind = stackTrace(text) { return kind }
         return .text
     }
-
-    // MARK: Color
 
     private static func color(_ text: String) -> PasteKind? {
         let channels: [Int]
@@ -46,8 +42,6 @@ enum PasteLogic {
         let hex = "#" + channels.map { ($0 < 16 ? "0" : "") + String($0, radix: 16, uppercase: true) }.joined()
         return .color(hex: hex, rgb: "rgb(" + channels.map(String.init).joined(separator: ", ") + ")")
     }
-
-    // MARK: JWT and JSON
 
     private static func jwt(_ text: String) -> PasteKind? {
         let parts = text.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
@@ -75,8 +69,6 @@ enum PasteLogic {
         let options: JSONSerialization.WritingOptions = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return (try? JSONSerialization.data(withJSONObject: value, options: options)).flatMap { String(data: $0, encoding: .utf8) }
     }
-
-    // MARK: Cron
 
     private static let cronFields: [(name: String, range: ClosedRange<Int>)] = [
         ("Minute", 0...59), ("Hour", 0...23), ("Day of month", 1...31), ("Month", 1...12), ("Day of week", 0...7),
@@ -112,8 +104,6 @@ enum PasteLogic {
         return "Minute \(minute), hour \(hour), day \(dayOfMonth), month \(month), weekday \(dayOfWeek)"
     }
 
-    // MARK: Stack traces
-
     private static func stackTrace(_ text: String) -> PasteKind? {
         let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
         let python = lines.filter { $0.hasPrefix("File \"") && $0.contains(", line ") }
@@ -124,8 +114,6 @@ enum PasteLogic {
         if script.count >= 2 { return .stackTrace(language: "JavaScript", frames: script) }
         return nil
     }
-
-    // MARK: Text for the screen
 
     static func title(_ kind: PasteKind) -> String {
         switch kind {
@@ -138,7 +126,6 @@ enum PasteLogic {
         }
     }
 
-    /// The lines the Paste card shows. Empty for plain text, which goes to a decision model instead.
     static func rows(_ kind: PasteKind, now: Date = .now) -> [PasteField] {
         switch kind {
         case .json(let pretty):

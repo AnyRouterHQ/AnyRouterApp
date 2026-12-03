@@ -5,7 +5,6 @@ import SwiftUI
 enum CloudEmptyReason: Equatable {
     case loading
     case failed(String)
-    /// The catalog loaded, but nothing in it can be used and the filter hides what needs a key.
     case nothingUsable(count: Int)
     case none
 
@@ -17,7 +16,6 @@ enum CloudEmptyReason: Equatable {
     }
 }
 
-/// The empty AnyRouter list, signed in, with nothing searched or filtered.
 struct CloudListEmptyState: View {
     let reason: CloudEmptyReason
     let retry: () -> Void
@@ -48,7 +46,6 @@ struct CloudListEmptyState: View {
     }
 }
 
-/// A failed refresh while an older list is still showing: the list stays, the reason and Retry sit on top.
 struct CloudListStaleNotice: View {
     let message: String
     let retry: () -> Void

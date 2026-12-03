@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// One model's page: what it is, what it needs, and every action (download, pause, delete, set as default).
 struct ModelDetailView: View {
     let entry: LocalModelEntry
 

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Short summary plus a link to the full text on anyrouter.dev.
 struct LegalPage: View {
     enum Kind {
         case privacy, terms

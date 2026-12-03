@@ -1,7 +1,5 @@
 import Foundation
 
-/// Pure search for the full-screen chat search: every chat, newest first, when the query is blank, otherwise threads
-/// whose title or any message contains it, with the text around the first message match.
 /// Matching ignores case and diacritics, so "du lich" finds "Du lịch" and "da nang" finds "Đà Nẵng".
 enum ThreadSearchLogic {
     struct Hit: Identifiable {
@@ -11,11 +9,8 @@ enum ThreadSearchLogic {
         var id: UUID { thread.id }
     }
 
-    /// Characters kept on each side of a match.
     static let snippetRadius = 40
 
-    /// Blank query: every chat that is not archived, newest first, so "View all" in the sidebar shows the whole list.
-    /// Otherwise every such chat that matches, newest first.
     static func results(in threads: [ThreadRecord], query: String) -> [Hit] {
         let needle = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         let newestFirst = threads.filter { !$0.isArchived }.sorted { $0.updatedAt > $1.updatedAt }
@@ -38,7 +33,6 @@ enum ThreadSearchLogic {
             .replacingOccurrences(of: "ß", with: "ss")
     }
 
-    /// The match with 40 characters around it, on one line, with an ellipsis where it was cut.
     static func snippet(in text: String, foldedNeedle needle: String) -> String? {
         let folded = fold(text)
         guard let match = folded.range(of: needle) else { return nil }

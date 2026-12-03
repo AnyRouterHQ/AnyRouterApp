@@ -1,13 +1,11 @@
 import Foundation
 
-/// The text of one skill before it is stored: a name, one line saying what it is for, and the steps.
 struct SkillDraft: Codable, Equatable, Sendable {
     var name: String
     var description: String
     var body: String
 }
 
-/// Why a skill's text was refused. The words are shown to the user.
 enum SkillIssue: Error, Equatable, LocalizedError {
     case badName, reservedName, emptyDescription, descriptionTooLong, emptyBody, bodyTooLong, noFrontMatter
 
@@ -65,7 +63,6 @@ enum SkillLibraryLogic {
         return SkillDraft(name: name, description: description, body: body)
     }
 
-    /// Lowercase ASCII letters and digits in groups split by single hyphens, 1 to 64 characters.
     static func isKebabCase(_ name: String) -> Bool {
         guard name.count <= nameLimit else { return false }
         return name.split(separator: "-", omittingEmptySubsequences: false).allSatisfy { group in
@@ -81,16 +78,12 @@ enum SkillLibraryLogic {
             name: parsed.fields["name"] ?? "", description: parsed.fields["description"] ?? "", body: parsed.body))
     }
 
-    /// A skill from a hub item: the front matter of its body when it has one, else the item's own description.
-    /// The hub slug is the name.
     static func hubDraft(slug: String, description: String?, body: String) throws -> SkillDraft {
         let parsed = frontMatter(body)
         return try validate(SkillDraft(
             name: slug, description: parsed?.fields["description"] ?? description ?? "", body: parsed?.body ?? body))
     }
 
-    /// The lines of a `---` block at the top, read as the YAML a SKILL.md uses (plain, quoted and folded values, and
-    /// indented continuation lines), and what follows it. Nil when the text has no block or the block never closes.
     static func frontMatter(_ raw: String) -> (fields: [String: String], body: String)? {
         let text = raw.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
             .trimmingPrefix("\u{FEFF}")

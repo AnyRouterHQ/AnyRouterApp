@@ -1,14 +1,11 @@
 import Foundation
 
-/// Runs one prompt through an engine and returns the answer, with no chat, no window and no tools. App Intents use it to
-/// answer a Shortcut. It follows the same rules as a chat: the default model, and no cloud model while offline.
 @MainActor
 struct HeadlessChat {
     let registry: ModelRegistry
     let models: ModelStore
     let presets: PresetStore
     var params: @MainActor () -> GenerationParams
-    /// The person's custom instructions, sent as the system text.
     var system: @MainActor () -> String?
     var isOnline: @MainActor () async -> Bool
 
@@ -42,14 +39,12 @@ struct HeadlessChat {
         return models.models.filter(\.isInstalled)
     }
 
-    /// A preset applied to a text, answered by the model with `modelID` (or the default one).
     func run(presetID: String, choices: [String: String] = [:], text: String, modelID: String? = nil) async throws -> String {
         let text = try HeadlessLogic.cleaned(text)
         guard let preset = presets.preset(id: presetID) else { throw HeadlessError.unknownPreset }
         return try await ask(HeadlessLogic.prompt(preset: preset, choices: choices, text: text), modelID: modelID)
     }
 
-    /// One prompt, one answer.
     func ask(_ prompt: String, modelID: String? = nil) async throws -> String {
         let prompt = try HeadlessLogic.cleaned(prompt)
         let available = await usableModels()

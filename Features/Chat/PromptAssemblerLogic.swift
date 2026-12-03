@@ -1,18 +1,13 @@
 import Foundation
 
-/// The parts of one request (agent design 3.2). Instructions and the profile are the stable start of every request;
-/// the summary and the turns come after them and change. Each question's context is part of its turn (agent v2 U6).
 enum PromptSection: String, CaseIterable, Sendable {
     case base, instructions, profile, skills, summary, turns
 }
 
-/// Tokens the sections with a cap may take on one model (agent design 3.3). The turns take what is left.
 struct PromptBudget: Equatable, Sendable {
     var profile: Int
     var memoryHits: Int
-    /// The skills index: cloud models only, which have `read_skill`.
     var skills: Int = 0
-    /// The steps of the one skill a device engine gets for a matching question (no `read_skill` there). Cloud models: 0.
     var skillSteps: Int = 0
 
     static func forModel(_ model: ModelDescriptor) -> PromptBudget {
@@ -26,8 +21,6 @@ struct PromptBudget: Equatable, Sendable {
     }
 }
 
-/// One request as the engine gets it, and the tokens each section took: the context meter and the compaction trigger
-/// read `total`.
 struct AssembledPrompt: Equatable, Sendable {
     var systemPrompt: String
     var messages: [ModelMessage]
@@ -36,12 +29,8 @@ struct AssembledPrompt: Equatable, Sendable {
     var total: Int { used.values.reduce(0, +) }
 }
 
-/// Builds every chat request from its sections, in one order. The system message holds only what rarely changes, the
-/// app's base prompt first (agent v2 U22), so a compaction no longer rewrites it. The summary and each question's context are merged into user messages, never added
-/// as messages of their own, so roles still alternate for chat templates that require it.
 enum PromptAssembler {
     static let summaryHeading = "Earlier in this conversation (older messages were shortened into this summary):"
-    /// A few tokens per message for its role.
     static let perMessageTokens = 4
 
     static func assemble(
@@ -64,14 +53,11 @@ enum PromptAssembler {
         return AssembledPrompt(systemPrompt: system, messages: messages, used: used)
     }
 
-    /// What goes in front of a question (agent v2 U6), in one order: web results, recalled memories, a device skill's
-    /// steps, then what the user asked for with @. Nil when there is none.
     static func injectedContext(_ parts: String?...) -> String? {
         let present = parts.compactMap { $0 }
         return present.isEmpty ? nil : present.joined(separator: "\n\n")
     }
 
-    /// The question as the model reads it: its stored context, then the text as typed.
     static func sent(_ message: ModelMessage, context: String?) -> ModelMessage {
         guard let context else { return message }
         var copy = message

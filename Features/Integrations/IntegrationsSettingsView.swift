@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Settings › Integrations: where the model's tools come from, in four sections (on device, web, AnyRouter, custom
-/// servers). Every source is a row with an icon, a one-line subtitle and a switch; its page lists its tools.
-/// Pushed from the Settings list, so it relies on that NavigationStack.
 struct IntegrationsSettingsView: View {
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
@@ -80,7 +77,6 @@ struct IntegrationsSettingsView: View {
     }
 }
 
-/// A source as a row: icon, name, one line about it, a switch, and a button to its page.
 private struct ToolSourceRow: View {
     @Environment(AppState.self) private var app
     let source: ToolSource
@@ -115,7 +111,6 @@ private struct ToolSourceRow: View {
     }
 }
 
-/// URL and optional bearer token for a custom server, with a connection test.
 struct AddMCPServerSheet: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss

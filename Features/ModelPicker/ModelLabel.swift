@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// A model's logo at the size of the text next to it. Scales with Dynamic Type.
 struct ModelLogo: View {
     let brand: ModelBrand
     var size: CGFloat
@@ -37,14 +36,12 @@ struct ModelLogo: View {
         .accessibilityIdentifier("model-logo")
     }
 
-    /// Drawn at `size`, so a picker or menu that drops the frame still shows it in the icon slot.
     private func asset(_ name: String, template: Bool) -> some View {
         let image = LogoImage.make(name, side: size, template: template).map(Image.init(uiImage:)) ?? Image(name)
         return image.resizable().renderingMode(template ? .template : .original).scaledToFit()
     }
 }
 
-/// The one way to show a model name: logo and name together.
 struct ModelLabel: View {
     enum Style { case row, inline }
 

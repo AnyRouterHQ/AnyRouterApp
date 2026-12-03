@@ -1,6 +1,5 @@
 import Foundation
 
-/// A use-case mini app: fixed questions behind a "paste or snap, then Run" screen. Bundled as `catalog/decision-apps.json`.
 struct DecisionApp: Identifiable, Equatable, Hashable, Codable, Sendable {
     struct Question: Equatable, Hashable, Codable, Sendable {
         enum Kind: String, Codable, Sendable { case yesNo, choice, score }
@@ -8,9 +7,7 @@ struct DecisionApp: Identifiable, Equatable, Hashable, Codable, Sendable {
         var id: String
         var prompt: String
         var type: Kind
-        /// Choice options, or score levels (lowest first). Absent for yes/no.
         var items: [String]?
-        /// Yes/no only: the clause the result line uses for each answer.
         var yes: String?
         var no: String?
 
@@ -32,18 +29,14 @@ struct DecisionApp: Identifiable, Equatable, Hashable, Codable, Sendable {
 
     var id: String
     var title: String
-    /// SF Symbol name.
     var symbol: String
     var inputHint: String
     var acceptsImages: Bool
-    /// The photo row, camera first, sits above the text field: the photo is the input and text is optional.
     var photoFirst: Bool?
-    /// Wire ids of the model the app runs first and the one it falls back to (`MiniAppModelChoice`).
     var preferredModel: String
     var fallbackModel: String
     var samples: [Sample]
     var questions: [Question]
-    /// A sentence with a `{questionId}` token for each answer.
     var resultLine: String
 }
 
@@ -60,10 +53,6 @@ enum DecisionAppsLogic {
         return try JSONDecoder().decode(Document.self, from: Data(contentsOf: url)).apps
     }
 
-    // MARK: Validity
-
-    /// What stops an app from building a request the server accepts, or nil. Score levels 2 to 10, choice options at least
-    /// two and distinct, question ids unique, every result token a question id.
     static func problem(with app: DecisionApp) -> String? {
         if app.questions.isEmpty { return "\(app.id) has no questions." }
         if Set(app.questions.map(\.id)).count != app.questions.count { return "\(app.id) repeats a question id." }
@@ -94,8 +83,6 @@ enum DecisionAppsLogic {
         return found
     }
 
-    // MARK: Run
-
     static func blocker(_ app: DecisionApp, model: String, state: String, images: [DecisionImage]) -> String? {
         DecisionsLogic.blocker(model: model, state: state, images: images, questionProblem: problem(with: app))
     }
@@ -113,9 +100,6 @@ enum DecisionAppsLogic {
         (app?.acceptsImages ?? true) && model?.capabilities.contains(.vision) != false
     }
 
-    // MARK: Result text
-
-    /// One answer as a few plain words. `yes` and `no` replace "Yes" and "No" when an app gives clauses.
     static func text(of outcome: DecisionAnswer.Outcome, yes: String? = nil, no: String? = nil) -> String {
         switch outcome {
         case .answered(let verdict):
@@ -128,18 +112,15 @@ enum DecisionAppsLogic {
         }
     }
 
-    /// An answer card's bars: the most likely options first, at most five.
     static func bars(of verdict: DecisionAnswer.Verdict) -> [DecisionAnswer.Option] {
         Array(verdict.options.sorted { $0.probability > $1.probability }.prefix(5))
     }
 
-    /// The answer line above the bars, or nil when the top bar already names it; the card once read "Yes", then "Yes" again.
     static func answerLine(of verdict: DecisionAnswer.Verdict) -> String? {
         let line = text(of: .answered(verdict))
         return bars(of: verdict).first?.label.caseInsensitiveCompare(line) == .orderedSame ? nil : line
     }
 
-    /// The top answers as one sentence, from the app's template.
     static func resultLine(_ app: DecisionApp, result: DecisionResult) -> String {
         if let refusal = result.refusal { return "The model declined: \(refusal)" }
         var line = app.resultLine
@@ -151,7 +132,6 @@ enum DecisionAppsLogic {
         return line
     }
 
-    /// The same for a custom decision: each question with its answer.
     static func summary(of result: DecisionResult) -> String {
         if let refusal = result.refusal { return "The model declined: \(refusal)" }
         return result.answers.map { "\($0.prompt) \(text(of: $0.outcome))." }.joined(separator: " ")

@@ -2,16 +2,12 @@ import Foundation
 
 enum DictationPhase: Equatable, Sendable {
     case idle
-    /// Getting ready: loading a model or the system's language assets.
     case preparing
     case listening
-    /// Stopped listening, waiting for the words in flight.
     case finishing
 }
 
-/// Quiet for a while after speech, or no speech at all for a while, means the reader is done.
 struct SilenceDetector: Equatable, Sendable {
-    /// `MicrophoneCapture.level` above this is speech. Room noise sits near zero.
     var speechLevel: Float = 0.25
     var silenceSeconds = 2.5
     var noSpeechSeconds = 8.0
@@ -19,7 +15,6 @@ struct SilenceDetector: Equatable, Sendable {
     private var heardSpeech = false
     private var quietSince: TimeInterval?
 
-    /// True when dictation should stop. `time` is any steady clock in seconds.
     mutating func observe(level: Float, at time: TimeInterval) -> Bool {
         let start = startedAt ?? time
         startedAt = start
@@ -36,7 +31,6 @@ struct SilenceDetector: Equatable, Sendable {
 }
 
 enum DictationRules {
-    /// The text after a partial result: what was in the field when dictation began, then the transcript.
     static func merge(base: String, transcript: String) -> String {
         let spoken = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         if spoken.isEmpty { return base }
@@ -49,7 +43,6 @@ enum DictationRules {
         microphone == .notDetermined || speechRecognition == .notDetermined
     }
 
-    /// The badge menu: English and Vietnamese, then the device's languages. Detection is the first row, outside this list.
     static func languageMenu(deviceLanguages: [String]) -> [VoiceLanguage] {
         var menu: [VoiceLanguage] = []
         for language in [VoiceLanguage.english, .vietnamese] + deviceLanguages.map(VoiceLanguage.init) where !menu.contains(language) {

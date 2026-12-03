@@ -5,7 +5,6 @@ import Foundation
 enum ArtifactToolLogic {
     static let createName = "create_artifact"
     static let updateName = "update_artifact"
-    /// "title: up to 120 characters" (POST /api/v1/artifacts).
     static let maxTitle = 120
 
     static let createDescription = """
@@ -27,7 +26,6 @@ enum ArtifactToolLogic {
         var files: [String: String]
     }
 
-    /// An update: `files` maps a path to its new text, or to nil to remove it; paths not named stay.
     struct Change: Equatable {
         var id: UUID
         var title: String?
@@ -68,14 +66,12 @@ enum ArtifactToolLogic {
         return Change(id: id, title: title, entryPath: entry, files: files)
     }
 
-    /// Trimmed and cut to `maxTitle`; a missing or blank title is refused.
     static func cleanTitle(_ raw: String?) throws -> String {
         let title = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !title.isEmpty else { throw BuiltInToolError("Give the artifact a title.") }
         return String(title.prefix(maxTitle))
     }
 
-    /// The file paths after an update, sorted: a path with text is added or kept, a path with nil is removed.
     static func paths(_ current: [String], applying files: [String: String?]) -> [String] {
         var paths = Set(current)
         for (path, text) in files {
@@ -84,7 +80,6 @@ enum ArtifactToolLogic {
         return paths.sorted()
     }
 
-    /// What the model reads after a call. It starts "Artifact <id>", the id `update_artifact` takes.
     static func reply(id: UUID, title: String, kind: ArtifactKind, files: Int, revision: Int) -> String {
         let what = revision == 1 ? "made" : "updated to revision \(revision)"
         return "Artifact \(id.uuidString) \(what): “\(title)”, \(kind.rawValue), \(files) \(files == 1 ? "file" : "files"). "

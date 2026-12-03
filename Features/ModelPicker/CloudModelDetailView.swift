@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// Everything AnyRouter says about one model. Pushed from the info button of a picker row.
 struct CloudModelDetailView: View {
     let model: ModelDescriptor
     let usage: ModelUsage?
-    /// Set for a router: opens the list of models it picks from.
     var onShowRouting: (() -> Void)?
 
     var body: some View {

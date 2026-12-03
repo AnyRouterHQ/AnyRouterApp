@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Bridges the local model catalog and download manager (lane C) to the UI's `ModelHubService`.
 @MainActor @Observable
 final class LocalModelHub: ModelHubService {
     struct HubError: LocalizedError {
@@ -22,9 +21,7 @@ final class LocalModelHub: ModelHubService {
     @ObservationIgnored private let service: CatalogService
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let memory: @Sendable () -> DeviceMemory
-    /// Whether the increased memory limit is signed into this install. Reads the executable: runs off the main actor.
     @ObservationIgnored private let entitlementSigned: @Sendable () -> Bool?
-    /// Frees a model's weights after its files are deleted.
     @ObservationIgnored private let unloadModel: @Sendable (String) async -> Void
     /// Read at each reload, so every card of one list is judged against the same numbers.
     @ObservationIgnored private var deviceMemory: DeviceMemory
@@ -127,7 +124,6 @@ final class LocalModelHub: ModelHubService {
 
     func delete(modelID: String) async {
         guard let entry = raw[modelID] else {
-            // Gone from the catalog: the inventory knows its folders.
             if let item = storageItems.first(where: { $0.id == modelID }) { await deleteStorageItem(item) }
             return
         }
@@ -136,7 +132,6 @@ final class LocalModelHub: ModelHubService {
         do {
             try downloads.delete(entry)
             if let addOn = entry.photoAddOn { try downloads.delete(addOn) }
-            // A photo add-on only this model used, even one the catalog no longer names.
             for folder in storageItems.first(where: { $0.id == modelID })?.folders.dropFirst() ?? [] {
                 try downloads.storage.delete(folder: folder)
             }
@@ -148,7 +143,6 @@ final class LocalModelHub: ModelHubService {
         await rescan()
     }
 
-    /// Deletes one row of the storage list from disk, whatever the catalog says. A running download is left alone.
     func deleteStorageItem(_ item: StorageInventoryLogic.Item) async {
         guard !item.isRunning else { return }
         if item.kind == .installed, item.source != nil, raw[item.id] != nil {
@@ -222,13 +216,10 @@ final class LocalModelHub: ModelHubService {
         await refreshCatalog()
     }
 
-    // MARK: - Private
-
     private func entry(_ id: String) -> CatalogEntry? {
         raw[id] ?? browsed[id] ?? downloads.jobEntry(for: id)
     }
 
-    /// Reads the models folder again: the storage list, and installed models the catalog no longer lists.
     private func rescan() async {
         downloads.refresh(entries: Array(raw.values))
         let storage = downloads.storage
@@ -238,7 +229,6 @@ final class LocalModelHub: ModelHubService {
         offCatalogModels = StorageInventoryLogic.offCatalogEntries(storageItems)
     }
 
-    /// Once per launch, after `restore()`: drops what a cancelled or forgotten download left. Never a folder with a manifest.
     private func removeLeftovers() async {
         let storage = downloads.storage
         let active = Set(downloads.activeIDs.map(LocalModelStorage.directoryName(forEntryID:)))
@@ -265,7 +255,6 @@ final class LocalModelHub: ModelHubService {
     }
 
     private func map(_ entry: CatalogEntry, isUser: Bool, replacementName: String? = nil) -> LocalModelEntry {
-        // A size sees photos only when it has a projector, this device has room for it, and an optional projector is installed.
         let roomForProjector = entry.vision != nil
             && entry.memoryProfile.map { FitPlanner.imageInput($0, memory: deviceMemory) != .wontFit } == true
         let addOn = entry.photoAddOn

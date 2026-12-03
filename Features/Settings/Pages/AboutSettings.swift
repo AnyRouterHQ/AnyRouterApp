@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// Version (seven taps copy diagnostics for a bug report), Diagnostics, Terms and Licenses.
 struct AboutSettings: View {
     @State private var versionTaps = 0
     @State private var copiedDiagnostics = false

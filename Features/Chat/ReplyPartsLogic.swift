@@ -1,6 +1,5 @@
 import Foundation
 
-/// One piece of an assistant turn, in the order it is drawn. Each case has one view (see PLAN.md, Reply parts).
 enum ReplyPart: Equatable, Identifiable {
     case reasoning(ReasoningTrace, isStreaming: Bool)
     case toolStep([ToolStep])
@@ -22,9 +21,6 @@ enum ReplyPart: Equatable, Identifiable {
 }
 
 enum ReplyParts {
-    /// The parts of one reply: what the model thought, the tools it used, the subagents it started, its answer, then the files and photos it carries.
-    /// Empty parts are left out.
-    /// The model is still thinking while the reply streams and its reasoning has no end yet.
     static func make(
         reasoning: ReasoningTrace?, steps: [ToolStep], content: String, isStreaming: Bool, attachments: [ChatAttachment] = []
     ) -> [ReplyPart] {

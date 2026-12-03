@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// A site's icon in a circle. The icon comes from the site itself (`/favicon.ico`); until it arrives, or when the site
-/// has none, the circle shows the first letter of the host.
 struct FaviconView: View {
     let source: ReplyFooter.Source
     var size: CGFloat
@@ -29,7 +27,6 @@ struct FaviconView: View {
     }
 }
 
-/// Up to three favicons that overlap, each with a thin ring in the page color so the circles stay apart.
 struct FaviconChain: View {
     let sources: [ReplyFooter.Source]
     @ScaledMetric(relativeTo: .caption) private var size: CGFloat = 18
@@ -46,7 +43,6 @@ struct FaviconChain: View {
     }
 }
 
-/// The list behind "N sources": title and host of each page; a tap opens it in Safari.
 struct SourcesSheet: View {
     let sources: [ReplyFooter.Source]
     @Environment(\.dismiss) private var dismiss

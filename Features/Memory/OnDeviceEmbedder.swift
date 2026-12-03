@@ -11,7 +11,6 @@ final class OnDeviceEmbedder {
     private let contextual = NLContextualEmbedding(script: .latin)
     private var loaded = false
 
-    /// Fetches the contextual model's assets if the system has them to give. True when some embedding can be made.
     func prepare() async -> Bool {
         if let contextual, !contextual.hasAvailableAssets {
             _ = await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in

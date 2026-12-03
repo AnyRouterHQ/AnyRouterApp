@@ -1,6 +1,5 @@
 import Foundation
 
-/// Queue mode: messages typed while a reply streams wait in the thread and go out one by one when it ends.
 extension ChatViewModel {
     var queue: MessageQueue { thread?.queue ?? MessageQueue() }
 
@@ -16,7 +15,6 @@ extension ChatViewModel {
         apply(QueueLogic.resume(queue))
     }
 
-    /// Stops the reply that is running and sends this message next; the rest follow it.
     func sendQueuedNow(_ id: QueueItem.ID) {
         let step = QueueLogic.sendNow(queue, id: id)
         guard let item = step.next else { return }
@@ -29,7 +27,6 @@ extension ChatViewModel {
         }
     }
 
-    /// The app became active or left it. A queued send that waited for the foreground goes out now.
     func setForeground(_ active: Bool) {
         isForeground = active
         guard active, sendsWhenActive, phase == .idle else { return }
@@ -37,7 +34,6 @@ extension ChatViewModel {
         apply(QueueLogic.next(queue))
     }
 
-    /// Called when a reply has ended and the chat is idle again.
     func queueReplyEnded(failure: ReplyFailure?) {
         sendsWhenActive = false
         if let item = promotedItem {

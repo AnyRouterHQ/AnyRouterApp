@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// "Use local models only" on a device without Apple Intelligence: download one small local model, then chat.
 struct OnboardingLocalStep: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models

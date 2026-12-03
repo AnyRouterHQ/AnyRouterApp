@@ -17,7 +17,6 @@ enum MarkdownBlocks {
             }
             if !blanks.isEmpty {
                 if current.isEmpty {
-                    // Leading blank lines carry no meaning.
                 } else if startsNewBlock(line, after: current[0]) {
                     blocks.append(current.joined(separator: "\n"))
                     current = []
@@ -37,7 +36,6 @@ enum MarkdownBlocks {
 
     enum Kind: Equatable { case heading, code, list, quote, table, other }
 
-    /// What a block is, from its first line: a heading, a fenced code block, a list, a quote, a table, or anything else.
     static func kind(of block: String) -> Kind {
         let first = block.prefix(while: { $0 != "\n" })
         let text = first.drop(while: { $0 == " " })
@@ -49,8 +47,6 @@ enum MarkdownBlocks {
         return .other
     }
 
-    /// Headings, lists and paragraphs are text a long press can select a range of. Code, quotes and tables keep their
-    /// own views (a code block has its Copy button).
     static func isSelectableText(_ block: String) -> Bool {
         switch kind(of: block) {
         case .heading, .list, .other: true
@@ -58,9 +54,6 @@ enum MarkdownBlocks {
         }
     }
 
-    /// The space above a block, in ems of the body text size: about 0.7 between paragraphs, a little more around
-    /// lists and code, more above a heading and less below it, so a heading stays with what it introduces.
-    /// Lists keep their own tight spacing inside; this is only the space between blocks.
     static func gap(before block: String, after previous: String) -> Double {
         let (above, below) = (kind(of: previous), kind(of: block))
         if above == .heading { return 0.4 }

@@ -1,8 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// The skills a cloud model can read: the ones that come with the app, and the ones you own. Each of yours has a switch
-/// and a swipe to delete; add one from a link or sync the skills in your AnyRouter hubs. Skills are text a model reads.
 struct SkillsSettings: View {
     @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context

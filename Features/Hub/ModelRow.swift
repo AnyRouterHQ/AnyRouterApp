@@ -20,13 +20,10 @@ enum ModelStatusColor {
     }
 }
 
-/// One model in a Local Models list, as a `ListRow`: logo and name; then the engine, size and memory line and a status
-/// line (fit, badges, download progress, failure) in the two secondary lines; Default and a download ring at the end.
 struct ModelRow: View {
     let entry: LocalModelEntry
     let state: DownloadState
     var isDefault = false
-    /// An extra status line, such as "Recommended for this iPhone".
     var note: String?
 
     @ScaledMetric(relativeTo: .body) private var logoSize: CGFloat = 22
@@ -88,8 +85,6 @@ struct ModelRow: View {
     }
 }
 
-/// What stands at the end of a row that offers a download: Get, or a check once installed. A download in flight shows its
-/// own bar in the row. Used by Featured in Local Models and the sizes of a model family.
 struct ModelGetAccessory: View {
     let entry: LocalModelEntry
     let state: DownloadState

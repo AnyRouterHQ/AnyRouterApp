@@ -3,7 +3,6 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// User preferences backed by `UserDefaults`. Generation defaults feed every chat request.
 @MainActor @Observable
 final class AppSettings {
     enum Appearance: String, CaseIterable, Identifiable, Sendable {
@@ -41,7 +40,6 @@ final class AppSettings {
         static let deviceMemoriesInCloudChats = "settings.deviceMemoriesInCloudChats"
     }
 
-    /// The key behind `onDeviceTools`, so an engine can read the switch without the main actor.
     nonisolated static let onDeviceToolsKey = "settings.onDeviceTools"
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -69,7 +67,6 @@ final class AppSettings {
         set { withMutation(keyPath: \.onDeviceTools) { defaults.set(newValue, forKey: Self.onDeviceToolsKey) } }
     }
 
-    /// The same switch without an instance, for the engines that run off the main actor.
     nonisolated static func onDeviceToolsOn(defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: onDeviceToolsKey) as? Bool ?? true
     }
@@ -84,7 +81,6 @@ final class AppSettings {
         set { withMutation(keyPath: \.topP) { defaults.set(newValue, forKey: Key.topP) } }
     }
 
-    /// 0 means no limit.
     var maxTokens: Int {
         get { access(keyPath: \.maxTokens); return defaults.integer(forKey: Key.maxTokens) }
         set { withMutation(keyPath: \.maxTokens) { defaults.set(newValue, forKey: Key.maxTokens) } }
@@ -111,20 +107,17 @@ final class AppSettings {
     /// True while the one-time "Help improve AnyRouter?" alert should show. Not stored: it is set after the first good chat.
     var isAskingDiagnostics = false
 
-    /// Whether the question was already answered (either way). It is asked once.
     var diagnosticsAsked: Bool {
         get { access(keyPath: \.diagnosticsAsked); return defaults.bool(forKey: Key.diagnosticsAsked) }
         set { withMutation(keyPath: \.diagnosticsAsked) { defaults.set(newValue, forKey: Key.diagnosticsAsked) } }
     }
 
-    /// Called after a chat reply came back. Raises the question once, in a build that has a DSN.
     func noteSuccessfulChat(configured: Bool = Diagnostics.isConfigured) {
         if DiagnosticsConfig.shouldAskToShare(configured: configured, asked: diagnosticsAsked) {
             isAskingDiagnostics = true
         }
     }
 
-    /// The alert's two buttons. Both remember the answer, so the question is not asked again.
     func answerDiagnostics(share: Bool) {
         shareDiagnostics = share
         diagnosticsAsked = true
@@ -137,12 +130,10 @@ final class AppSettings {
         set { withMutation(keyPath: \.shareDiagnostics) { defaults.set(newValue, forKey: Key.shareDiagnostics) } }
     }
 
-    /// The same answer without an instance, for code that runs off the main actor (the telemetry gate).
     nonisolated static func sharesDiagnostics(defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: Key.shareDiagnostics) as? Bool ?? false
     }
 
-    /// The person agreed that messages to cloud models go to AnyRouter and the model's provider (`CloudConsentLogic`).
     var cloudSharingAccepted: Bool {
         get { access(keyPath: \.cloudSharingAccepted); return defaults.bool(forKey: Key.cloudSharingAccepted) }
         set { withMutation(keyPath: \.cloudSharingAccepted) { defaults.set(newValue, forKey: Key.cloudSharingAccepted) } }
@@ -153,19 +144,16 @@ final class AppSettings {
         set { withMutation(keyPath: \.showKeyboardOnLaunch) { defaults.set(newValue, forKey: Key.showKeyboard) } }
     }
 
-    /// Model, cost and speed under each reply. On by default.
     var showResponseDetails: Bool {
         get { access(keyPath: \.showResponseDetails); return defaults.object(forKey: Key.showResponseDetails) as? Bool ?? true }
         set { withMutation(keyPath: \.showResponseDetails) { defaults.set(newValue, forKey: Key.showResponseDetails) } }
     }
 
-    /// Reply text size, in steps around the system size (`ReplyText.steps`). 0 is the system size.
     var replyTextStep: Int {
         get { access(keyPath: \.replyTextStep); return ReplyText.clamped(defaults.integer(forKey: Key.replyTextStep)) }
         set { withMutation(keyPath: \.replyTextStep) { defaults.set(ReplyText.clamped(newValue), forKey: Key.replyTextStep) } }
     }
 
-    /// Typeface of reply text.
     var replyFont: ReplyFont {
         get {
             access(keyPath: \.replyFont)
@@ -190,19 +178,16 @@ final class AppSettings {
         set { withMutation(keyPath: \.lastBackgroundedAt) { defaults.set(newValue, forKey: Key.backgroundedAt) } }
     }
 
-    /// Memory: the profile, recall and writes. Off means none of them. On by default.
     var useMemory: Bool {
         get { access(keyPath: \.useMemory); return defaults.object(forKey: Key.useMemory) as? Bool ?? true }
         set { withMutation(keyPath: \.useMemory) { defaults.set(newValue, forKey: Key.useMemory) } }
     }
 
-    /// Save memories from chats without asking. Off means only typed items and "Remember" requests are saved. On by default.
     var saveMemoriesAutomatically: Bool {
         get { access(keyPath: \.saveMemoriesAutomatically); return defaults.object(forKey: Key.saveMemoriesAutomatically) as? Bool ?? true }
         set { withMutation(keyPath: \.saveMemoriesAutomatically) { defaults.set(newValue, forKey: Key.saveMemoriesAutomatically) } }
     }
 
-    /// Memories that came from on-device chats may reach cloud models. Off by default.
     var deviceMemoriesInCloudChats: Bool {
         get { access(keyPath: \.deviceMemoriesInCloudChats); return defaults.bool(forKey: Key.deviceMemoriesInCloudChats) }
         set { withMutation(keyPath: \.deviceMemoriesInCloudChats) { defaults.set(newValue, forKey: Key.deviceMemoriesInCloudChats) } }

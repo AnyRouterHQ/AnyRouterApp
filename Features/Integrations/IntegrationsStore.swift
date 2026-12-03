@@ -1,10 +1,6 @@
 import Foundation
 import Observation
 
-/// Connected tool servers, their tool lists, and the per-tool on/off switches.
-///
-/// AnyRouter's own server is always listed; it connects with the sign-in token.
-/// Custom servers and their bearer tokens persist across launches (tokens in the Keychain).
 @MainActor @Observable
 final class IntegrationsStore {
     enum Status: Equatable {
@@ -42,7 +38,6 @@ final class IntegrationsStore {
     @ObservationIgnored private let anyRouterToken: @Sendable () -> String?
     @ObservationIgnored private let session: URLSession
     @ObservationIgnored private var clients: [String: MCPClient] = [:]
-    /// Which public web services the user agreed to send tool text to.
     @ObservationIgnored let permissions: ToolPermissionStore
 
     init(
@@ -66,15 +61,12 @@ final class IntegrationsStore {
 
     func state(for server: MCPServer) -> ServerState { states[server.id] ?? ServerState() }
 
-    // MARK: Connecting
-
     /// A Keychain read can block for seconds on a cold boot, so it never runs on the main thread.
     private func readAnyRouterToken() async -> String? {
         let read = anyRouterToken
         return await Task.detached(priority: .userInitiated) { read() }.value
     }
 
-    /// Connects with a fresh session and reads the tool list.
     func refresh(_ server: MCPServer) async {
         if server.auth == .anyRouterSignIn, await readAnyRouterToken() == nil {
             clients[server.id] = nil
@@ -118,7 +110,6 @@ final class IntegrationsStore {
         for server in servers { await refresh(server) }
     }
 
-    /// Client for tool calls. Created on first use, replaced by `refresh`.
     func client(for server: MCPServer) -> MCPClient {
         if let existing = clients[server.id] { return existing }
         let client = makeClient(for: server)
@@ -126,7 +117,6 @@ final class IntegrationsStore {
         return client
     }
 
-    /// Checks a URL and optional token before the server is saved.
     func testConnection(urlString: String, token: String) async -> Result<TestSummary, any Error> {
         let url: URL
         switch IntegrationsLogic.validate(urlString) {
@@ -145,8 +135,6 @@ final class IntegrationsStore {
             return .failure(error)
         }
     }
-
-    // MARK: Custom servers
 
     @discardableResult
     func addServer(name: String, urlString: String, token: String) throws -> MCPServer {
@@ -183,8 +171,6 @@ final class IntegrationsStore {
         persistOverrides()
     }
 
-    // MARK: Tool switches
-
     func isEnabled(_ tool: MCPTool, on server: MCPServer) -> Bool {
         overrides[IntegrationsLogic.toolKey(serverID: server.id, toolName: tool.name)] ?? server.enabledByDefault(tool)
     }
@@ -196,7 +182,6 @@ final class IntegrationsStore {
         persistOverrides()
     }
 
-    /// Tools of connected servers that the user left on.
     var enabledTools: [(server: MCPServer, tool: MCPTool)] {
         servers.flatMap { server -> [(server: MCPServer, tool: MCPTool)] in
             let state = state(for: server)
@@ -205,7 +190,6 @@ final class IntegrationsStore {
         }
     }
 
-    /// Tool host for one chat request, or nil when no connected server has a tool turned on.
     func makeToolHost(approver: any ToolApproving) -> MCPToolHost? {
         makeToolHost(enabled: enabledTools, approver: approver)
     }
@@ -225,8 +209,6 @@ final class IntegrationsStore {
             reserved: reserved
         )
     }
-
-    // MARK: Helpers
 
     private func makeClient(for server: MCPServer) -> MCPClient {
         let provider: (@Sendable () -> String?)?

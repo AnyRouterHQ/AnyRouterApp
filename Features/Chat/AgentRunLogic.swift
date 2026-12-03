@@ -1,14 +1,11 @@
 import Foundation
 
-/// The step boundaries of a run as the chat sees them (agent design 1.3): a tool call starts `act`, its result ends the
-/// round and the model generates again. Also the resume rules for the steps of a run after a relaunch.
 enum AgentRunLogic {
     struct Checkpoint: Equatable, Sendable {
         var node: AgentNode
         var round: Int
     }
 
-    /// The checkpoint after `delta`, or nil when it is no step boundary (text, reasoning, usage).
     static func checkpoint(after delta: ModelPart, from current: Checkpoint) -> Checkpoint? {
         switch delta {
         case .toolCall: current.node == .act ? nil : Checkpoint(node: .act, round: current.round)
@@ -38,7 +35,6 @@ enum AgentRunLogic {
         }
     }
 
-    /// The answers of approved calls that have no result, by call id: such a call runs again without asking again.
     static func decided(_ steps: [ToolStep]) -> [String: ToolDecision] {
         var decided: [String: ToolDecision] = [:]
         for step in steps where step.result == nil {
@@ -69,7 +65,6 @@ enum AgentRunLogic {
         steps.contains { $0.id == step.id } ? steps : steps + [step]
     }
 
-    /// `steps` with the user's answer on `call`'s step, which is added when its row has not arrived yet.
     static func approving(_ call: ToolCall, _ decision: ToolDecision, in steps: [ToolStep]) -> [ToolStep] {
         var updated = adding(ToolStep(call: call, result: nil), to: steps)
         for index in updated.indices where updated[index].id == call.id { updated[index].approval = decision }

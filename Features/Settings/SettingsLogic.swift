@@ -1,7 +1,6 @@
 import Foundation
 
 enum SettingsLogic {
-    /// Taps on the version row that copy diagnostics.
     static let diagnosticsTapCount = 7
 
     /// Diagnostics: what the fit check guesses for a model on this device. When it doubts the model, the line names the
@@ -42,24 +41,20 @@ enum SettingsLogic {
         "AnyRouter \(versionText(version: version, build: build, commit: appCommit))\niOS \(system)"
     }
 
-    /// Second line of the Local Models row: "3 installed · 4.1 GB", or nil when nothing is installed.
     static func localModelsSubtitle(installedCount: Int, usedBytes: Int64) -> String? {
         guard installedCount > 0 else { return nil }
         return "\(installedCount) installed · \(FitFormat.gigabytes(usedBytes))"
     }
 
-    /// Second line of the AnyRouter Models row: the default when it is a cloud model, else how many are starred.
     static func anyRouterModelsSubtitle(defaultName: String?, starredCount: Int) -> String? {
         if let defaultName { return "Default: \(defaultName)" }
         return starredCount > 0 ? "\(starredCount) starred" : nil
     }
 
-    /// What VoiceOver reads for the live preview under "Show response details".
     static func responseDetailsPreviewLabel(_ shown: Bool) -> String {
         shown ? "Preview: a reply with the model, cost and speed under it" : "Preview: a reply with nothing under it but its actions"
     }
 
-    /// Footer under Delete All Conversations.
     static func conversationCountText(_ count: Int) -> String {
         switch count {
         case 0: "There are no conversations on this device."
@@ -68,13 +63,11 @@ enum SettingsLogic {
         }
     }
 
-    /// The confirmation: how many go, and that there is no way back.
     static func deleteConversationsMessage(_ count: Int) -> String {
         let what = count == 1 ? "1 conversation and its messages" : "\(count) conversations and their messages"
         return "This deletes \(what) from this device. This can't be undone."
     }
 
-    /// Accepts `org/name` or a huggingface.co URL and returns `org/name`, or nil when it is not a repo id.
     static func parseRepo(_ input: String) -> String? {
         var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         for prefix in ["https://huggingface.co/", "http://huggingface.co/", "huggingface.co/"] where text.hasPrefix(prefix) {

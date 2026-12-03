@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The preview that lifts out of a row on long press: the title and the last few turns.
 struct ThreadMenuPreview: View {
     let thread: ThreadRecord
 

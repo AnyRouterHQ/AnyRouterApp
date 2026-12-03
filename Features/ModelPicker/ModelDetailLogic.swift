@@ -1,6 +1,5 @@
 import Foundation
 
-/// What a model's detail screen lists, mapped from the catalog data. Pure, so it is tested without a view.
 struct ModelDetail: Equatable {
     struct Field: Equatable, Identifiable {
         var label: String
@@ -15,9 +14,7 @@ struct ModelDetail: Equatable {
     var pricing: [Field]
     var capabilities: [RowCapability]
     var upstreams: [String]
-    /// The last 7 days. Empty when the model had no traffic.
     var usage: [Field]
-    /// The model's page on the AnyRouter site, and the catalog entry as JSON.
     var pageURL: URL
     var apiURL: URL
 }

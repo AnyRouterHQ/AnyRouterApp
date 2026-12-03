@@ -8,7 +8,6 @@ struct ArtifactWebView: View {
     @State private var rules: WKContentRuleList?
     @State private var failed = false
 
-    /// Blocks every request that would leave the device.
     private static let blockTheWeb = ##"""
         [{"trigger":{"url-filter":"^http:"},"action":{"type":"block"}},
          {"trigger":{"url-filter":"^https:"},"action":{"type":"block"}},

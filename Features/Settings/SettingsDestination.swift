@@ -1,7 +1,5 @@
 import Foundation
 
-/// Every page Settings can push. One case plus one view in `SettingsDestinationView` adds a page;
-/// other lanes (presets, integrations) fill their view file and leave the list alone.
 /// Local Models owns its own sub-pages (Not available, Catalog Sources, Voice): they push from there, not from this list.
 /// About owns Diagnostics, Terms and Licenses (`aboutPages`): they push from the About page, not from the root.
 enum SettingsDestination: Hashable, CaseIterable, Sendable {
@@ -10,7 +8,6 @@ enum SettingsDestination: Hashable, CaseIterable, Sendable {
     case shortcuts, theme, privacy, about
     case diagnostics, terms, licenses
 
-    /// The sections of the root list below the account card, in order.
     enum Group: Hashable, CaseIterable, Sendable {
         case models, chat, app
 
@@ -31,7 +28,6 @@ enum SettingsDestination: Hashable, CaseIterable, Sendable {
         }
     }
 
-    /// The rows of the About page, under the version.
     static let aboutPages: [SettingsDestination] = [.diagnostics, .terms, .licenses]
 
     var title: String {
@@ -79,6 +75,5 @@ enum SettingsDestination: Hashable, CaseIterable, Sendable {
         self == .anyRouterModels ? .asset(ModelBrand.anyRouterMark) : .symbol(systemImage)
     }
 
-    /// The root section that lists this destination, or nil for a page that opens from another page.
     var group: Group? { Group.allCases.first { $0.destinations.contains(self) } }
 }

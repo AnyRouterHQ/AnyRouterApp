@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Settings › Local Models: what runs on this device. The system model, the sizes worth getting here, what is installed,
-/// where the list comes from, and what it all costs in storage. A stock inset-grouped list.
-/// The caller supplies the navigation stack (Settings and the hub sheet both do).
 struct LocalModelsScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models
@@ -80,8 +77,6 @@ struct LocalModelsScreen: View {
         }
     }
 
-    // MARK: Sections
-
     @ViewBuilder
     private var systemSection: some View {
         if let apple {
@@ -125,7 +120,6 @@ struct LocalModelsScreen: View {
         }
     }
 
-    /// Voice engines and models: dictation and spoken replies.
     private var voiceSection: some View {
         Section {
             NavigationLink {
@@ -139,7 +133,6 @@ struct LocalModelsScreen: View {
         }
     }
 
-    /// One row: what the models folder takes and what is left. It opens the list of everything on disk.
     private var storageSection: some View {
         Section {
             NavigationLink {
@@ -151,8 +144,6 @@ struct LocalModelsScreen: View {
             .accessibilityIdentifier("local.storage")
         }
     }
-
-    // MARK: Rows
 
     private func installedRow(_ entry: LocalModelEntry) -> some View {
         let state = hub.downloadState(for: entry.id)

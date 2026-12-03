@@ -6,7 +6,6 @@ struct AppsSection: Identifiable, Equatable, Sendable {
     var entries: [AppEntry]
 }
 
-/// What one row shows. `needsSignIn` rows say so in the subtitle instead of opening a dead model picker.
 struct AppRowModel: Equatable, Sendable {
     var title: String
     var subtitle: String
@@ -19,12 +18,9 @@ struct AppsSaveError: Error, Equatable, Sendable {
     var message: String
 }
 
-/// What the Apps list shows and what a saved custom decision becomes. No UI, so it is tested directly.
 enum AppsLogic {
     static let signInSubtitle = "Sign in to run"
 
-    /// "Read & extract", then "Decide": the custom decision first, then the saved apps (newest first, as given), then the
-    /// bundled ones in catalog order.
     static func sections(bundled: [DecisionApp], saved: [DecisionApp]) -> [AppsSection] {
         var decide: [AppEntry] = [.customDecision]
         decide += saved.map { AppEntry.saved($0) }
@@ -64,10 +60,6 @@ enum AppsLogic {
             identifier: identifier)
     }
 
-    // MARK: Save as app
-
-    /// The app a custom decision becomes: id "saved-<uuid>", question ids "q1", "q2" ..., result line "{q1}. {q2}.".
-    /// Fails with a few plain words when the name or a question is not ready.
     static func makeApp(title: String, state: String, questions: [QuestionDraft], id: UUID) -> Result<DecisionApp, AppsSaveError> {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty { return .failure(AppsSaveError(message: "Name the app.")) }

@@ -1,19 +1,14 @@
 import Foundation
 
-/// Why a model cannot be picked right now. One value per reason the app has data for today.
-/// Not covered, because nothing in the app tells it yet: a paid-plan requirement, a region limit, and a mini app that
-/// does not support a model (a mini app hides those instead of listing them).
 enum ModelUnavailableReason: Equatable, Sendable {
     case signIn
     case outOfCredits
     case needsKey(provider: String)
-    /// No upstream provider serves the model at the moment.
     case noRoute
     case disabled
     /// The engine cannot run it here (Apple Intelligence off, MLX in the Simulator). The note is the engine's own words.
     case unsupportedHere(String?)
 
-    /// What a tap on the row can do about it.
     enum Fix: Equatable, Sendable {
         case signIn, addKey
 
@@ -34,7 +29,6 @@ enum ModelUnavailableReason: Equatable, Sendable {
         }
     }
 
-    /// One line. `device` is "iPhone" or "iPad".
     func text(device: String) -> String {
         switch self {
         case .signIn: return "Sign in to use"
@@ -48,7 +42,6 @@ enum ModelUnavailableReason: Equatable, Sendable {
         }
     }
 
-    /// Fixable reasons first, in the order a person would act on them.
     fileprivate var rank: Int {
         switch self {
         case .signIn: 0
@@ -68,13 +61,11 @@ struct PickerUnavailableModel: Identifiable, Equatable, Sendable {
     var id: String { model.id }
 }
 
-/// A list of models split into the ones that can be picked now and the ones that cannot, each with its reason.
 struct ModelAvailability: Equatable, Sendable {
     var available: [ModelDescriptor] = []
     var unavailable: [PickerUnavailableModel] = []
 }
 
-/// The one place that decides whether a model can be picked and, if not, why.
 enum ModelAvailabilityLogic {
     /// `engineNote` is the engine's reason a local model cannot run here. The fit estimate is never a reason: the phone is
     /// the evidence, so a model that may not fit stays pickable and says so on its row (`FitText.badge`).
@@ -109,8 +100,6 @@ enum ModelAvailabilityLogic {
         return result
     }
 
-    // MARK: - Cloud
-
     private static func cloudReason(_ model: ModelDescriptor, signedIn: Bool, summary: AccountSummary?) -> ModelUnavailableReason? {
         switch model.cloud?.availability {
         case .noRoute: return .noRoute
@@ -119,12 +108,10 @@ enum ModelAvailabilityLogic {
         case .usable, nil: break
         }
         if !signedIn { return .signIn }
-        // Signed in and routable, yet the list does not call it usable.
         if !model.isInstalled { return .noRoute }
         return isOutOfCredits(model, summary: summary) ? .outOfCredits : nil
     }
 
-    /// Only when the balance is known and empty, the model is billed to credits, and no free requests are left to spend.
     private static func isOutOfCredits(_ model: ModelDescriptor, summary: AccountSummary?) -> Bool {
         guard let credits = summary?.credits, credits.balance <= 0 else { return false }
         if let pricing = model.cloud?.pricing, pricing.isFree || pricing.billing == .byok { return false }

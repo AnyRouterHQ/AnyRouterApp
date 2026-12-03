@@ -1,8 +1,5 @@
 import Foundation
 
-/// A change in the chat that gets a quiet line in the conversation: another model, thinking on or off, Chat or Task mode,
-/// a compaction. One enum, one pure function (`ChatEvents.make`), one view (`ChatEventRow`, and `CompactionDivider` for
-/// the compaction, which opens to its summary).
 struct ChatEvent: Equatable, Identifiable {
     enum Kind: Equatable {
         case model(name: String)
@@ -10,7 +7,6 @@ struct ChatEvent: Equatable, Identifiable {
         case mode(task: Bool)
         case compacted(Compaction)
 
-        /// The `chat.event.<kind>` accessibility identifier suffix.
         var key: String {
             switch self {
             case .model: "model"
@@ -44,11 +40,9 @@ struct ChatEvent: Equatable, Identifiable {
     let kind: Kind
 }
 
-/// The events of one chat, by the message they sit next to.
 struct ChatEvents: Equatable {
     /// Above this message. A change shows above the question that was sent with it, so the question and its reply stay together.
     var before: [UUID: [ChatEvent]] = [:]
-    /// Below this message: a compaction sits under the last message it folded.
     var after: [UUID: [ChatEvent]] = [:]
 
     /// Compares each reply with the one before it: its model, and the thinking and tools settings it was sent with. The

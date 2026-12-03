@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// The reasoning of a reply as one quiet row: a clock, "Thinking…" with a shimmer while it writes and "Thought for 12s"
-/// after, and a chevron. Tap it for the full text in secondary style. While it writes, the collapsed row also shows the
-/// line written last. Opened while it writes, it folds back to "Thought for 12s" when the reasoning ends.
 struct ReasoningRow: View {
     let trace: ReasoningTrace
     let isStreaming: Bool
@@ -54,7 +51,6 @@ private struct Shimmer: ViewModifier {
     func body(content: Content) -> some View {
         if active && !reduceMotion {
             TimelineView(.animation) { timeline in
-                // One sweep every 1.6 s, from half a width before the text to its trailing edge.
                 let phase = -0.5 + 1.5 * timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.6) / 1.6
                 content
                     .overlay {

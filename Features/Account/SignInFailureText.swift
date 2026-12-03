@@ -1,6 +1,5 @@
 import Foundation
 
-/// The one line a person sees when sign-in fails. The server's own text stays available as `raw`.
 enum SignInFailureText {
     static let busy = "AnyRouter is busy. Try again."
     static let offline = "Could not reach AnyRouter. Check your connection and try again."

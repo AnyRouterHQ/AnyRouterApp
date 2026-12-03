@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Settings › Local Models › Storage: everything in the models and voice folders, biggest first, whatever the catalog says.
-/// Swipe a row to delete it. A stock inset-grouped list.
 struct ModelStorageScreen: View {
     @Environment(AppState.self) private var app
 

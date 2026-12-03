@@ -1,12 +1,10 @@
 import SwiftData
 import SwiftUI
 
-/// The last runs, in a sheet of their own. A tap puts a run back in its screen.
 struct DecisionRecentList: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \DecisionRunRecord.createdAt, order: .reverse) private var recent: [DecisionRunRecord]
-    /// Called after a run is restored, so the caller can show the screen it belongs to.
     var onRestore: () -> Void
 
     var body: some View {

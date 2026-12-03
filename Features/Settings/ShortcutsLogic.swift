@@ -1,7 +1,5 @@
 import Foundation
 
-/// What the "Shortcuts & Controls" page lists: the ways to reach AnyRouter from outside the app, each with how to add it.
-/// Names match the App Shortcuts, controls and share extension in the repo.
 enum ShortcutsLogic {
     struct Feature: Identifiable, Equatable {
         var id: String { title }

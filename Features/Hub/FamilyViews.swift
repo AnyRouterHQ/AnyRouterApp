@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The second hop: a family's description and its sizes, with the best size for this device marked.
 struct FamilyDetailView: View {
     let family: LocalModelFamily
     let filter: FamilyFilter
@@ -35,7 +34,6 @@ struct FamilyDetailView: View {
                 }
             }
             Section {
-                // One row per size with Get at its end, so a size downloads from here; the row opens its page.
                 ForEach(variants) { entry in
                     let state = app.hub.downloadState(for: entry.id)
                     HStack(spacing: 8) {

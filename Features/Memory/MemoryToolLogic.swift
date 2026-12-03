@@ -1,7 +1,5 @@
 import Foundation
 
-/// The words and rules of the cloud model's `memory` and `search_chats` tools (agent design 2.4). One `memory` tool
-/// with an action costs one schema; `search_chats` finds earlier chats with no model call.
 enum MemoryToolLogic {
     static let memoryName = "memory"
     static let memoryDescription = """
@@ -25,7 +23,6 @@ enum MemoryToolLogic {
         case remove(UUID)
     }
 
-    /// The kinds the model may save. Pinned notes are the user's own; chat summaries are written by the app.
     static let modelKinds: [MemoryKind] = [.profile, .preference, .fact]
 
     static func request(from arguments: JSONValue) throws -> Request {
@@ -57,7 +54,6 @@ enum MemoryToolLogic {
         return items.map { "- [\($0.id.uuidString)] (\($0.kind.rawValue)) \($0.text)" }.joined(separator: "\n")
     }
 
-    /// What the model reads back after an add or a remove.
     static func reply(to outcome: MemoryUpdate.Outcome) -> String {
         switch outcome {
         case .saved: "Saved. The user sees it and can undo it."
@@ -90,7 +86,6 @@ enum MemoryToolLogic {
         }.joined(separator: "\n\n")
     }
 
-    /// At most `limit` characters of the message, around the first word of the query it holds.
     static func excerpt(_ text: String, query: String, limit: Int = excerptLimit) -> String {
         let characters = Array(text)
         guard characters.count > limit else { return text }

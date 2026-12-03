@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Chat or Task, above the composer on an empty chat. Task is agent mode: the chat's tools are on, so the model can search,
-/// read pages and work in steps until the task is done. It is the same switch as Tools in the + menu, kept per chat.
-/// The caption under it says what the selected mode does.
 struct ChatModePicker: View {
     @Binding var isTask: Bool
 

@@ -1,12 +1,9 @@
 import Foundation
 import Observation
 
-/// Reads replies aloud, one sentence at a time, with the engine `VoiceHub` picks for each sentence's language.
 /// Works on a whole message (the speaker button) and on a reply that is still streaming ("Read replies aloud").
-/// One speaker for the app: there is one set of speakers.
 @MainActor @Observable
 final class ReplySpeaker {
-    /// The message being read, from the first sentence until the last one has been spoken.
     private(set) var speakingID: UUID?
     /// What went wrong the last time, in words the reader can act on. Cleared by the next read.
     private(set) var notice: String?
@@ -23,7 +20,6 @@ final class ReplySpeaker {
 
     var isSpeaking: Bool { speakingID != nil }
 
-    /// The speaker button: read this message, or stop if it is the one being read.
     func toggle(messageID: UUID, text: String, hub: VoiceHub) {
         if speakingID == messageID {
             stop()
@@ -33,7 +29,6 @@ final class ReplySpeaker {
         feed(messageID, text, isFinal: true)
     }
 
-    /// A reply that is arriving. `text` is everything so far; `isFinal` when the reply is complete.
     /// A reply that follows one whose text is all in hand (a queued message sent as it ended) is read after its last
     /// sentences. A reply still arriving is cut off.
     func follow(messageID: UUID, text: String, isFinal: Bool, hub: VoiceHub) {
@@ -43,7 +38,6 @@ final class ReplySpeaker {
         feed(messageID, text, isFinal: isFinal)
     }
 
-    /// Stops the voice and forgets what was queued.
     func stop() {
         generation += 1
         queue.removeAll()
@@ -60,12 +54,9 @@ final class ReplySpeaker {
 
     func setNotice(_ text: String?) { notice = text }
 
-    /// The line shown when no voice exists for a language on this device.
     static func missingVoiceNotice(_ language: VoiceLanguage) -> String {
         "No \(language.name) voice is installed. Add one in Settings, Accessibility, Spoken Content, Voices."
     }
-
-    // MARK: Internals
 
     private func begin(_ messageID: UUID, hub: VoiceHub) {
         stop()

@@ -1,7 +1,6 @@
 import Foundation
 import UserNotifications
 
-/// The local notification "Voice Mode is ready", behind a seam so tests do not touch the notification center.
 @MainActor
 protocol ReadyNotifying: AnyObject {
     func permission() async -> VoiceReadyLogic.Permission
@@ -9,7 +8,6 @@ protocol ReadyNotifying: AnyObject {
     func post(title: String, body: String) async
 }
 
-/// Says no to everything. For tests and previews; the app passes `SystemReadyNotifier`.
 @MainActor
 final class InertReadyNotifier: ReadyNotifying {
     func permission() async -> VoiceReadyLogic.Permission { .denied }

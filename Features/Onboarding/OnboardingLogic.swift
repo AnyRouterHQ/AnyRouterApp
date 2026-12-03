@@ -3,7 +3,6 @@ import Foundation
 enum OnboardingLogic {
     enum Choice: Hashable, Sendable { case apple, local, cloud }
 
-    /// Largest local model we offer first: at most this big, so a first download stays quick.
     static let recommendedMaxBytes: Int64 = 1_500_000_000
 
     /// First catalog entry flagged for onboarding that fits the device; else the first small one that fits;
@@ -18,7 +17,6 @@ enum OnboardingLogic {
         return usable.min { ($0.descriptor.sizeBytes ?? .max) < ($1.descriptor.sizeBytes ?? .max) }
     }
 
-    /// Whether the person can leave onboarding with this choice working right now.
     static func canFinish(choice: Choice?, appleAvailable: Bool, localState: DownloadState, signedIn: Bool) -> Bool {
         switch choice {
         case .apple: appleAvailable
@@ -28,14 +26,12 @@ enum OnboardingLogic {
         }
     }
 
-    /// Where "Use local models only" goes: straight to chat when Apple Intelligence is there, else to the local model step.
     enum OnDeviceRoute: Equatable { case chat(Choice), pickLocal }
 
     static func onDeviceRoute(appleAvailable: Bool) -> OnDeviceRoute {
         appleAvailable ? .chat(.apple) : .pickLocal
     }
 
-    /// The model to select on finish, by id.
     static func modelID(for choice: Choice, models: [ModelDescriptor], local: LocalModelEntry?) -> String? {
         switch choice {
         case .apple: models.first { $0.source == .apple && $0.isInstalled }?.id
@@ -56,7 +52,6 @@ enum SignInFlow {
     enum EmailStatus: Equatable, Sendable { case verified, unverified }
 
     enum FailureReason: Equatable, Sendable {
-        /// The server answered 5xx. Same request, try again.
         case busy
         case message(String)
 
@@ -79,10 +74,8 @@ enum SignInFlow {
         case start(AuthMode)
         /// The browser handed back a key. `emailVerified` is /me's answer; nil (not said) counts as verified.
         case succeeded(emailVerified: Bool?)
-        /// The person closed the sign-in sheet. Not an error.
         case cancelled
         case failed(FailureReason)
-        /// Signed out, or the key was refused.
         case signedOut
     }
 

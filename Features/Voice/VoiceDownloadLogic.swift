@@ -1,6 +1,5 @@
 import Foundation
 
-/// What the voice button and the banner show about the Voice Mode download. No views here.
 struct VoiceDownloadState: Equatable, Sendable {
     enum Phase: Equatable, Sendable {
         case idle
@@ -8,7 +7,6 @@ struct VoiceDownloadState: Equatable, Sendable {
         case verifying
         case paused
         case failed
-        /// Just finished: the model is installed and selected.
         case ready
     }
 
@@ -21,7 +19,6 @@ struct VoiceDownloadState: Equatable, Sendable {
 
     static let idle = VoiceDownloadState()
 
-    /// A ring belongs on the button.
     var showsProgress: Bool {
         switch phase {
         case .downloading, .verifying, .paused: true
@@ -29,7 +26,6 @@ struct VoiceDownloadState: Equatable, Sendable {
         }
     }
 
-    /// The person can start it again.
     var canRetry: Bool { phase == .paused || phase == .failed }
 }
 

@@ -8,7 +8,6 @@ enum WebGrounding {
     static let snippetCharacters = 500
     static let titleCharacters = 120
     static let maxQueryCharacters = 300
-    /// A longer message is a pasted text or a task, not a question for the web.
     static let maxMessageCharacters = 500
 
     struct Source: Hashable, Sendable {
@@ -17,28 +16,20 @@ enum WebGrounding {
         var snippet: String
     }
 
-    /// Models whose engine runs no tool loop.
     static func appliesTo(_ source: ModelSource) -> Bool { source == .gguf || source == .mlx }
 
-    // MARK: Does this message need the web
-
     private static let phrases: [String] = [
-        // The user asks for a search.
         "search the web", "search online", "search the internet", "search for", "web search", "look up", "lookup",
         "google", "on the internet", "on the web", "find online", "browse the web",
-        // Now.
         "latest", "newest", "recent", "recently", "today", "tonight", "yesterday", "tomorrow", "currently",
         "right now", "this week", "this month", "this year", "this weekend", "breaking", "news", "headlines",
         "what's new", "whats new", "just released", "trending",
-        // Things that change.
         "price", "prices", "stock", "stocks", "exchange rate", "weather", "forecast", "score", "scores", "who won",
         "election", "release date", "schedule", "standings", "rankings", "how much is", "how much does",
     ]
 
     private static let recentYear = try! NSRegularExpression(pattern: "\\b20(2[4-9]|[3-9][0-9])\\b")
 
-    /// True for a question about now: a search request, a word like "latest" or "today", a price, the weather, a year
-    /// from 2024 on. False for short or long texts, code, and everything the model can answer from what it knows.
     static func needsFreshInfo(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 8, trimmed.count <= maxMessageCharacters, !trimmed.contains("```") else { return false }
@@ -48,20 +39,16 @@ enum WebGrounding {
         return recentYear.firstMatch(in: words, range: NSRange(words.startIndex..., in: words)) != nil
     }
 
-    /// Lowercase words with single spaces and a space at both ends, so a phrase can be found by its spaces.
     private static func normalized(_ text: String) -> String {
         let lowered = text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
         let letters = lowered.map { $0.isLetter || $0.isNumber || $0 == "'" ? $0 : " " }
         return " " + String(letters).split(separator: " ").joined(separator: " ") + " "
     }
 
-    /// The message as a search query: one line, not longer than `maxQueryCharacters`.
     static func query(from text: String) -> String {
         let flat = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         return String(flat.prefix(maxQueryCharacters))
     }
-
-    // MARK: Reading the answer
 
     /// The results in Exa's text answer: "Title:", "URL:", then "Highlights:" with the page text.
     static func parse(_ text: String) -> [Source] {
@@ -103,9 +90,6 @@ enum WebGrounding {
         return String(text.prefix(limit)).trimmingCharacters(in: .whitespaces) + "…"
     }
 
-    // MARK: Putting it in front of the model
-
-    /// The top results as context with one instruction on how to cite them. Nil when there are none.
     static func context(for sources: [Source]) -> String? {
         let top = sources.prefix(maxResults)
         guard !top.isEmpty else { return nil }
@@ -118,10 +102,8 @@ enum WebGrounding {
         return lines.joined(separator: "\n")
     }}
 
-/// What the chat needs to search for a model without tools: is web search on for this kind of model, and run one.
 struct PreSearcher: Sendable {
     var isOn: @MainActor @Sendable (ModelSource) -> Bool
-    /// The answer of the search tool, or nil when nothing could run (switched off, no tool, a refused first-use note).
     var search: @MainActor @Sendable (_ query: String, _ context: ToolContext) async -> ToolResult?
 
     static let none = PreSearcher(isOn: { _ in false }, search: { _, _ in nil })

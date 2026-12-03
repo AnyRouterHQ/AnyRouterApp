@@ -4,7 +4,6 @@ import Foundation
 /// Codable for the launch cache: it holds no token, only what the card shows.
 struct AccountSummary: Equatable, Codable, Sendable {
     struct Credits: Equatable, Codable, Sendable {
-        /// Remaining balance in USD.
         var balance: Double
         var used: Double?
     }
@@ -14,7 +13,6 @@ struct AccountSummary: Equatable, Codable, Sendable {
         var limit: Int
     }
 
-    /// Spend on the sign-in key itself (`GET /api/v1/key`), used when credits are not readable.
     struct KeyUsage: Equatable, Codable, Sendable {
         var label: String?
         var limit: Double?
@@ -40,17 +38,14 @@ struct AccountSummary: Equatable, Codable, Sendable {
     /// The server says the email is not verified yet. Chat keeps working; Settings asks once, quietly.
     var needsEmailVerification: Bool { emailVerified == false }
 
-    /// Name, else email, else a neutral title.
     var title: String { displayName ?? email ?? "AnyRouter account" }
 
-    /// Up to two letters for the avatar fallback.
     var initials: String {
         let source = displayName ?? email?.split(separator: "@").first.map(String.init) ?? ""
         let letters = source.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).prefix(2).compactMap(\.first)
         return letters.isEmpty ? "A" : String(letters).uppercased()
     }
 
-    /// One line for the card: credits first, then free requests, then this key's usage.
     var usageLine: String? {
         if let credits { return "Credits: \(Self.money(credits.balance))" }
         if let freeRequests { return "\(freeRequests.remaining) of \(freeRequests.limit) free requests left" }
@@ -63,8 +58,6 @@ struct AccountSummary: Equatable, Codable, Sendable {
         return nil
     }
 
-    /// The lines under the name: the email (when the name is not the email), then credits or usage and the plan.
-    /// One fact per line, so a long email never splits the credits in two (HIG audit 2026-11-28 #13).
     var subtitle: String? {
         let facts = [usageLine, plan.map { "\($0) plan" }].compactMap { $0 }.joined(separator: " · ")
         let lines = [email == title ? nil : email, facts.isEmpty ? nil : facts].compactMap { $0 }
@@ -75,9 +68,6 @@ struct AccountSummary: Equatable, Codable, Sendable {
         value.formatted(.currency(code: "USD").precision(.fractionLength(2)))
     }
 
-    // MARK: Parsing
-
-    /// Parses each body on its own: a missing or malformed one only drops its fields.
     static func parse(me: Data?, credits: Data?, key: Data?) -> AccountSummary {
         var summary = AccountSummary()
         if let profile = object(me) {
@@ -113,7 +103,6 @@ struct AccountSummary: Equatable, Codable, Sendable {
         return summary
     }
 
-    /// The JSON object, unwrapping a top-level `data` envelope when there is one.
     private static func object(_ data: Data?) -> [String: Any]? {
         guard let data, let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         return (root["data"] as? [String: Any]) ?? root

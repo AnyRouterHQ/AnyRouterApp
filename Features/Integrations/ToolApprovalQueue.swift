@@ -1,6 +1,5 @@
 import Foundation
 
-/// Requests waiting for the user, oldest first. The first one is shown; the rest wait their turn.
 struct ToolApprovalQueue {
     struct Entry: Identifiable, Equatable {
         let id: UUID

@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// What sits above the composer: on an empty chat, a short list of plain rows (a symbol and one line each, More last);
-/// in a chat with messages or for a paste, one row of glass chips like the controls beside the field. What shows, and in
-/// what order, is decided by `ComposerSuggestionLogic`.
 struct ComposerSuggestionsRow: View {
     let suggestions: ComposerSuggestions
     let presets: PresetStore
@@ -49,7 +46,6 @@ struct ComposerSuggestionsRow: View {
         return Array(suggestions.items.prefix(1)) + suggestions.items.filter { $0 == .more }
     }
 
-    /// One line: the title, then the detail in secondary text, so it reads as one phrase ("Learn Spanish a 7-day plan").
     private func listLabel(_ title: String, detail: String, symbol: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
@@ -64,7 +60,6 @@ struct ComposerSuggestionsRow: View {
         .contentShape(.rect)
     }
 
-    /// A starter's tap fills the composer and its context menu sends it at once; a row for the clipboard acts on the copy.
     private func listRow(_ preset: PromptPreset) -> some View {
         Button { onPreset(preset) } label: {
             listLabel(preset.title, detail: preset.cardDetail, symbol: preset.symbol)
@@ -97,7 +92,6 @@ struct ComposerSuggestionsRow: View {
                 }
             }
         }
-        // From the screen's leading edge, with the first chip on the page margin (the edge of the + button).
         .contentMargins(.leading, ARTheme.pagePadding, for: .scrollContent)
         .padding(.leading, -ARTheme.pagePadding)
         // The row's own edge effects drew a grey box the size of the row behind the cards (design review P1,
@@ -107,7 +101,6 @@ struct ComposerSuggestionsRow: View {
         .accessibilityIdentifier("composer.suggestions")
     }
 
-    /// What was copied, by kind, in the same glass as the presets. Tapping it puts the copy in the composer.
     private func clipboardChip(_ kind: ClipboardKind) -> some View {
         Button { onClipboard(kind) } label: {
             chipLabel(kind.title, kind.symbol)
@@ -120,7 +113,6 @@ struct ComposerSuggestionsRow: View {
         .accessibilityIdentifier("composer.suggestion.clipboard")
     }
 
-    /// Single line, one symbol box, one minimum height: the same size whatever the label or symbol.
     private func chipLabel(_ title: String, _ symbol: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
@@ -145,7 +137,6 @@ struct ComposerSuggestionsRow: View {
         .accessibilityIdentifier("composer.suggestion.followup")
     }
 
-    /// What the device found in the paste, in the same glass as the presets. Tapping it shows the details.
     private func detectedChip(_ kind: PasteKind) -> some View {
         Button { onDetected() } label: {
             chipLabel(PasteLogic.title(kind), ComposerSuggestionLogic.symbol(kind))
@@ -169,7 +160,6 @@ struct ComposerSuggestionsRow: View {
         .accessibilityIdentifier("composer.suggestion.preset.\(preset.id)")
     }
 
-    /// The phone use cases, then the presets (yours first, then the built-ins by category), and the way to edit them.
     private var moreMenu: some View {
         Menu {
             let all = presets.all
@@ -220,7 +210,6 @@ struct ComposerSuggestionsRow: View {
     }
 }
 
-/// More is a plain row in the list and a glass capsule among the chips.
 private struct MoreMenuStyle: ViewModifier {
     let isList: Bool
 

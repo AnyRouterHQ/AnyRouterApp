@@ -1,13 +1,11 @@
 import Foundation
 
-/// A piece of a page's Markdown: plain Markdown, a formula inside a line, or a formula on its own.
 enum PaperSpan: Equatable, Sendable {
     case text(String)
     case inline(String)
     case block(String)
 }
 
-/// A formula the page view draws, read back from one of the image links `renderable` wrote.
 struct PaperFormula: Equatable, Sendable {
     var latex: String
     var isBlock: Bool
@@ -26,7 +24,6 @@ enum PaperMathLogic {
         return scan.run()
     }
 
-    /// The same page with every formula written the one way the prompt asks for: `$...$` and `$$...$$`.
     static func canonical(_ markdown: String) -> String {
         spans(markdown).map { span in
             switch span {
@@ -52,7 +49,6 @@ enum PaperMathLogic {
         return page
     }
 
-    /// The formula behind an image link, or nil for any other link.
     static func formula(from url: URL?) -> PaperFormula? {
         guard let url, url.scheme == scheme, let kind = url.host(), kind == "b" || kind == "i" else { return nil }
         var base64 = url.lastPathComponent.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
@@ -70,7 +66,6 @@ enum PaperMathLogic {
         return "![Formula](\(scheme)://\(isBlock ? "b" : "i")/\(payload))"
     }
 
-    /// Nothing but spaces since the last line break.
     private static func startsLine(_ text: String) -> Bool {
         for character in text.reversed() {
             if character.isNewline { return true }
@@ -80,7 +75,6 @@ enum PaperMathLogic {
     }
 }
 
-/// One pass over the page's characters.
 private struct PaperScan {
     let chars: [Character]
     var index = 0
@@ -108,9 +102,6 @@ private struct PaperScan {
         return spans
     }
 
-    // MARK: Code
-
-    /// The fence a line opens or closes: three or more backticks or tildes after at most three spaces.
     private func fence(at start: Int) -> (mark: Character, count: Int)? {
         var at = start
         while at < chars.count, at - start < 3, chars[at] == " " { at += 1 }
@@ -138,7 +129,6 @@ private struct PaperScan {
         }
     }
 
-    /// A code span closes with a run of backticks as long as the one that opened it.
     private mutating func copyCode() {
         let count = run(of: "`", at: index)
         var at = index + count
@@ -152,8 +142,6 @@ private struct PaperScan {
         }
         copy(to: index + count)
     }
-
-    // MARK: Formulas
 
     private mutating func backslash() {
         guard index + 1 < chars.count else {
@@ -212,8 +200,6 @@ private struct PaperScan {
         spans.append(isBlock ? .block(latex) : .inline(latex))
         index = resume
     }
-
-    // MARK: Moves
 
     private mutating func copy(to end: Int) {
         text.append(contentsOf: chars[index ..< end])

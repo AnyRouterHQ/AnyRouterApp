@@ -3,7 +3,6 @@ import QuickLook
 import SwiftUI
 import UIKit
 
-/// Chips above the composer field: a thumbnail for photos, an icon and name for files, each with a remove button.
 struct PendingAttachments: View {
     let attachments: [ChatAttachment]
     let ingesting: Int
@@ -27,11 +26,9 @@ struct PendingAttachments: View {
     }
 }
 
-/// One pending attachment. The remove button is a full 44 point target.
 struct AttachmentChip: View {
     let attachment: ChatAttachment
     let store: AttachmentStore
-    /// The file could not be sent. The chip says so and the user can remove it.
     var failed = false
     var onRemove: () -> Void
 
@@ -72,7 +69,6 @@ struct AttachmentChip: View {
 /// UIImage is immutable once made; this carries it back from the background task.
 private struct SendableImage: @unchecked Sendable { let image: UIImage? }
 
-/// A square preview of a stored photo, read off the main thread.
 struct AttachmentThumbnail: View {
     let attachment: ChatAttachment
     let store: AttachmentStore
@@ -97,8 +93,6 @@ struct AttachmentThumbnail: View {
     }
 }
 
-/// Attachments of a message: a photo is a thumbnail that opens a full-screen viewer, anything else is a card that opens
-/// Quick Look. User messages align them to the trailing edge, replies to the leading edge.
 struct MessageAttachments: View {
     let attachments: [ChatAttachment]
     var store: AttachmentStore = .shared

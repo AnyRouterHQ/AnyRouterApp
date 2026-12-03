@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// While a local model is in memory, a submenu of the composer's plus menu: what it is, what the app uses, and unload.
 struct MemoryMenu: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models
@@ -9,7 +8,6 @@ struct MemoryMenu: View {
     private var loadedName: String? {
         monitor.loadedModelID.map { id in models.models.first { $0.id == id }?.displayName ?? "Local model" }
     }
-    /// Under 1 GB left: the system may end the app soon.
     private var isLow: Bool { monitor.readout.availableBytes > 0 && monitor.readout.availableBytes < 1_000_000_000 }
 
     var body: some View {

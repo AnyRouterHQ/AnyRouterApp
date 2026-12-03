@@ -1,17 +1,12 @@
 import Observation
 import SwiftUI
 
-/// Dictation into the composer: starts a speech engine, writes the live transcript into the field, and stops on a tap,
-/// on silence, when the reader types, or when the app leaves the screen. One microphone, so one controller for the app.
 @MainActor @Observable
 final class DictationController {
     private(set) var phase: DictationPhase = .idle
-    /// Microphone level, 0 to 1, smoothed for the meter.
     private(set) var level: Float = 0
-    /// The language the engine settled on.
     private(set) var language: VoiceLanguage?
     private(set) var errorMessage: String?
-    /// True while the sheet that explains on-device processing is up, before the system asks for the microphone.
     var showsExplanation = false
 
     var isActive: Bool { phase != .idle }
@@ -40,9 +35,6 @@ final class DictationController {
         self.requestPermissions = requestPermissions
     }
 
-    // MARK: Commands
-
-    /// The tap on the mic button: start, or stop and keep the words.
     func toggle(text: Binding<String>, hub: VoiceHub) {
         switch phase {
         case .idle: begin(text: text, hub: hub)
@@ -73,14 +65,12 @@ final class DictationController {
         hub = nil
     }
 
-    /// Stops listening and keeps the words, once the engine has finished the phrase in flight.
     func finish() {
         guard phase == .preparing || phase == .listening, let engine else { return }
         phase = .finishing
         Task { await engine.finish() }
     }
 
-    /// Stops now. The text already in the field stays.
     func cancel() {
         generation += 1
         task?.cancel()
@@ -89,7 +79,6 @@ final class DictationController {
         reset()
     }
 
-    /// The badge: nil detects the language. Listening restarts in the new language and keeps the words so far.
     func choose(language: VoiceLanguage?, hub: VoiceHub) {
         hub.settings.forcedLanguage = language
         guard isActive, let text else { return }
@@ -98,8 +87,6 @@ final class DictationController {
     }
 
     func dismissError() { errorMessage = nil }
-
-    // MARK: Session
 
     private func launch() {
         guard let hub, let text else { return }
@@ -153,8 +140,6 @@ final class DictationController {
         }
     }
 
-    /// Writes the transcript after `base`. If the reader changed the field meanwhile (typed, or sent), listening stops
-    /// and their text stays.
     private func write(_ transcript: String, base: String) {
         guard let text else { return }
         if let lastWritten, text.wrappedValue != lastWritten {

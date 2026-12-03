@@ -1,7 +1,6 @@
 import SwiftData
 import SwiftUI
 
-/// What the app remembers about you: three switches, the saved items by kind, and Add and Delete all.
 struct MemorySettings: View {
     private enum Editor: Identifiable {
         case add(MemoryKind)
@@ -152,7 +151,6 @@ struct MemorySettings: View {
         }
     }
 
-    /// A refused write shows its reason at the top of the page, where it cannot be missed.
     private func perform(_ work: () throws -> Void) {
         failure = nil
         do { try work() } catch { failure = error.localizedDescription }

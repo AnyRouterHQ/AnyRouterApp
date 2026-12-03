@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// A subagent as one collapsed line, "Subagent · Research · 4 steps", with a chevron. Open, it shows the model it ran on,
-/// its own steps (the same rows as the tool chain) and what it answered.
 struct SubagentCard: View {
     let subagent: Subagent
     @State private var expanded = false

@@ -4,15 +4,12 @@ import Foundation
 /// stay in the chat and on screen above the divider; only what is sent to the model changes.
 struct Compaction: Codable, Equatable, Identifiable, Sendable {
     var id = UUID()
-    /// This message and every one before it are covered by `summary`.
     var lastMessageID: UUID
     var summary: String
-    /// How many messages the summary stands for, earlier compactions included.
     var droppedCount: Int
     var createdAt: Date
 }
 
-/// What one compaction folds: the oldest messages that fit the summarizer, and the summary they extend.
 struct CompactionPlan: Equatable {
     var messages: [ModelMessage]
     var lastMessageID: UUID
@@ -20,21 +17,14 @@ struct CompactionPlan: Equatable {
     var previousDropped: Int
 }
 
-/// When to compact, what to fold and what to send afterwards. Pure: the chat only runs the summary request.
 enum CompactionLogic {
-    /// The meter's needle points at full from this share of the window.
     private static let fullNeedle = 0.8
-    /// Messages kept as they are: two exchanges when the window is filling up, one when the reader asks.
     static let keepRecentAutomatic = 4
     static let keepRecentManual = 2
-    /// Folding fewer messages than this saves nothing.
     static let minimumToFold = 2
-    /// The summary is asked to stay within this many tokens.
     static let summaryTokens = 400
     static let maxSummaryCharacters = 3_000
-    /// A message longer than this is cut when it goes into the summary request.
     static let maxMessageCharacters = 6_000
-    /// Window assumed for a manual compaction when the model's is not known.
     static let defaultWindow = 8_192
 
     static let summarizerPrompt = """
@@ -51,7 +41,6 @@ enum CompactionLogic {
         Add nothing new. Reply with the summary only.
         """
 
-    /// A few tokens per message for its role.
     private static let perMessageTokens = 4
 
     /// The room a model has for one chat, in tokens. A local model is held to what the device can run (`FitPlanner`),
@@ -79,19 +68,16 @@ enum CompactionLogic {
         return (compaction, Array(messages[(index + 1)...]))
     }
 
-    /// What a request carries of the chat: the summary of the folded part and the messages after it.
     static func context(messages: [ModelMessage], compaction: Compaction?) -> (summary: String?, messages: [ModelMessage]) {
         let result = live(messages: messages, compaction: compaction)
         return (result.applied?.summary, result.messages)
     }
 
-    /// The share of the window a chat takes, 0.42 for 42%; above 1 when it no longer fits. Nil without a window.
     static func contextFraction(used: Int, window: Int?) -> Double? {
         guard let window, window > 0 else { return nil }
         return Double(used) / Double(window)
     }
 
-    /// The meter in the chat menu: "42% of context used" and a gauge symbol whose needle follows it.
     static func meter(fraction: Double) -> (text: String, symbol: String) {
         let percent = Int((fraction * 100).rounded())
         let needle: String
@@ -109,8 +95,6 @@ enum CompactionLogic {
         return (String(localized: "\(percent)% of context used"), "gauge.with.dots.needle.\(needle)")
     }
 
-    /// The oldest messages after the last compaction that fit the summarizer's share of the window (half of it), leaving
-    /// `keepRecent` untouched. Nil when fewer than `minimumToFold` are left to fold.
     static func plan(messages: [ModelMessage], compaction: Compaction?, window: Int?, keepRecent: Int) -> CompactionPlan? {
         let (applied, remaining) = live(messages: messages, compaction: compaction)
         let candidates = remaining.dropLast(keepRecent)
@@ -134,7 +118,6 @@ enum CompactionLogic {
             previousDropped: previousDropped)
     }
 
-    /// The request that asks a model for the summary: its instructions and one message with the transcript.
     static func request(for plan: CompactionPlan, structured: Bool = false) -> (system: String, messages: [ModelMessage]) {
         var text = ""
         if let previous = plan.previousSummary { text += "Summary so far:\n\(previous)\n\n" }
@@ -147,8 +130,6 @@ enum CompactionLogic {
         return (structured ? structuredSummarizerPrompt : summarizerPrompt, [ModelMessage(role: .user, content: text)])
     }
 
-    /// The summary `model` writes for `plan`, without its thinking. Nil when the request fails, the model writes nothing or
-    /// the task is stopped.
     static func summary(of plan: CompactionPlan, by model: any ChatModel, structured: Bool) async -> String? {
         let ask = request(for: plan, structured: structured)
         var settings = GenerationParams()
@@ -168,7 +149,6 @@ enum CompactionLogic {
         return Task.isCancelled ? nil : cleanSummary(text)
     }
 
-    /// The model's answer as a summary: trimmed and capped. Nil when it wrote nothing.
     static func cleanSummary(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -181,7 +161,6 @@ enum CompactionLogic {
             droppedCount: plan.previousDropped + plan.messages.count, createdAt: now)
     }
 
-    /// "12 earlier messages shortened".
     static func subtitle(droppedCount: Int) -> String {
         droppedCount == 1
             ? String(localized: "1 earlier message shortened")

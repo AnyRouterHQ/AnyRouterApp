@@ -18,14 +18,11 @@ struct SystemPasteboard: PasteboardProbe {
     }
 }
 
-/// A pasteboard that is always empty, for demo runs and screenshots.
 struct EmptyPasteboard: PasteboardProbe {
     var changeCount: Int { 0 }
     var hasStrings: Bool { false }
 }
 
-/// A pasteboard that always has text and a count that differs on every launch, so a demo run offers the clipboard row.
-/// The text itself is not here: the screenshot test puts it on the system pasteboard for the Paste button to read.
 struct DemoPasteboard: PasteboardProbe {
     var changeCount: Int { Int(ProcessInfo.processInfo.systemUptime) }
     var hasStrings: Bool { true }
@@ -39,10 +36,7 @@ final class ClipboardLauncher {
     private static let seenKey = "clipboard.lastOfferedChangeCount"
     private static let ownCopyKey = "clipboard.ownCopyChangeCount"
 
-    /// What the offered copy is, or nil when nothing is offered.
     private(set) var offeredKind: ClipboardKind?
-    /// What is on the clipboard now, or nil when it is empty or the app's own copy. Unlike the offer it stays for every
-    /// new chat until the next copy.
     private(set) var contentKind: ClipboardKind?
     var isOffered: Bool { offeredKind != nil }
     @ObservationIgnored private let probe: any PasteboardProbe
@@ -54,8 +48,6 @@ final class ClipboardLauncher {
         self.defaults = defaults
     }
 
-    /// Call when the app becomes active and the composer shows. The same clipboard is offered once. Plain text that is
-    /// probably a link turns into a link when the returned task ends.
     @discardableResult
     func check(composerEmpty: Bool) -> Task<Void, Never>? {
         let count = probe.changeCount
@@ -75,11 +67,8 @@ final class ClipboardLauncher {
         }
     }
 
-    /// The offer was used or typed over: its chip goes. The cards stay for the next new chat.
     func dismiss() { offeredKind = nil }
 
-    /// The app itself copied something (a reply's Copy button): that text is not offered back, and the cards do not
-    /// act on it, until the next copy.
     func noteOwnCopy() {
         defaults.set(probe.changeCount, forKey: Self.seenKey)
         defaults.set(probe.changeCount, forKey: Self.ownCopyKey)
@@ -87,7 +76,6 @@ final class ClipboardLauncher {
         contentKind = nil
     }
 
-    /// Treats a pasteboard change while the app is in front as its own.
     func startWatching() {
         guard watcher == nil else { return }
         watcher = NotificationCenter.default.addObserver(

@@ -1,10 +1,6 @@
 import Foundation
 import UIKit
 
-/// A text block of a reply as the attributed text its selectable view shows: no markdown syntax left, headings bold,
-/// list items with a hanging bullet or number, code in monospace on a fill, links as links. `size` is the body size at the
-/// default text size (with the reply text size step); fonts scale from it with Dynamic Type, so the text view can follow
-/// the setting itself. Colors are semantic, so dark mode works.
 enum ReplyAttributedText {
     static func make(_ markdown: String, size: CGFloat = 17, font: ReplyFont = .system) -> NSAttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
@@ -40,7 +36,6 @@ enum ReplyAttributedText {
         kinds.filter { if case .listItem = $0 { true } else { false } }.count
     }
 
-    /// "•" or "2." and a tab for the first run of a list item. The tab stop sits where wrapped lines start.
     private static func listMarker(_ kinds: [PresentationIntent.Kind]) -> String {
         for (index, kind) in kinds.enumerated() {
             guard case .listItem(let number) = kind else { continue }
@@ -51,7 +46,6 @@ enum ReplyAttributedText {
         return ""
     }
 
-    /// The line spacing of the markdown theme; a list item hangs its wrapped lines under its text, one indent per level.
     private static func paragraphStyle(_ kinds: [PresentationIntent.Kind], size base: CGFloat) -> NSParagraphStyle {
         let size = UIFontMetrics(forTextStyle: .body).scaledValue(for: base)
         let depth = listDepth(kinds)

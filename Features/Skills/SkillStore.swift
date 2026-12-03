@@ -20,7 +20,6 @@ struct SkillSyncReport: Equatable, Sendable {
     var removed = 0
     var skipped = 0
 
-    /// For the page: only the counts that are not zero.
     var summary: String {
         let parts = [("added", added), ("updated", updated), ("removed", removed), ("skipped", skipped)]
             .filter { $0.1 > 0 }.map { "\($0.1) \($0.0)" }
@@ -36,7 +35,6 @@ struct SkillStore {
 
     let context: ModelContext
 
-    /// Saves a new skill, switched on. The text is checked by `SkillLibraryLogic.validate` first.
     @discardableResult
     func add(
         _ draft: SkillDraft, source: StoredSkillSource, sourceRef: String? = nil, now: Date = Date()
@@ -107,12 +105,10 @@ struct SkillStore {
         return report
     }
 
-    /// Every stored skill, by name.
     func all() throws -> [SkillRecord] {
         try context.fetch(FetchDescriptor<SkillRecord>(sortBy: [SortDescriptor(\.name)]))
     }
 
-    /// The stored skills that are switched on, as a chat offers them.
     func enabledSkills() throws -> [Skill] {
         try all().filter(\.enabled).map(\.skill)
     }

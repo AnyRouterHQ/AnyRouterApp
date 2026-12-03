@@ -1,6 +1,5 @@
 import Foundation
 
-/// How the model picker names each kind in its kind control.
 extension ModelKind {
     var label: String {
         switch self {
