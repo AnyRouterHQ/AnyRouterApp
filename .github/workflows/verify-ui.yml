@@ -12,7 +12,7 @@ on:
         description: "Comma list of journeys (theme, drawer, composer, model-picker, settings, hub, response-details, apps), all, or none"
         default: all
       flows:
-        description: "Comma list of UITests classes (for example KeyboardTests,ThemeTests), all, or none"
+        description: "Comma list of UITests classes (for example KeyboardTests,SidebarTests), all, or none"
         default: none
       xcode:
         description: "Xcode and simulator major version. 27 runs the iOS 27 SDK and simulator, as TestFlight builds do (#83)"

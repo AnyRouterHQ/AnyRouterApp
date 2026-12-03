@@ -30,5 +30,4 @@ Preconditions:
 
 - The theme journey assumes the CI simulator is in light system appearance; if it is not, its first assertion fails and says so.
 - Do not pass `-ARAppearance` on a relaunch that tests persistence; it overrides the stored theme.
-- `UITests/ThemeTests.swift` (in the screenshots target) also cycles themes with screenshots but asserts nothing about brightness.
 - The Version row hides a diagnostics copy after 7 taps; it writes to the pasteboard and is not automated.

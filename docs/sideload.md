@@ -5,7 +5,7 @@ CI builds an unsigned debug IPA you can install on your own iPhone or iPad with 
 ## Get the IPA
 
 1. Open the **CI** workflow in the Actions tab. The `device-build` job packages the IPA while the simulator tests run, so you do not wait for those tests.
-2. Open a run whose `device-build` job is green and download **AnyRouter-debug-unsigned** (kept 14 days). Unzip it to get `AnyRouter-debug-unsigned.ipa`. The **Device IPA** workflow is only a manual rebuild.
+2. Open a run whose `device-build` job is green and download **AnyRouter-debug-unsigned** (kept 14 days). Unzip it to get `AnyRouter-debug-unsigned.ipa`.
 
 Or with the CLI: `gh run download --name AnyRouter-debug-unsigned`.
 
@@ -35,7 +35,7 @@ The streamed tier is the likely one for a sideloaded build. It was measured only
 
 Steps:
 
-1. Install the newest **Device IPA** build: `AnyRouter-debug-unsigned` for a free Apple ID, `AnyRouter-debug-adhoc` for a paid team whose tool keeps entitlements.
+1. Install the newest IPA from the CI `device-build` job: `AnyRouter-debug-unsigned` for a free Apple ID, `AnyRouter-debug-adhoc` for a paid team whose tool keeps entitlements.
 2. Open Settings › Diagnostics and note: Installed RAM, Memory limit, Increased memory limit, Extended address space, Large address space, Largest file it can open, and the Inkling line under Large models on this device.
 3. If Inkling is offered, open Settings › Local Models, pick Inkling 2 Mini 26B (1-bit) and download it on Wi-Fi. It needs about 7.9 GB free (the file plus 1 GB to spare). The download goes on in the background and resumes after a drop.
 4. Start a chat with Inkling and send "What is 2+2? Answer with one number." Expect minutes before the first word.
