@@ -65,9 +65,9 @@ struct ComposerSuggestionState: Equatable, Sendable {
     /// The model can see photos.
     var supportsVision: Bool
     /// The block that was pasted, read by `PasteLogic.detect`. Only used while `pasteOffered`.
-    var pastedText: String = ""
+    var pastedText: String
     /// The fills for the blank a preset left selected in the composer (see `ComposerPlaceholderChoices`). Empty when none is selected.
-    var placeholderChoices: [String] = []
+    var placeholderChoices: [String]
 }
 
 /// The one place that decides what appears above the composer. No UI, so it is tested directly.
