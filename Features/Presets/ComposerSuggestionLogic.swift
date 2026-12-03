@@ -144,7 +144,9 @@ enum ComposerSuggestionLogic {
         // Task starters need tools, so a model without them keeps the chat starters whatever the switch says.
         let general = state.taskMode && state.supportsTools
             ? presets.filter { $0.task && !customIDs.contains($0.id) } : pick(starterPresetIDs, from: presets)
-        let starters = presets.filter { customIDs.contains($0.id) } + general
+        // A custom preset may reuse a bundled id; the first one (the person's) wins.
+        var seen = Set<String>()
+        let starters = (presets.filter { customIDs.contains($0.id) } + general).filter { seen.insert($0.id).inserted }
         return row(.starters, list: true, leading: [], presets: starters, limit: maxStarters)
     }
 
