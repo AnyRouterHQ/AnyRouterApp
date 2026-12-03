@@ -66,9 +66,18 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         tabs.buttons["AnyRouter"].tap()
         XCTAssertFalse(app.buttons["model-row.anyrouter/x-ai/grok-4"].exists, "a model that needs a key is not in the list")
-        app.buttons["model-picker.not-available"].tap()
+        // The row ends the list, so on a short sheet it sits under the home indicator (run 47155288149: y=850 of 874).
+        let notAvailable = app.buttons["model-picker.not-available"]
+        XCTAssertTrue(notAvailable.waitForExistence(timeout: 10), "the AnyRouter tab has a Not available row")
+        var swipes = 0
+        while !notAvailable.isHittable && swipes < 8 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(notAvailable.isHittable, "Not available is scrolled into reach after \(swipes) swipes")
+        notAvailable.tap()
         let key = app.element("unavailable-row.anyrouter/x-ai/grok-4")
-        XCTAssertTrue(key.waitForExistence(timeout: 5))
+        XCTAssertTrue(key.waitForExistence(timeout: 5), "the Not available list opened and lists grok-4")
         XCTAssertTrue(key.label.contains("Add your own key (BYOK) for xAI"), "reason: \(key.label)")
         key.tap()
         XCTAssertTrue(app.alerts["Needs your provider key"].waitForExistence(timeout: 5), "tapping offers to add the key")
