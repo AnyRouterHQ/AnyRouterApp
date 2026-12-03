@@ -143,7 +143,8 @@ jobs:
           # Associated domains only work for the team that the domain's apple-app-site-association names, and a profile
           # without the key refuses the install, so a re-signed copy drops it. The rest of the file is kept.
           cp App/AnyRouter.entitlements "$RUNNER_TEMP/adhoc.entitlements"
-          plutil -remove com.apple.developer.associated-domains "$RUNNER_TEMP/adhoc.entitlements"
+          # PlistBuddy, not plutil: plutil reads the dots in the key as a key path.
+          /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.associated-domains" "$RUNNER_TEMP/adhoc.entitlements"
           codesign --force --sign - --timestamp=none --entitlements "$RUNNER_TEMP/adhoc.entitlements" "$APP"
           codesign --verify --strict "$APP"
           (cd Signed && zip -qry ../AnyRouter-debug-adhoc.ipa Payload)
