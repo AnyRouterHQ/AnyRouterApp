@@ -106,7 +106,7 @@ struct ComposerSuggestionTests {
 
     @Test func aHiddenPresetIsLeftOut() {
         let shown = show(state(content: .text), presets: catalog.filter { $0 != "explain-text" })
-        #expect(ids(shown) == ["preset.fix-english", "preset.translate", "preset.summarize", "preset.reply-to-this", "more"])
+        #expect(ids(shown) == ["preset.fix-english", "preset.translate", "preset.summarize", "more"])
     }
 
     // MARK: - A chat with messages

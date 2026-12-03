@@ -74,7 +74,7 @@ struct ClipboardQuickSendTests {
         // No model is chosen, so the row offers what works without tools or photos.
         let text = vm.suggestions(presets: store, clipboardKind: .text, clipboardContent: .text, isDictating: false, mentionPanelOpen: false)
         #expect(text?.mode == .clipboard)
-        #expect(text?.items.map(\.id) == ["preset.fix-english", "preset.explain-text", "preset.translate", "preset.summarize", "more"])
+        #expect(text?.items.map(\.id) == ["preset.fix-english", "preset.explain-text", "preset.translate", "more"])
         let link = vm.suggestions(presets: store, clipboardKind: .link, clipboardContent: .link, isDictating: false, mentionPanelOpen: false)
         #expect(link?.mode == .starters, "a model without tools cannot open the link")
         let image = vm.suggestions(presets: store, clipboardKind: .image, clipboardContent: .image, isDictating: false, mentionPanelOpen: false)
