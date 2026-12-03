@@ -142,6 +142,9 @@ struct Composer: View {
                 if !model.mentions.isEmpty {
                     MentionChips(mentions: model.mentions) { model.removeMention($0) }
                 }
+                if model.messages.isEmpty, model.supportsTools {
+                    ChatModePicker(isTask: Binding(get: { model.toolsEnabled }, set: { model.setToolsEnabled($0) }))
+                }
                 HStack(alignment: .bottom, spacing: 8) {
                     // As tall as a one-line field and bottom aligned, so the + stays centred on its last line.
                     plusMenu

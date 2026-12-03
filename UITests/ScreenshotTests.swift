@@ -206,19 +206,15 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// A starter card prefills the field with its full prompt to edit; it never sends. "Plan my day" is the fourth card,
-    /// so the row is scrolled to it first.
+    /// A starter row prefills the field with its full prompt to edit; it never sends.
     func testStarterPrefillsTheComposer() {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
-            let card = app.descendants(matching: .any)["composer.suggestion.preset.plan-day"]
-            XCTAssertTrue(card.waitForExistence(timeout: 5), "Plan my day is a starter")
-            let row = app.descendants(matching: .any)["composer.suggestions"]
-            var swipes = 0
-            while !card.isHittable && swipes < 4 { row.swipeLeft(); swipes += 1 }
+            let card = app.descendants(matching: .any)["composer.suggestion.preset.spanish-week"]
+            XCTAssertTrue(card.waitForExistence(timeout: 5), "Learn Spanish is a starter")
             card.tap()
             let input = app.descendants(matching: .any)["composer.input"]
-            let filled = NSPredicate(format: "value BEGINSWITH %@", "Plan my day. Here is what I need to do today")
+            let filled = NSPredicate(format: "value BEGINSWITH %@", "I want to learn Spanish.")
             let prefilled = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: filled, object: input)], timeout: 5)
             XCTAssertEqual(prefilled, .completed, "the field holds the full prompt")
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].exists, "nothing was sent: the chat is still empty")
@@ -286,11 +282,8 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
             let more = app.descendants(matching: .any)["composer.suggestion.more"]
             XCTAssertTrue(more.waitForExistence(timeout: 10), "the More menu ends the row")
-            // More is the row's last item, so nothing floats over a card (screenshots 46214512144): scroll to it.
-            let row = app.descendants(matching: .any)["composer.suggestions"]
-            var swipes = 0
-            while !more.isHittable && swipes < 6 { row.swipeLeft(); swipes += 1 }
-            XCTAssertTrue(more.isHittable, "the row scrolls to More")
+            // More is the list's last row (screenshots 46214512144 had a circle floating over a card).
+            XCTAssertTrue(more.isHittable, "More is in view")
             XCTAssertGreaterThanOrEqual(more.frame.width, 44, "More is at least 44 pt wide")
             XCTAssertGreaterThanOrEqual(more.frame.height, 44, "More is at least 44 pt tall")
             more.tap()

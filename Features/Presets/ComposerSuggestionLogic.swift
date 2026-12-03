@@ -34,8 +34,8 @@ enum ComposerSuggestionMode: Equatable, Sendable {
 struct ComposerSuggestions: Equatable, Sendable {
     var mode: ComposerSuggestionMode
     var items: [ComposerSuggestion]
-    /// Two-line cards on an empty chat; one-line chips once the chat has messages or for a paste.
-    var cards: Bool
+    /// A short list of rows on an empty chat; one row of chips once the chat has messages or for a paste.
+    var list: Bool
 }
 
 /// Everything that decides whether the row shows.
@@ -92,17 +92,18 @@ enum FollowUpLogic {
 enum ComposerSuggestionLogic {
     /// Preset chips in the row for a copy or a paste. The rest are in the More menu.
     static let maxPresets = 4
-    /// Starter cards on an empty chat: the person's own presets, then `starterPresetIDs`.
-    static let maxStarters = 8
+    /// Rows in the empty chat's list: the person's own presets, then `starterPresetIDs`, or the copy's actions. Three
+    /// keep the list short over the composer; More holds the rest.
+    static let maxStarters = 3
 
     /// Rules, first match wins:
     /// - nothing while dictating or while the @ list is open;
     /// - a fresh paste in the composer: the text presets, to apply to that text;
     /// - nothing while the composer has text;
     /// - a chat with messages: the waiting copy's chip and its quick actions as chips, else nothing;
-    /// - an empty chat: cards for what is on the clipboard (`clipboardPresetIDs`), or the person's own presets and the
-    ///   general starters (`starterPresetIDs`) when nothing useful is there. No copy chip: the first card already says
-    ///   what it does with the copy, and the row keeps to cards and More.
+    /// - an empty chat: a list of what to do with the clipboard (`clipboardPresetIDs`), or the person's own presets and
+    ///   the general starters (`starterPresetIDs`) when nothing useful is there. No copy chip: the first row already
+    ///   says what it does with the copy, and the list keeps to rows and More.
     ///
     /// `presets` are the visible ones (the person's first, `customIDs`), `textPresets` the ones offered on a paste.
     static func visible(
@@ -110,21 +111,21 @@ enum ComposerSuggestionLogic {
     ) -> ComposerSuggestions? {
         guard !state.isDictating, !state.mentionPanelOpen else { return nil }
         if state.pasteOffered, !state.inputIsEmpty {
-            return row(.pasted, cards: false, leading: [], presets: textPresets)
+            return row(.pasted, list: false, leading: [], presets: textPresets)
         }
         guard state.inputIsEmpty else { return nil }
         if state.chatHasMessages {
             let followUps = FollowUpLogic.questions(after: state.lastReply).map { ComposerSuggestion.followUp($0) }
             let leading = state.clipboardKind.map { [ComposerSuggestion.clipboard($0)] } ?? []
             let items = leading + followUps
-            return items.isEmpty ? nil : ComposerSuggestions(mode: .starters, items: items, cards: false)
+            return items.isEmpty ? nil : ComposerSuggestions(mode: .starters, items: items, list: false)
         }
         let onClipboard = (state.clipboardContent ?? state.clipboardKind).map { quickActions($0, state) } ?? []
         if !onClipboard.isEmpty {
-            return row(.clipboard, cards: true, leading: [], presets: pick(onClipboard, from: presets))
+            return row(.clipboard, list: true, leading: [], presets: pick(onClipboard, from: presets), limit: maxStarters)
         }
         let starters = presets.filter { customIDs.contains($0.id) } + pick(starterPresetIDs, from: presets)
-        return row(.starters, cards: true, leading: [], presets: starters, limit: maxStarters)
+        return row(.starters, list: true, leading: [], presets: starters, limit: maxStarters)
     }
 
     /// The quick actions for what was copied, by preset id, in order. A link needs tools to open the page, a picture a
@@ -192,11 +193,11 @@ enum ComposerSuggestionLogic {
     }
 
     private static func row(
-        _ mode: ComposerSuggestionMode, cards: Bool, leading: [ComposerSuggestion], presets: [PromptPreset], limit: Int = maxPresets
+        _ mode: ComposerSuggestionMode, list: Bool, leading: [ComposerSuggestion], presets: [PromptPreset], limit: Int = maxPresets
     ) -> ComposerSuggestions? {
         let shown = presets.prefix(limit).map(ComposerSuggestion.preset)
         // More is there whenever a preset is: it lists every preset, not just the ones that did not fit.
         let items = leading + shown + (shown.isEmpty ? [] : [.more])
-        return items.isEmpty ? nil : ComposerSuggestions(mode: mode, items: items, cards: cards)
+        return items.isEmpty ? nil : ComposerSuggestions(mode: mode, items: items, list: list)
     }
 }

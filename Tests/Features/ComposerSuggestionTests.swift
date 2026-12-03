@@ -24,11 +24,8 @@ struct ComposerSuggestionTests {
         "write-professionally", "surprise-me", "spanish-week", "brainstorm",
     ]
 
-    /// The empty chat's starters as row ids, in order.
-    private let starterRow = [
-        "preset.surprise-me", "preset.write-professionally", "preset.spanish-week", "preset.plan-day", "preset.explain-simply",
-            "preset.summarize", "preset.brainstorm",
-    ]
+    /// The empty chat's starters as row ids, in order: the first `maxStarters` of the operator's set.
+    private let starterRow = ["preset.surprise-me", "preset.write-professionally", "preset.spanish-week"]
 
     private func state(
         messages: Bool = false, empty: Bool = true, clipboard: ClipboardKind? = nil, content: ClipboardKind? = nil,
@@ -53,7 +50,7 @@ struct ComposerSuggestionTests {
     /// The operator's set, in their order, then the extra starters; More holds the rest.
     @Test func nothingCopiedOffersTheStartersInOrder() {
         let shown = show(state())
-        #expect(shown?.mode == .starters && shown?.cards == true)
+        #expect(shown?.mode == .starters && shown?.list == true)
         #expect(ids(shown) == starterRow + ["more"])
         #expect(Array(ComposerSuggestionLogic.starterPresetIDs.prefix(4)) == ["surprise-me", "write-professionally", "spanish-week", "plan-day"])
     }
@@ -63,24 +60,24 @@ struct ComposerSuggestionTests {
         #expect(ids(show(state(tools: false, vision: false))) == starterRow + ["more"])
     }
 
-    @Test func yourOwnPresetsLeadTheStartersUpToEightCards() {
+    @Test func yourOwnPresetsLeadTheStartersUpToThreeRows() {
         let shown = show(state(), presets: ["mine"] + catalog, custom: ["mine"])
-        #expect(ids(shown) == ["preset.mine"] + starterRow + ["more"])
+        #expect(ids(shown) == ["preset.mine"] + starterRow.prefix(2) + ["more"])
         let many = (1...9).map { "mine\($0)" }
         let crowded = show(state(), presets: many + catalog, custom: Set(many))
         #expect(ids(crowded) == many.prefix(ComposerSuggestionLogic.maxStarters).map { "preset.\($0)" } + ["more"])
     }
 
-    @Test func copiedTextTurnsTheCardsIntoActionsOnItAndMoreHoldsTheFifth() {
+    @Test func copiedTextTurnsTheListIntoActionsOnItAndMoreHoldsTheRest() {
         let shown = show(state(content: .text))
-        #expect(shown?.mode == .clipboard && shown?.cards == true)
-        #expect(ids(shown) == ["preset.fix-english", "preset.explain-text", "preset.translate", "preset.summarize", "more"])
+        #expect(shown?.mode == .clipboard && shown?.list == true)
+        #expect(ids(shown) == ["preset.fix-english", "preset.explain-text", "preset.translate", "more"])
     }
 
     /// On an empty chat the cards say what they do with the copy, so a fresh copy adds no chip of its own.
     @Test func aFreshCopyOnAnEmptyChatIsOnlyCards() {
         let shown = show(state(clipboard: .text, content: .text))
-        #expect(ids(shown) == ["preset.fix-english", "preset.explain-text", "preset.translate", "preset.summarize", "more"])
+        #expect(ids(shown) == ["preset.fix-english", "preset.explain-text", "preset.translate", "more"])
         #expect(ids(show(state(clipboard: .image))) == ["preset.describe-image", "preset.read-photo", "more"],
                 "the offer alone picks the cards too")
     }
@@ -135,7 +132,7 @@ struct ComposerSuggestionTests {
 
     @Test func aChatWithMessagesOffersFollowUpsInsteadOfPresets() {
         let idle = show(state(messages: true))
-        #expect(idle?.cards == false)
+        #expect(idle?.list == false)
         #expect(ids(idle) == FollowUpLogic.questions(after: "").map { "follow.\($0)" })
         let sitting = show(state(messages: true, content: .text))
         let onlyFollowUps = sitting?.items.allSatisfy { item in
@@ -155,7 +152,7 @@ struct ComposerSuggestionTests {
         #expect(show(state(empty: false)) == nil)
         #expect(show(state(empty: false, clipboard: .text, content: .text)) == nil, "the clipboard is offered to an empty composer only")
         let pasted = show(state(empty: false, pasted: true))
-        #expect(pasted?.mode == .pasted && pasted?.cards == false)
+        #expect(pasted?.mode == .pasted && pasted?.list == false)
     }
 
     @Test func dictatingAndTheAtListHideEveryMode() {
@@ -211,7 +208,7 @@ struct ComposerSuggestionTests {
         vm.input = "hello"
         await vm.send()?.value
         let after = suggestions(vm, presets)
-        #expect(after?.cards == false)
+        #expect(after?.list == false)
         #expect(ids(after) == FollowUpLogic.questions(after: "ok").map { "follow.\($0)" })
     }
 

@@ -1,18 +1,8 @@
 import SwiftUI
 
-/// Width of a starter card at an accessibility size. A horizontal scroll proposes an unbounded width, so an
-/// unlimited line stays one line and the last word is cut at the screen edge.
-enum StarterCardLayout {
-    static let accessibilityWidth: CGFloat = 300
-
-    static func textWidth(isAccessibilitySize: Bool) -> CGFloat? {
-        isAccessibilitySize ? accessibilityWidth : nil
-    }
-}
-
-/// The one row above the composer: on an empty chat, two-line cards; in a chat with messages or for a paste, one-line chips.
-/// Both are glass like the controls beside the field. More is the last item of the row, in the same shape, so nothing
-/// floats over a card. What shows, and in what order, is decided by `ComposerSuggestionLogic`.
+/// What sits above the composer: on an empty chat, a short list of plain rows (a symbol and one line each, More last);
+/// in a chat with messages or for a paste, one row of glass chips like the controls beside the field. What shows, and in
+/// what order, is decided by `ComposerSuggestionLogic`.
 struct ComposerSuggestionsRow: View {
     let suggestions: ComposerSuggestions
     let presets: PresetStore
@@ -25,10 +15,63 @@ struct ComposerSuggestionsRow: View {
     // so without these the pills come out at different heights. Scaled so they still follow Dynamic Type.
     @ScaledMetric(relativeTo: .subheadline) private var chipLabelHeight: CGFloat = 24
     @ScaledMetric(relativeTo: .subheadline) private var chipSymbolSide: CGFloat = 20
-    @ScaledMetric(relativeTo: .subheadline) private var cardLabelHeight: CGFloat = 40
+    @ScaledMetric(relativeTo: .body) private var listSymbolSide: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        if suggestions.list { list } else { chipRow }
+    }
+
+    /// The empty chat's suggestions, stacked over the field like a short list. Plain rows, no glass: they read as text to
+    /// tap, and the field and the mode switch below stay the only floating controls.
+    private var list: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(suggestions.items) { item in
+                switch item {
+                case .preset(let preset): listRow(preset)
+                case .more: moreMenu
+                case .clipboard(let kind): clipboardChip(kind)
+                case .followUp(let text): followUpChip(text)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("composer.suggestions")
+    }
+
+    /// One line: the title, then the detail in secondary text, so it reads as one phrase ("Learn Spanish a 7-day plan").
+    private func listLabel(_ title: String, detail: String, symbol: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .frame(width: listSymbolSide, height: listSymbolSide)
+            Text("\(title)  \(Text(detail).foregroundStyle(.secondary))")
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .truncationMode(.tail)
+        }
+        .font(.body)
+        .foregroundStyle(.primary)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(.rect)
+    }
+
+    /// A starter's tap fills the composer and its context menu sends it at once; a row for the clipboard acts on the copy.
+    private func listRow(_ preset: PromptPreset) -> some View {
+        Button { onPreset(preset) } label: {
+            listLabel(preset.title, detail: preset.cardDetail, symbol: preset.symbol)
+        }
+        .buttonStyle(.plain)
+        .hoverEffect(.highlight)
+        .contextMenu {
+            if suggestions.mode == .starters, preset.action == nil {
+                Button("Send now", systemImage: "arrow.up.circle") { onSend(preset) }
+                Button("Edit in composer", systemImage: "square.and.pencil") { onPreset(preset) }
+            }
+        }
+        .accessibilityIdentifier("composer.suggestion.preset.\(preset.id)")
+    }
+
+    private var chipRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             // The chips' own glass container: the scroll view sits between them and the composer's.
             GlassEffectContainer(spacing: 4) {
@@ -36,8 +79,7 @@ struct ComposerSuggestionsRow: View {
                     ForEach(suggestions.items) { item in
                         switch item {
                         case .clipboard(let kind): clipboardChip(kind)
-                        case .preset(let preset):
-                            if suggestions.cards { starterCard(preset) } else { presetChip(preset) }
+                        case .preset(let preset): presetChip(preset)
                         case .followUp(let text): followUpChip(text)
                         case .more: moreMenu
                         }
@@ -104,33 +146,6 @@ struct ComposerSuggestionsRow: View {
         .accessibilityIdentifier("composer.suggestion.preset.\(preset.id)")
     }
 
-    /// A card on the empty chat: the title in bold over a line that reads on from it. A starter's tap fills the composer
-    /// and its context menu sends it at once; a card for the clipboard acts on the copy.
-    private func starterCard(_ preset: PromptPreset) -> some View {
-        Button { onPreset(preset) } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(preset.title).font(.subheadline.weight(.semibold))
-                // Primary, set apart by weight: secondary text on glass failed the contrast audit (verify-ui 46031167020).
-                Text(preset.cardDetail).font(.subheadline)
-            }
-            .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-            .truncationMode(.tail)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(width: StarterCardLayout.textWidth(isAccessibilitySize: typeSize.isAccessibilitySize), alignment: .leading)
-            .frame(minHeight: cardLabelHeight)
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.roundedRectangle(radius: ARTheme.radiusLarge))
-        .controlSize(.regular)
-        .contextMenu {
-            if suggestions.mode == .starters, preset.action == nil {
-                Button("Send now", systemImage: "arrow.up.circle") { onSend(preset) }
-                Button("Edit in composer", systemImage: "square.and.pencil") { onPreset(preset) }
-            }
-        }
-        .accessibilityIdentifier("composer.suggestion.preset.\(preset.id)")
-    }
-
     /// The phone use cases, then the presets (yours first, then the built-ins by category), and the way to edit them.
     private var moreMenu: some View {
         Menu {
@@ -151,26 +166,16 @@ struct ComposerSuggestionsRow: View {
                     .accessibilityIdentifier("composer.suggestion.edit")
             }
         } label: {
-            // The last item of the row, in the cards' or chips' own shape: a floating circle over the row hid a card's
-            // text and failed the contrast audit (screenshots 46214512144).
-            if suggestions.cards {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("More", systemImage: "ellipsis").font(.subheadline.weight(.semibold))
-                    Text("All presets").font(.subheadline)
-                }
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: StarterCardLayout.textWidth(isAccessibilitySize: typeSize.isAccessibilitySize), alignment: .leading)
-                .frame(minHeight: cardLabelHeight)
+            // The last item, in the list's or the chips' own shape: a floating circle over the row hid a card's text and
+            // failed the contrast audit (screenshots 46214512144).
+            if suggestions.list {
+                listLabel("More", detail: "all presets", symbol: "ellipsis")
             } else {
                 chipLabel("More", "ellipsis")
             }
         }
         .menuStyle(.button)
-        .buttonStyle(.glass)
-        .buttonBorderShape(suggestions.cards ? .roundedRectangle(radius: ARTheme.radiusLarge) : .capsule)
-        .controlSize(.regular)
-        .frame(minHeight: 44)
+        .modifier(MoreMenuStyle(isList: suggestions.list))
         .accessibilityLabel("More presets")
         .accessibilityIdentifier("composer.suggestion.more")
     }
@@ -188,6 +193,23 @@ struct ComposerSuggestionsRow: View {
             ForEach(items) { preset in
                 Button(preset.title, systemImage: preset.symbol) { onPreset(preset) }
             }
+        }
+    }
+}
+
+/// More is a plain row in the list and a glass capsule among the chips.
+private struct MoreMenuStyle: ViewModifier {
+    let isList: Bool
+
+    func body(content: Content) -> some View {
+        if isList {
+            content.buttonStyle(.plain)
+        } else {
+            content
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .controlSize(.regular)
+                .frame(minHeight: 44)
         }
     }
 }
