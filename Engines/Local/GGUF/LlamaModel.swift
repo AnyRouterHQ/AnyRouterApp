@@ -72,13 +72,23 @@ final class LlamaModel: @unchecked Sendable {
         var ledger = KVLedger()
     }
     private var kept: KeptContext?
-    let trainedContext: Int
     /// Context size chosen from the memory this device can give: the largest that fits. A generation lowers it when the
     /// system cannot allocate that much, so the next one starts from what worked.
     private(set) var contextSize: Int
     /// How this model runs here, for the load record in Diagnostics: GPU layers or streamed, and the planned context.
     let loadPlan: String
     private let template: String?
+    /// Which prompt formatter the template selects, decided once at load.
+    private enum TemplateStyle {
+        case gemma4, inkling, generic
+
+        init(template: String?) {
+            guard let template else { self = .generic; return }
+            self = Gemma4Formatter.matches(template: template) ? .gemma4
+                : InklingFormatter.matches(template: template) ? .inkling : .generic
+        }
+    }
+    private let style: TemplateStyle
     /// The text of the vocabulary's BOS token (for example `<|begin_of_text|>`), nil when it has none.
     private let bosText: String?
     private let eosText: String?
@@ -142,7 +152,6 @@ final class LlamaModel: @unchecked Sendable {
         self.vocab = vocab
         self.name = name
         self.profile = profile
-        self.trainedContext = Int(llama_model_n_ctx_train(model))
         self.contextSize = planned
         let window = Int(llama_model_n_swa(model))
         let kind: CacheKind = llama_model_is_recurrent(model) || llama_model_is_hybrid(model)
@@ -154,16 +163,16 @@ final class LlamaModel: @unchecked Sendable {
         self.eosText = Self.specialPiece(llama_vocab_eos(vocab), vocab: vocab)
         let template = llama_model_chat_template(model, nil).map { String(cString: $0) }
         self.template = template
-        self.jinja = template.flatMap {
-            Gemma4Formatter.matches(template: $0) || InklingFormatter.matches(template: $0) ? nil : JinjaChatTemplate(source: $0)
-        }
-        if let template, Gemma4Formatter.matches(template: template),
+        let style = TemplateStyle(template: template)
+        self.style = style
+        self.jinja = style == .generic ? template.flatMap { JinjaChatTemplate(source: $0) } : nil
+        if style == .gemma4,
            let open = Self.specialToken("<|channel>", vocab: vocab), let close = Self.specialToken("<channel|>", vocab: vocab) {
             self.thoughtChannel = (open, close)
         } else {
             self.thoughtChannel = nil
         }
-        if let template, InklingFormatter.matches(template: template),
+        if style == .inkling,
            let open = Self.specialToken(InklingFormatter.thinking, vocab: vocab),
            let close = Self.specialToken(InklingFormatter.endMessage, vocab: vocab) {
             self.thinkingSpan = (open, close)
@@ -236,8 +245,11 @@ final class LlamaModel: @unchecked Sendable {
     /// The prompt in the model's own chat format, and which formatter produced it. In order: the Gemma 4 and Inkling
     /// formatters, the model's own template rendered with Jinja, llama.cpp's built-in list of templates, and ChatML as the last resort.
     func format(_ messages: [PromptMessage]) -> (path: PromptPath, text: String) {
-        if let template, Gemma4Formatter.matches(template: template) { return (.gemma4, Gemma4Formatter.format(messages)) }
-        if let template, InklingFormatter.matches(template: template) { return (.inkling, InklingFormatter.format(messages)) }
+        switch style {
+        case .gemma4: return (.gemma4, Gemma4Formatter.format(messages))
+        case .inkling: return (.inkling, InklingFormatter.format(messages))
+        case .generic: break
+        }
         if let rendered = jinja?.renderAsWritten(messages, bos: bosText, eos: eosText) { return (.jinja, rendered) }
         if let native = formatWithTemplate(messages) { return (.native, native) }
         return (.chatML, ChatMLFormatter.format(messages))
