@@ -1,46 +1,31 @@
-# Task: fix one open issue an hour
+# Task: fix open issues, hourly
 
-A scheduled, single-flight pass. Each run pulls new TestFlight crashes and tester feedback into GitHub issues, then
-fixes at most one open issue in one child worktree and lands it on `main` (trunk-based: the push is the merge).
+Goal: the operator never has to ask "fix all the tickets". Each run pulls tester feedback into issues, then fixes open issues, up to 3 at once when they touch different folders, and lands them on `main` (trunk-based: the push is the merge).
 
-## Hard boundaries
+## Boundaries (all lanes)
 
-- Read `AGENTS.md` and `PLAN.md`. Their rules apply to every agent here: no local builds, CI on `main` is the gate,
-  nothing private in commits, issues or comments.
-- One issue per run, one child. Never two agents on one issue.
-- Never merge a release-please pull request, never force-push, never rewrite history, never deploy or upload a build.
-- Remove only the worktree this run created, and only after its work is on `main` or reported.
+Read `AGENTS.md` first; it applies to every agent here. No local builds (`xcodebuild`, `swift`, `node`, `bun`, docker), CI on `main` is the gate. Nothing private in commits, issues or comments. Never force-push, never rewrite history, never edit `project.yml`, never merge, update-branch or arm auto-merge on a release-please pull request (except the one release-watch step below). Never touch an issue labelled `needs-human`.
 
 ## Start
 
-1. Take the lock: `mkdir "{{runDir}}/.lock"`. If it exists and its run is still live, record `skipped: already running`
-   and stop. Remove it when the run ends.
-2. Pull TestFlight crashes and screenshot feedback: `gh workflow run apple-portal.yml --ref main`, then one
-   `gh run watch <id> --interval 30`. A failed pull is reported and the run goes on with the issues already filed.
+1. Lock: `mkdir "{{runDir}}/.lock"`. If it exists and its run is live, record `skipped: already running` and stop. Remove it at the end.
+2. Create the labels `autofix` and `needs-human` if missing.
+3. Retry sweep. For each open issue labelled `autofix` and not `needs-human` (none are in flight: this lane holds the lock): if `git log origin/main --grep "#<n>"` finds no commit, remove the label (`gh issue edit <n> --remove-label autofix`) so it is picked again. If it already has 3 attempt comments (see Fix) and still no commit, add `needs-human` instead and comment why.
 
 ## Pick
 
-List open issues (`gh issue list --state open --limit 100 --json number,title,labels`). Skip any with the label
-`autofix` (already tried) or `needs-human`, and any assigned to a person. Take the first by this order:
-`crash(testflight)` titles, then `feedback(testflight)` titles, then the `bug` label, then the oldest.
-If none is left, record `nothing to fix` and stop. Add the label `autofix` before spawning (create the labels
-`autofix` and `needs-human` if missing).
+`gh issue list --state open --limit 100 --json number,title,labels,assignees`. Skip `autofix`, `needs-human`, and anything assigned to a person. Order: `crash(testflight)` titles, `feedback(testflight)` titles, the `bug` label, then oldest. Take the first; add more (up to 3 in total) only when each one's likely files sit in a different top-level folder from the others. Unsure means fewer. Add `autofix` to each before spawning. If none is left, record `nothing to fix` and stop.
 
 ## Fix
 
-Create one worktree with `herdr worktree create` and `--base origin/main`, start the child agent in its root pane and
-prompt it with `--wait`. The child's brief:
+One worktree per issue (`herdr worktree create`, `--base origin/main`), one child agent in its root pane, prompt with `--wait`. Never two agents on one issue. Each child's brief:
 
 1. `gh issue view <n> --comments`, including screenshots and crash logs. Find the root cause in the code.
-2. Fixable: fix it at the root, add or update a test where it is logic, update `PLAN.md` when behavior changes, and
-   commit `fix(<scope>): <what> (fixes #<n>)`. `git pull --rebase origin main`, `git push origin HEAD:main`, retry
-   both if rejected.
-3. Watch the `main` CI run for that commit. Red because of the fix: fix forward in a new commit. Green: comment on the
-   issue with the cause, the fix, the commit and the run, then close it.
-4. Not fixable from code (needs information, duplicate, Apple-side, not confident): push nothing, comment what was
-   found, add `needs-human`.
+2. Every attempt ends with a comment on the issue, even a failed one. Start it with `Autofix attempt:` then the cause found, or what was tried and why it stopped.
+3. Fixable: fix at the root, add or update a test where it is logic, update `PLAN.md` if behavior changes, commit `fix(<scope>): <what> (fixes #<n>)`, `git pull --rebase origin main`, `git push origin HEAD:main` (retry both if rejected).
+4. Watch the `main` CI run for that commit. Red because of the fix: fix forward. Only a green `main` run lets you close the issue, with the cause, commit and run in the comment. Never close without it.
+5. Not fixable from code (needs information, duplicate, Apple-side, not confident): push nothing, comment what was found, add `needs-human`.
 
 ## End
 
-Write `summary.md` in `{{runDir}}`: the issue, the outcome (fixed with commit and run, or needs-human with the
-reason), and anything blocked. Release the lock.
+Write `summary.md` in `{{runDir}}`: per issue, the outcome and the commit or reason. Remove only the worktrees this run created, after their work is on `main` or reported. Release the lock.

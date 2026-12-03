@@ -14,11 +14,55 @@
       "label": "Issue fixer (TestFlight first)",
       "playbook": "docs/herdr-desk/issue-fix.md",
       "agentName": "anyrouterapp-fix",
-      "maxChildren": 1,
+      "maxChildren": 3,
       "stateDir": ".herdr-desk/runs/issue-fix",
-      "describe": "Hourly: pull TestFlight crashes and feedback into issues, then fix the oldest untried open issue in one child worktree and land it on main; never merge a release pull request.",
+      "describe": "Hourly: fix open issues, up to 3 at once in different folders, every attempt commented; land on main; never merge a release pull request.",
       "schedule": "23 * * * *",
-      "extra": "Follow docs/herdr-desk/issue-fix.md exactly. One issue per run, one child, under the single-flight lock. Never merge release-please, never force-push."
+      "extra": "Follow docs/herdr-desk/issue-fix.md exactly. Under the single-flight lock. Never merge release-please, never force-push."
+    },
+    {
+      "id": "desk:release-watch",
+      "label": "Release when ready",
+      "playbook": "docs/herdr-desk/release-watch.md",
+      "agentName": "anyrouterapp-release",
+      "maxChildren": 1,
+      "stateDir": ".herdr-desk/runs/release-watch",
+      "describe": "Hourly: squash-merge the 0.1.x release pull request when release-ready.py says READY, then watch the TestFlight run.",
+      "schedule": "7 * * * *",
+      "extra": "Follow docs/herdr-desk/release-watch.md exactly. Merge only on READY. Never push a tag, never update-branch, never arm auto-merge."
+    },
+    {
+      "id": "desk:apple-portal-pull",
+      "label": "Pull TestFlight feedback",
+      "playbook": "docs/herdr-desk/apple-portal-pull.md",
+      "agentName": "anyrouterapp-portal",
+      "maxChildren": 1,
+      "stateDir": ".herdr-desk/runs/apple-portal-pull",
+      "describe": "Daily after the apple-portal workflow: dispatch it so feedback and crashes become issues.",
+      "schedule": "47 6 * * *",
+      "extra": "Follow docs/herdr-desk/apple-portal-pull.md exactly."
+    },
+    {
+      "id": "desk:plan-work",
+      "label": "Work PLAN.md",
+      "playbook": "docs/herdr-desk/plan-work.md",
+      "agentName": "anyrouterapp-plan",
+      "maxChildren": 3,
+      "stateDir": ".herdr-desk/runs/plan-work",
+      "describe": "Nightly single-flight: finish the top 2-3 PLAN.md open items in different folders and push to main.",
+      "schedule": "13 2 * * *",
+      "extra": "Follow docs/herdr-desk/plan-work.md exactly. Single-flight. No local builds, never edit project.yml, never force-push."
+    },
+    {
+      "id": "desk:cleanup",
+      "label": "Weekly cleanup",
+      "playbook": "docs/herdr-desk/cleanup.md",
+      "agentName": "anyrouterapp-clean",
+      "maxChildren": 1,
+      "stateDir": ".herdr-desk/runs/cleanup",
+      "describe": "Weekly: one folder per run, dead code and restating comments, no behavior change.",
+      "schedule": "37 4 * * 0",
+      "extra": "Follow docs/herdr-desk/cleanup.md exactly. Never remove a feature or UI surface."
     }
   ]
 }
