@@ -4,6 +4,7 @@ import Testing
 
 /// The task flag is data: a preset saved before it existed still loads as a chat preset, and the bundled task starters
 /// are the ones Task mode offers.
+@MainActor
 struct PromptPresetTaskTests {
     @Test func aPresetWithoutTheTaskKeyIsAChatPreset() throws {
         let json = #"{"id":"a","title":"A","prompt":"P","category":"write","symbol":"sparkles"}"#
