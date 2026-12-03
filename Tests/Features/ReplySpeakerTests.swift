@@ -27,6 +27,21 @@ struct ReplyFeederTests {
 }
 
 @MainActor
+private final class BrokenTextToSpeech: TextToSpeech {
+    let id = "broken"
+    private(set) var spoken: [String] = []
+
+    func supports(_ language: VoiceLanguage) async -> Bool { true }
+
+    func speak(_ text: String, language: VoiceLanguage) async throws {
+        spoken.append(text)
+        throw NSError(domain: "speech", code: 1)
+    }
+
+    func stop() {}
+}
+
+@MainActor
 struct ReplySpeakerTests {
     @MainActor private struct Rig {
         let speaker = ReplySpeaker()
@@ -98,6 +113,19 @@ struct ReplySpeakerTests {
         #expect(r.speaker.notice == ReplySpeaker.missingVoiceNotice(.vietnamese))
         r.speaker.dismissNotice()
         #expect(r.speaker.notice == nil)
+    }
+
+    @Test func aFailureThatIsNotAVoiceErrorDropsTheQueueAndLeavesNoSpeakingMessage() async {
+        let voice = BrokenTextToSpeech()
+        let hub = VoiceHub(
+            settings: VoiceSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!), catalog: { [] },
+            systemSTT: { FakeSpeechToText() }, systemTTS: { voice })
+        let speaker = ReplySpeaker()
+        speaker.toggle(messageID: UUID(), text: english + " " + vietnamese, hub: hub)
+        await settle { speaker.speakingID == nil }
+        #expect(speaker.speakingID == nil, "the row must not stay speaking with nothing playing")
+        #expect(voice.spoken == [english], "the sentence left in the queue is dropped, not tried")
+        #expect(speaker.notice != nil)
     }
 
     @Test func aNewMessageCutsOffTheOldOne() async {

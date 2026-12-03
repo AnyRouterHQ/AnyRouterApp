@@ -12,7 +12,7 @@ struct ModelStorageScreen: View {
     private var voiceItems: [StorageInventoryLogic.Item] { app.voice.storageItems }
     private var unfinished: [StorageInventoryLogic.Item] { StorageInventoryLogic.unfinished(items + voiceItems) }
     private var installed: [LocalModelEntry] {
-        LocalModelsLogic.installed(hub.catalog + hub.offCatalogModels, state: { hub.downloadState(for: $0) })
+        LocalModelsLogic.installed(in: hub)
     }
     private var storage: LocalModelsLogic.Storage { LocalModelsLogic.storage(installed: installed, freeBytes: freeBytes) }
 

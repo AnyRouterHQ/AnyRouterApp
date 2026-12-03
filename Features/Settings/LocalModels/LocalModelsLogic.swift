@@ -10,6 +10,12 @@ enum LocalModelsLogic {
             .sorted { $0.descriptor.displayName.localizedCaseInsensitiveCompare($1.descriptor.displayName) == .orderedAscending }
     }
 
+    /// Catalog models on disk plus models whose catalog entry is gone: those still load and can be deleted.
+    @MainActor
+    static func installed(in hub: any ModelHubService) -> [LocalModelEntry] {
+        installed(hub.catalog + hub.offCatalogModels, state: { hub.downloadState(for: $0) })
+    }
+
     struct Storage: Equatable {
         var modelCount: Int
         var usedBytes: Int64

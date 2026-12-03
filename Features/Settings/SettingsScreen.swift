@@ -56,8 +56,7 @@ private struct SettingsList: View {
     private func subtitle(for destination: SettingsDestination) -> String? {
         switch destination {
         case .localModels:
-            let installed = LocalModelsLogic.installed(app.hub.catalog, state: { app.hub.downloadState(for: $0) })
-            let storage = LocalModelsLogic.storage(installed: installed, freeBytes: nil)
+            let storage = LocalModelsLogic.storage(installed: LocalModelsLogic.installed(in: app.hub), freeBytes: nil)
             return SettingsLogic.localModelsSubtitle(installedCount: storage.modelCount, usedBytes: storage.usedBytes)
         case .anyRouterModels:
             let selected = models.selected

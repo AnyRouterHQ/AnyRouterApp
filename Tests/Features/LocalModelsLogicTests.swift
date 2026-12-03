@@ -102,6 +102,7 @@ struct DeleteAllModelsTests {
         var remoteCatalogURL = ""
         var usesDevelopmentCatalog = false
         var memoryLimitNote: String?
+        var offCatalogModels: [LocalModelEntry] = []
         var installed: Set<String>
         var deleted: [String] = []
         var removedUserModels: [String] = []
@@ -137,6 +138,13 @@ struct DeleteAllModelsTests {
         #expect(hub.deleted.sorted() == ["a", "c"])
         #expect(hub.installed.isEmpty)
         #expect(LocalModelsLogic.installed(hub.catalog, state: { hub.downloadState(for: $0) }).isEmpty)
+    }
+
+    @Test func installedModelsIncludeOnesThatLeftTheCatalog() {
+        let hub = RecordingHub(catalog: [entry("a"), entry("b")], installed: ["a", "gone"])
+        hub.offCatalogModels = [entry("gone")]
+        #expect(LocalModelsLogic.installed(in: hub).map(\.id).sorted() == ["a", "gone"],
+                "the count and the list in Settings must not drop a model that is on disk")
     }
 
     @Test func deleteAllWithNothingInstalledDoesNothing() async {

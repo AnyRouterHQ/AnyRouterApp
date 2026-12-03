@@ -18,7 +18,7 @@ struct LocalModelsScreen: View {
         private var apple: ModelDescriptor? { models.models.first { $0.source == .apple } }
     /// Catalog models on disk, and models whose catalog entry is gone: those still load and can be deleted here.
     private var installed: [LocalModelEntry] {
-        LocalModelsLogic.installed(hub.catalog + hub.offCatalogModels, state: { hub.downloadState(for: $0) })
+        LocalModelsLogic.installed(in: hub)
     }
     private var featured: [LocalModelEntry] { LocalModelsLogic.featured(families: hub.families, state: { hub.downloadState(for: $0) }) }
     private var downloading: [LocalModelEntry] {

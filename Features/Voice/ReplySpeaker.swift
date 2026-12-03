@@ -96,6 +96,7 @@ final class ReplySpeaker {
                 if case .languageUnavailable(let missing) = error { notice = Self.missingVoiceNotice(missing) } else { notice = error.errorDescription }
             } catch {
                 notice = error.localizedDescription
+                queue.removeAll()
                 break
             }
         }

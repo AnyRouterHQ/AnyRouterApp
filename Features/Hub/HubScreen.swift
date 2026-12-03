@@ -32,8 +32,10 @@ struct HubScreen: View {
         LocalModelActions(hub: hub, models: models, memory: app.memory, prompts: prompts, device: device)
     }
 
+    private var needle: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     private var sections: HubLogic.Sections {
-        HubLogic.sections(catalog: hub.catalog, state: { hub.downloadState(for: $0) }, query: query)
+        HubLogic.sections(catalog: hub.catalog, state: { hub.downloadState(for: $0) }, query: needle)
     }
 
     /// Installed and downloading models always show: they are the person's own, whatever the filter says.
@@ -46,7 +48,7 @@ struct HubScreen: View {
     /// The short list of sizes that run well on this device, best first. Not shown while searching, and not for models
     /// that are already installed or downloading: those have their own sections.
     private var recommended: [LocalModelEntry] {
-        guard query.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        guard needle.isEmpty else { return [] }
         return FamilyLogic.recommendedEntries(from: hub.families).filter { entry in
             let state = hub.downloadState(for: entry.id)
             return state != .installed && !state.isActive
@@ -54,7 +56,6 @@ struct HubScreen: View {
     }
 
     private var families: [LocalModelFamily] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let matched = needle.isEmpty ? hub.families : hub.families.filter { HubListOptions.matches($0, needle) }
         return FamilyLogic.apply(matched, sort: sort, filter: filter)
     }
@@ -63,7 +64,7 @@ struct HubScreen: View {
     private var ungrouped: [LocalModelEntry] {
         hub.ungroupedModels.filter { entry in
             !hub.downloadState(for: entry.id).isActive && hub.downloadState(for: entry.id) != .installed
-                && filter.keeps(entry) && (query.isEmpty || HubLogic.matches(entry, query))
+                && filter.keeps(entry) && (needle.isEmpty || HubLogic.matches(entry, needle))
         }
     }
 
@@ -72,7 +73,7 @@ struct HubScreen: View {
     }
 
     private var showsApple: Bool {
-        appleModel != nil && (query.isEmpty || "Apple Intelligence".localizedCaseInsensitiveContains(query))
+        appleModel != nil && (needle.isEmpty || "Apple Intelligence".localizedCaseInsensitiveContains(needle))
             && (filter.engines.isEmpty || filter.engines.contains(.apple)) && filter.tags.isEmpty
     }
 
@@ -131,9 +132,9 @@ struct HubScreen: View {
                     ForEach(ungrouped) { entry in row(entry) }
                 }
             }
-            if !query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if !needle.isEmpty {
                 Section {
-                    Button("Search Hugging Face for “\(query)”", systemImage: "magnifyingglass") { showsRepoSearch = true }
+                    Button("Search Hugging Face for “\(needle)”", systemImage: "magnifyingglass") { showsRepoSearch = true }
                 }
             }
         }
@@ -144,17 +145,17 @@ struct HubScreen: View {
         .searchable(text: $query, prompt: "Search models")
         .overlay {
             if isEmpty {
-                if query.isEmpty {
+                if needle.isEmpty {
                     ContentUnavailableView("No models", systemImage: "cube",
                                            description: Text("Pull down to refresh the catalog, or add a model by link."))
                 } else {
-                    ContentUnavailableView.search(text: query)
+                    ContentUnavailableView.search(text: needle)
                 }
             }
         }
         .toolbar { toolbarContent }
         .refreshable { await hub.refreshCatalog() }
-        .sheet(isPresented: $showsRepoSearch) { RepoSearchSheet(query: query).presentationSizing(.page) }
+        .sheet(isPresented: $showsRepoSearch) { RepoSearchSheet(query: needle).presentationSizing(.page) }
         .sheet(isPresented: $showsAddByLink) { AddByLinkSheet() }
         .modifier(LocalModelDialogs(prompts: prompts, hub: hub, device: device))
         .onChange(of: installedIDs) { Task { await models.refresh() } }
