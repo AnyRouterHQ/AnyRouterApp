@@ -2,6 +2,7 @@ import ClerkKit
 import Foundation
 
 /// Starts Clerk once at launch with the key from Info.plist (`ClerkPublishableKey`, from `CLERK_PUBLISHABLE_KEY`).
+@MainActor
 enum ClerkSetup {
     static func configure(bundle: Bundle = .main) {
         let key = bundle.object(forInfoDictionaryKey: "ClerkPublishableKey") as? String ?? ""
