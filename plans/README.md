@@ -13,7 +13,7 @@ Scope of this run (operator request): professional UI/UX, more model kinds, keep
 | 003 | [Apps consolidation: one data-driven list, cut 2 apps, Paste into the composer, save custom decisions](003-apps-consolidation.md) | P1 | M | MED | none | TODO |
 | 002 | [Scan Text (OCR) app and one on-device OCR path](002-ocr-app-one-ocr-path.md) | P1 | M | MED | 001 (soft), 003 (soft) | DONE (built as the device reader of the Paper app, PLAN.md D39; no separate Scan Text screen) |
 | 004 | [Model kinds: classify image/speech/transcription/other, one catalog fetch, kind-aware requirements](004-model-kinds.md) | P2 | M | MED | none | TODO |
-| 005 | [Design system: card surface modifier, scaled frames, stricter native ratchet](005-design-system-cards-and-ratchet.md) | P2 | M | LOW | 006 (both edit chat views; run after) | DONE (CI pending; verify-ui not yet run; CameraCaptureView radii baselined, DecisionCameraView was removed by 001) |
+| 005 | [Design system: card surface modifier, scaled frames, stricter native ratchet](005-design-system-cards-and-ratchet.md) | P2 | M | LOW | 006 (both edit chat views; run after) | DONE (code on main, ratchet green in Gitleaks; main CI run 47114272982 failed compiling the AnyRouterTests target, no file of mine; verify-ui not run; CameraCaptureView radii baselined, DecisionCameraView was removed by 001) |
 
 Run 006 first: it is small and visible. 001 and 003 can run in parallel (different folders). 002 soft-depends on both: it uses `CameraCaptureView` if 001 is DONE (else the old `CameraPicker`) and the Apps registry if 003 is DONE (else a hand-written row). 004 touches `Core/Contract.swift`, so lane A reviews it. 005 widens the ratchet only after its own migration.
 
