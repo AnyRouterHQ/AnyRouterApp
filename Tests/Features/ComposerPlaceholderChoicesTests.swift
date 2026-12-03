@@ -21,7 +21,7 @@ struct ComposerPlaceholderChoicesTests {
     }
 
     /// A fill must never make the composer offer a blank that the prompt does not have, or miss one it has.
-    @Test func everyBlankOfABuiltInPromptHasFills() throws {
+    @Test @MainActor func everyBlankOfABuiltInPromptHasFills() throws {
         let presets = try PresetStore.bundled(bundle: Bundle(for: PresetStore.self))
         var checked = 0
         for preset in presets {
