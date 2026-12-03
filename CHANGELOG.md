@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.1.10](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.9...v0.1.10) (2026-12-03)
+
+
+### Features
+
+* **app:** Paper finds the page live, saves it as an artifact and exports a PDF ([1f1f86c](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1f1f86c1092c9fd8f26284efa55fc1a6b2489902))
+* **ui:** an artifact card under the reply, and Publish to AnyRouter in the viewer ([d201585](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d2015854851ede6ed9e9f8fa01c1a29a4ebea55e))
+
+
+### Bug Fixes
+
+* **ui:** focus the composer in the tap that picks a launcher row ([ef326e0](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ef326e01ae2cd2f7b44a8be4b276785fb960fc04))
+
+
+### Refactoring
+
+* **auth:** one failure value for sign-in, and report a renewed key the Keychain refuses ([a81b72f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a81b72f248bb44281acbb0e15fb4793a8ade4c37))
+* **core:** delete AgentGraph, the agent sets its next node itself ([487371a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/487371a9f06093e241655a460a749309a8678202))
+* **core:** move TokenCountLogic to Core, where its callers are ([ec95767](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ec95767958317133b0e167bde3f0854835ff7793))
+* **core:** one helper runs a round and joins its text ([33868ca](https://github.com/AnyRouterHQ/AnyRouterApp/commit/33868ca754dd8228b243871cf421dfd8c47a9207))
+* **local:** decide the chat template style once at load ([20cf437](https://github.com/AnyRouterHQ/AnyRouterApp/commit/20cf437feba5a7bcfaa2fc39493ee2c839f806b8))
+* **local:** delete the catalog field minRAMBytes that nothing read ([3c10daf](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3c10dafe5a0efacfec4703224aa799d406459e77))
+* **mcp:** one deadline and error mapping for the three tool call sites ([6bfd153](https://github.com/AnyRouterHQ/AnyRouterApp/commit/6bfd153f2bc26f4d16c78a02fd32b3c8b7368db7))
+* **remote:** one check for a failed response at the four sites that agree ([a7dba00](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a7dba00fe445605fb9b42f79eef66c9d3d6d109e))
+* **ui:** a decision draft becomes a request through the app question ([77dcf5d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/77dcf5df064c8b1e563bf7968d0ac18508dc6b6f))
+* **ui:** move the memory, title and run-note jobs out of ChatViewModel.swift ([a0c6ad4](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a0c6ad4986e5aeed738c32cc46d67511d89eedc3))
+* **ui:** move the reply request and the tool pick out of startStream ([7ab07d8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/7ab07d8a6b1f43940487018935470d629fbaee82))
+* **ui:** one binding for the built-in tool toggles ([0d08ee1](https://github.com/AnyRouterHQ/AnyRouterApp/commit/0d08ee1fc57813b5b9c5d8f5cd924eefe3f94c38))
+* **ui:** one model row for the hub and the Local Models screen ([7a37e41](https://github.com/AnyRouterHQ/AnyRouterApp/commit/7a37e4146dc0faefc7ab85c89864f8cf60aeae6b))
+* **ui:** one rule says which cloud models are listed ([0990b66](https://github.com/AnyRouterHQ/AnyRouterApp/commit/0990b6632000e6bc810f060fbb5269abd71d698a))
+* **ui:** one table says how the chat words each tool ([e74e45e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e74e45ec69359280517e6c987532c38ae019af95))
+* **ui:** one value says which route sheet is up ([72371dd](https://github.com/AnyRouterHQ/AnyRouterApp/commit/72371ddbef91db5176e955bc2aa8c71711594d69))
+
 ## [0.1.9](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.8...v0.1.9) (2026-12-03)
 
 
