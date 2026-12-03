@@ -156,30 +156,30 @@ Measured or counted from the files at `6162ca9`; "with tests" means the test lin
 Files of one wave are disjoint. "Tests" means the test files that name the changed symbols; a worker finds them with `rg`.
 
 **Wave 0: comments (no code change).** One worker per folder group. A script checks each diff: with comment lines and trailing comments removed, the old and new file must be the same text. Keep: the one-line reason for a custom view or a UIKit use, CI or run evidence that explains a choice, `prominent-ok:`, `MARK`, and any note about a limit of a system the app does not own.
-- [ ] W0-1 `Core/`, `App/`, `Design/`
-- [ ] W0-2 `Engines/AnyRouter`, `Engines/Apple`, `Engines/MCP`, `Engines/Tools`
-- [ ] W0-3 `Engines/Local`, `Engines/Voice`
-- [ ] W0-4 `Features/Chat`
-- [ ] W0-5 `Features/ModelPicker`, `Hub`, `Services`, `Settings`, `Account`, `Onboarding`, `Shell`, `Voice`
-- [ ] W0-6 the other `Features/` folders
-- [ ] W0-7 `Tests/Core`, `Tests/Engines`, `Tests/Integration` and other non-Features test folders
-- [ ] W0-8 `Tests/Features`
-- [ ] W0-9 `UITests/`
+- [x] W0-1 `Core/`, `App/`, `Design/`
+- [x] W0-2 `Engines/AnyRouter`, `Engines/Apple`, `Engines/MCP`, `Engines/Tools`
+- [x] W0-3 `Engines/Local`, `Engines/Voice`
+- [x] W0-4 `Features/Chat`
+- [x] W0-5 `Features/ModelPicker`, `Hub`, `Services`, `Settings`, `Account`, `Onboarding`, `Shell`, `Voice`
+- [x] W0-6 the other `Features/` folders
+- [x] W0-7 `Tests/Core`, `Tests/Engines`, `Tests/Integration` and other non-Features test folders
+- [x] W0-8 `Tests/Features`
+- [x] W0-9 `UITests/`
 
 **Wave 1: delete what nothing or only a test uses.**
 - [ ] W1-A T1, C1, T4 first half: `scripts/k1-codemod.py`, `scripts/coverage-preflight.py`, the `.pyc` files, `scripts/coverage-baseline.txt`, `App/LabelClipProbe.swift`, `UITests/LabelClipProbeTests.swift`, `App/AnyRouterApp.swift`, `UITests/ThemeTests.swift`, `.github/workflows/verify-ui.yml` (the example text only). The `labelClipProbe` flag in `App/DemoData.swift` goes with W1-B.
-- [ ] W1-B C5: `App/AppState.swift`, `App/DemoData.swift` (flag only), `Core/Agent/Usage.swift`, `Core/Telemetry.swift`, `Core/ModelRegistry.swift`, `Engines/Local/GGUF/GGUFEngine.swift` and `Engines/Local/MLX/MLXEngine.swift` (the residency forwards, if no other caller), tests.
-- [ ] W1-C E4, E5, E2, E6: `Engines/Apple/ApplePrompt.swift`, `Engines/AnyRouter/SSEParser.swift`, `ModelsResponse.swift`, `AnyRouterConfig.swift`, `AnyRouterEngine.swift`, `AnyRouterEngine+Decisions.swift`, `AnyRouterOCRReader.swift`, `HubSkillsClient.swift`, `ArtifactsClient.swift`, `RoutingPreview.swift`, `Features/ModelPicker/RouterDetailSheet.swift`, `Engines/Tools/BuiltInTool.swift`, `AgentToolHost.swift`, `ToolSourceCatalog.swift`, `ToolSidecar.swift`, `Engines/MCP/MCPTypes.swift`, tests.
-- [ ] W1-D L4 and the one-caller wrappers: `Engines/Local/Fit/DeviceClass.swift`, `FitPlanner.swift`, `MemoryEntitlement.swift`, `Engines/Local/Downloads/LocalModelStorage.swift`, `ModelDownloadManager.swift` (entry wrappers only), `Engines/Local/Catalog/HuggingFaceAPI.swift`, `CatalogEntry.swift` (dead conformances and fields only), `CatalogFamily.swift`, `CatalogService.swift`, `Engines/Local/GGUF/LlamaModel.swift` (`trainedContext`), `ModelLoadRecorder.swift`, `Engines/Local/Tools/LocalToolFormat.swift`, `Engines/Voice/**` dead members, `Features/Services/LocalModelHub.swift`, tests. The model-smoke reports (`promptReport` and friends) stay: the nightly run reads them.
-- [ ] W1-E F3, F4 lookups, A5 `isCloud`: `Features/Chat/ChatViewModel.swift`, `ChatViewModel+Suggestions.swift`, `Composer.swift`, `ReplyFooterLogic.swift`, `ReplyFooterView.swift`, `PromptAssemblerLogic.swift`, `CompactionLogic.swift`, `TextPacer.swift`, `ChatScreen.swift` (the `ToolSidecar.apply` call), `Features/Memory/MemoryProfileLogic.swift`, tests.
-- [ ] W1-F M1, M3, M4: `Features/ModelPicker/ModelPickerLogic.swift`, `CloudListLogic.swift`, `CloudListRefresh.swift` stays, `Features/Onboarding/*`, `Features/Services/ModelHubService.swift`, `AccountService.swift`, `AnyRouterAccountAdapter.swift`, `ExtractService.swift`, `Features/Hub/LocalModelRowActions.swift`, `HubScreen.swift`, `FamilyViews.swift`, `Features/Settings/LocalModels/*`, `Features/Settings/SettingsScreen.swift`, `Features/Voice/*`, tests. Includes B9.
-- [ ] W1-G A4, camera enum: `Design/ARPalette.swift`, `ARTheme.swift`, `Features/Integrations/ToolRegistry.swift`, `IntegrationsStore.swift`, `Features/Clipboard/*`, `Features/Threads/ThreadListLogic.swift`, `ThreadActions.swift`, `Features/Attachments/AttachmentStore.swift`, `AttachmentLogic.swift`, `Features/Paper/PaperLogic.swift`, `Features/Memory/MemoryStore.swift`, `Features/Extract/ExtractTypes.swift`, `ExtractLogic.swift`, `Features/Camera/*`, tests.
+- [x] W1-B C5: `App/AppState.swift`, `App/DemoData.swift` (flag only), `Core/Agent/Usage.swift`, `Core/Telemetry.swift`, `Core/ModelRegistry.swift`, `Engines/Local/GGUF/GGUFEngine.swift` and `Engines/Local/MLX/MLXEngine.swift` (the residency forwards, if no other caller), tests.
+- [x] W1-C E4, E5, E2, E6: `Engines/Apple/ApplePrompt.swift`, `Engines/AnyRouter/SSEParser.swift`, `ModelsResponse.swift`, `AnyRouterConfig.swift`, `AnyRouterEngine.swift`, `AnyRouterEngine+Decisions.swift`, `AnyRouterOCRReader.swift`, `HubSkillsClient.swift`, `ArtifactsClient.swift`, `RoutingPreview.swift`, `Features/ModelPicker/RouterDetailSheet.swift`, `Engines/Tools/BuiltInTool.swift`, `AgentToolHost.swift`, `ToolSourceCatalog.swift`, `ToolSidecar.swift`, `Engines/MCP/MCPTypes.swift`, tests.
+- [x] W1-D L4 and the one-caller wrappers: `Engines/Local/Fit/DeviceClass.swift`, `FitPlanner.swift`, `MemoryEntitlement.swift`, `Engines/Local/Downloads/LocalModelStorage.swift`, `ModelDownloadManager.swift` (entry wrappers only), `Engines/Local/Catalog/HuggingFaceAPI.swift`, `CatalogEntry.swift` (dead conformances and fields only), `CatalogFamily.swift`, `CatalogService.swift`, `Engines/Local/GGUF/LlamaModel.swift` (`trainedContext`), `ModelLoadRecorder.swift`, `Engines/Local/Tools/LocalToolFormat.swift`, `Engines/Voice/**` dead members, `Features/Services/LocalModelHub.swift`, tests. The model-smoke reports (`promptReport` and friends) stay: the nightly run reads them.
+- [x] W1-E F3, F4 lookups, A5 `isCloud`: `Features/Chat/ChatViewModel.swift`, `ChatViewModel+Suggestions.swift`, `Composer.swift`, `ReplyFooterLogic.swift`, `ReplyFooterView.swift`, `PromptAssemblerLogic.swift`, `CompactionLogic.swift`, `TextPacer.swift`, `ChatScreen.swift` (the `ToolSidecar.apply` call), `Features/Memory/MemoryProfileLogic.swift`, tests.
+- [x] W1-F M1, M3, M4: `Features/ModelPicker/ModelPickerLogic.swift`, `CloudListLogic.swift`, `CloudListRefresh.swift` stays, `Features/Onboarding/*`, `Features/Services/ModelHubService.swift`, `AccountService.swift`, `AnyRouterAccountAdapter.swift`, `ExtractService.swift`, `Features/Hub/LocalModelRowActions.swift`, `HubScreen.swift`, `FamilyViews.swift`, `Features/Settings/LocalModels/*`, `Features/Settings/SettingsScreen.swift`, `Features/Voice/*`, tests. Includes B9.
+- [x] W1-G A4, camera enum: `Design/ARPalette.swift`, `ARTheme.swift`, `Features/Integrations/ToolRegistry.swift`, `IntegrationsStore.swift`, `Features/Clipboard/*`, `Features/Threads/ThreadListLogic.swift`, `ThreadActions.swift`, `Features/Attachments/AttachmentStore.swift`, `AttachmentLogic.swift`, `Features/Paper/PaperLogic.swift`, `Features/Memory/MemoryStore.swift`, `Features/Extract/ExtractTypes.swift`, `ExtractLogic.swift`, `Features/Camera/*`, tests.
 
 **Wave 3: bugs.** Each fix starts with a test that fails without it.
-- [ ] W3-A B1, B2, B3: `Features/Chat/ChatViewModel.swift`, `ChatViewModel+Queue.swift`, `QueueLogic.swift`, tests.
-- [ ] W3-B B4, B5: `Features/Decisions/DecisionsStore.swift`, `DecisionRunnerScreen.swift`, `Features/Extract/ExtractSession.swift`, `ExtractScreen.swift`, tests.
-- [ ] W3-C B6, B7: `Engines/Local/GGUF/GGUFEngine.swift`, `LlamaModel.swift`, `Engines/Local/Catalog/CatalogService.swift`, tests. Read `.claude/skills/verify-local-model-lifecycle/SKILL.md` first.
-- [ ] W3-D B8: `Engines/MCP/MCPClient.swift`, `Tests/Engines/MCP/MCPClientTests.swift`.
+- [x] W3-A B1, B2, B3: `Features/Chat/ChatViewModel.swift`, `ChatViewModel+Queue.swift`, `QueueLogic.swift`, tests.
+- [x] W3-B B4, B5: `Features/Decisions/DecisionsStore.swift`, `DecisionRunnerScreen.swift`, `Features/Extract/ExtractSession.swift`, `ExtractScreen.swift`, tests.
+- [x] W3-C B6, B7: `Engines/Local/GGUF/GGUFEngine.swift`, `LlamaModel.swift`, `Engines/Local/Catalog/CatalogService.swift`, tests. Read `.claude/skills/verify-local-model-lifecycle/SKILL.md` first.
+- [x] W3-D B8: `Engines/MCP/MCPClient.swift`, `Tests/Engines/MCP/MCPClientTests.swift`.
 
 **Wave 4: shape.** One unit per commit, CI green between units that share a module.
 - [ ] W4-A C2 with C4: collapse `AgentGraph` into `Agent.walk`; approval only in `status`. `Core/AgentGraph.swift`, `Core/Agent/Agent.swift`, `Core/AgentRun.swift`, `Features/Chat/AgentRunLogic.swift`, tests. A stored `nodeRaw` of `approve` must still resume.
