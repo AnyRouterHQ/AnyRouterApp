@@ -148,6 +148,8 @@ struct ModelPickerSheet: View {
     let showsClose: Bool
 
     @State private var tab: PickerTab
+    /// The kind on show. Only a requirement that allows several kinds shows the control that changes it.
+    @State private var kind: ModelKind
     @State private var query = ""
     /// `query` after a short pause, so a long list is not rebuilt on every keystroke.
     @State private var debouncedQuery = ""
@@ -181,6 +183,7 @@ struct ModelPickerSheet: View {
         _cloudFilter = State(initialValue: store.cloud())
         _localFilter = State(initialValue: store.local())
         _tab = State(initialValue: !requirement.allowsLocal || currentID?.hasPrefix("anyrouter/") == true ? .anyrouter : .local)
+        _kind = State(initialValue: requirement.kinds[0])
         _detent = State(initialValue: DemoData.opensPickerAtMedium ? .medium : .large)
     }
 
@@ -236,12 +239,23 @@ struct ModelPickerSheet: View {
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search models")
             // A bar, not an inset, so the list gets the scroll edge effect under the tabs (design review #8).
             .safeAreaBar(edge: .top, spacing: 0) {
-                Picker("Source", selection: $tab) {
-                    ForEach(PickerTab.allCases) { Text($0.title).tag($0) }
+                VStack(spacing: 0) {
+                    if requirement.kinds.count > 1 {
+                        Picker("Kind", selection: $kind) {
+                            ForEach(requirement.kinds, id: \.self) { Label($0.label, systemImage: $0.systemImage).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
+                        .padding(.bottom, 8)
+                        .accessibilityIdentifier("model-picker.kind")
+                    }
+                    Picker("Source", selection: $tab) {
+                        ForEach(PickerTab.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .padding(.horizontal)
+                    .padding(.bottom, 8)
                 }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.bottom, 8)
             }
             .toolbar {
                 if showsClose {
@@ -279,6 +293,8 @@ struct ModelPickerSheet: View {
                 signIn: { signIn($0, for: model) }, notNow: { signInModel = nil })
         }
         .onChange(of: cloudFilter) { filterStore.save(cloud: cloudFilter) }
+        // Only chat models run on the device, so another kind is on the AnyRouter tab.
+        .onChange(of: kind) { if kind != .chat { tab = .anyrouter } }
         .onChange(of: localFilter) { filterStore.save(local: localFilter) }
         .alert("Needs your provider key", isPresented: Binding(
             get: { keyExplainer != nil }, set: { if !$0 { keyExplainer = nil } }
@@ -310,11 +326,11 @@ struct ModelPickerSheet: View {
     private var signedIn: Bool { app.account.state.isSignedIn }
 
     /// Every model that meets the requirement, usable or not. The tabs, filters and suggestions read this list.
-    private var listed: [ModelDescriptor] { models.listed(for: requirement) }
+    private var listed: [ModelDescriptor] { models.listed(for: requirement, kind: kind) }
 
     /// Why the cloud list behind this requirement did not load, or nil.
     private var cloudFailure: String? {
-        requirement.kinds[0] == .chat ? models.loadFailures[.anyrouter] : models.kindLoadFailure
+        kind == .chat ? models.loadFailures[.anyrouter] : models.kindLoadFailure
     }
 
     /// Apple and downloaded models split by what this device can use now. A catalog model that is not downloaded is not
