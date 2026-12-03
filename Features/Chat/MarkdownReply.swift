@@ -40,7 +40,7 @@ private struct MarkdownBlock: View, Equatable {
     let font: ReplyFont
 
     var body: some View {
-        Markdown(text)
+        Markdown(MarkdownEmphasis.repair(text))
             .markdownTheme(.anyRouter(size: size, font: font))
             .markdownImageProvider(BlockedImageProvider())
             .markdownInlineImageProvider(BlockedInlineImageProvider())

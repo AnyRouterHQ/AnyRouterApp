@@ -8,7 +8,7 @@ import UIKit
 enum ReplyAttributedText {
     static func make(_ markdown: String, size: CGFloat = 17, font: ReplyFont = .system) -> NSAttributedString {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
-        guard let parsed = try? AttributedString(markdown: markdown, options: options) else {
+        guard let parsed = try? AttributedString(markdown: MarkdownEmphasis.repair(markdown), options: options) else {
             return NSAttributedString(string: markdown, attributes: [.font: face(size, font), .foregroundColor: UIColor.label])
         }
         let out = NSMutableAttributedString()

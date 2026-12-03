@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 
 /// Send, stream, stop and regenerate for one thread. A new chat has no thread until the first send.
 @MainActor @Observable
@@ -917,8 +918,10 @@ final class ChatViewModel {
             var reported: ResponseMetadata?
             var tokens: Usage?
             var ttftMs: Int?
-            // A fast local model makes 50 tokens a second; the screen takes them 20 times a second.
-            var pending = TextCoalescer(interval: Self.textInterval)
+            // A fast local model makes 50 tokens a second, in bursts; the reply shows them at a steady pace (TextPacer).
+            let pending = PacedText(smooth: !UIAccessibility.isReduceMotionEnabled, clock: clock) { assistant.content += $0 }
+            pending.start()
+            defer { pending.stop() }
             // What the model thinks before it answers: sent as reasoning deltas, or inline as <think> in the text.
             var splitter = ReasoningSplitter()
             var thoughts = ReasoningRecorder()
@@ -945,7 +948,7 @@ final class ChatViewModel {
                     if Task.isCancelled { continue }
                     // The thread can be deleted while it streams; stop writing into models that are gone.
                     if Self.isGone(assistant) || Self.isGone(thread) { break }
-                    if case .text = delta {} else if let held = pending.flush() { assistant.content += held }
+                    if case .text = delta {} else { pending.flush() }
                     switch delta {
                     case .reasoning(let piece):
                         self?.loadingModelName = nil
@@ -964,7 +967,7 @@ final class ChatViewModel {
                             ttftMs = Self.milliseconds(clock() - startedAt)
                             telemetry.track(.firstTokenMs(TelemetryEvent.milliseconds(ContinuousClock.now - started), source: source))
                         }
-                        if let text = pending.add(split.text, now: clock()) { assistant.content += text }
+                        pending.add(split.text)
                     case .toolCall(let call):
                         endThoughts()
                         let step = ToolStep(call: call, result: nil, sourceID: tools?.sourceID(forTool: call.name))
@@ -1005,8 +1008,8 @@ final class ChatViewModel {
             // A tag that never closed or never opened: the held characters are what they were.
             let rest = splitter.finish()
             if !rest.reasoning.isEmpty { showThoughts(rest.reasoning) }
-            if !rest.text.isEmpty, let text = pending.add(rest.text, now: clock()) { assistant.content += text }
-            if let held = pending.flush() { assistant.content += held }
+            if !rest.text.isEmpty { pending.add(rest.text) }
+            pending.flush()
             endThoughts()
             if thoughts.trace != nil { assistant.reasoning = thoughts.trace }
             if !assistant.content.isEmpty || !assistant.toolSteps.isEmpty || assistant.reasoning != nil {
