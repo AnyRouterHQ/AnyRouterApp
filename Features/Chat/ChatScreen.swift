@@ -39,13 +39,9 @@ struct ChatScreen: View {
             // The principal slot is the whole space between the menu button and the right group. A chat with a title
             // fills it from the leading edge, so the title and model name cut only where New chat or More begins. As a
             // leading item the bar sized it once from its first layout and cut it to "Vi" (operator, device).
-            // The start screen has only the model name, centred.
+            // The start screen has only the model name; it sits at the leading edge too (issue 79).
             ToolbarItem(placement: .principal) {
-                if headerTitle != nil {
-                    modelTitle(isLeading: true).frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    modelTitle(isLeading: false)
-                }
+                modelTitle.frame(maxWidth: .infinity, alignment: .leading)
             }
                 // Plain title and model name, no shared glass behind them (operator).
                 .sharedBackgroundVisibility(.hidden)
@@ -134,13 +130,13 @@ struct ChatScreen: View {
         ChatHeaderLogic.title(chat?.thread?.title, hasReply: chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false)
     }
 
-    private func modelTitle(isLeading: Bool) -> some View {
+    private var modelTitle: some View {
         ModelTitle(
             name: chat?.model?.shortName,
             title: headerTitle,
             tag: InstructionsLogic.headerTag(chat: chat?.chatInstructions),
             isLoading: models.isLoading,
-            isLeading: isLeading
+            isLeading: true
         ) { shell.isModelPickerPresented = true }
             // A popover under the title on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
             .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {

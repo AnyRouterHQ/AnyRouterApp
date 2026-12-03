@@ -1,6 +1,6 @@
 import Foundation
 
-/// The quiet text after the icons: "Haiku 4.5 · $0.0012 · 42 tok/s". Each part is there only when it is known. The
+/// The summary of a reply: "Haiku 4.5 · $0.0012 · 42 tok/s". The footer row shows only the model; the rest is in the details sheet. Each part is there only when it is known. The
 /// price is for a paid reply only: a free model, Apple and a local model cost nothing, so they show no price.
 struct FooterSummary: Equatable {
     var model: String?
@@ -16,12 +16,13 @@ struct FooterSummary: Equatable {
     /// The on-device or cloud Apple model. The footer draws the logo instead of the word.
     var showsAppleLogo: Bool { model == "Apple" || model == "Apple Cloud" }
 
-    /// The line with the word Apple removed. "Cloud" stays so the cloud model is still named.
-    var lineWithoutAppleWord: String? {
-        var rest = parts
-        if showsAppleLogo { rest.removeFirst() }
-        if model == "Apple Cloud" { rest.insert("Cloud", at: 0) }
-        return rest.isEmpty ? nil : rest.joined(separator: " · ")
+    /// Only the model name, for the footer row. The Apple logo stands in for the word Apple; "Cloud" stays.
+    var captionWithoutAppleWord: String? {
+        switch model {
+        case "Apple": nil
+        case "Apple Cloud": "Cloud"
+        default: model
+        }
     }
 
     /// With the "Show response details" setting off, or without metadata, only the model name stays.
@@ -32,8 +33,23 @@ struct FooterSummary: Equatable {
     }
 }
 
-/// What sits under a finished reply: which icon buttons, the one line of text, the sources the answer used, and the
-/// details a tap on that line opens. One pure function decides all of it, so visibility and order are tested without a view.
+/// How the footer row lays out its parts. The icons never share a line with a caption that has to squeeze them.
+enum ReplyFooterLayout: Equatable {
+    /// Icons, the model caption, then the more button, all on one row.
+    case inline
+    /// The icon row (with the more button) and the caption on its own line under it.
+    case stacked
+
+    /// The least width the inline caption gets before the footer drops it to its own line.
+    static let minCaptionWidth: CGFloat = 72
+
+    /// Accessibility text sizes always stack; at the other sizes the view tries inline first and falls back to stacked
+    /// when the caption would get less than `minCaptionWidth`.
+    static func preferred(isAccessibilitySize: Bool) -> ReplyFooterLayout { isAccessibilitySize ? .stacked : .inline }
+}
+
+/// What sits under a finished reply: which icon buttons, the model name, the sources the answer used, and the
+/// details the more button opens. One pure function decides all of it, so visibility and order are tested without a view.
 struct ReplyFooter: Equatable {
     /// In the order they are drawn.
     enum Action: Hashable, Sendable { case copy, share, readAloud, regenerate }
@@ -77,6 +93,12 @@ struct ReplyFooter: Equatable {
     var details: ReplyDetails?
 
     var hasDetails: Bool { details != nil }
+
+    /// The model name beside the icons. Cost and speed are in the details sheet, not on the row. Nil when there is no name.
+    var caption: String? { summary.captionWithoutAppleWord }
+
+    /// The row's "…" button: there only when the sheet has something to show.
+    var showsMore: Bool { hasDetails }
 
     /// The favicon chain shows this many sites.
     static let maxFavicons = 3

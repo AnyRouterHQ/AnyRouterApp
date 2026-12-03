@@ -75,10 +75,8 @@ struct ReplyFooterTests {
     @Test func anAppleReplyShowsTheLogoInsteadOfTheWord() throws {
         let footer = try #require(make(name: "Apple Intelligence"))
         #expect(footer.summary.showsAppleLogo)
-        #expect(footer.summary.lineWithoutAppleWord == nil)
         let cloud = FooterSummary(model: "Apple Cloud", price: nil, speed: "12 tok/s")
         #expect(cloud.showsAppleLogo)
-        #expect(cloud.lineWithoutAppleWord == "Cloud · 12 tok/s")
     }
 
     @Test func noNameAnywhereMeansNoLabel() throws {
@@ -163,6 +161,34 @@ struct ReplyFooterTests {
         let call = ToolCall(id: "c", name: "calculator", argumentsJSON: "{}")
         let step = ToolStep(call: call, result: ToolResult(callID: "c", name: "calculator", text: "2", isError: false))
         #expect(try #require(make(steps: [step])).hasDetails, "tool calls alone are worth a sheet")
+    }
+
+    // MARK: Row caption and more button
+
+    @Test func theRowCaptionIsOnlyTheModelNameAndCostAndSpeedLiveInTheSheet() throws {
+        let metadata = meta(cost: "0.0012", completion: 84, ttft: 400, total: 2400)
+        let footer = try #require(make(name: "Claude Haiku 4.5", metadata: metadata))
+        #expect(footer.caption == "Haiku 4.5", "no price or speed on the row")
+        let rows = footer.details?.sections.flatMap(\.rows).map(\.label) ?? []
+        #expect(rows.contains("Cost"), "the sheet still has the cost")
+    }
+
+    @Test func theMoreButtonShowsOnlyWhenTheSheetHasSomething() throws {
+        #expect(try #require(make(metadata: timed())).showsMore)
+        #expect(try #require(make()).showsMore == false)
+        #expect(try #require(make(details: false, name: "Claude Haiku 4.5", metadata: timed())).showsMore == false)
+    }
+
+    @Test func theAppleLogoReplacesTheWordInTheCaption() throws {
+        #expect(try #require(make(name: "Apple Intelligence")).caption == nil)
+        #expect(FooterSummary(model: "Apple Cloud").captionWithoutAppleWord == "Cloud")
+        #expect(FooterSummary(model: nil).captionWithoutAppleWord == nil)
+    }
+
+    @Test func accessibilityTextSizesStackTheCaptionUnderTheIcons() {
+        #expect(ReplyFooterLayout.preferred(isAccessibilitySize: true) == .stacked)
+        #expect(ReplyFooterLayout.preferred(isAccessibilitySize: false) == .inline)
+        #expect(ReplyFooterLayout.minCaptionWidth > 0)
     }
 
     // MARK: Sources

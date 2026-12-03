@@ -1,38 +1,111 @@
-import SwiftUI
-
-/// The row under a finished reply: a line of large outline icons (copy, share, read aloud, regenerate), then under it
-/// a quiet line of text ("Haiku 4.5 · $0.0012 · 42 tok/s") and the sources the answer drew on. The line opens a sheet with every detail; the
-/// sources open a list. The reply's long-press menu has Read Aloud and Copy Reply too. What shows, and in which order, comes from `ReplyFooter`. The text line stays one
-/// line and scrolls sideways when it is wider than the screen.
+/// The row under a finished reply: the action icons (copy, share, read aloud, regenerate), the sources and memories
+/// icons when there are any, the model name as a short caption, then a "…" button that opens a sheet with every
+/// detail (cost and speed too). All icons share one size and sit on one centre line. At accessibility text sizes, or
+/// when the caption would get too narrow, the caption drops to its own line instead of squeezing the icons. The reply's
+/// long-press menu has Read Aloud and Copy Reply too. What shows, and in which order, comes from `ReplyFooter`.
 struct ReplyFooterRow: View {
     let message: MessageRecord
     let footer: ReplyFooter
     var onRegenerate: () -> Void
 
     @Environment(AppState.self) private var app
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var showsSources = false
     @State private var showsDetails = false
     @State private var showsMemories = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Icons on their own line, so a bigger icon never squeezes or truncates the text under it.
-            HStack(spacing: 0) { actions }
-            // When this line is wider than the screen it scrolls sideways; it never wraps.
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
-                    summary
-                    sourcesButton
-                    memoriesButton
+        Group {
+            if ReplyFooterLayout.preferred(isAccessibilitySize: typeSize.isAccessibilitySize) == .stacked {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    inline
+                    stacked
                 }
             }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
         .sheet(isPresented: $showsSources) { SourcesSheet(sources: footer.sources) }
         .sheet(isPresented: $showsMemories) { MemoriesUsedSheet(hits: message.memoryHits) }
         .sheet(isPresented: $showsDetails) {
             if let details = footer.details { ReplyDetailsSheet(details: details) }
+        }
+    }
+
+    private var inline: some View {
+        HStack(spacing: 0) {
+            icons
+            caption
+                .frame(minWidth: ReplyFooterLayout.minCaptionWidth, idealWidth: ReplyFooterLayout.minCaptionWidth,
+                       maxWidth: .infinity, alignment: .leading)
+            moreButton
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                icons
+                Spacer(minLength: 0)
+                moreButton
+            }
+            caption
+                .padding(.bottom, 4)
+        }
+    }
+
+    /// The actions, then the sources and memories icons, all one size.
+    private var icons: some View {
+        HStack(spacing: 0) {
+            actions
+            sourcesButton
+            memoriesButton
+        }
+    }
+
+    /// The model name in caption type. One line with an ellipsis inline; it may wrap when it has its own line.
+    @ViewBuilder
+    private var caption: some View {
+        if footer.showsMore {
+            Button { showsDetails = true } label: { captionLabel.frame(minHeight: 44).contentShape(.rect) }
+                .buttonStyle(.plain)
+                .hoverEffect(.highlight)
+                .accessibilityHint("Shows all the details of this reply")
+                .accessibilityIdentifier("response-details")
+        } else if footer.caption != nil || footer.summary.showsAppleLogo {
+            captionLabel.frame(minHeight: 44)
+        }
+    }
+
+    /// Apple Foundation shows the Apple logo, not the word Apple.
+    private var captionLabel: some View {
+        HStack(spacing: 4) {
+            if footer.summary.showsAppleLogo {
+                Image(systemName: "apple.logo")
+                    .font(.caption)
+                    .accessibilityLabel(footer.summary.model == "Apple Cloud" ? "Apple Foundation, cloud" : "Apple Foundation")
+            }
+            if let text = footer.caption {
+                Text(text).lineLimit(typeSize.isAccessibilitySize ? nil : 1).truncationMode(.tail)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 8)
+    }
+
+    /// The "…" button; the same sheet as a tap on the caption.
+    @ViewBuilder
+    private var moreButton: some View {
+        if footer.showsMore {
+            Button { showsDetails = true } label: { FooterIcon(name: "ellipsis") }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.primary)
+                .hoverEffect(.highlight)
+                .accessibilityLabel("More")
+                .accessibilityHint("Shows all the details of this reply")
+                .accessibilityIdentifier("reply.more")
         }
     }
 
@@ -79,60 +152,16 @@ struct ReplyFooterRow: View {
     }
 
     @ViewBuilder
-    private var summary: some View {
-        if footer.hasDetails {
-            Button { showsDetails = true } label: {
-                summaryLabel
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: true, vertical: true)
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 8)
+    private var sourcesButton: some View {
+        if let sourcesLabel = footer.sourcesLabel {
+            Button { showsSources = true } label: {
+                FaviconChain(sources: footer.faviconSources)
+                    .frame(minWidth: 44, minHeight: 44)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
-            .accessibilityHint("Shows all the details of this reply")
-            .accessibilityIdentifier("response-details")
-        } else if footer.summary.line != nil || footer.summary.showsAppleLogo {
-            summaryLabel
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 8)
-        }
-    }
-
-    /// Apple Foundation shows the Apple logo, not the word Apple.
-    private var summaryLabel: some View {
-        let summary = footer.summary
-        return HStack(spacing: 4) {
-            if summary.showsAppleLogo {
-                Image(systemName: "apple.logo")
-                    .font(.body)
-                    .accessibilityLabel(summary.model == "Apple Cloud" ? "Apple Foundation, cloud" : "Apple Foundation")
-            }
-            if let text = summary.lineWithoutAppleWord {
-                Text(text)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var sourcesButton: some View {
-        if let sourcesLabel = footer.sourcesLabel {
-            Button { showsSources = true } label: {
-                HStack(spacing: 6) {
-                    FaviconChain(sources: footer.faviconSources)
-                    Text(sourcesLabel).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
-                }
-                .frame(minHeight: 44)
-                .padding(.horizontal, 4)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .hoverEffect(.highlight)
+            .foregroundStyle(.primary)
             .accessibilityLabel(sourcesLabel)
             .accessibilityHint("Shows the sources")
             .accessibilityIdentifier("reply.sources")
@@ -145,17 +174,12 @@ struct ReplyFooterRow: View {
         let hits = message.memoryHits
         if !hits.isEmpty {
             Button { showsMemories = true } label: {
-                Label(MemoryRecallLogic.usedLabel(hits.count), systemImage: "brain")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 4)
-                    .contentShape(.rect)
+                FooterIcon(name: "brain")
             }
             .buttonStyle(.plain)
             .hoverEffect(.highlight)
+            .foregroundStyle(.primary)
+            .accessibilityLabel(MemoryRecallLogic.usedLabel(hits.count))
             .accessibilityHint("Shows the memories this reply used")
             .accessibilityIdentifier("reply.memories")
         }
