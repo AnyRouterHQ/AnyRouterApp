@@ -2,7 +2,9 @@ name: Apple portal
 
 # Once a day, read TestFlight crashes, tester feedback, and diagnostic
 # signatures, and open a GitHub issue for each id that is not already filed.
-# A person can run it from the Actions tab. It does not upload a build.
+# A crash issue carries its build and crash log; an older crash issue without
+# one gets the log as a single comment. A person can run it from the Actions
+# tab. It does not upload a build.
 
 on:
   schedule:
@@ -23,6 +25,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+
+      - name: Test the script
+        run: python3 -I -m unittest discover -s scripts/tests -p 'test_apple_portal.py' -v
 
       - name: Pull crashes and feedback
         env:

@@ -13,8 +13,11 @@ The key is the same one TestFlight uses (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY
 
 ```sh
 python3 scripts/apple_portal.py                 # print the report
-python3 scripts/apple_portal.py --file-issues   # also open a GitHub issue per new id
+python3 scripts/apple_portal.py --file-issues   # also open a GitHub issue per new id, and add a missing crash log
+python3 -I -m unittest discover -s scripts/tests -p 'test_apple_portal.py'   # the script's tests
 ```
+
+Without `--file-issues` nothing is written to GitHub and no crash log is fetched.
 
 `skipped: App Store Connect key is not set` means the key is absent. That is not a crash in the app.
 
@@ -29,6 +32,12 @@ Each issue body starts with `apple-portal-id: <id>`. That line is the dedupe key
 - `diagnostic` — a signature from the diagnostics log (`diagnosticSignatures`)
 
 Tester email and name are removed before the report is printed and before the issue is written. Do not add them back.
+
+## Crash log
+
+A `crash` issue also carries the build (`GET /v1/builds/{id}` with its pre-release version, so `0.1.2 (45)`) and the crash log (`GET /v1/betaFeedbackCrashSubmissions/{id}/crashLog`, the text is `data.attributes.logText`). The issue gets the exception type and codes, the termination reason, the `Triggered by` line, and the first 30 frames of the crashed thread. Emails, IP addresses, user names in `/Users` and `/home` paths, and app container ids under `/var/mobile` are replaced before anything is written, because the repo is public. The body is capped.
+
+The issue body (or the comment) has the line `apple-portal-crash-log: attached`. A crash issue filed before this existed, or filed while Apple had no log yet, gets the log as one comment on the next run, and only if neither the body nor a comment has that line. Running twice never comments twice. If Apple still has no log, the run prints `crash detail failed: …` and tries again the next day.
 
 ## When a crash comes in
 
