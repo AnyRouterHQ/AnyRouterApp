@@ -53,7 +53,7 @@ The app should look and behave like a stock iOS 26 app. Before you build a custo
 
 - Lists and settings: `List` / `Form` with `.insetGrouped`, `Section` headers, `Label` + SF Symbols, `NavigationLink`, `Toggle`, `Picker`. No hand-made cards or row chrome.
 - Navigation: `NavigationStack` / `NavigationSplitView`, toolbar items with system buttons (`.close`, `.confirm` roles), `.searchable`, `Menu`, `ShareLink`, sheets with `presentationDetents`. No custom circle buttons, nav bars or search fields.
-- Look: system fonts (`.body`, `.headline`, …, so Dynamic Type works), semantic colors (`.primary`, `.secondary`, `Color(.systemGroupedBackground)`), and one app tint (the accent color) set once. No per-icon tinting and no custom palettes for chrome.
+- Look: system fonts (`.body`, `.headline`, …, so Dynamic Type works), semantic colors (`.primary`, `.secondary`, `Color(.systemGroupedBackground)`), and one app tint (the accent color) set once. No per-icon tinting and no custom palettes for chrome. The one exception is the icon tile of a Settings row: `SettingsIcon` with `SettingsDestination.tileColor` (one system color per page, like iOS Settings), used only in Settings rows.
 - Sizes follow the HIG: every tappable control has at least a 44×44pt hit area. Use system sizing (`.controlSize(.large)` for primary buttons, `.imageScale(.large)` or the default toolbar symbol size), no hard-coded small frames like 32pt. UI tests run `performAccessibilityAudit()`, which fails on small hit regions, clipped text and low contrast.
 - Liquid Glass comes from the system components. Add `.glassEffect` only on custom floating controls (the composer, the model pill), never on content.
 - A custom view needs a reason the system one can't meet, written in one comment.
