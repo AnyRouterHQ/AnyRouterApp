@@ -17,8 +17,6 @@ struct DecideToolTests {
 
         var requests: [DecisionRequest] { lock.withLock { sent } }
 
-        func decisionModels() async throws -> [ModelDescriptor] { [] }
-
         func run(_ request: DecisionRequest) async throws -> DecisionResult {
             lock.withLock { sent.append(request) }
             let answers = request.questions.map { DecisionAnswer(id: $0.id, prompt: $0.prompt, outcome: outcome, citations: []) }

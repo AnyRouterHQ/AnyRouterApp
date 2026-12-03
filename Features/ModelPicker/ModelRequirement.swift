@@ -3,31 +3,40 @@ import Foundation
 /// What a model must do to be listed in the picker. The chat takes every chat model; a mini app narrows the list, and
 /// a model that does not meet it is hidden, not dimmed.
 struct ModelRequirement: Equatable, Sendable {
-    enum Kind: Equatable, Sendable { case chat, decision }
+    /// The kinds that may be picked, in display order. The first is the one the picker opens on.
+    var kinds: [ModelKind]
+    /// Every listed model must read all of these (a photo is attached, so `.image`).
+    var requiredInputs: Set<Modality> = []
 
-    var kind: Kind
-    /// A photo is attached, so only models that read images fit.
-    var needsVision = false
+    static let chat = ModelRequirement(kinds: [.chat])
 
-    static let chat = ModelRequirement(kind: .chat)
+    static func decision(requiredInputs: Set<Modality> = []) -> ModelRequirement {
+        ModelRequirement(kinds: [.decision], requiredInputs: requiredInputs)
+    }
 
-    static func decision(needsVision: Bool) -> ModelRequirement { ModelRequirement(kind: .decision, needsVision: needsVision) }
+    /// Only chat models run on the device, so a requirement without chat lists no local model.
+    var allowsLocal: Bool { kinds.contains(.chat) }
 
-    /// Decision models run on AnyRouter only, so no local model meets a decision requirement.
-    var allowsLocal: Bool { kind == .chat }
+    /// The models of `kind` that meet the requirement, usable or not, in list order. A kind it does not allow lists none.
+    func models(_ lists: [ModelKind: [ModelDescriptor]], kind: ModelKind) -> [ModelDescriptor] {
+        guard kinds.contains(kind), let listed = lists[kind] else { return [] }
+        return listed.filter(accepts)
+    }
 
-    /// The models that meet the requirement, usable or not, in list order. `.chat` is every chat model as listed.
-    func models(chat: [ModelDescriptor], decision: [ModelDescriptor]) -> [ModelDescriptor] {
-        let listed = kind == .chat ? chat : decision
-        guard needsVision else { return listed }
-        return listed.filter { $0.capabilities.contains(.vision) }
+    /// A model whose inputs are unknown (local and Apple models, lists cached by older builds) meets an image
+    /// requirement by its `vision` capability, and no other requirement.
+    func accepts(_ model: ModelDescriptor) -> Bool {
+        if let inputs = model.inputModalities { return requiredInputs.isSubset(of: inputs) }
+        let known: Set<Modality> = model.capabilities.contains(.vision) ? [.image] : []
+        return requiredInputs.isSubset(of: known)
     }
 }
 
 extension ModelStore {
-    /// The models the picker and a mini app consider for `requirement`.
-    func listed(for requirement: ModelRequirement) -> [ModelDescriptor] {
-        requirement.models(chat: models, decision: decisionModels)
+    /// The models the picker and a mini app consider for `requirement`, of `kind` (the requirement's first kind when nil).
+    func listed(for requirement: ModelRequirement, kind: ModelKind? = nil) -> [ModelDescriptor] {
+        guard let kind else { return listed(for: requirement, kind: requirement.kinds[0]) }
+        return requirement.models([kind: models(of: kind)], kind: kind)
     }
 }
 

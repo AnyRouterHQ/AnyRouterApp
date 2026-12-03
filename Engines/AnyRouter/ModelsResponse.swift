@@ -101,6 +101,47 @@ struct ModelsResponse: Decodable {
                 maxOutputTokens: topProvider?.maxCompletionTokens?.value.map { NSDecimalNumber(decimal: $0).intValue })
         }
 
+        /// This entry as a descriptor of `kind`. Every kind gets the same cloud info, so the picker shows prices and logos.
+        /// Ids follow one rule (`anyrouter/anyrouter/decision`); a request sends the `wireID`.
+        func descriptor(_ kind: ModelKind, usable: Bool) -> ModelDescriptor {
+            let info = cloudInfo(signedIn: usable)
+            return ModelDescriptor(
+                id: "anyrouter/\(id)",
+                source: .anyrouter,
+                displayName: name ?? id,
+                contextLength: contextLength,
+                capabilities: capabilityTags(kind),
+                sizeBytes: nil,
+                isInstalled: usable && info.availability == .usable,
+                summary: description,
+                cloud: info,
+                inputModalities: Self.modalities(architecture?.inputModalities),
+                outputModalities: Self.modalities(architecture?.outputModalities)
+            )
+        }
+
+        private static func modalities(_ names: [String]?) -> Set<Modality>? {
+            guard let names else { return nil }
+            return Set(names.map { Modality(rawValue: $0) })
+        }
+
+        /// Chat keeps the catalog's tags, normalized. A decision model is `decision`, plus `vision` when it reads images,
+        /// so a photo leaves out the ones that cannot. Every other kind is tagged with its kind.
+        private func capabilityTags(_ kind: ModelKind) -> ModelCapabilities {
+            let inputs = architecture?.inputModalities ?? []
+            switch kind {
+            case .chat:
+                return ModelCapabilities(ModelsResponse.normalized(
+                    capabilities ?? ["chat"], supportedParameters: supportedParameters ?? [], inputModalities: inputs))
+            case .decision:
+                var tags = ModelCapabilities(["decision"])
+                if inputs.contains("image") { tags.insert(.vision) }
+                return tags
+            default:
+                return ModelCapabilities([kind.rawValue])
+            }
+        }
+
         var kind: ModelKind {
             ModelKind.classify(
                 category: category,
@@ -115,51 +156,22 @@ struct ModelsResponse: Decodable {
     /// Entries that could not be read and were left out. One odd entry never takes the whole catalog with it.
     var skipped = 0
 
-    /// Chat models only: every other kind (embedding, rerank, decision, image, speech, transcription, other) never reaches
-    /// the chat picker.
-    /// `isInstalled` means usable now, so it follows the sign-in state.
-    func descriptors(usable: Bool) -> [ModelDescriptor] {
-        data
-            .filter { $0.kind == .chat }
-            .map { item in
-                let info = item.cloudInfo(signedIn: usable)
-                return ModelDescriptor(
-                    id: "anyrouter/\(item.id)",
-                    source: .anyrouter,
-                    displayName: item.name ?? item.id,
-                    contextLength: item.contextLength,
-                    capabilities: ModelCapabilities(Self.normalized(
-                        item.capabilities ?? ["chat"], supportedParameters: item.supportedParameters ?? [],
-                        inputModalities: item.architecture?.inputModalities ?? [])),
-                    sizeBytes: nil,
-                    isInstalled: usable && info.availability == .usable,
-                    summary: item.description,
-                    cloud: info
-                )
-            }
+    /// Every entry as a descriptor, grouped by kind, in catalog order. `.other` is left out: an entry no rule recognises
+    /// is never listed. `isInstalled` means usable now, so it follows the sign-in state.
+    func descriptorsByKind(usable: Bool) -> [ModelKind: [ModelDescriptor]] {
+        var lists: [ModelKind: [ModelDescriptor]] = [:]
+        for item in data {
+            let kind = item.kind
+            if kind == .other { continue }
+            lists[kind, default: []].append(item.descriptor(kind, usable: usable))
+        }
+        return lists
     }
 
-/// Decision models, for the Decisions apps. The same cloud info as chat models, so the picker shows prices and
-    /// logos. Ids follow the chat rule (`anyrouter/anyrouter/decision`); a request sends the `wireID`.
-    func decisionDescriptors(usable: Bool) -> [ModelDescriptor] {
-        data
-            .filter { $0.kind == .decision }
-            .map { item in
-                let info = item.cloudInfo(signedIn: usable)
-                var capabilities = ModelCapabilities(["decision"])
-                if item.architecture?.inputModalities?.contains("image") == true { capabilities.insert(.vision) }
-                return ModelDescriptor(
-                    id: "anyrouter/\(item.id)",
-                    source: .anyrouter,
-                    displayName: item.name ?? item.id,
-                    contextLength: item.contextLength,
-                    capabilities: capabilities,
-                    sizeBytes: nil,
-                    isInstalled: usable && info.availability == .usable,
-                    summary: item.description,
-                    cloud: info
-                )
-            }
+    /// The chat models only, for `availableModels()`: no other kind ever reaches the chat picker.
+    func descriptors(usable: Bool) -> [ModelDescriptor] {
+        guard let chat = descriptorsByKind(usable: usable)[.chat] else { return [] }
+        return chat
     }
 
     /// Reads `data` entry by entry: an entry that does not read is counted and skipped.

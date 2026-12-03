@@ -101,7 +101,7 @@ struct ModelKindTests {
             CatalogSample.embedding, CatalogSample.rerank, #"{"id":"x/unnamed-decision","capabilities":["systemone"]}"#)
         let response = try JSONDecoder().decode(ModelsResponse.self, from: data)
         #expect(response.descriptors(usable: true).map(\.id) == ["anyrouter/anyrouter/byok", "anyrouter/agents-a1/agents-a1-free"])
-        let decisions = response.decisionDescriptors(usable: true)
+        let decisions = try #require(response.descriptorsByKind(usable: true)[.decision])
         #expect(decisions.map(\.wireID) == ["anyrouter/decision", "google/gemini-decision-1", "x/unnamed-decision"])
         #expect(decisions.map(\.displayName) == ["AnyRouter Decision", "Gemini Decision 1", "x/unnamed-decision"])
         // Only the model whose input takes images is offered when a photo is attached.
@@ -114,7 +114,34 @@ struct ModelKindTests {
     /// Signed out a decision model is listed, but no mini app may pick it.
     @Test func signedOutDecisionModelsAreListedButNotUsable() throws {
         let response = try JSONDecoder().decode(ModelsResponse.self, from: CatalogSample.list(CatalogSample.decision))
-        #expect(response.decisionDescriptors(usable: false).map(\.isInstalled) == [false])
+        #expect(response.descriptorsByKind(usable: false)[.decision]?.map(\.isInstalled) == [false])
+    }
+
+    /// One list per kind, each in catalog order; an entry no rule recognises is in none of them.
+    @Test func everyKindGetsItsOwnListAndUnknownEntriesAreDropped() throws {
+        let data = CatalogSample.list(
+            CatalogSample.image, CatalogSample.chat, CatalogSample.decision, CatalogSample.speech, CatalogSample.embedding,
+            CatalogSample.rerank, CatalogSample.transcription, CatalogSample.omniChat, CatalogSample.unknown)
+        let lists = try JSONDecoder().decode(ModelsResponse.self, from: data).descriptorsByKind(usable: true)
+        #expect(Set(lists.keys) == [.chat, .decision, .image, .speech, .transcription, .embedding, .rerank])
+        #expect(lists[.chat]?.map(\.id) == ["anyrouter/anyrouter/byok", "anyrouter/example/omni-1"])
+        #expect(lists[.decision]?.map(\.wireID) == ["anyrouter/decision"])
+        #expect(lists[.image]?.map(\.wireID) == ["example/image-1"])
+        #expect(lists[.image]?.first?.capabilities == ModelCapabilities(["image"]))
+        #expect(lists[.transcription]?.first?.inputModalities == [.audio])
+        #expect(lists[.speech]?.first?.outputModalities == [.audio])
+        #expect(lists[.chat]?.last?.inputModalities == [.text, .image, .video, .file, .audio])
+    }
+
+    @Test func anEntryWithoutArchitectureHasUnknownModalities() throws {
+        let response = try JSONDecoder().decode(ModelsResponse.self, from: CatalogSample.list(#"{"id":"x/y"}"#))
+        let model = try #require(response.descriptors(usable: true).first)
+        #expect(model.inputModalities == nil && model.outputModalities == nil)
+    }
+
+    @Test func aCatalogWithNoChatModelGivesAnEmptyChatList() throws {
+        let response = try JSONDecoder().decode(ModelsResponse.self, from: CatalogSample.list(CatalogSample.decision))
+        #expect(response.descriptors(usable: true).isEmpty)
     }
 }
 
@@ -128,10 +155,35 @@ struct AnyRouterEngineKindTests {
         #expect(try await engine.availableModels().map(\.id) == ["anyrouter/anyrouter/byok"])
     }
 
-    @Test func decisionModelsComeFromTheSameCatalog() async throws {
-        let data = CatalogSample.list(CatalogSample.chat, CatalogSample.decision)
+    /// Every kind comes from a single `GET /models`.
+    @Test func modelsByKindMakesOneRequest() async throws {
+        let data = CatalogSample.list(CatalogSample.chat, CatalogSample.decision, CatalogSample.image)
+        let requests = CatalogRequestCount()
+        let api = StubbedAPI { _ in
+            requests.add()
+            return reply(data)
+        }
+        let engine = AnyRouterEngine(tokens: FakeTokens(nil), config: api.config, session: api.session)
+        let lists = try await engine.modelsByKind()
+        #expect(requests.value == 1)
+        #expect(lists[.chat]?.map(\.wireID) == ["anyrouter/byok"])
+        #expect(lists[.decision]?.map(\.wireID) == ["anyrouter/decision"])
+        #expect(lists[.image]?.map(\.wireID) == ["example/image-1"])
+    }
+
+    /// An image model never reaches `availableModels()`, so the chat picker never offers it.
+    @Test func availableModelsSkipsImageModels() async throws {
+        let data = CatalogSample.list(CatalogSample.image, CatalogSample.chat, CatalogSample.speech)
         let api = StubbedAPI { _ in reply(data) }
         let engine = AnyRouterEngine(tokens: FakeTokens(nil), config: api.config, session: api.session)
-        #expect(try await engine.decisionModels().map(\.wireID) == ["anyrouter/decision"])
+        #expect(try await engine.availableModels().map(\.id) == ["anyrouter/anyrouter/byok"])
     }
+}
+
+/// Counts the requests a stubbed API answers.
+final class CatalogRequestCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func add() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
 }

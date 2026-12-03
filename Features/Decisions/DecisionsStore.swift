@@ -86,7 +86,7 @@ final class DecisionsStore {
     // MARK: Form
 
     /// Decision models only, and once a photo is attached only ones that read photos.
-    var requirement: ModelRequirement { .decision(needsVision: !images.isEmpty) }
+    var requirement: ModelRequirement { .decision(requiredInputs: images.isEmpty ? [] : [.image]) }
 
     /// The model Run uses: the person's pick, else the app's preferred model, else its fallback, else the free decision
     /// model, else any that fits. Nil signed out or when none can read the attached photos.
@@ -127,8 +127,8 @@ final class DecisionsStore {
     var canRun: Bool { phase != .running && blocker == nil }
 
     func loadModels() async {
-        guard models.decisionModels.isEmpty else { return }
-        await models.refreshDecisionModels()
+        guard models.models(of: .decision).isEmpty else { return }
+        await models.refreshKinds()
     }
 
     // MARK: Questions

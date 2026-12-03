@@ -21,6 +21,10 @@ struct ModelDescriptor: Identifiable, Hashable, Codable, Sendable {
     /// Local catalog models: their family's logo key from the catalog ("llama"), so every variant shows the same mark
     /// whatever its repo is called. Nil for the rest, whose logo comes from the id.
     var familyLogo: String? = nil
+    /// Cloud catalog models: what the model reads and writes. Nil when unknown (local and Apple models, and lists cached
+    /// by older builds).
+    var inputModalities: Set<Modality>? = nil
+    var outputModalities: Set<Modality>? = nil
 }
 
 struct ModelMessage: Identifiable, Hashable, Codable, Sendable {

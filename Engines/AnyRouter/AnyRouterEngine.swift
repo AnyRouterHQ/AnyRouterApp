@@ -36,10 +36,10 @@ struct AnyRouterEngine: ModelProvider {
         return models.descriptors(usable: usable)
     }
 
-    /// Decision models from the same catalog call. They are not chat models, so they are not in `availableModels()`.
-    func decisionModels() async throws -> [ModelDescriptor] {
+    /// Every listed model by kind, from one catalog request. Only `.chat` is in `availableModels()`.
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] {
         let (models, usable) = try await fetchCatalog()
-        return models.decisionDescriptors(usable: usable)
+        return models.descriptorsByKind(usable: usable)
     }
 
     private func fetchCatalog() async throws -> (models: ModelsResponse, usable: Bool) {

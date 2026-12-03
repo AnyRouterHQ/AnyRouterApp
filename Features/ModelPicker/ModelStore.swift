@@ -13,12 +13,13 @@ final class ModelStore {
     @ObservationIgnored let telemetry: any Telemetry
 
     private(set) var models: [ModelDescriptor] = []
-    /// AnyRouter's decision models, for the Decisions apps. Never in `models`, so the chat never offers one.
-    private(set) var decisionModels: [ModelDescriptor] = []
-    /// Why the decision models could not be loaded, from the latest try. The list loaded before stays.
-    private(set) var decisionLoadFailure: String?
-    /// Where decision models come from. Nil lists none.
-    @ObservationIgnored var decisionSource: (any DecisionsService)?
+    /// The cloud catalog by kind (decision models for the Decisions apps, and the rest). Only `models` feeds the chat,
+    /// so the chat never offers another kind.
+    private(set) var listsByKind: [ModelKind: [ModelDescriptor]] = [:]
+    /// Why the lists by kind could not be loaded, from the latest try. The lists loaded before stay.
+    private(set) var kindLoadFailure: String?
+    /// Where the lists by kind come from. Nil lists none.
+    @ObservationIgnored var catalogSource: (any ModelCatalogSource)?
     private(set) var isLoading = false
     /// Why an engine's list could not be loaded, by source, from its latest answer. Cleared when it answers again.
     /// The models it listed before stay in `models`, so a failed refresh never empties a list that was fine.
@@ -102,19 +103,26 @@ final class ModelStore {
         }
         isLoading = false
         hasLoaded = true
-        await refreshDecisionModels()
+        await refreshKinds()
         await refreshWeeklyUsage()
     }
 
-    /// Lists the decision models again, so a sign-in makes them usable. A failure keeps the list it had.
-    func refreshDecisionModels() async {
-        guard let decisionSource else { return }
+    /// Lists every kind again, so a sign-in makes them usable. A failure keeps the lists it had.
+    func refreshKinds() async {
+        guard let catalogSource else { return }
         do {
-            decisionModels = try await decisionSource.decisionModels()
-            decisionLoadFailure = nil
+            listsByKind = try await catalogSource.modelsByKind()
+            kindLoadFailure = nil
         } catch {
-            decisionLoadFailure = error.localizedDescription
+            kindLoadFailure = error.localizedDescription
         }
+    }
+
+    /// The models of one kind. Chat is `models`, from every engine; the other kinds come from the cloud catalog.
+    func models(of kind: ModelKind) -> [ModelDescriptor] {
+        if kind == .chat { return models }
+        if let list = listsByKind[kind] { return list }
+        return []
     }
 
     /// Signed out or refused (401): the cached cloud list goes, and the next refresh lists what a signed-out person sees.
@@ -122,7 +130,7 @@ final class ModelStore {
         defaults.removeObject(forKey: Self.cloudListKey)
         listsBySource[.anyrouter] = nil
         models.removeAll { $0.source == .anyrouter }
-        decisionModels = []
+        listsByKind = [:]
     }
 
     /// A model listed twice keeps its best place.

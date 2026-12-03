@@ -20,7 +20,7 @@ struct DecisionGate: Sendable {
     }
 }
 
-final class FakeDecisionsService: DecisionsService, @unchecked Sendable {
+final class FakeDecisionsService: DecisionsService, ModelCatalogSource, @unchecked Sendable {
     private let lock = NSLock()
     private var sent: [DecisionRequest] = []
     var models: Result<[ModelDescriptor], Error> = .success([testDecision("anyrouter/decision"), testDecision("google/gemini-decision-1", vision: true)])
@@ -37,7 +37,7 @@ final class FakeDecisionsService: DecisionsService, @unchecked Sendable {
 
     var requests: [DecisionRequest] { lock.withLock { sent } }
 
-    func decisionModels() async throws -> [ModelDescriptor] { try models.get() }
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] { [.decision: try models.get()] }
 
     func run(_ request: DecisionRequest) async throws -> DecisionResult {
         lock.withLock { sent.append(request) }
@@ -60,7 +60,7 @@ struct DecisionsStoreTests {
         _ service: FakeDecisionsService = FakeDecisionsService(), context: ModelContext? = nil, defaults: UserDefaults = testDefaults()
     ) -> DecisionsStore {
         let models = ModelStore(registry: ModelRegistry(), defaults: defaults)
-        models.decisionSource = service
+        models.catalogSource = service
         return DecisionsStore(service: service, models: models, picks: MiniAppModelPicks(defaults: defaults), context: context)
     }
 
@@ -84,9 +84,24 @@ struct DecisionsStoreTests {
         let store = newStore(service)
         #expect(store.selectedModel == nil, "nothing to run before the list loads")
         await store.loadModels()
-        #expect(store.models.decisionModels.count == 2)
+        #expect(store.models.models(of: .decision).count == 2)
         #expect(store.selectedModel?.wireID == "anyrouter/decision")
-        #expect(store.models.decisionLoadFailure == nil)
+        #expect(store.models.kindLoadFailure == nil)
+    }
+
+    /// A failed refresh keeps the lists it had; signing out forgets them.
+    @Test func aFailedCatalogRefreshKeepsTheListsAndSignOutForgetsThem() async {
+        let service = FakeDecisionsService()
+        let store = newStore(service)
+        await store.models.refreshKinds()
+        service.models = .failure(TestFailure(message: "offline"))
+        await store.models.refreshKinds()
+        #expect(store.models.models(of: .decision).count == 2)
+        #expect(store.models.kindLoadFailure == "offline")
+        #expect(store.models.models(of: .image).isEmpty, "a kind the catalog does not list has no models")
+        #expect(store.models.models(of: .chat).isEmpty, "chat comes from the engines, not the catalog lists")
+        store.models.forgetCloudList()
+        #expect(store.models.listsByKind.isEmpty)
     }
 
     @Test func pickToolAsksTheDecisionModelAndReturnsItsChoice() async {
@@ -111,7 +126,7 @@ struct DecisionsStoreTests {
         service.models = .failure(TestFailure(message: "offline"))
         let store = newStore(service)
         await store.loadModels()
-        #expect(store.models.decisionLoadFailure == "offline")
+        #expect(store.models.kindLoadFailure == "offline")
         #expect(store.selectedModel == nil && store.blocker == "Choose a model.")
     }
 
@@ -134,7 +149,7 @@ struct DecisionsStoreTests {
         let email = try #require(store.apps.first { $0.id == "email-triage" })
         let receipt = try #require(store.apps.first { $0.id == "receipt-sort" })
         store.start(email)
-        store.choose(try #require(store.models.decisionModels.first { $0.wireID == "scira/amos-1-large" }))
+        store.choose(try #require(store.models.models(of: .decision).first { $0.wireID == "scira/amos-1-large" }))
         store.start(receipt)
         #expect(store.selectedModel?.wireID == "google/gemini-decision-1")
         let again = newStore(service, defaults: defaults)
@@ -148,9 +163,9 @@ struct DecisionsStoreTests {
     /// A photo leaves out every model that cannot read it, without forgetting the text-only pick.
     @Test func aPhotoSwitchesToAModelThatReadsIt() async throws {
         let store = await makeStore()
-        store.choose(try #require(store.models.decisionModels.first { $0.wireID == "anyrouter/decision" }))
+        store.choose(try #require(store.models.models(of: .decision).first { $0.wireID == "anyrouter/decision" }))
         await store.addImages([jpeg()])
-        #expect(store.requirement == .decision(needsVision: true))
+        #expect(store.requirement == .decision(requiredInputs: [.image]))
         #expect(store.selectedModel?.wireID == "google/gemini-decision-1")
         store.removeImage(at: 0)
         #expect(store.selectedModel?.wireID == "anyrouter/decision")
@@ -328,7 +343,7 @@ struct DecisionsStoreTests {
         #expect(store.selectedModel?.wireID == "google/gemini-decision-1")
         service.models = .failure(TestFailure(message: "offline"))
         await store.loadModels()
-        #expect(store.models.decisionLoadFailure == nil, "a loaded list is not fetched again")
+        #expect(store.models.kindLoadFailure == nil, "a loaded list is not fetched again")
     }
 
     @Test func theComposerOpensTheCustomDecisionWithItsText() {
@@ -375,7 +390,7 @@ struct DecisionsStoreTests {
         store.start(app)
         #expect(store.selectedModel?.wireID == "x/t", "neither named model is listed, so the first one that runs")
         #expect(!store.showsImageInput)
-        store.choose(try #require(store.models.decisionModels.last))
+        store.choose(try #require(store.models.models(of: .decision).last))
         #expect(store.showsImageInput && store.selectedModel?.wireID == "x/v")
     }
 

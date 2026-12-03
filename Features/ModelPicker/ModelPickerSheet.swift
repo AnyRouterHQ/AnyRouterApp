@@ -314,7 +314,7 @@ struct ModelPickerSheet: View {
 
     /// Why the cloud list behind this requirement did not load, or nil.
     private var cloudFailure: String? {
-        requirement.kind == .chat ? models.loadFailures[.anyrouter] : models.decisionLoadFailure
+        requirement.kinds[0] == .chat ? models.loadFailures[.anyrouter] : models.kindLoadFailure
     }
 
     /// Apple and downloaded models split by what this device can use now. A catalog model that is not downloaded is not

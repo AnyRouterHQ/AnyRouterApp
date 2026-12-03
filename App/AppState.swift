@@ -89,7 +89,7 @@ final class AppState {
             voice = DemoData.voiceHub()
             memory = MemoryMonitor.inert()
             warmUp = { _ in }
-            demo.models.decisionSource = DemoDecisionsService()
+            demo.models.catalogSource = DemoCatalogSource()
             decisions = DecisionsStore(service: DemoDecisionsService(), models: demo.models)
             listArtifacts = { DemoData.remoteArtifacts() }
             return
@@ -181,7 +181,7 @@ final class AppState {
         if auth.isSignedIn { _ = integrations.accountChanged(signedIn: true) }
         let anyRouter = auth.makeEngine()
         registry.register(anyRouter)
-        modelStore.decisionSource = AnyRouterDecisionsAdapter(engine: anyRouter)
+        modelStore.catalogSource = anyRouter
         decisions = DecisionsStore(service: AnyRouterDecisionsAdapter(engine: anyRouter), models: modelStore)
         tools.decisions = AnyRouterDecisionsAdapter(engine: anyRouter)
         cloudOCR = { AnyRouterOCRReader(engine: anyRouter, filename: $0) }

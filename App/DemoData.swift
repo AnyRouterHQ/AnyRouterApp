@@ -752,11 +752,13 @@ enum DemoData {
     """
 }
 
-/// Canned decision models and answers so the Decisions apps work offline. Each answer fits its question's kind.
-struct DemoDecisionsService: DecisionsService {
-    func decisionModels() async throws -> [ModelDescriptor] {
-        [Self.model("anyrouter/decision", "AnyRouter Decision", vision: false, input: 0, output: 0),
-         Self.model("google/gemini-decision-1", "Gemini Decision 1", vision: true, input: Decimal(string: "0.3")!, output: 1)]
+/// Canned decision models so the Decisions apps work offline.
+struct DemoCatalogSource: ModelCatalogSource {
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] {
+        [.decision: [
+            Self.model("anyrouter/decision", "AnyRouter Decision", vision: false, input: 0, output: 0),
+            Self.model("google/gemini-decision-1", "Gemini Decision 1", vision: true, input: Decimal(string: "0.3")!, output: 1),
+        ]]
     }
 
     private static func model(_ id: String, _ name: String, vision: Bool, input: Decimal, output: Decimal) -> ModelDescriptor {
@@ -768,7 +770,10 @@ struct DemoDecisionsService: DecisionsService {
                 availability: .usable, upstreamCount: 1, memberCount: nil, supportsVision: vision, supportsReasoning: false,
                 created: nil, logoURL: nil))
     }
+}
 
+/// Canned decision answers so the Decisions apps work offline. Each answer fits its question's kind.
+struct DemoDecisionsService: DecisionsService {
     func run(_ request: DecisionRequest) async throws -> DecisionResult {
         DecisionResult(
             model: request.model,
