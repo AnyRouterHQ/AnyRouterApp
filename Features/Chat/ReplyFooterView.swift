@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The quiet row under a finished reply: small icons (copy, share, read aloud, regenerate), then one line of text
-/// ("Haiku 4.5 · $0.0012 · 42 tok/s"), then the sources the answer drew on. The line opens a sheet with every detail; the
-/// sources open a list. The reply's long-press menu has Read Aloud and Copy Reply too. What shows, and in which order, comes from `ReplyFooter`. The row stays one
+/// The row under a finished reply: a line of large outline icons (copy, share, read aloud, regenerate), then under it
+/// a quiet line of text ("Haiku 4.5 · $0.0012 · 42 tok/s") and the sources the answer drew on. The line opens a sheet with every detail; the
+/// sources open a list. The reply's long-press menu has Read Aloud and Copy Reply too. What shows, and in which order, comes from `ReplyFooter`. The text line stays one
 /// line and scrolls sideways when it is wider than the screen.
 struct ReplyFooterRow: View {
     let message: MessageRecord
@@ -16,17 +16,19 @@ struct ReplyFooterRow: View {
     @State private var showsMemories = false
 
     var body: some View {
-        // One row. When it is wider than the screen it scrolls sideways; it never wraps.
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: -4) {
-                actions
-                summary
-                sourcesButton
-                memoriesButton
+        VStack(alignment: .leading, spacing: 0) {
+            // Icons on their own line, so a bigger icon never squeezes or truncates the text under it.
+            HStack(spacing: 0) { actions }
+            // When this line is wider than the screen it scrolls sideways; it never wraps.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    summary
+                    sourcesButton
+                    memoriesButton
+                }
             }
-            .imageScale(.medium)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .sheet(isPresented: $showsSources) { SourcesSheet(sources: footer.sources) }
         .sheet(isPresented: $showsMemories) { MemoriesUsedSheet(hits: message.memoryHits) }
         .sheet(isPresented: $showsDetails) {
@@ -40,43 +42,33 @@ struct ReplyFooterRow: View {
             switch action {
             case .copy:
                 // The whole reply; a long press on the reply selects any part of it in place.
-                CopyButton(text: message.content, iconFont: .body)
+                FooterCopyButton(text: message.content)
                     .accessibilityIdentifier("reply.copy")
             case .share:
                 ShareLink(item: message.content) {
-                    Label("Share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
-                        .font(.body)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(.rect)
+                    FooterIcon(name: "square.and.arrow.up")
                 }
                 .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
                 .hoverEffect(.highlight)
                 .accessibilityLabel("Share")
                 .accessibilityIdentifier("reply.share")
             case .readAloud:
                 let reading = app.speaker.speakingID == message.id
                 Button { app.speaker.toggle(messageID: message.id, text: message.content, hub: app.voice) } label: {
-                    Label(reading ? "Stop reading" : "Read aloud", systemImage: reading ? "stop.fill" : "speaker.wave.2")
-                        .labelStyle(.iconOnly)
-                        .font(.body)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(.rect)
+                    FooterIcon(name: reading ? "stop.circle" : "speaker.wave.2")
                 }
                 .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
                 .hoverEffect(.highlight)
                 .accessibilityLabel(reading ? "Stop reading" : "Read aloud")
                 .accessibilityIdentifier("reply.readAloud")
             case .regenerate:
                 Button(action: onRegenerate) {
-                    Label("Regenerate", systemImage: "arrow.clockwise").labelStyle(.iconOnly)
-                        .font(.body)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(.rect)
+                    FooterIcon(name: "arrow.clockwise")
                 }
                 .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
                 .hoverEffect(.highlight)
                 .accessibilityLabel("Regenerate")
                 .accessibilityIdentifier("reply.regenerate")
@@ -165,5 +157,44 @@ struct ReplyFooterRow: View {
             .accessibilityHint("Shows the memories this reply used")
             .accessibilityIdentifier("reply.memories")
         }
+    }
+}
+
+/// One footer icon: a regular-weight outline symbol at the large system scale in the primary color, with the 44pt hit
+/// area inside the label (a frame outside a borderless button would not grow the button).
+private struct FooterIcon: View {
+    let name: String
+
+    var body: some View {
+        Image(systemName: name)
+            .font(.title3)
+            .fontWeight(.regular)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+    }
+}
+
+/// Copy for the footer. Same action as `CopyButton`, but the footer's own icon style and a plain `square.on.square`
+/// symbol, which reads cleaner at this size than the doc stack.
+private struct FooterCopyButton: View {
+    let text: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = text
+            copied = true
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                copied = false
+            }
+        } label: {
+            FooterIcon(name: copied ? "checkmark" : "square.on.square")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.primary)
+        .hoverEffect(.highlight)
+        .sensoryFeedback(.impact(weight: .light), trigger: copied) { _, now in now }
+        .accessibilityLabel("Copy")
     }
 }
