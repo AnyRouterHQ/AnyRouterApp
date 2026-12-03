@@ -419,4 +419,57 @@ struct DecisionsStoreTests {
         #expect(store.app == nil)
         withExtendedLifetime(container) {}
     }
+
+    // MARK: Saved apps and sign-in
+
+    @Test func aCustomDecisionIsSavedAsAnApp() async throws {
+        let (container, context) = try makeContext()
+        let store = await makeStore(context: context)
+        #expect(store.saveApp(named: " Refunds ") == nil)
+        let records = try context.fetch(FetchDescriptor<SavedDecisionApp>())
+        #expect(records.count == 1)
+        let app = try #require(records.first?.app)
+        #expect(app.title == "Refunds" && app.questions.map(\.prompt) == ["Is it urgent?"] && app.samples.first?.text == "Please refund my order")
+        #expect(DecisionAppsLogic.problem(with: app) == nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test func anAppThatIsNotReadyIsNotSaved() async throws {
+        let (container, context) = try makeContext()
+        let store = await makeStore(context: context)
+        #expect(store.saveApp(named: "  ") == "Name the app.")
+        store.questions = []
+        #expect(store.saveApp(named: "Refunds") == "Add a question.")
+        #expect(try context.fetchCount(FetchDescriptor<SavedDecisionApp>()) == 0)
+        let withoutContext = await makeStore()
+        #expect(withoutContext.saveApp(named: "Refunds") == "The app could not be saved.")
+        withExtendedLifetime(container) {}
+    }
+
+    @Test func aSavedAppRoundTripsAndOneThatCannotBeReadIsSkipped() throws {
+        let app = try AppsLogic.makeApp(
+            title: "Refunds", state: "x", questions: [QuestionDraft(kind: .yesNo, prompt: "Is it?")], id: UUID()).get()
+        let record = try SavedDecisionApp(app: app)
+        #expect(record.app == app)
+        record.appJSON = Data("garbage".utf8)
+        #expect(record.app == nil)
+    }
+
+    @Test func aRunOfASavedAppReopensThatApp() async throws {
+        let store = await makeStore()
+        let saved = try AppsLogic.makeApp(
+            title: "Refunds", state: "x", questions: [QuestionDraft(kind: .yesNo, prompt: "Is it?")], id: UUID()).get()
+        store.savedApps = [saved]
+        let record = try DecisionRunRecord(modelID: "x/a", state: "old", questions: [], result: FakeDecisionsService.result, appID: saved.id)
+        store.restore(record)
+        #expect(store.app == saved && store.state == "old")
+    }
+
+    /// Decisions run on the cloud service, so signed out Run says to sign in instead of asking for a model.
+    @Test func signedOutRunSaysToSignIn() async {
+        let store = await makeStore()
+        #expect(store.isSignedIn && store.blocker == nil)
+        store.isSignedIn = false
+        #expect(store.blocker == "Sign in to run" && !store.canRun)
+    }
 }

@@ -41,6 +41,8 @@ final class DecisionsTests: XCTestCase {
         sample.tap()
         let save = app.buttons["decisions-save-app"]
         XCTAssertTrue(save.waitForExistence(timeout: 5), "a custom decision with questions can be saved")
+        var swipes = 0
+        while !save.isHittable && swipes < 4 { app.swipeUp(); swipes += 1 }
         save.tap()
         let alert = app.alerts["Save as app"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))

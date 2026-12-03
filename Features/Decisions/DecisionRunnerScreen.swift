@@ -9,6 +9,10 @@ struct DecisionRunnerScreen: View {
     @State private var showsQuestions = false
     @Environment(ShellModel.self) private var shell
     @State private var showsModelPicker = false
+    /// "Save as app": the name alert, the name typed in it, and why the last save failed.
+    @State private var showsSaveApp = false
+    @State private var appName = ""
+    @State private var saveError: String?
 
     var body: some View {
         @Bindable var store = app.decisions
@@ -30,6 +34,7 @@ struct DecisionRunnerScreen: View {
             Section {
                 DisclosureGroup("Questions", isExpanded: $showsQuestions) { questionRows($store) }
             }
+            if let saveError { Section { ErrorLabel(saveError) } }
             resultSections(store)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -37,7 +42,10 @@ struct DecisionRunnerScreen: View {
         // Large: inline, the title, the model pill and Recent shared one bar and the pill read "Gemi…cision 1" on iPhone.
         .navigationBarTitleDisplayMode(.large)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { modelPill(store) }
+            // Signed out there is no decision model to pick; Run says why it is off.
+            if store.isSignedIn {
+                ToolbarItem(placement: .topBarTrailing) { modelPill(store) }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showsRecent = true } label: { Label("Recent", systemImage: "clock.arrow.circlepath") }
                     .accessibilityIdentifier("decisions-recent")
@@ -55,6 +63,16 @@ struct DecisionRunnerScreen: View {
         }
         .sheet(isPresented: $showsModelPicker, onDismiss: { shell.openHubAfterPickerDismissed() }) {
             ModelPickerSheet(currentID: store.selectedModel?.id, requirement: store.requirement) { store.choose($0) }
+        }
+        .alert("Save as app", isPresented: $showsSaveApp) {
+            TextField("Name", text: $appName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                saveError = store.saveApp(named: appName)
+                if saveError == nil { appName = "" }
+            }
+        } message: {
+            Text("It joins the Apps list with these questions.")
         }
         .onAppear { showsQuestions = store.app == nil }
         .task {
@@ -126,6 +144,10 @@ struct DecisionRunnerScreen: View {
                 Label("Add question", systemImage: "plus")
             }
             .accessibilityIdentifier("decisions-add-question")
+            if !store.wrappedValue.questions.isEmpty {
+                Button { showsSaveApp = true } label: { Label("Save as app", systemImage: "square.and.arrow.down") }
+                    .accessibilityIdentifier("decisions-save-app")
+            }
         }
     }
 
@@ -151,7 +173,7 @@ struct DecisionRunnerScreen: View {
             Section { ProgressView("Running") }
         case .failed(let message, let canChangeModel):
             Section {
-                Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                ErrorLabel(message)
                 if canChangeModel { Button("Choose another model") { showsModelPicker = true } }
             }
         case .finished(let result):
