@@ -73,25 +73,10 @@ struct ModelSwitchTests {
 
         let replies = r.vm.messages.filter { $0.role == .assistant }
         #expect(replies.map(\.modelID) == [appleModel.id, cloudA.id, cloudA.id])
-        let notes = SwitchNotes.make(r.vm.messages)
-        #expect(notes.count == 1)
-        #expect(notes[replies[1].id] == "Switched to GPT-5")
-    }
-
-    @Test func noNoteWithoutASwitchOrForOldRepliesWithoutAModelId() {
-        let a = MessageRecord(role: .assistant, content: "x", modelName: "A", modelID: "a")
-        let b = MessageRecord(role: .assistant, content: "y", modelName: "A", modelID: "a")
-        let legacy = MessageRecord(role: .assistant, content: "z")
-        #expect(SwitchNotes.make([a, b, legacy]).isEmpty)
-    }
-
-    @Test func switchingBackAnnouncesAgain() {
-        let a1 = MessageRecord(role: .assistant, content: "1", modelName: "A", modelID: "a")
-        let b = MessageRecord(role: .assistant, content: "2", modelName: "B", modelID: "b")
-        let a2 = MessageRecord(role: .assistant, content: "3", modelName: "A", modelID: "a")
-        let notes = SwitchNotes.make([a1, b, a2])
-        #expect(notes[b.id] == "Switched to B")
-        #expect(notes[a2.id] == "Switched to A")
-        #expect(notes[a1.id] == nil)
+        let events = ChatEvents.make(messages: r.vm.messages, compactions: [])
+        let questions = r.vm.messages.filter { $0.role == .user }
+        #expect(events.before.count == 1)
+        #expect(events.before[questions[1].id]?.map(\.kind) == [.model(name: "GPT-5")])
+        #expect(replies[1].thinkingWasOn == false && replies[1].toolsWereOn != nil, "a send records its settings")
     }
 }

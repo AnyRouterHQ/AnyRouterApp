@@ -62,7 +62,7 @@ final class ModelPickerJourney: JourneyCase {
             let replies = app.replyTexts("This is a demo reply.")
             expectation(for: NSPredicate(format: "count == 2"), evaluatedWith: replies)
             waitForExpectations(timeout: 10)
-            XCTAssertTrue(app.descendants(matching: .any)["switch-note"].waitForExistence(timeout: 5), "the reply notes the model switch")
+            XCTAssertTrue(app.descendants(matching: .any)["chat.event.model"].waitForExistence(timeout: 5), "the reply notes the model switch")
             step("second-reply-after-switch")
         }
     }

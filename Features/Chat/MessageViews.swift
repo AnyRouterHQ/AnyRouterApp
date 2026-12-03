@@ -8,8 +8,6 @@ struct MessageRow: View {
     let isStreamingThis: Bool
     let showsRegenerate: Bool
     var onRegenerate: () -> Void
-    /// "Switched to <model>" above a reply written by a different model than the one before.
-    var switchNote: String?
     /// Setting "Show response details": cost and speed under the reply.
     var showsDetails: Bool
     /// A local model that is loading: shown instead of the typing dots until its first token.
@@ -25,7 +23,7 @@ struct MessageRow: View {
     @Environment(\.modelContext) private var context
 
     init(message: MessageRecord, isStreamingThis: Bool, showsRegenerate: Bool,
-         onRegenerate: @escaping () -> Void, switchNote: String? = nil, showsDetails: Bool = true,
+         onRegenerate: @escaping () -> Void, showsDetails: Bool = true,
          loadingModelName: String? = nil, statusNote: String? = nil,
          onFailureAction: @escaping (ReplyFailure.Action) -> Void = { _ in }, canAskCloud: Bool = false) {
         self.onFailureAction = onFailureAction
@@ -37,7 +35,6 @@ struct MessageRow: View {
         self.isStreamingThis = isStreamingThis
         self.showsRegenerate = showsRegenerate
         self.onRegenerate = onRegenerate
-        self.switchNote = switchNote
     }
 
     var body: some View {
@@ -104,14 +101,6 @@ struct MessageRow: View {
         let answerStarted = !message.content.isEmpty
         let thinking = parts.contains { if case .reasoning(_, true) = $0 { true } else { false } }
         return VStack(alignment: .leading, spacing: 6) {
-            if let switchNote {
-                Text(switchNote)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.bottom, 6)
-                    .accessibilityIdentifier("switch-note")
-            }
             // What the question saved to memory leads the reply's trace.
             ForEach(message.memoryUpdates) { update in MemoryUpdateRow(update: update, message: message) }
             // A skill the model proposed waits here for Save or Discard.

@@ -404,8 +404,7 @@ private struct ChatContent: View {
     private var messageList: some View {
         let messages = chat.messages
         let lastID = messages.last?.id
-        let switchNotes = SwitchNotes.make(messages)
-        let compactions = Dictionary(chat.compactions.map { ($0.lastMessageID, $0) }, uniquingKeysWith: { first, _ in first })
+        let events = ChatEvents.make(messages: messages, compactions: chat.compactions)
         let lastQuestionID = messages.last(where: { $0.role == .user })?.id
         let rowSpacing: CGFloat = 20
         let listPadding: CGFloat = 12
@@ -423,13 +422,13 @@ private struct ChatContent: View {
             // 46113949078 to 46129022686 cleared every other suspect, plain Text rows included.
             VStack(spacing: rowSpacing) {
                 ForEach(messages) { message in
+                    ForEach(events.before[message.id] ?? []) { ChatEventRow(event: $0) }
                     let row = MessageRow(
                         message: message,
                         // Live in any window: a second iPad window on this chat shows the reply as streaming, not as stopped.
                         isStreamingThis: LiveReplies.shared.ids.contains(message.id),
                         showsRegenerate: message.id == lastID && chat.canRegenerate,
                         onRegenerate: { chat.regenerate() },
-                        switchNote: switchNotes[message.id],
                         showsDetails: showsDetails,
                         loadingModelName: message.id == lastID ? chat.loadingModelName : nil,
                         statusNote: message.id == lastID ? chat.statusNote : nil,
@@ -447,7 +446,7 @@ private struct ChatContent: View {
                     } else {
                         row
                     }
-                    if let compaction = compactions[message.id] { CompactionDivider(compaction: compaction) }
+                    ForEach(events.after[message.id] ?? []) { ChatEventRow(event: $0) }
                 }
                 if let note = chat.compactionNote {
                     Text(note)

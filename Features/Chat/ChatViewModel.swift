@@ -757,6 +757,10 @@ final class ChatViewModel {
         thread.modelID = model.id
         preferredModelID = model.id
         let assistant = resuming?.reply ?? MessageRecord(role: .assistant, content: "", modelName: model.shortName, modelID: model.id)
+        if resuming == nil {
+            assistant.thinkingWasOn = thinkingEnabled
+            assistant.toolsWereOn = toolsEnabled
+        }
         // Read before the reply can be deleted with its chat: a deleted record must not be read.
         let replyID = assistant.id
         LiveReplies.shared.begin(replyID)

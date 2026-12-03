@@ -110,8 +110,12 @@ final class MessageRecord {
     var metadataData: Data?
     /// Display name of the model that wrote this reply. Optional so existing stores migrate.
     var modelName: String?
-    /// Id of that model, for its logo and for "Switched to" notes.
+    /// Id of that model, for its logo and for the "Switched to" line.
     var modelID: String?
+    /// Whether the thread's thinking switch was on when this reply was sent, and its Tools (Task mode) switch: the chat
+    /// events ("Thinking on", "Task mode on") compare them reply to reply. Nil on replies stored before they were recorded.
+    var thinkingWasOn: Bool? = nil
+    var toolsWereOn: Bool? = nil
     /// Attachments of a user message as JSON. Optional so existing stores migrate without a mapping.
     var attachmentsData: Data?
     /// Where a user message came from: `clipboardOrigin` for a quick action on a copy. Optional so existing stores migrate.

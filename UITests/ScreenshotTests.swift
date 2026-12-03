@@ -496,7 +496,7 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance { app, appearance in
             showSidebar(app)
             tapRow(app.staticTexts["Switch models in a chat"])
-            XCTAssertTrue(app.staticTexts["switch-note"].waitForExistence(timeout: 10), "the switch note sits between the replies")
+            XCTAssertTrue(app.staticTexts["chat.event.model"].waitForExistence(timeout: 10), "the switch note sits between the replies")
             // A free cloud reply, a paid one and a local one, each with its own footer line.
             let paid = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "$0.0004")).firstMatch
             XCTAssertTrue(paid.waitForExistence(timeout: 5), "the paid reply shows its price")

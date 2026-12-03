@@ -22,7 +22,7 @@ Preconditions:
 - **Open.** Tap `Model`. A segmented control with `Local` and `AnyRouter` appears.
 - **Tabs.** Tap `Local`; it lists `model-row.apple/foundation`. Tap `AnyRouter`; the cloud rows (`model-row.anyrouter/<provider>/<model>`) show.
 - **Filter and select.** Tap the search field `Search models`, type `sonnet`, tap `model-row.anyrouter/anthropic/claude-sonnet-4-6`. The sheet closes and `Model`'s value is `Claude Sonnet 4.6`.
-- **Switch mid-conversation.** Send a message, reopen the picker, choose `Gemini 2.5 Pro`, send another. The reply shows a `switch-note`, two `This is a demo reply.` texts exist and the pill shows `Gemini 2.5 Pro`.
+- **Switch mid-conversation.** Send a message, reopen the picker, choose `Gemini 2.5 Pro`, send another. The reply shows a `chat.event.model` line, two `This is a demo reply.` texts exist and the pill shows `Gemini 2.5 Pro`.
 - **Proof.** Screenshots `picker-local-tab`, `picker-anyrouter-tab`, `picker-anyrouter-filtered-*`, `chose-claude`, `first-reply`, `second-reply-after-switch`. Journey: `model-picker`.
 
 ## Gotchas
