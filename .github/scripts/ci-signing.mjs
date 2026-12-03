@@ -108,7 +108,7 @@ async function certificateId(p12) {
 async function ensureCapabilities(bundle) {
   const wanted = CAPABILITIES.get(bundle.attributes.identifier) ?? [];
   if (!wanted.length) return false;
-  const { data } = await asc("GET", `/v1/bundleIds/${bundle.id}/bundleIdCapabilities?limit=200`);
+  const { data } = await asc("GET", `/v1/bundleIds/${bundle.id}/bundleIdCapabilities`);
   const have = new Set(data.map((c) => c.attributes.capabilityType));
   let added = false;
   for (const capabilityType of wanted.filter((c) => !have.has(c))) {
