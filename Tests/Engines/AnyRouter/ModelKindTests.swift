@@ -11,6 +11,16 @@ enum CatalogSample {
     static let embedding = #"{"id":"aiteamvn/vietnamese-embedding","name":"Vietnamese Embedding","category":"embedding","context_length":8000,"capabilities":["embedding"],"supported_parameters":["input","model","encoding_format"],"architecture":{"modality":"text->embedding","input_modalities":["text"],"output_modalities":["embeddings"]}}"#
     static let rerank = #"{"id":"cohere/rerank-multilingual-v3.0","name":"Rerank Multilingual 3.0","category":"rerank","context_length":4096,"capabilities":["rerank"],"supported_parameters":["max_tokens","temperature","top_p","stop","stream"],"architecture":{"modality":"text->text","input_modalities":["text"],"output_modalities":["scores"]}}"#
 
+    // Shape inferred, replace with a live sample: the public catalog lists no image or audio output model yet.
+    static let image = #"{"id":"example/image-1","name":"Image 1","category":"image","architecture":{"modality":"text->image","input_modalities":["text"],"output_modalities":["image"]}}"#
+    // Shape inferred, replace with a live sample.
+    static let speech = #"{"id":"example/speech-1","name":"Speech 1","category":"audio","architecture":{"modality":"text->audio","input_modalities":["text"],"output_modalities":["audio"]}}"#
+    // Shape inferred, replace with a live sample.
+    static let transcription = #"{"id":"example/transcribe-1","name":"Transcribe 1","category":"audio","architecture":{"modality":"audio->text","input_modalities":["audio"],"output_modalities":["text"]}}"#
+    static let omniChat = #"{"id":"example/omni-1","name":"Omni 1","category":"multimodal","capabilities":["chat","vision"],"architecture":{"modality":"text+image+audio->text","input_modalities":["text","image","video","file","audio"],"output_modalities":["text"]}}"#
+    // Shape inferred, replace with a live sample.
+    static let unknown = #"{"id":"example/video-1","name":"Video 1","category":"video","architecture":{"modality":"text->video","input_modalities":["text"],"output_modalities":["video"]}}"#
+
     static func list(_ items: String...) -> Data { Data(#"{"object":"list","data":[\#(items.joined(separator: ","))]}"#.utf8) }
 }
 
@@ -29,16 +39,52 @@ struct ModelKindTests {
 
     @Test func aDecisionModelIsNotMistakenForChatBecauseItsCategoryIsText() {
         // Same category and output type as a chat model: only the capability or parameter tells them apart.
-        #expect(ModelKind.classify(category: "text", outputModalities: ["text"], capabilities: ["systemone"], supportedParameters: []) == .decision)
-        #expect(ModelKind.classify(category: "text", outputModalities: ["text"], capabilities: [], supportedParameters: ["state", "questions"]) == .decision)
-        #expect(ModelKind.classify(category: "text", outputModalities: ["text"], capabilities: ["chat"], supportedParameters: ["tools"]) == .chat)
+        #expect(ModelKind.classify(category: "text", inputModalities: ["text"], outputModalities: ["text"], capabilities: ["systemone"], supportedParameters: []) == .decision)
+        #expect(ModelKind.classify(category: "text", inputModalities: ["text"], outputModalities: ["text"], capabilities: [], supportedParameters: ["state", "questions"]) == .decision)
+        #expect(ModelKind.classify(category: "text", inputModalities: ["text"], outputModalities: ["text"], capabilities: ["chat"], supportedParameters: ["tools"]) == .chat)
     }
 
     @Test func embeddingAndRerankAreFoundByCategoryOrByOutputType() {
-        #expect(ModelKind.classify(category: "embedding", outputModalities: [], capabilities: [], supportedParameters: []) == .embedding)
-        #expect(ModelKind.classify(category: nil, outputModalities: ["embeddings"], capabilities: [], supportedParameters: []) == .embedding)
-        #expect(ModelKind.classify(category: "rerank", outputModalities: [], capabilities: [], supportedParameters: []) == .rerank)
-        #expect(ModelKind.classify(category: nil, outputModalities: ["scores"], capabilities: [], supportedParameters: []) == .rerank)
+        #expect(ModelKind.classify(category: "embedding", inputModalities: [], outputModalities: [], capabilities: [], supportedParameters: []) == .embedding)
+        #expect(ModelKind.classify(category: nil, inputModalities: [], outputModalities: ["embeddings"], capabilities: [], supportedParameters: []) == .embedding)
+        #expect(ModelKind.classify(category: "rerank", inputModalities: [], outputModalities: [], capabilities: [], supportedParameters: []) == .rerank)
+        #expect(ModelKind.classify(category: nil, inputModalities: [], outputModalities: ["scores"], capabilities: [], supportedParameters: []) == .rerank)
+    }
+
+    @Test func imageSpeechTranscriptionAndUnknownOutputAreNotChat() throws {
+        #expect(try kind(CatalogSample.image) == .image)
+        #expect(try kind(CatalogSample.speech) == .speech)
+        #expect(try kind(CatalogSample.transcription) == .transcription)
+        #expect(try kind(CatalogSample.unknown) == .other)
+        // Audio and images in, text out, not in the audio category: a chat model, never a transcription model.
+        #expect(try kind(CatalogSample.omniChat) == .chat)
+    }
+
+    @Test func outputTypeDecidesBeforeCategory() {
+        // A text model that also draws images is an image model, so the chat never sends it a chat request.
+        #expect(ModelKind.classify(category: "text", inputModalities: ["text"], outputModalities: ["text", "image"], capabilities: [], supportedParameters: []) == .image)
+        #expect(ModelKind.classify(category: nil, inputModalities: ["text"], outputModalities: ["audio"], capabilities: [], supportedParameters: []) == .speech)
+        #expect(ModelKind.classify(category: "image", inputModalities: [], outputModalities: [], capabilities: [], supportedParameters: []) == .image)
+        #expect(ModelKind.classify(category: "audio", inputModalities: ["text"], outputModalities: [], capabilities: [], supportedParameters: []) == .speech)
+        #expect(ModelKind.classify(category: "audio", inputModalities: ["audio"], outputModalities: ["text"], capabilities: [], supportedParameters: []) == .transcription)
+    }
+
+    @Test func noOutputTypeIsChatOnlyForTextCategories() {
+        #expect(ModelKind.classify(category: "text", inputModalities: [], outputModalities: [], capabilities: [], supportedParameters: []) == .chat)
+        #expect(ModelKind.classify(category: "multimodal", inputModalities: [], outputModalities: [], capabilities: [], supportedParameters: []) == .chat)
+        #expect(ModelKind.classify(category: "video", inputModalities: [], outputModalities: [], capabilities: [], supportedParameters: []) == .other)
+    }
+
+    @Test func decisionRulesWinOverImageOutput() {
+        #expect(ModelKind.classify(category: "image", inputModalities: ["text"], outputModalities: ["image"], capabilities: ["systemone"], supportedParameters: []) == .decision)
+    }
+
+    @Test func theChatListLeavesOutImageSpeechTranscriptionAndUnknownModels() throws {
+        let data = CatalogSample.list(
+            CatalogSample.image, CatalogSample.chat, CatalogSample.speech, CatalogSample.transcription,
+            CatalogSample.omniChat, CatalogSample.unknown)
+        let response = try JSONDecoder().decode(ModelsResponse.self, from: data)
+        #expect(response.descriptors(usable: true).map(\.id) == ["anyrouter/anyrouter/byok", "anyrouter/example/omni-1"])
     }
 
     @Test func anEntryWithNoMetadataIsChat() throws {
@@ -46,7 +92,7 @@ struct ModelKindTests {
     }
 
     @Test func decisionRulesWinOverEmbeddingOutput() {
-        #expect(ModelKind.classify(category: "embedding", outputModalities: ["embeddings"], capabilities: ["systemone"], supportedParameters: []) == .decision)
+        #expect(ModelKind.classify(category: "embedding", inputModalities: [], outputModalities: ["embeddings"], capabilities: ["systemone"], supportedParameters: []) == .decision)
     }
 
     @Test func theChatListHoldsOnlyChatModelsAndTheDecisionListOnlyDecisionModels() throws {

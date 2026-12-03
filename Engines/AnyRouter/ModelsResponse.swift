@@ -104,6 +104,7 @@ struct ModelsResponse: Decodable {
         var kind: ModelKind {
             ModelKind.classify(
                 category: category,
+                inputModalities: architecture?.inputModalities ?? [],
                 outputModalities: architecture?.outputModalities ?? [],
                 capabilities: capabilities ?? [],
                 supportedParameters: supportedParameters ?? [])
@@ -114,7 +115,8 @@ struct ModelsResponse: Decodable {
     /// Entries that could not be read and were left out. One odd entry never takes the whole catalog with it.
     var skipped = 0
 
-    /// Chat models only: embedding, rerank and decision models never reach the chat picker.
+    /// Chat models only: every other kind (embedding, rerank, decision, image, speech, transcription, other) never reaches
+    /// the chat picker.
     /// `isInstalled` means usable now, so it follows the sign-in state.
     func descriptors(usable: Bool) -> [ModelDescriptor] {
         data
