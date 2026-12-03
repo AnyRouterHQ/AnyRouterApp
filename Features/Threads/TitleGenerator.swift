@@ -8,15 +8,7 @@ enum TitleGenerator {
         params.temperature = 0.2
         params.maxTokens = TitleLogic.maxTokens
         let request = ModelRequest(prompt: ModelPrompt(system: plan.system, messages: plan.messages), settings: params)
-        var text = ""
-        do {
-            for try await delta in registry.model(for: plan.model).stream(request) {
-                if Task.isCancelled { return nil }
-                if case .text(let piece) = delta { text += piece }
-            }
-        } catch {
-            return nil
-        }
+        guard let text = try? await registry.model(for: plan.model).text(for: request) else { return nil }
         return Task.isCancelled ? nil : TitleLogic.clean(text)
     }
 }

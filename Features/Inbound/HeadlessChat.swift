@@ -50,14 +50,11 @@ struct HeadlessChat {
         let available = await usableModels()
         let model = try HeadlessLogic.resolve(
             requestedID: modelID, models: available, fallback: models.selected, isOnline: await isOnline())
-        var answer = ""
+        let answer: String
         do {
             let request = ModelRequest(
                 prompt: ModelPrompt(system: system(), messages: [ModelMessage(role: .user, content: prompt)]), settings: params())
-            let stream = registry.model(for: model).stream(request)
-            for try await delta in stream {
-                if case .text(let piece) = delta { answer += piece }
-            }
+            answer = try await registry.model(for: model).text(for: request)
         } catch {
             throw HeadlessError.failed(model: model.shortName, reason: error.localizedDescription)
         }

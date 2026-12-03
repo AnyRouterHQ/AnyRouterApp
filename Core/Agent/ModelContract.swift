@@ -64,4 +64,13 @@ extension ChatModel {
     var traits: ModelTraits { ModelTraits() }
     func countTokens(_ request: ModelRequest) -> Int { 0 }
     func prewarm(chat: UUID) async {}
+
+    /// Runs one round and joins its text parts; reasoning, usage and the rest are dropped. A stream error is thrown.
+    func text(for request: ModelRequest) async throws -> String {
+        var text = ""
+        for try await part in stream(request) {
+            if case .text(let piece) = part { text += piece }
+        }
+        return text
+    }
 }
