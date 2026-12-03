@@ -21,7 +21,8 @@ enum ToolRowLogic {
     }
 
     /// The same sentence in the words the model's tool digest has always used, without cost. Its bytes are part of every
-    /// later request (agent v2 U10), so new row wording goes into `displayPhrase`, never here.
+    /// later request (agent v2 U10), so new row wording goes into a `ToolLook` without a `device`: giving a tool a
+    /// `device` look changes the digest of every stored turn that used it.
     static func digestTitle(for step: ToolStep) -> String {
         sentence(for: step, phrase: digestPhrase(for: step.call, running: status(of: step) == .running))
     }
@@ -40,77 +41,47 @@ enum ToolRowLogic {
     }
 
     private static func digestPhrase(for call: ToolCall, running: Bool) -> String {
-        let args = arguments(of: call)
-        func text(_ key: String) -> String? {
-            guard let value = (args[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty
-            else { return nil }
-            return value
+        if let look = ToolLook.named(call.name), look.device != nil {
+            return phrase(look, arguments: arguments(of: call), running: running, url: shortURL)
         }
-        let lowered = call.name.lowercased()
-        switch lowered {
-        case "web_search":
-            let verb = running ? "Searching" : "Searched"
-            guard let query = text("query") else { return "\(verb) the web" }
-            return "\(verb) the web for “\(truncated(query))”"
-        case "fetch_url":
-            let verb = running ? "Reading" : "Read"
-            return "\(verb) \(text("url").flatMap(shortURL) ?? "a page")"
-        case "calculator":
-            let verb = running ? "Calculating" : "Calculated"
-            return text("expression").map { "\(verb) \(truncated($0))" } ?? "\(verb) a result"
-        case "current_date_time":
-            return running ? "Checking the date and time" : "Checked the date and time"
-        case "read_attachment":
-            let verb = running ? "Reading" : "Read"
-            return "\(verb) \(text("name").map(truncated) ?? "the attachments")"
-        case "ocr_image":
-            let verb = running ? "Reading text in" : "Read text in"
-            return "\(verb) \(text("name").map(truncated) ?? "the photos")"
-        default:
-            if lowered.contains("search") { return running ? "Searching the web" : "Searched the web" }
-            return "\(running ? "Using" : "Used") \(call.name)"
-        }
+        if call.name.lowercased().contains("search") { return running ? "Searching the web" : "Searched the web" }
+        return "\(running ? "Using" : "Used") \(call.name)"
     }
 
     private static func displayPhrase(for call: ToolCall, sourceID: String?, running: Bool) -> String {
         let args = arguments(of: call)
-        func text(_ key: String) -> String? {
-            guard let value = (args[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty
-            else { return nil }
-            return value
-        }
         func say(_ now: String, _ done: String) -> String { running ? now : done }
         let lowered = call.name.lowercased()
-        switch lowered {
-        case "web_search", "calculator", "current_date_time", "read_attachment", "ocr_image":
-            return digestPhrase(for: call, running: running)
-        case "fetch_url":
-            if let handle = text("url").flatMap(postAuthor) { return say("Reading a post by @\(handle)", "Read a post by @\(handle)") }
-            return say("Reading ", "Read ") + (text("url").flatMap(displayURL) ?? "a page")
-        case "read_skill":
-            guard let name = text("name") else { return say("Reading a skill", "Used a skill") }
-            return say("Reading the skill ", "Used the skill ") + truncated(name)
-        case "memory":
-            switch text("action") {
+        if lowered == "memory" {
+            switch text("action", in: args) {
             case "search": return say("Searching your memories", "Searched your memories")
             case "add": return say("Saving a memory", "Saved a memory")
             case "remove": return say("Forgetting a memory", "Forgot a memory")
-            default: return say("Using memory", "Used memory")
+            default: break
             }
-        case "notes": return say("Writing a note", "Wrote a note")
-        case "search_chats":
+        }
+        if let look = ToolLook.named(lowered) {
+            return phrase(look, arguments: args, running: running) { address in
+                postAuthor(address).map { "a post by @\($0)" } ?? displayURL(address)
+            }
+        }
+        if lowered.contains("search") {
             let verb = say("Searching", "Searched")
-            return text("query").map { "\(verb) your chats for “\(truncated($0))”" } ?? "\(verb) your chats"
-        case "decide": return say("Asking a decision model", "Asked a decision model")
-        case "delegate_task": return say("Handing a task to a helper", "Handed a task to a helper")
-        case "propose_skill": return say("Proposing a skill", "Proposed a skill")
-        default:
-            if lowered.contains("search") {
-                let verb = say("Searching", "Searched")
-                return text("query").map { "\(verb) the web for “\(truncated($0))”" } ?? "\(verb) the web"
-            }
-            if lowered.contains("scrape") { return say("Scraping a page", "Scraped a page") }
-            return say("Using ", "Used ") + humanized(call.name, sourceID: sourceID)
+            return text("query", in: args).map { "\(verb) the web for “\(truncated($0))”" } ?? "\(verb) the web"
+        }
+        if lowered.contains("scrape") { return say("Scraping a page", "Scraped a page") }
+        return say("Using ", "Used ") + humanized(call.name, sourceID: sourceID)
+    }
+
+    /// `url` turns a link argument into the object; the digest and the row word links differently.
+    private static func phrase(_ look: ToolLook, arguments args: [String: Any], running: Bool, url: (String) -> String?) -> String {
+        let verb = running ? look.running : look.done
+        guard let argument = look.argument, let value = text(argument.key, in: args) else { return "\(verb) \(look.object)" }
+        switch argument.shape {
+        case .text: return "\(verb) \(truncated(value))"
+        case .named(let words): return "\(verb) \(words) \(truncated(value))"
+        case .url: return "\(verb) \(url(value) ?? look.object)"
+        case .topic: return "\(verb) \(look.object) for “\(truncated(value))”"
         }
     }
 
@@ -137,19 +108,19 @@ enum ToolRowLogic {
 
     static func resultHint(for step: ToolStep) -> String? {
         guard status(of: step) == .done, let text = step.result?.text else { return nil }
-        switch step.call.name.lowercased() {
-        case "fetch_url":
+        switch ToolLook.named(step.call.name)?.device?.kind {
+        case .page?:
             let lines = text.split(separator: "\n", omittingEmptySubsequences: false).prefix(3)
             guard let title = lines.first(where: { $0.hasPrefix("Title: ") }).map({ $0.dropFirst(7).trimmingCharacters(in: .whitespaces) }),
                 !title.isEmpty
             else { return nil }
             let host = lines.first(where: { $0.hasPrefix("URL: ") }).flatMap { URL(string: String($0.dropFirst(5)))?.host() }
             return middleTruncated(host.map { "\($0) · \(title)" } ?? title, limit: 80)
-        case "web_search":
+        case .search?:
             let range = NSRange(text.startIndex..., in: text)
             let count = Set(link.matches(in: text, range: range).compactMap { Range($0.range, in: text).map { String(text[$0]) } }).count
             return count == 0 ? nil : count == 1 ? "1 result" : "\(count) results"
-        case "calculator":
+        case .calculation?:
             let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
             return value.isEmpty || value.count > 40 || value.contains("\n") ? nil : "= " + value
         default: return nil
@@ -179,48 +150,24 @@ enum ToolRowLogic {
 
     static func displayName(for toolName: String) -> String {
         if let pin = pinned(toolName) { return pin.tool.title }
-        switch toolName.lowercased() {
-        case "web_search": return "Web search"
-        case "fetch_url": return "Read page"
-        case "calculator": return "Calculator"
-        case "current_date_time": return "Date and time"
-        case "read_attachment": return "Attachment"
-        case "ocr_image": return "Text in photos"
-        default:
-            let spaced = toolName.split(whereSeparator: { $0 == "_" || $0 == "-" }).joined(separator: " ")
-            return spaced.prefix(1).uppercased() + spaced.dropFirst()
-        }
+        if let title = ToolLook.named(toolName)?.device?.title { return title }
+        let spaced = toolName.split(whereSeparator: { $0 == "_" || $0 == "-" }).joined(separator: " ")
+        return spaced.prefix(1).uppercased() + spaced.dropFirst()
     }
 
     static func symbol(for toolName: String) -> String {
-        switch toolName.lowercased() {
-        case "web_search": return "magnifyingglass"
-        case "fetch_url": return "globe"
-        case "calculator": return "plusminus"
-        case "current_date_time": return "clock"
-        case "read_attachment": return "paperclip"
-        case "ocr_image": return "text.viewfinder"
-        default: return ToolSourceCatalog.symbol(forTool: toolName)
-        }
+        ToolLook.named(toolName)?.device?.symbol ?? ToolSourceCatalog.symbol(forTool: toolName)
     }
 
     static func summary(for call: ToolCall) -> String? {
         let args = arguments(of: call)
-        func text(_ key: String) -> String? {
-            guard let value = (args[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty
-            else { return nil }
-            return value
-        }
-        switch call.name.lowercased() {
-        case "web_search": return text("query").map(truncated)
-        case "fetch_url": return text("url").flatMap(displayURL)
-        case "calculator": return text("expression").map(truncated)
-        case "read_attachment", "ocr_image": return text("name").map(truncated)
-        case "current_date_time": return nil
-        default:
-            let firstText = args.keys.sorted().lazy.compactMap { text($0) }.first
+        guard let look = ToolLook.named(call.name), look.device != nil else {
+            let firstText = args.keys.sorted().lazy.compactMap { text($0, in: args) }.first
             return firstText.map(truncated)
         }
+        guard let argument = look.argument, let value = text(argument.key, in: args) else { return nil }
+        if case .url = argument.shape { return displayURL(value) }
+        return truncated(value)
     }
 
     static func exceedsPreview(_ text: String, lines: Int = 6, characters: Int = 400) -> Bool {
@@ -232,6 +179,12 @@ enum ToolRowLogic {
             let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         else { return [:] }
         return object
+    }
+
+    private static func text(_ key: String, in args: [String: Any]) -> String? {
+        guard let value = (args[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty
+        else { return nil }
+        return value
     }
 
     private static func shortURL(_ text: String) -> String? {

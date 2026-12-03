@@ -7,7 +7,7 @@ enum ToolSummary {
     static let maxPhrases = 2
 
     private enum Kind: Hashable {
-        case search, page, file, calculation, clock
+        case known(ToolLook.Kind)
         case other(String)
     }
 
@@ -35,24 +35,18 @@ enum ToolSummary {
     }
 
     private static func kind(of toolName: String) -> Kind {
-        let name = toolName.lowercased()
-        if name.contains("search") { return .search }
-        switch name {
-        case "fetch_url": return .page
-        case "read_attachment", "ocr_image": return .file
-        case "calculator": return .calculation
-        case "current_date_time": return .clock
-        default: return .other(toolName)
-        }
+        if toolName.lowercased().contains("search") { return .known(.search) }
+        if let known = ToolLook.named(toolName)?.device?.kind { return .known(known) }
+        return .other(toolName)
     }
 
     private static func phrase(_ kind: Kind, count: Int) -> String {
         switch kind {
-        case .search: return String(localized: "searched the web")
-        case .page: return count == 1 ? String(localized: "read 1 page") : String(localized: "read \(count) pages")
-        case .file: return count == 1 ? String(localized: "read 1 file") : String(localized: "read \(count) files")
-        case .calculation: return String(localized: "did the math")
-        case .clock: return String(localized: "checked the time")
+        case .known(.search): return String(localized: "searched the web")
+        case .known(.page): return count == 1 ? String(localized: "read 1 page") : String(localized: "read \(count) pages")
+        case .known(.file): return count == 1 ? String(localized: "read 1 file") : String(localized: "read \(count) files")
+        case .known(.calculation): return String(localized: "did the math")
+        case .known(.clock): return String(localized: "checked the time")
         case .other(let name): return String(localized: "used \(ToolRowLogic.displayName(for: name))")
         }
     }

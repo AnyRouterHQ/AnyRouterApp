@@ -123,7 +123,8 @@ enum ReplySources {
         if name.contains("search") {
             return WebGrounding.parse(result.text).compactMap { ReplyFooter.Source(title: $0.title, link: $0.url) }
         }
-        if name == "fetch_url", let link = argument("url", of: call), let page = ReplyFooter.Source(title: "", link: link) {
+        if let look = ToolLook.named(name), look.device?.kind == .page, let key = look.argument?.key,
+            let link = argument(key, of: call), let page = ReplyFooter.Source(title: "", link: link) {
             return [page]
         }
         return []
