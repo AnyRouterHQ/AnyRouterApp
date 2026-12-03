@@ -148,7 +148,7 @@ final class AccessibilityAuditTests: XCTestCase {
         eachAppearance { app, appearance in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             app.buttons["Model"].tap()
-            let tabs = app.segmentedControls.firstMatch
+            let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
             // The sheet opens on the AnyRouter tab in demo data; audit the Local tab on purpose.
             tabs.buttons["Local"].tap()

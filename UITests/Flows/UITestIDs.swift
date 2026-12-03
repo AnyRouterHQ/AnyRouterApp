@@ -11,6 +11,14 @@ enum UITestIDs {
     static let mentionChipPrefix = "mention.chip."
     static let sidebarHeader = "sidebar.header"
     static let hubStorage = "hub.storage"
+    static let composerMode = "composer.mode"
+}
+
+extension XCUIElement {
+    /// The first segmented control that is not the empty chat's Chat / Task switch, which stays in the tree under a sheet.
+    var tabsControl: XCUIElement {
+        segmentedControls.matching(NSPredicate(format: "identifier != %@", UITestIDs.composerMode)).firstMatch
+    }
 }
 
 extension XCUIApplication {

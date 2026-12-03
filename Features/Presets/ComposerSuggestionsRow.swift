@@ -26,7 +26,7 @@ struct ComposerSuggestionsRow: View {
     /// tap, and the field and the mode switch below stay the only floating controls.
     private var list: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(suggestions.items) { item in
+            ForEach(listItems) { item in
                 switch item {
                 case .preset(let preset): listRow(preset)
                 case .more: moreMenu
@@ -40,14 +40,21 @@ struct ComposerSuggestionsRow: View {
         .accessibilityIdentifier("composer.suggestions")
     }
 
+    /// At accessibility sizes each row wraps to several lines, so only the first row and More stay: the greeting above
+    /// needs the room (it vanished at AccessibilityXL, verify-ui 47068392875). More still lists every preset.
+    private var listItems: [ComposerSuggestion] {
+        guard typeSize.isAccessibilitySize else { return suggestions.items }
+        return Array(suggestions.items.prefix(1)) + suggestions.items.filter { $0 == .more }
+    }
+
     /// One line: the title, then the detail in secondary text, so it reads as one phrase ("Learn Spanish a 7-day plan").
     private func listLabel(_ title: String, detail: String, symbol: String) -> some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
                 .frame(width: listSymbolSide, height: listSymbolSide)
+            // Wraps instead of cutting: a truncated row failed the clipped-text audit (verify-ui 47068392875).
             Text("\(title)  \(Text(detail).foregroundStyle(.secondary))")
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                .truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.body)
         .foregroundStyle(.primary)

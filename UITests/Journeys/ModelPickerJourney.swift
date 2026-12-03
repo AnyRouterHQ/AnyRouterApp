@@ -5,7 +5,7 @@ import XCTest
 final class ModelPickerJourney: JourneyCase {
     private func choose(id: String, shownAs name: String, search: String, _ app: XCUIApplication) {
         app.buttons["Model"].tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5), "picker tabs")
         tabs.buttons["AnyRouter"].tap()
         let field = app.searchFields["Search models"]
@@ -27,13 +27,13 @@ final class ModelPickerJourney: JourneyCase {
             XCTAssertTrue(pill.waitForExistence(timeout: 15))
             XCTAssertEqual(pill.value as? String, "AnyRouter", "signed in, the router picks the model")
             pill.tap()
-            XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.tabsControl.waitForExistence(timeout: 5))
             step("picker-open")
-            app.segmentedControls.firstMatch.buttons["Local"].tap()
+            app.tabsControl.buttons["Local"].tap()
             XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForExistence(timeout: 5), "Local tab lists Apple Intelligence")
             step("picker-local-tab")
             audit(app, "picker-local")
-            app.segmentedControls.firstMatch.buttons["AnyRouter"].tap()
+            app.tabsControl.buttons["AnyRouter"].tap()
             sleep(1)
             step("picker-anyrouter-tab")
             audit(app, "picker-anyrouter")

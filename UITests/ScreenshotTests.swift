@@ -522,7 +522,7 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             app.buttons["Model"].tap()
-            let tabs = app.segmentedControls.firstMatch
+            let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
             tabs.buttons["AnyRouter"].tap()
             XCTAssertTrue(app.buttons["model-filter"].waitForExistence(timeout: 5))
@@ -619,7 +619,7 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance(extra: ["-ARDemoPickerMedium", "YES"]) { app, appearance in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             app.buttons["Model"].tap()
-            let tabs = app.segmentedControls.firstMatch
+            let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
             let local = tabs.buttons["Local"]
             for _ in 0..<3 where !local.isSelected {
@@ -638,7 +638,7 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             app.buttons["Model"].tap()
-            let tabs = app.segmentedControls.firstMatch
+            let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
             // The sheet opens on the tab of the current model (AnyRouter in demo data), so switch before the capture.
             // Both tabs' rows can sit in the tree, so wait for the segment itself to be selected, not for a row.
@@ -662,7 +662,7 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance(extra: signedOut ? ["-ARDemoSignedOut", "YES"] : []) { app, appearance in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             app.buttons["Model"].tap()
-            let tabs = app.segmentedControls.firstMatch
+            let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
             for tab in ["Local", "AnyRouter"] {
                 let segment = tabs.buttons[tab]
@@ -695,7 +695,7 @@ final class ScreenshotTests: XCTestCase {
     private func openPickerOnLocal(_ app: XCUIApplication) {
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         let local = tabs.buttons["Local"]
         for _ in 0..<3 where !local.isSelected {

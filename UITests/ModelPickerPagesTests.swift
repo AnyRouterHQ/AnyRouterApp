@@ -8,7 +8,7 @@ final class ModelPickerPagesTests: XCTestCase {
         let title = app.buttons["Model"]
         XCTAssertTrue(title.waitForExistence(timeout: 15))
         title.tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5), "the picker opened")
         return tabs
     }

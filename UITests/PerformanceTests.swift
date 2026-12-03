@@ -126,7 +126,7 @@ final class PerformanceTests: XCTestCase {
         // Whole block measured, closing the sheet included: manual start/stop breaks XCTCPUMetric on the Simulator.
         measure(metrics: [XCTClockMetric(), XCTCPUMetric(application: app)], options: options()) {
             app.buttons["Model"].tap()
-            let tabs = app.segmentedControls.firstMatch
+            let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 30))
             tabs.buttons["AnyRouter"].tap()
             XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30))

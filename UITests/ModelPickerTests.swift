@@ -16,7 +16,7 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 15))
         title.tap()
 
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         tabs.buttons["AnyRouter"].tap()
         let row = app.buttons["model-row.anyrouter/openai/gpt-5"]
@@ -31,7 +31,7 @@ final class ModelPickerTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         tabs.buttons["AnyRouter"].tap()
         let row = app.buttons["model-row.anyrouter/openai/gpt-5"]
@@ -48,8 +48,8 @@ final class ModelPickerTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
-        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 5))
-        app.segmentedControls.firstMatch.buttons["Local"].tap()
+        XCTAssertTrue(app.tabsControl.waitForExistence(timeout: 5))
+        app.tabsControl.buttons["Local"].tap()
         XCTAssertTrue(app.buttons["model-row.apple/foundation"].exists)
         let browse = app.buttons["Browse models"]
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
@@ -62,7 +62,7 @@ final class ModelPickerTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         tabs.buttons["AnyRouter"].tap()
         XCTAssertFalse(app.buttons["model-row.anyrouter/x-ai/grok-4"].exists, "a model that needs a key is not in the list")
@@ -80,7 +80,7 @@ final class ModelPickerTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         tabs.buttons["Local"].tap()
         let notAvailable = app.buttons["model-picker.not-available"]
@@ -98,7 +98,7 @@ final class ModelPickerTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         tabs.buttons["Local"].tap()
         let row = app.buttons["model-row.gguf/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"]
@@ -114,7 +114,7 @@ final class ModelPickerTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         tabs.buttons["AnyRouter"].tap()
         XCTAssertTrue(app.buttons["model-filter"].waitForExistence(timeout: 5))

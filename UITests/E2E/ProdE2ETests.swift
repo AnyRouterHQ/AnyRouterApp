@@ -25,7 +25,7 @@ final class ProdE2ETests: XCTestCase {
         let app = launch(key: try key())
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 30))
         app.buttons["Model"].tap()
-        let tabs = app.segmentedControls.firstMatch
+        let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 10))
         tabs.buttons["AnyRouter"].tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "model-row.anyrouter/"))

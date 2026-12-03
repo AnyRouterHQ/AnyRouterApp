@@ -304,6 +304,15 @@ private struct ChatContent: View {
         ViewThatFits(in: .vertical) {
             homeGreeting(showsLogo: true)
             homeGreeting(showsLogo: false)
+            // The greeting alone, before giving the whole space away.
+            VStack {
+                Spacer()
+                Text(HomeLogic.greeting)
+                    .font(.largeTitle.bold())
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("home.greeting")
+                Spacer()
+            }
             Color.clear
         }
         .readableWidth()

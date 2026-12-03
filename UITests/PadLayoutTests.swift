@@ -123,7 +123,7 @@ final class PadLayoutTests: XCTestCase {
         pill.tap()
         let popover = app.popovers.firstMatch
         XCTAssertTrue(popover.waitForExistence(timeout: 5), "a popover, not a sheet")
-        XCTAssertTrue(popover.segmentedControls.firstMatch.exists)
+        XCTAssertTrue(popover.tabsControl.exists)
         XCTAssertLessThan(popover.frame.width, app.windows.firstMatch.frame.width / 2)
         XCTAssertGreaterThanOrEqual(popover.frame.minY, pill.frame.midY, "it hangs below the pill")
 
@@ -156,7 +156,7 @@ final class PadLayoutTests: XCTestCase {
         pill.tap()
         let popover = app.popovers.firstMatch
         XCTAssertTrue(popover.waitForExistence(timeout: 5))
-        popover.segmentedControls.firstMatch.buttons["Local"].tap()
+        popover.tabsControl.buttons["Local"].tap()
         let browse = popover.buttons["Browse models"]
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
         browse.tap()

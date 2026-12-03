@@ -18,7 +18,7 @@ final class ChromeTests: XCTestCase {
         let name = title.value as? String ?? ""
         XCTAssertFalse(name.isEmpty, "the title says which model is selected")
         title.tap()
-        XCTAssertTrue(app.segmentedControls.firstMatch.waitForExistence(timeout: 5), "the picker opens")
+        XCTAssertTrue(app.tabsControl.waitForExistence(timeout: 5), "the picker opens")
     }
 
     /// A cold launch is the start screen. New chat belongs to a thread that already has messages.
