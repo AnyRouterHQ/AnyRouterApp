@@ -8,7 +8,7 @@ Scope of this run (operator request): professional UI/UX, more model kinds, keep
 
 | # | Plan | Priority | Effort | Risk | Depends on | Status |
 |---|---|---|---|---|---|---|
-| 006 | [Chrome polish: New chat glyph, large-text drawer, Chat/Task caption, Apps journey](006-chrome-polish-header-drawer-apps.md) | P1 | S | LOW | none | DONE (CI pending; verify-ui not yet run) |
+| 006 | [Chrome polish: New chat glyph, large-text drawer, Chat/Task caption, Apps journey](006-chrome-polish-header-drawer-apps.md) | P1 | S | LOW | none | DONE (code, CI green); verify-ui BLOCKED: UITests build fails with a duplicate tabsControl, project.yml exclude "Journeys/**" does not keep Journeys out of AnyRouterUITests (run 47114029543) |
 | 001 | [One shared live camera (AVCaptureSession) for composer, Decisions and OCR](001-shared-camera-capture.md) | P1 | M | MED | none | TODO |
 | 003 | [Apps consolidation: one data-driven list, cut 2 apps, Paste into the composer, save custom decisions](003-apps-consolidation.md) | P1 | M | MED | none | TODO |
 | 002 | [Scan Text (OCR) app and one on-device OCR path](002-ocr-app-one-ocr-path.md) | P1 | M | MED | 001 (soft), 003 (soft) | DONE (built as the device reader of the Paper app, PLAN.md D39; no separate Scan Text screen) |
