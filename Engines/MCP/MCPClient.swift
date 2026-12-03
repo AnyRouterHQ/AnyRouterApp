@@ -66,11 +66,7 @@ actor MCPClient {
             let result = try await rpc("tools/list", params: params, timeout: 30)
             let page = result["tools"]?.array ?? []
             for item in page {
-                do {
-                    tools.append(try item.decode(MCPTool.self))
-                } catch {
-                    throw MCPError.invalidResponse("A tool in the list has no name.")
-                }
+                if let tool = try? item.decode(MCPTool.self) { tools.append(tool) }
             }
             guard let next = result["nextCursor"]?.string, !next.isEmpty else { return tools }
             cursor = next

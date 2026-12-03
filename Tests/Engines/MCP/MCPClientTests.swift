@@ -111,6 +111,29 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(tools.map(\.name), ["a", "b"])
     }
 
+    func testToolListSkipsAToolThatDoesNotDecode() async throws {
+        let url = MCPStubProtocol.register { request in
+            if request.rpcMethod == "tools/list" {
+                let body = #"{"jsonrpc":"2.0","id":0,"result":{"tools":[{"name":"a"},{"description":"no name"},{"name":"b"}]}}"#
+                return MCPFixtures.reply(body, to: request)
+            }
+            return standardMCPHandler()(request)
+        }
+        let tools = try await makeClient(url: url).listTools()
+        XCTAssertEqual(tools.map(\.name), ["a", "b"])
+    }
+
+    func testToolListWithoutAnArrayIsEmpty() async throws {
+        let url = MCPStubProtocol.register { request in
+            if request.rpcMethod == "tools/list" {
+                return MCPFixtures.reply(#"{"jsonrpc":"2.0","id":0,"result":{"tools":"none"}}"#, to: request)
+            }
+            return standardMCPHandler()(request)
+        }
+        let tools = try await makeClient(url: url).listTools()
+        XCTAssertTrue(tools.isEmpty)
+    }
+
     func testToolListFromEventStream() async throws {
         let url = MCPStubProtocol.register { request in
             if request.rpcMethod == "tools/list" {
