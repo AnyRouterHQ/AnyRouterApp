@@ -143,23 +143,17 @@ private struct PhoneShell: View {
             .accessibilityHidden(shell.isSidebarOpen)
             // Concentric with the display corners while the drawer is open or moving; no clip when closed.
             .clipShape(progress > 0.001 ? AnyShape(ConcentricRectangle()) : AnyShape(Rectangle()))
-            .overlay {
-                // A hairline along the edge that meets the sidebar, following the rounded corners.
-                ConcentricRectangle()
-                    .stroke(Color(.separator), lineWidth: 0.5)
-                    .opacity(progress)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("main.container")
             // The container's accessibility frame ignores the drawer offset (a run measured {0,62,402,778} with the drawer
             // open), so it sat over the drawer's rows and gear in the tree. Out of the tree while the drawer is open.
             .accessibilityHidden(shell.isSidebarOpen)
             .overlay {
-                // Closes the drawer on a tap on the visible strip of chat. Invisible: the chat is never dimmed.
+                // Dims the chat beside the drawer (it follows the drag) and closes the drawer on a tap. The dim is
+                // the only edge between the two panes. It stays a plain black wash, also in dark mode, where it still
+                // reads darker. Reduce Motion keeps it: it is a static tint, not movement.
                 // A sibling of the container, not a child, so it stays reachable while the container is hidden.
-                Button { setOpen(false) } label: { Color.clear.contentShape(.rect) }
+                Button { setOpen(false) } label: { Color.black.opacity(0.2 * progress).contentShape(.rect) }
                     .buttonStyle(.plain)
                     .allowsHitTesting(shell.isSidebarOpen)
                     .accessibilityLabel("Close sidebar")

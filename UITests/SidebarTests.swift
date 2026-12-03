@@ -1,7 +1,7 @@
 import UIKit
 import XCTest
 
-/// The sidebar: an open drawer leaves the chat untouched, the bottom bar, View all and Apps (demo data).
+/// The sidebar: an open drawer dims the chat beside it, the bottom bar, View all and Apps (demo data).
 @MainActor
 final class SidebarTests: XCTestCase {
     private func launch() -> XCUIApplication { .launchedOnDemoData(appearance: "light") }
@@ -18,7 +18,7 @@ final class SidebarTests: XCTestCase {
         return (CGFloat(pixel[0]) + CGFloat(pixel[1]) + CGFloat(pixel[2])) / (3 * 255)
     }
 
-    func testOpenDrawerLeavesTheChatUndimmed() throws {
+    func testOpenDrawerDimsTheChatBesideIt() throws {
         let app = launch()
         try XCTSkipIf(!app.buttons["Menu"].waitForExistence(timeout: 15), "iPad layout: the sidebar is a column")
         XCTAssertTrue(app.element("home.greeting").waitForExistence(timeout: 10))
@@ -35,7 +35,7 @@ final class SidebarTests: XCTestCase {
         // The same point of the chat, now shifted into the strip beside the drawer.
         let after = try heights.map { try brightness(app, x: width - 16, y: height * $0) }
         for (was, now) in zip(before, after) {
-            XCTAssertEqual(now, was, accuracy: 0.03, "the chat beside the drawer keeps its colors: no dim, no blur")
+            XCTAssertLessThan(now, was - 0.05, "the chat beside the drawer is dimmed")
         }
         XCTAssertEqual(app.searchFields.count, 0, "the sidebar has no inline search field")
     }

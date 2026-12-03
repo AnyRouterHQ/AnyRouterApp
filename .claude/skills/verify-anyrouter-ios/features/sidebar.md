@@ -31,6 +31,6 @@ Preconditions:
 ## Gotchas
 
 - Two buttons are named `New chat` while the drawer is open (sidebar bottom bar and chat toolbar); the journey taps it after the drawer closed.
-- The chat beside the open drawer is not dimmed. A clear `Close sidebar` button covers it and closes the drawer on tap.
+- The chat beside the open drawer is dimmed (black at 0.2, following the drag), with no separator line. The `Close sidebar` button is that dim layer and closes the drawer on tap.
 - On iPad the toggle is the system sidebar button, not `Menu`.
 - Rename, pin and delete use swipe actions and context menus and are not covered yet.
