@@ -48,6 +48,10 @@ struct SettingsLogicTests {
         let names = LicenseNotice.all.map(\.name)
         #expect(names.contains("llama.cpp"))
         #expect(names.contains("MarkdownUI"))
+        // ClerkKitUI links Nuke and PhoneNumberKit into the app.
+        #expect(names.contains("Clerk iOS SDK"))
+        #expect(names.contains("Nuke"))
+        #expect(names.contains("PhoneNumberKit"))
         #expect(LicenseNotice.all.allSatisfy { !$0.copyright.isEmpty && !$0.license.isEmpty })
     }
 

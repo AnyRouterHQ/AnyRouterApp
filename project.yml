@@ -44,6 +44,11 @@ packages:
   swift-jinja:
     url: https://github.com/huggingface/swift-jinja
     from: 2.4.2
+  # Clerk native sign-in (MIT): ClerkKit holds the session, ClerkKitUI's AuthView is the sign-in sheet. ClerkKitUI links
+  # Nuke and PhoneNumberKit (both MIT). Pinned exactly: the session and the sheet are the sign-in path.
+  clerk-ios:
+    url: https://github.com/clerk/clerk-ios
+    exactVersion: 1.8.0
 targets:
   AnyRouter:
     type: application
@@ -67,6 +72,7 @@ targets:
       path: App/Info.plist
       properties:
         SentryDSN: $(SENTRY_DSN)
+        ClerkPublishableKey: $(CLERK_PUBLISHABLE_KEY)
         ARGitCommit: $(AR_GIT_COMMIT)
         NSCameraUsageDescription: AnyRouter uses the camera to attach a photo to a message.
         NSMicrophoneUsageDescription: AnyRouter uses the microphone to turn your speech into text on this device.
@@ -99,6 +105,10 @@ targets:
         product: WhisperKit
       - package: argmax-oss-swift
         product: TTSKit
+      - package: clerk-ios
+        product: ClerkKit
+      - package: clerk-ios
+        product: ClerkKitUI
       # The Control Center and Lock Screen controls and the share extension, embedded in the app's PlugIns folder.
       - target: AnyRouterControls
       - target: AnyRouterShare

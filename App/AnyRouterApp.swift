@@ -1,3 +1,4 @@
+import ClerkKit
 import SwiftData
 import SwiftUI
 
@@ -8,6 +9,7 @@ struct AnyRouterApp: App {
     private let container: ModelContainer
 
     init() {
+        ClerkSetup.configure()
         let signpost = Perf.signposter.beginInterval("launch.container")
         defer { Perf.signposter.endInterval("launch.container", signpost) }
         do {
@@ -33,6 +35,7 @@ struct AnyRouterApp: App {
                 RootView()
                     .environment(appState)
                     .environment(appState.registry)
+                    .environment(Clerk.shared)
             }
         }
         .modelContainer(container)

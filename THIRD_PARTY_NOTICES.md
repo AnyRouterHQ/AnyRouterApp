@@ -33,3 +33,7 @@ Speech to text with a downloaded Whisper model uses WhisperKit from argmax-oss-s
 ## TTSKit and Qwen3-TTS
 
 Spoken replies with a downloaded neural voice use TTSKit from argmax-oss-swift (https://github.com/argmaxinc/argmax-oss-swift), MIT License, Copyright (c) 2024 argmax, inc. The voices are Qwen3-TTS-12Hz-0.6B-CustomVoice (https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice) from the Qwen team, Apache License 2.0, converted to Core ML by argmax (https://huggingface.co/argmaxinc/ttskit-coreml). The tokenizer files come from Qwen/Qwen3-0.6B (https://huggingface.co/Qwen/Qwen3-0.6B), Apache License 2.0.
+
+## Clerk iOS SDK
+
+Sign-in uses ClerkKit and ClerkKitUI from clerk-ios (https://github.com/clerk/clerk-ios), MIT License, Copyright (c) 2023 Clerk. ClerkKitUI links Nuke (https://github.com/kean/Nuke), MIT License, Copyright (c) 2015-2026 Alexander Grebenyuk, and PhoneNumberKit (https://github.com/PhoneNumberKit/PhoneNumberKit), MIT License, Copyright (c) 2018 Roy Marmelstein and Copyright (c) 2026 Bruno Guidolim and contributors.

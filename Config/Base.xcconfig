@@ -12,6 +12,9 @@ ANYROUTER_BASE_URL = https:/$()/anyrouter.dev/api/v1
 DEVELOPMENT_TEAM =
 // Empty means no remote crash reporting and no network. Set it in Local.xcconfig or from CI.
 SENTRY_DSN =
+// Clerk production instance (Frontend API clerk.anyrouter.dev). Public by design: it names the instance, it grants nothing.
+// Every configuration uses production, because debug and device builds talk to production anyrouter.dev.
+CLERK_PUBLISHABLE_KEY = pk_live_Y2xlcmsuYW55cm91dGVyLmRldiQ // gitleaks:allow (publishable, public by design)
 
 // Apple Intelligence on Private Cloud Compute needs com.apple.developer.private-cloud-compute, which Apple grants to an
 // account on request. Off by default: a key the App ID lacks breaks signing. Set YES in Local.xcconfig (or pass

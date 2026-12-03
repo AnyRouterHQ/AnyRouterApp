@@ -119,5 +119,23 @@ struct LicenseNotice: Identifiable, Equatable {
             license: "MIT License. Logos are trademarks of their owners.",
             url: "https://github.com/lobehub/lobe-icons"
         ),
+        LicenseNotice(
+            name: "Clerk iOS SDK",
+            copyright: ["Copyright (c) 2023 Clerk"],
+            license: "MIT License",
+            url: "https://github.com/clerk/clerk-ios"
+        ),
+        LicenseNotice(
+            name: "Nuke",
+            copyright: ["Copyright (c) 2015-2026 Alexander Grebenyuk"],
+            license: "MIT License",
+            url: "https://github.com/kean/Nuke"
+        ),
+        LicenseNotice(
+            name: "PhoneNumberKit",
+            copyright: ["Copyright (c) 2018 Roy Marmelstein", "Copyright (c) 2026 Bruno Guidolim and contributors"],
+            license: "MIT License",
+            url: "https://github.com/PhoneNumberKit/PhoneNumberKit"
+        ),
     ]
 }
