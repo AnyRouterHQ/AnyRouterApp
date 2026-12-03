@@ -379,6 +379,20 @@ struct SharedCatalogTests {
         }
     }
 
+    @Test func theBundledFileIsReadOnceAcrossCallsAndSettingsChanges() async throws {
+        let bundled = CatalogDocument(schemaVersion: 2, updatedAt: nil, models: [sampleMLX(repo: "org/bundled", order: 0)])
+        let reads = LockedBox<Int>(0)
+        let settings = LockedBox(CatalogSettings())
+        let service = CatalogService(
+            bundled: { reads.value += 1; return bundled }, cacheDirectory: makeTempDirectory(), settings: { settings.value })
+        let first = try await service.entries().map(\.repo)
+        settings.value = CatalogSettings(userModels: [sampleGGUF(repo: "org/mine", order: 1)])
+        let second = try await service.entries().map(\.repo)
+        #expect(first == ["org/bundled"])
+        #expect(second == ["org/bundled", "org/mine"], "user models still follow the settings of each call")
+        #expect(reads.value == 1, "the bundled file is decoded once, not on every call")
+    }
+
     @Test func entriesForOtherPlatformsAreHidden() async throws {
         let bundled = CatalogDocument(schemaVersion: 2, updatedAt: nil, models: [
             CatalogEntry(repo: "org/phone", format: .mlx, title: "Phone", platforms: ["ios"]),

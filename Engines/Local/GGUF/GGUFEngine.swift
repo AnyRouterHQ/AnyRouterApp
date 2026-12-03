@@ -148,10 +148,12 @@ final class GGUFEngine: ModelProvider {
         photos: PhotoScaler, store: AttachmentStore, trace: ModelLoadRecorder?, emit: (String) -> Void
     ) throws -> LlamaResult {
         let contextSize = llama.contextSize
+        let contextCap = try llama.imageContextCap(projectorPath: input.projectorPath)
         let reserve = min(params.maxTokens ?? 1024, contextSize / 2)
         let built = VisionInput.prompt(from: prompt.messages, systemPrompt: prompt.system, imagesFrom: params.imagesFrom)
         let photoTokens = built.images.count * VisionInput.tokensPerImage
-        let budget = contextSize - reserve
+        // The photo context can be smaller than the planned one, so trim to what generate will really have.
+        let budget = min(contextSize, contextCap ?? contextSize) - reserve
         let fitted = try PromptBuilder.trimmed(built.messages) {
             try llama.tokenize(llama.formatPrompt($0)).count + photoTokens <= budget
         }
@@ -161,7 +163,7 @@ final class GGUFEngine: ModelProvider {
         }
         let scaled = try photos.photos(built.images, side: input.side, store: store)
         let prepared = try llama.prepareImages(
-            text: llama.formatPrompt(fitted), images: scaled, projectorPath: input.projectorPath)
+            text: llama.formatPrompt(fitted), images: scaled, projectorPath: input.projectorPath, contextCap: contextCap)
         return try llama.generate(
             images: prepared, params: params, sampling: sampling, isCancelled: { Task.isCancelled },
             onStep: trace?.onStep, emit: emit)

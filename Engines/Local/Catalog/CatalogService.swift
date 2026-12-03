@@ -7,6 +7,8 @@ actor CatalogService {
     private let cacheDirectory: URL
     private let settings: @Sendable () -> CatalogSettings
     private var checked: [URL: Date] = [:]
+    /// The bundled file never changes while the app runs, so it is decoded once.
+    private var bundledDocument: CatalogDocument?
 
     init(
         bundled: @escaping @Sendable () throws -> CatalogDocument = { try BundledCatalog.load() },
@@ -25,8 +27,15 @@ actor CatalogService {
     func entries() throws -> [CatalogEntry] {
         let current = settings()
         let remote = cachedRemote(for: current.effectiveCatalogURL) ?? []
-        let merged = CatalogMerger.merge(bundled: try bundled().models, remote: remote, user: current.userModels)
+        let merged = CatalogMerger.merge(bundled: try bundledModels(), remote: remote, user: current.userModels)
         return merged.filter { $0.origin == .user || $0.isAvailableOnThisPlatform }
+    }
+
+    private func bundledModels() throws -> [CatalogEntry] {
+        if let bundledDocument { return bundledDocument.models }
+        let document = try bundled()
+        bundledDocument = document
+        return document.models
     }
 
     /// When the catalog now in use last answered with a 200 or a 304 in this run. Nil before the first answer.

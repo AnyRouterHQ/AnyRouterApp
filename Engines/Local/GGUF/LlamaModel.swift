@@ -194,11 +194,11 @@ final class LlamaModel: @unchecked Sendable {
         llama_model_free(model)
     }
 
-    /// Tokenizes `text` (one `VisionInput.defaultMarker` per photo) and the photos for this model, loading the projector
-    /// at `projectorPath` first when it is not loaded. Throws when the projector does not fit next to the weights.
-    func prepareImages(text: String, images: [ScaledPhoto], projectorPath: String) throws -> PreparedVision {
+    /// The most context a prompt with photos can have, or nil for the planned size, when the projector needs room next to
+    /// the weights. Throws when the projector does not fit at all.
+    func imageContextCap(projectorPath: String) throws -> Int? {
         #if targetEnvironment(simulator)
-        let contextCap: Int? = nil
+        return nil
         #else
         var withProjector = profile
         withProjector.projectorBytes = ((try? FileManager.default.attributesOfItem(atPath: projectorPath)[.size]) as? NSNumber)?.int64Value ?? 0
@@ -209,8 +209,13 @@ final class LlamaModel: @unchecked Sendable {
                 name: name, neededBytes: projected?.totalBytes ?? profile.fileBytes, availableBytes: memory.budgetBytes)
         }
         // The context was planned for the weights alone: leave room for the projector.
-        let contextCap: Int? = estimate.context
+        return estimate.context
         #endif
+    }
+
+    /// Tokenizes `text` (one `VisionInput.defaultMarker` per photo) and the photos for this model, loading the projector
+    /// at `projectorPath` first when it is not loaded. `contextCap` is what `imageContextCap` returned.
+    func prepareImages(text: String, images: [ScaledPhoto], projectorPath: String, contextCap: Int?) throws -> PreparedVision {
         let session: VisionSession
         if let loaded = vision, loaded.path == projectorPath {
             session = loaded.session
