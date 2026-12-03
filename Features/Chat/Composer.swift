@@ -131,7 +131,10 @@ struct Composer: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 4)
                 }
-                if let presets, let suggestions {
+                if let suggestions, !suggestions.fills.isEmpty {
+                    ComposerFillRow(choices: suggestions.fills) { model.fillPlaceholder($0) }
+                        .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+                } else if let presets, let suggestions {
                     ComposerSuggestionsRow(
                         suggestions: suggestions, presets: presets,
                         onClipboard: { pasteClipboard($0) },

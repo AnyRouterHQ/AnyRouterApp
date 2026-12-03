@@ -31,11 +31,11 @@ struct ComposerSuggestionTests {
     private func state(
         messages: Bool = false, empty: Bool = true, clipboard: ClipboardKind? = nil, content: ClipboardKind? = nil,
         pasted: Bool = false, dictating: Bool = false, mentions: Bool = false, tools: Bool = true, vision: Bool = true,
-        pastedText: String = ""
+        pastedText: String = "", fills: [String] = []
     ) -> ComposerSuggestionState {
         ComposerSuggestionState(chatHasMessages: messages, inputIsEmpty: empty, clipboardKind: clipboard, clipboardContent: content,
                                 pasteOffered: pasted, isDictating: dictating, mentionPanelOpen: mentions,
-                                supportsTools: tools, supportsVision: vision, pastedText: pastedText)
+                                supportsTools: tools, supportsVision: vision, pastedText: pastedText, placeholderChoices: fills)
     }
 
     private func show(
@@ -46,6 +46,20 @@ struct ComposerSuggestionTests {
     }
 
     private func ids(_ suggestions: ComposerSuggestions?) -> [String] { suggestions?.items.map(\.id) ?? [] }
+
+    // MARK: - A selected blank
+
+    /// The fills are the whole row while a blank is selected, over every other offer, since the person is mid-edit.
+    @Test func aSelectedBlankShowsOnlyItsFills() {
+        let fills = ["one", "two", "three"]
+        for current in [state(empty: false, fills: fills), state(messages: true, empty: false, pasted: true, fills: fills)] {
+            let shown = show(current)
+            #expect(shown?.fills == fills && shown?.items.isEmpty == true && shown?.list == false)
+        }
+        #expect(show(state(empty: false, dictating: true, fills: fills)) == nil, "dictation wins")
+        #expect(show(state(empty: false, mentions: true, fills: fills)) == nil, "the @ list wins")
+        #expect(show(state(empty: false))?.fills.isEmpty != false, "no blank, no fills")
+    }
 
     // MARK: - An empty chat
 

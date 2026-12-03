@@ -21,6 +21,8 @@ final class ChatViewModel {
     private(set) var focusTick = 0
     /// The blank a preset left in `input` ("[a topic]"), for the composer to select with the focus. Nil after any other fill.
     private(set) var placeholder: Range<String.Index>?
+    /// The preset whose blank `placeholder` is, for its suggested fills (`ComposerPlaceholderChoices`).
+    private(set) var placeholderPresetID: String?
     /// Bumps when the composer should start dictating (a "Start voice" request).
     private(set) var voiceTick = 0
     /// Per-thread "Enable thinking"; a new chat keeps it here until the first send creates the thread.
@@ -564,6 +566,24 @@ final class ChatViewModel {
         ownText = text
         pasteOffered = false
         placeholder = nil
+        placeholderPresetID = nil
+        focusTick += 1
+    }
+
+    /// The suggested fills for the selected blank. Empty once the person typed over it: its words no longer match.
+    var placeholderChoices: [String] {
+        guard let blank = placeholder, let id = placeholderPresetID, blank.upperBound <= input.endIndex else { return [] }
+        return ComposerPlaceholderChoices.choices(for: id, placeholder: String(input[blank]))
+    }
+
+    /// Puts a suggested fill in place of the selected blank and selects the next blank, if the prompt has one.
+    func fillPlaceholder(_ choice: String) {
+        guard let blank = placeholder, blank.upperBound <= input.endIndex else { return }
+        let step = ComposerPlaceholderChoices.fill(choice, in: input, replacing: blank)
+        input = step.text
+        ownText = step.text
+        placeholder = step.next
+        if step.next == nil { placeholderPresetID = nil }
         focusTick += 1
     }
 
@@ -616,6 +636,7 @@ final class ChatViewModel {
         }
         fill(ComposerSuggestionLogic.prefill(preset.prompt, into: input))
         placeholder = ComposerSuggestionLogic.placeholderRange(in: input)
+        placeholderPresetID = preset.id
         armSkill(preset.skill)
     }
 

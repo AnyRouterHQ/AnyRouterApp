@@ -39,6 +39,9 @@ struct ComposerSuggestions: Equatable, Sendable {
     var items: [ComposerSuggestion]
     /// A short list of rows on an empty chat; one row of chips once the chat has messages or for a paste.
     var list: Bool
+    /// Suggested fills for the blank that is selected in the composer. When there are any, they are the whole row: `items`
+    /// is empty and the composer shows `ComposerFillRow` instead of the chips.
+    var fills: [String] = []
 }
 
 /// Everything that decides whether the row shows.
@@ -63,6 +66,8 @@ struct ComposerSuggestionState: Equatable, Sendable {
     var supportsVision: Bool
     /// The block that was pasted, read by `PasteLogic.detect`. Only used while `pasteOffered`.
     var pastedText: String = ""
+    /// The fills for the blank a preset left selected in the composer (see `ComposerPlaceholderChoices`). Empty when none is selected.
+    var placeholderChoices: [String] = []
 }
 
 /// The one place that decides what appears above the composer. No UI, so it is tested directly.
@@ -103,6 +108,7 @@ enum ComposerSuggestionLogic {
 
     /// Rules, first match wins:
     /// - nothing while dictating or while the @ list is open;
+    /// - a blank of a preset is selected and has fills: just those fills;
     /// - a fresh paste in the composer: what the device found in it (JSON, a token ...), if anything, then the text presets, to
     ///   apply to that text. Nothing reads the clipboard: only text already in the composer is looked at;
     /// - nothing while the composer has text;
@@ -116,6 +122,9 @@ enum ComposerSuggestionLogic {
         _ state: ComposerSuggestionState, presets: [PromptPreset], customIDs: Set<String>, textPresets: [PromptPreset]
     ) -> ComposerSuggestions? {
         guard !state.isDictating, !state.mentionPanelOpen else { return nil }
+        if !state.placeholderChoices.isEmpty {
+            return ComposerSuggestions(mode: .starters, items: [], list: false, fills: state.placeholderChoices)
+        }
         if state.pasteOffered, !state.inputIsEmpty {
             return row(.pasted, list: false, leading: detected(in: state.pastedText), presets: textPresets)
         }
