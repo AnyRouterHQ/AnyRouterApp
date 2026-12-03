@@ -27,6 +27,15 @@ struct QuestionDraft: Identifiable, Equatable, Codable {
     var kind: Kind = .yesNo
     var prompt = ""
     var list = ""
+
+    func appQuestion(id: String) -> DecisionApp.Question {
+        let prompt = self.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch kind {
+        case .yesNo: return DecisionApp.Question(id: id, prompt: prompt, type: .yesNo)
+        case .choice: return DecisionApp.Question(id: id, prompt: prompt, type: .choice, items: DecisionsLogic.items(list))
+        case .rubric: return DecisionApp.Question(id: id, prompt: prompt, type: .score, items: DecisionsLogic.items(list))
+        }
+    }
 }
 
 struct DecisionSample: Identifiable, Equatable {
@@ -160,16 +169,7 @@ enum DecisionsLogic {
 
     static func request(model: String, state: String, questions: [QuestionDraft], images: [DecisionImage] = []) -> DecisionRequest? {
         guard canRun(model: model, state: state, questions: questions, images: images) else { return nil }
-        let wire = questions.enumerated().map { index, draft -> DecisionQuestion in
-            let kind: DecisionQuestion.Kind
-            switch draft.kind {
-            case .yesNo: kind = .yesNo
-            case .choice: kind = .choice(options: items(draft.list))
-            case .rubric: kind = .rubric(levels: items(draft.list))
-            }
-            return DecisionQuestion(
-                id: "q\(index + 1)", prompt: draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind)
-        }
+        let wire = questions.enumerated().map { $1.appQuestion(id: "q\($0 + 1)").decisionQuestion }
         return DecisionRequest(model: model, state: wireState(state, images: images), questions: wire, images: images)
     }
 

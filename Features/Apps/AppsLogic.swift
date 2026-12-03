@@ -64,7 +64,7 @@ enum AppsLogic {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if name.isEmpty { return .failure(AppsSaveError(message: "Name the app.")) }
         if let problem = DecisionsLogic.questionProblem(questions) { return .failure(AppsSaveError(message: problem)) }
-        let built = questions.enumerated().map { question($1, id: "q\($0 + 1)") }
+        let built = questions.enumerated().map { $1.appQuestion(id: "q\($0 + 1)") }
         let typed = state.trimmingCharacters(in: .whitespacesAndNewlines)
         let app = DecisionApp(
             id: "saved-\(id.uuidString)", title: name, symbol: "slider.horizontal.3", inputHint: "Paste or snap, then Run",
@@ -74,14 +74,5 @@ enum AppsLogic {
         // The checks above are the same rules; this keeps a saved app from ever being one the server would refuse.
         assert(DecisionAppsLogic.problem(with: app) == nil)
         return .success(app)
-    }
-
-    private static func question(_ draft: QuestionDraft, id: String) -> DecisionApp.Question {
-        let prompt = draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        switch draft.kind {
-        case .yesNo: return DecisionApp.Question(id: id, prompt: prompt, type: .yesNo)
-        case .choice: return DecisionApp.Question(id: id, prompt: prompt, type: .choice, items: DecisionsLogic.items(draft.list))
-        case .rubric: return DecisionApp.Question(id: id, prompt: prompt, type: .score, items: DecisionsLogic.items(draft.list))
-        }
     }
 }
