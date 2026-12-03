@@ -41,6 +41,13 @@ for f in $(git grep -l -E 'Color\(red:|Color\(hex|UIColor\(red:|\.foregroundColo
     fail=1
   fi
 done
+# PresetStore.bundled is main-actor isolated; a test that calls it from a nonisolated suite does not compile (CI 47122467135, 47150995605).
+for f in $(git grep -l 'PresetStore.bundled(' -- 'Tests/*.swift'); do
+  if ! grep -q '@MainActor' "$f"; then
+    echo "::error file=$f::calls PresetStore.bundled without @MainActor on the suite"
+    fail=1
+  fi
+done
 # A file that uses SwiftUI's types must import it: a rewrite once dropped the import and main stopped compiling (5794d92).
 for f in $(git grep -l -E '^[^/]*(: View \{|some View|@State |@Environment\()' -- 'App/*.swift' 'Design/*.swift' 'Features/*.swift'); do
   if ! grep -q -E '^(@preconcurrency )?import SwiftUI' "$f"; then
