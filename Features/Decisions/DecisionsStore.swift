@@ -16,6 +16,10 @@ final class DecisionsStore {
 
     private(set) var apps: [DecisionApp] = []
     private(set) var appsError: String?
+    /// The custom decisions the person saved as apps. The Apps screen keeps this in step with its query.
+    var savedApps: [DecisionApp] = []
+    /// False when signed out: decisions run on the cloud decision service, so Run says why it is off.
+    var isSignedIn = true
     /// The open app, or `nil` for the custom decision.
     private(set) var app: DecisionApp?
     var state = ""
@@ -114,6 +118,7 @@ final class DecisionsStore {
 
     /// Why Run is off, or nil.
     var blocker: String? {
+        if !isSignedIn { return AppsLogic.signInSubtitle }
         if let app { return DecisionAppsLogic.blocker(app, model: modelID, state: state, images: images) }
         return DecisionsLogic.blocker(
             model: modelID, state: state, images: images, questionProblem: DecisionsLogic.questionProblem(questions))
@@ -127,6 +132,19 @@ final class DecisionsStore {
     }
 
     // MARK: Questions
+
+    /// Keeps the custom decision as an app under `title`. Returns why it could not, or nil when it is saved.
+    func saveApp(named title: String) -> String? {
+        switch AppsLogic.makeApp(title: title, state: state, questions: questions, id: UUID()) {
+        case .failure(let error):
+            return error.message
+        case .success(let app):
+            guard let context, let record = try? SavedDecisionApp(app: app) else { return "The app could not be saved." }
+            context.insert(record)
+            try? context.save()
+            return nil
+        }
+    }
 
     func addQuestion(_ kind: QuestionDraft.Kind = .yesNo) {
         questions.append(QuestionDraft(kind: kind, list: kind == .rubric ? DecisionsLogic.defaultLevels : ""))
@@ -191,7 +209,7 @@ final class DecisionsStore {
     /// Puts a saved run back into the form, with its result. Photos are not kept.
     func restore(_ record: DecisionRunRecord) {
         guard let result = record.result else { return }
-        app = apps.first { $0.id == record.appID }
+        app = (apps + savedApps).first { $0.id == record.appID }
         pickedID = record.modelID
         state = record.state
         questions = record.questions

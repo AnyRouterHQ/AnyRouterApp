@@ -1,8 +1,8 @@
 import Foundation
 
 /// A use-case mini app: fixed questions behind a "paste or snap, then Run" screen. Bundled as `catalog/decision-apps.json`.
-struct DecisionApp: Identifiable, Equatable, Codable, Sendable {
-    struct Question: Equatable, Codable, Sendable {
+struct DecisionApp: Identifiable, Equatable, Hashable, Codable, Sendable {
+    struct Question: Equatable, Hashable, Codable, Sendable {
         enum Kind: String, Codable, Sendable { case yesNo, choice, score }
 
         var id: String
@@ -25,7 +25,7 @@ struct DecisionApp: Identifiable, Equatable, Codable, Sendable {
         }
     }
 
-    struct Sample: Equatable, Codable, Sendable {
+    struct Sample: Equatable, Hashable, Codable, Sendable {
         var title: String
         var text: String
     }
@@ -47,29 +47,9 @@ struct DecisionApp: Identifiable, Equatable, Codable, Sendable {
     var resultLine: String
 }
 
-/// One tile of the Apps list. Adding an app to the list is one more tile in `DecisionAppsLogic.tiles`.
-struct AppTile: Identifiable, Equatable, Sendable {
-    enum Target: Equatable, Sendable {
-        case decision(DecisionApp.ID)
-        case custom
-    }
-
-    var id: String
-    var title: String
-    var subtitle: String
-    var symbol: String
-    var target: Target
-}
-
 enum DecisionAppsLogic {
     /// The app whose screen also shows what the device itself found in the paste (`PasteLogic`).
     static let pasteAppID = "paste"
-
-    /// The Apps list: each decision app, then the custom decision last.
-    static func tiles(for apps: [DecisionApp]) -> [AppTile] {
-        apps.map { AppTile(id: $0.id, title: $0.title, subtitle: $0.inputHint, symbol: $0.symbol, target: .decision($0.id)) }
-            + [AppTile(id: "custom", title: "Custom decision", subtitle: "Write your own questions", symbol: "slider.horizontal.3", target: .custom)]
-    }
 
     private struct Document: Decodable { var apps: [DecisionApp] }
     private final class Anchor {}

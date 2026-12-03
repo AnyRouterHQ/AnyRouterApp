@@ -220,7 +220,7 @@ extension ModelContainer {
         let configuration = storeURL.map { ModelConfiguration(url: $0) } ?? ModelConfiguration(isStoredInMemoryOnly: inMemory)
         return try ModelContainer(
             for: ThreadRecord.self, MessageRecord.self, DecisionRunRecord.self, MemoryRecord.self, AgentRunRecord.self, SkillRecord.self,
-            ArtifactRecord.self, configurations: configuration
+            ArtifactRecord.self, SavedDecisionApp.self, configurations: configuration
         )
     }
 }

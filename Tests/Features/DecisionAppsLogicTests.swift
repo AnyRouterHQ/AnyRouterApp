@@ -172,15 +172,6 @@ struct DecisionAppsLogicTests {
         }
     }
 
-    @Test func theTilesAreTheAppsThenTheCustomDecision() throws {
-        let tiles = DecisionAppsLogic.tiles(for: try apps())
-        #expect(tiles.count == 8 && tiles.last?.target == .custom && tiles.last?.title == "Custom decision")
-        #expect(tiles.first == AppTile(id: "email-triage", title: "Email triage", subtitle: "Paste an email",
-                                       symbol: "envelope.badge", target: .decision("email-triage")))
-        #expect(Set(tiles.map(\.id)).count == 8)
-        #expect(DecisionAppsLogic.tiles(for: []).map(\.target) == [.custom])
-    }
-
     @Test func everyCustomSampleCanRunAndTheScoreDefaultHasTenLevels() {
         #expect(DecisionsLogic.samples.map(\.id) == ["email", "policy", "incident", "invoice"])
         for sample in DecisionsLogic.samples {

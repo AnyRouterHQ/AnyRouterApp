@@ -1,0 +1,120 @@
+import SwiftData
+import SwiftUI
+
+/// Sheet wrapper: the Apps list in its own navigation stack with a Close button and the Recent list one tap away.
+struct AppsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
+    @Environment(AppState.self) private var app
+    @Environment(ShellModel.self) private var shell
+    @State private var path: [AppsRoute] = []
+    @State private var showsRecent = false
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            AppsScreen(showsRecent: $showsRecent)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                }
+                .navigationDestination(for: AppsRoute.self) { route in
+                    switch route {
+                    case .extract: ExtractScreen()
+                    case .decision, .saved, .custom, .inProgress: AppRunnerEntry(route: route, showsRecent: $showsRecent)
+                    }
+                }
+        }
+        .sheet(isPresented: $showsRecent) {
+            DecisionRecentList { path = [.inProgress] }
+        }
+        .onChange(of: app.account.state.isSignedIn, initial: true) { _, signedIn in app.decisions.isSignedIn = signedIn }
+        .task {
+            let store = app.decisions
+            store.attach(context)
+            store.loadApps()
+            if let text = shell.takeDecisionDraft() {
+                store.startCustom(state: text)
+                path = [.inProgress]
+            }
+            await store.loadModels()
+        }
+    }
+}
+
+/// The runner behind a row. It resets the form once, as it opens, and only then shows it, so the screen never flashes
+/// the previous run. `.inProgress` keeps what the store already holds.
+struct AppRunnerEntry: View {
+    @Environment(AppState.self) private var app
+    let route: AppsRoute
+    @Binding var showsRecent: Bool
+    @State private var started: Bool
+
+    init(route: AppsRoute, showsRecent: Binding<Bool>) {
+        self.route = route
+        _showsRecent = showsRecent
+        _started = State(initialValue: route == .inProgress)
+    }
+
+    var body: some View {
+        if started {
+            DecisionRunnerScreen(showsRecent: $showsRecent)
+        } else {
+            Color.clear.onAppear(perform: begin)
+        }
+    }
+
+    private func begin() {
+        let store = app.decisions
+        switch route {
+        case .decision(let id): store.start(store.apps.first { $0.id == id })
+        case .saved(let id): store.start(store.savedApps.first { $0.id == id })
+        case .custom: store.start(nil)
+        case .extract, .inProgress: break
+        }
+        started = true
+    }
+}
+
+/// The Apps list: Read & extract, then Decide. Each row opens straight into "paste or snap, then Run".
+struct AppsScreen: View {
+    @Environment(AppState.self) private var app
+    @Environment(\.modelContext) private var context
+    @Query(sort: \SavedDecisionApp.createdAt, order: .reverse) private var saved: [SavedDecisionApp]
+    @Binding var showsRecent: Bool
+
+    var body: some View {
+        let store = app.decisions
+        let signedIn = app.account.state.isSignedIn
+        List {
+            if let error = store.appsError {
+                Section { ErrorLabel(error) }
+            }
+            ForEach(AppsLogic.sections(bundled: store.apps, saved: saved.compactMap { $0.app })) { section in
+                Section(section.title) {
+                    ForEach(section.entries) { entry in
+                        AppRow(model: AppsLogic.row(entry, signedIn: signedIn), route: entry.route)
+                            .swipeActions {
+                                if case .saved(let savedApp) = entry {
+                                    Button(role: .destructive) { delete(savedApp) } label: { Label("Delete", systemImage: "trash") }
+                                }
+                            }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Apps")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showsRecent = true } label: { Label("Recent", systemImage: "clock.arrow.circlepath") }
+                    .accessibilityIdentifier("apps-recent")
+            }
+        }
+        .onChange(of: saved.map(\.id), initial: true) { store.savedApps = saved.compactMap { $0.app } }
+    }
+
+    private func delete(_ savedApp: DecisionApp) {
+        guard let record = saved.first(where: { $0.app?.id == savedApp.id }) else { return }
+        context.delete(record)
+        try? context.save()
+    }
+}
