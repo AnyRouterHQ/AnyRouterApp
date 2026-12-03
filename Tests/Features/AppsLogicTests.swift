@@ -119,7 +119,7 @@ struct AppsLogicTests {
     @Test func everyCustomSampleCanBeSavedAsAnApp() throws {
         for sample in DecisionsLogic.samples {
             let app = try made(sample.questions, state: sample.state).get()
-            #expect(DecisionAppsLogic.problem(with: app) == nil, sample.id)
+            #expect(DecisionAppsLogic.problem(with: app) == nil, "\(sample.id)")
         }
     }
 }
