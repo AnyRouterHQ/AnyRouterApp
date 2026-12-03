@@ -26,7 +26,6 @@ struct DecisionRunnerScreen: View {
                     Text("\(store.state.count) of \(DecisionsLogic.maxStateCharacters) characters")
                 }
             }
-            if store.app?.id == DecisionAppsLogic.pasteAppID { PasteCard(state: store.state) }
             if store.app?.photoFirst != true { photoSection(store) }
             Section {
                 DisclosureGroup("Questions", isExpanded: $showsQuestions) { questionRows($store) }

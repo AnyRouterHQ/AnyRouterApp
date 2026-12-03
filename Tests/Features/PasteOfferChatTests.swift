@@ -31,6 +31,15 @@ struct PasteOfferChatTests {
         #expect(vm.pasteOffered)
     }
 
+    /// The block itself is kept, so the chip can show what the device found in it.
+    @Test func theOfferKeepsTheBlockThatWasPasted() async throws {
+        let vm = try await chat()
+        type(vm, paragraph)
+        #expect(vm.pastedBlock == paragraph)
+        type(vm, paragraph + " Thanks")
+        #expect(vm.pastedBlock.isEmpty)
+    }
+
     @Test func theNextEditThatIsNotAPasteHidesTheOffer() async throws {
         let vm = try await chat()
         type(vm, paragraph)

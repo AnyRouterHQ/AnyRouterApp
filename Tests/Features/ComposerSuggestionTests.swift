@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import Testing
+import UIKit
 @testable import AnyRouter
 
 /// What shows above the composer, in what order, and what a chip does. One row holds the starters, the clipboard's
@@ -29,11 +30,12 @@ struct ComposerSuggestionTests {
 
     private func state(
         messages: Bool = false, empty: Bool = true, clipboard: ClipboardKind? = nil, content: ClipboardKind? = nil,
-        pasted: Bool = false, dictating: Bool = false, mentions: Bool = false, tools: Bool = true, vision: Bool = true
+        pasted: Bool = false, dictating: Bool = false, mentions: Bool = false, tools: Bool = true, vision: Bool = true,
+        pastedText: String = ""
     ) -> ComposerSuggestionState {
         ComposerSuggestionState(chatHasMessages: messages, inputIsEmpty: empty, clipboardKind: clipboard, clipboardContent: content,
                                 pasteOffered: pasted, isDictating: dictating, mentionPanelOpen: mentions,
-                                supportsTools: tools, supportsVision: vision)
+                                supportsTools: tools, supportsVision: vision, pastedText: pastedText)
     }
 
     private func show(
@@ -107,6 +109,36 @@ struct ComposerSuggestionTests {
     @Test func aHiddenPresetIsLeftOut() {
         let shown = show(state(content: .text), presets: catalog.filter { $0 != "explain-text" })
         #expect(ids(shown) == ["preset.fix-english", "preset.translate", "preset.summarize", "more"])
+    }
+
+    // MARK: - What the device found in a paste
+
+    private let json = #"{"name": "Ada", "tags": ["math", "code"]}"#
+
+    /// A paste the device recognizes leads the row, ahead of the presets, and a tap on it shows the details.
+    @Test func aPastedJSONLeadsTheRow() {
+        let shown = show(state(empty: false, pasted: true, pastedText: json))
+        #expect(ids(shown) == ["detected", "preset.fix", "preset.sum", "more"])
+        #expect(shown?.mode == .pasted && shown?.list == false)
+        #expect(shown?.items.first == .detected(PasteLogic.detect(json)))
+        #expect(ids(show(state(empty: false, pasted: true, pastedText: "#FF8800"), text: [])) == ["detected"], "a chip alone is still a row")
+    }
+
+    /// Plain text goes to a model, so it gets the presets only; so does text that was typed, whatever it looks like.
+    @Test func plainTextAndTypedTextGetNoDetectedChip() {
+        #expect(ids(show(state(empty: false, pasted: true, pastedText: "Fix the mistakes in this sentence, please."))) == ["preset.fix", "preset.sum", "more"])
+        #expect(ids(show(state(empty: false, pasted: true))) == ["preset.fix", "preset.sum", "more"])
+        #expect(show(state(empty: false, pasted: false, pastedText: json)) == nil, "typing is not a paste")
+    }
+
+    @Test func everyKindHasItsOwnRealSymbol() {
+        let kinds: [PasteKind] = [
+            .json(pretty: ""), .jwt(header: "", payload: "", expiry: nil), .cron(fields: [], summary: ""),
+            .stackTrace(language: "Swift", frames: []), .color(hex: "", rgb: ""), .text,
+        ]
+        let symbols = kinds.map { ComposerSuggestionLogic.symbol($0) }
+        #expect(Set(symbols).count == kinds.count)
+        for symbol in symbols { #expect(UIImage(systemName: symbol) != nil, "\(symbol)") }
     }
 
     // MARK: - A chat with messages

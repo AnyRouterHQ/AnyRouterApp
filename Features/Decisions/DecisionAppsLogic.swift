@@ -48,9 +48,6 @@ struct DecisionApp: Identifiable, Equatable, Hashable, Codable, Sendable {
 }
 
 enum DecisionAppsLogic {
-    /// The app whose screen also shows what the device itself found in the paste (`PasteLogic`).
-    static let pasteAppID = "paste"
-
     private struct Document: Decodable { var apps: [DecisionApp] }
     private final class Anchor {}
 

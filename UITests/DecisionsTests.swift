@@ -20,6 +20,56 @@ final class DecisionsTests: XCTestCase {
         XCTAssertTrue(app.buttons["apps-tile-custom"].exists)
     }
 
+    func testTheListHasSectionsAndTheCustomDecisionLeadsTheDecisions() {
+        let app = XCUIApplication.launchedOnDemoData()
+        openApps(app)
+        let custom = app.buttons["apps-tile-custom"]
+        let email = app.buttons["apps-tile-email-triage"]
+        XCTAssertTrue(custom.waitForExistence(timeout: 5) && email.exists)
+        XCTAssertTrue(app.buttons["apps-extract"].exists, "Extract is a row of the same list")
+        XCTAssertLessThan(app.buttons["apps-extract"].frame.minY, custom.frame.minY, "Read & extract comes before Decide")
+        XCTAssertLessThan(custom.frame.minY, email.frame.minY, "the custom decision is the first of the decisions")
+    }
+
+    func testACustomDecisionSavesAsAnAppAndDeletes() {
+        let app = XCUIApplication.launchedOnDemoData()
+        openApps(app)
+        app.buttons["apps-tile-custom"].tap()
+        XCTAssertTrue(app.navigationBars["Custom decision"].waitForExistence(timeout: 10))
+        let sample = app.buttons["decisions-sample-Email"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 5))
+        sample.tap()
+        let save = app.buttons["decisions-save-app"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5), "a custom decision with questions can be saved")
+        save.tap()
+        let alert = app.alerts["Save as app"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.textFields.firstMatch.typeText("Refunds")
+        alert.buttons["Save"].tap()
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'apps-saved-'")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "the saved app is on the list")
+        saved.swipeLeft()
+        app.buttons["Delete"].tap()
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 5), "swipe to delete removes it")
+    }
+
+    func testRecentOpensTheListOfEarlierRunsAndCloseReturns() {
+        let app = XCUIApplication.launchedOnDemoData()
+        openApps(app)
+        app.buttons["apps-tile-email-triage"].tap()
+        XCTAssertTrue(app.navigationBars["Email triage"].waitForExistence(timeout: 10))
+        let recent = app.buttons["decisions-recent"]
+        XCTAssertTrue(recent.waitForExistence(timeout: 5), "the bar has Recent")
+        recent.tap()
+        let sheet = app.navigationBars["Recent"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "the Recent list opened")
+        sheet.buttons["Close"].tap()
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "Close returns to the app")
+        XCTAssertTrue(app.navigationBars["Email triage"].exists, "back on the app")
+    }
+
     func testAnAppRunsFromAPastedTextAndAnswersInAWord() {
         let app = XCUIApplication()
         app.launchArguments = ["-ARDemoData", "YES"]

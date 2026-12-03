@@ -8,6 +8,8 @@ struct Composer: View {
     var hasModel: Bool
     var presets: PresetStore?
     @State private var showsPresets = false
+    /// The details of what the device found in the last paste (the "JSON" chip).
+    @State private var showsPasteDetails = false
     @State private var showsPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showsCamera = false
@@ -135,6 +137,7 @@ struct Composer: View {
                         onClipboard: { pasteClipboard($0) },
                         onPreset: { pick($0, mode: suggestions.mode) },
                         onFollowUp: { model.fill($0) },
+                        onDetected: { showsPasteDetails = true },
                         onSend: { send(.preset($0)) },
                         onEditPresets: { shell.presentSettings(closeSidebar: false, destination: .presets) })
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
@@ -274,6 +277,9 @@ struct Composer: View {
             if let presets {
                 PresetSheet(store: presets, onPick: { pick($0, mode: .starters) }, onSend: { send(.preset($0)) })
             }
+        }
+        .sheet(isPresented: $showsPasteDetails) {
+            PasteDetailsSheet(text: model.pastedBlock)
         }
         .task { app.clipboard.check(composerEmpty: model.input.isEmpty) }
         .task {

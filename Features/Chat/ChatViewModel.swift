@@ -547,6 +547,8 @@ final class ChatViewModel {
     /// True while presets are offered for a paste: set by a paste into the composer, cleared by the next edit that is
     /// not a paste, by a send, and by a choice.
     private(set) var pasteOffered = false
+    /// The block that was pasted, for `PasteLogic.detect`. Only meaningful while `pasteOffered`.
+    private(set) var pastedBlock = ""
     /// Text the app put in the composer itself (a preset, a Shortcut). The change that brings exactly this text is not a paste.
     @ObservationIgnored private var ownText: String?
 
@@ -570,7 +572,9 @@ final class ChatViewModel {
         let own = ownText
         ownText = nil
         if new.isEmpty { presetSkill = nil }
-        pasteOffered = new != own && PasteOfferLogic.pastedText(from: old, to: new) != nil
+        let pasted = new == own ? nil : PasteOfferLogic.pastedText(from: old, to: new)
+        pasteOffered = pasted != nil
+        pastedBlock = pasted ?? ""
     }
 
     /// Applies a preset to what was pasted: the composer gets the prompt, then the text, ready to edit or send.

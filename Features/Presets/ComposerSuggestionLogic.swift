@@ -7,6 +7,8 @@ enum ComposerSuggestion: Identifiable, Equatable, Sendable {
     case preset(PromptPreset)
     /// A short question about the reply that just arrived. A tap puts it in the composer.
     case followUp(String)
+    /// What the device itself found in a fresh paste (JSON, a token, a cron line, a trace, a color). A tap shows the details.
+    case detected(PasteKind)
     /// A menu with every preset and a way to edit them.
     case more
 
@@ -15,6 +17,7 @@ enum ComposerSuggestion: Identifiable, Equatable, Sendable {
         case .clipboard: "clipboard"
         case .preset(let preset): "preset.\(preset.id)"
         case .followUp(let text): "follow.\(text)"
+        case .detected: "detected"
         case .more: "more"
         }
     }
@@ -58,6 +61,8 @@ struct ComposerSuggestionState: Equatable, Sendable {
     var supportsTools: Bool
     /// The model can see photos.
     var supportsVision: Bool
+    /// The block that was pasted, read by `PasteLogic.detect`. Only used while `pasteOffered`.
+    var pastedText: String = ""
 }
 
 /// The one place that decides what appears above the composer. No UI, so it is tested directly.
@@ -98,7 +103,8 @@ enum ComposerSuggestionLogic {
 
     /// Rules, first match wins:
     /// - nothing while dictating or while the @ list is open;
-    /// - a fresh paste in the composer: the text presets, to apply to that text;
+    /// - a fresh paste in the composer: what the device found in it (JSON, a token ...), if anything, then the text presets, to
+    ///   apply to that text. Nothing reads the clipboard: only text already in the composer is looked at;
     /// - nothing while the composer has text;
     /// - a chat with messages: the waiting copy's chip and its quick actions as chips, else nothing;
     /// - an empty chat: a list of what to do with the clipboard (`clipboardPresetIDs`), or the person's own presets and
@@ -111,7 +117,7 @@ enum ComposerSuggestionLogic {
     ) -> ComposerSuggestions? {
         guard !state.isDictating, !state.mentionPanelOpen else { return nil }
         if state.pasteOffered, !state.inputIsEmpty {
-            return row(.pasted, list: false, leading: [], presets: textPresets)
+            return row(.pasted, list: false, leading: detected(in: state.pastedText), presets: textPresets)
         }
         guard state.inputIsEmpty else { return nil }
         if state.chatHasMessages {
@@ -148,6 +154,26 @@ enum ComposerSuggestionLogic {
     /// phone use case) runs as usual and never reads the clipboard.
     static func actsOnClipboard(_ preset: PromptPreset, kind: ClipboardKind, tools: Bool, vision: Bool) -> Bool {
         clipboardPresetIDs(kind, tools: tools, vision: vision).contains(preset.id)
+    }
+
+    // MARK: Paste details
+
+    /// The chip for a paste the device recognizes. Plain text gets none: a model reads it.
+    static func detected(in pasted: String) -> [ComposerSuggestion] {
+        let kind = PasteLogic.detect(pasted)
+        return kind == .text ? [] : [.detected(kind)]
+    }
+
+    /// The SF Symbol of a detected kind's chip.
+    static func symbol(_ kind: PasteKind) -> String {
+        switch kind {
+        case .json: "curlybraces"
+        case .jwt: "key"
+        case .cron: "clock"
+        case .stackTrace: "ladybug"
+        case .color: "paintpalette"
+        case .text: "doc.text"
+        }
     }
 
     // MARK: Prefill

@@ -299,7 +299,7 @@ struct DecisionsStoreTests {
 
     @Test func theBundledAppsLoadAndAMissingFileIsReported() async throws {
         let (store, _) = try await appStore()
-        #expect(store.apps.count == 5 && store.appsError == nil)
+        #expect(store.apps.count == 4 && store.appsError == nil)
         let broken = newStore()
         broken.loadApps(bundle: Bundle(path: NSTemporaryDirectory()))
         #expect(broken.apps.isEmpty && broken.appsError != nil)

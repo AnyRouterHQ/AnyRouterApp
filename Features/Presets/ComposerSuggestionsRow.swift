@@ -9,6 +9,7 @@ struct ComposerSuggestionsRow: View {
     var onClipboard: (ClipboardKind) -> Void
     var onPreset: (PromptPreset) -> Void
     var onFollowUp: (String) -> Void
+    var onDetected: () -> Void
     var onSend: (PromptPreset) -> Void
     var onEditPresets: () -> Void
     // One label height and one symbol box for every chip: symbols differ in height and glass sizes itself to its label,
@@ -32,6 +33,7 @@ struct ComposerSuggestionsRow: View {
                 case .more: moreMenu
                 case .clipboard(let kind): clipboardChip(kind)
                 case .followUp(let text): followUpChip(text)
+                case .detected(let kind): detectedChip(kind)
                 }
             }
         }
@@ -88,6 +90,7 @@ struct ComposerSuggestionsRow: View {
                         case .clipboard(let kind): clipboardChip(kind)
                         case .preset(let preset): presetChip(preset)
                         case .followUp(let text): followUpChip(text)
+                        case .detected(let kind): detectedChip(kind)
                         case .more: moreMenu
                         }
                     }
@@ -140,6 +143,19 @@ struct ComposerSuggestionsRow: View {
         .controlSize(.regular)
         .frame(minHeight: 44)
         .accessibilityIdentifier("composer.suggestion.followup")
+    }
+
+    /// What the device found in the paste, in the same glass as the presets. Tapping it shows the details.
+    private func detectedChip(_ kind: PasteKind) -> some View {
+        Button { onDetected() } label: {
+            chipLabel(PasteLogic.title(kind), ComposerSuggestionLogic.symbol(kind))
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.capsule)
+        .controlSize(.regular)
+        .frame(minHeight: 44)
+        .accessibilityHint("Shows what was found in the paste")
+        .accessibilityIdentifier("composer.suggestion.detected")
     }
 
     private func presetChip(_ preset: PromptPreset) -> some View {
