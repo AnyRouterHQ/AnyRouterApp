@@ -16,6 +16,8 @@
 //
 // Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, APPLE_TEAM_ID, IOS_DIST_P12
 // (base64), IOS_DIST_P12_PASSWORD, PROFILES ("bundle=Profile name,..."),
+// CAPABILITIES ("bundle=ASSOCIATED_DOMAINS+...", optional: what the bundle's
+// entitlements claim; a missing one is turned on and the profile remade),
 // EXPORT_OPTIONS (path of the export options plist to write).
 
 import { execFileSync } from "node:child_process";
@@ -32,6 +34,13 @@ const PROFILES = (process.env.PROFILES || "")
   .split(",")
   .map((pair) => pair.split("=").map((s) => s.trim()))
   .filter(([bundle, name]) => bundle && name);
+const CAPABILITIES = new Map(
+  (process.env.CAPABILITIES || "")
+    .split(",")
+    .map((pair) => pair.split("=").map((s) => s.trim()))
+    .filter(([bundle, caps]) => bundle && caps)
+    .map(([bundle, caps]) => [bundle, caps.split("+").map((c) => c.trim()).filter(Boolean)])
+);
 
 function token() {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -95,21 +104,43 @@ async function certificateId(p12) {
   return match.id;
 }
 
+/** Turns on the capabilities the bundle's entitlements claim. True when one was missing: a profile made before it lacks it. */
+async function ensureCapabilities(bundle) {
+  const wanted = CAPABILITIES.get(bundle.attributes.identifier) ?? [];
+  if (!wanted.length) return false;
+  const { data } = await asc("GET", `/v1/bundleIds/${bundle.id}/bundleIdCapabilities?limit=200`);
+  const have = new Set(data.map((c) => c.attributes.capabilityType));
+  let added = false;
+  for (const capabilityType of wanted.filter((c) => !have.has(c))) {
+    await asc("POST", "/v1/bundleIdCapabilities", {
+      data: {
+        type: "bundleIdCapabilities",
+        attributes: { capabilityType },
+        relationships: { bundleId: { data: { type: "bundleIds", id: bundle.id } } },
+      },
+    });
+    summary(`Turned on ${capabilityType} for ${bundle.attributes.identifier}.`);
+    added = true;
+  }
+  return added;
+}
+
 /** The bundle's App Store profile with that certificate, made once and reused. */
 async function profile(certId, bundleId, name) {
+  const bundles = await asc("GET", `/v1/bundleIds?filter[identifier]=${bundleId}&limit=20`);
+  const bundle = bundles.data.find((b) => b.attributes.identifier === bundleId);
+  if (!bundle) throw new Error(`No bundle id ${bundleId} in App Store Connect`);
+  const stale = await ensureCapabilities(bundle);
   const found = await asc(
     "GET",
     `/v1/profiles?filter[name]=${encodeURIComponent(name)}&include=certificates&limit=20`
   );
   for (const p of found.data.filter((p) => p.attributes.name === name)) {
     const certs = p.relationships?.certificates?.data?.map((c) => c.id) ?? [];
-    if (p.attributes.profileState === "ACTIVE" && certs.includes(certId)) return p;
-    // Expired, invalid, or made for another certificate: replace it.
+    if (!stale && p.attributes.profileState === "ACTIVE" && certs.includes(certId)) return p;
+    // Expired, invalid, made for another certificate, or made before a capability was turned on: replace it.
     await asc("DELETE", `/v1/profiles/${p.id}`);
   }
-  const bundles = await asc("GET", `/v1/bundleIds?filter[identifier]=${bundleId}&limit=20`);
-  const bundle = bundles.data.find((b) => b.attributes.identifier === bundleId);
-  if (!bundle) throw new Error(`No bundle id ${bundleId} in App Store Connect`);
   const made = await asc("POST", "/v1/profiles", {
     data: {
       type: "profiles",

@@ -109,6 +109,8 @@ jobs:
         env:
           ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
           PROFILES: oneni.anyr.app=AnyRouter App Store CI,oneni.anyr.app.share=AnyRouter Share App Store CI,oneni.anyr.app.controls=AnyRouter Controls App Store CI
+          # What the app's entitlements claim (webcredentials for the Clerk sign-in sheet); ci-signing turns a missing one on.
+          CAPABILITIES: oneni.anyr.app=ASSOCIATED_DOMAINS
           EXPORT_OPTIONS: ${{ runner.temp }}/ExportOptions.plist
         run: node .github/scripts/ci-signing.mjs setup
 
