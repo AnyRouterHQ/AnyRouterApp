@@ -117,6 +117,18 @@ struct CloudListLogicTests {
         #expect(rows.first { $0.title == "Freebie" }?.rankText == nil, "a model without traffic has no rank")
     }
 
+    @Test func isListedHidesHiddenAndBYOKModelsUnlessSearching() {
+        let mini = models[4]
+        let byok = models[2]
+        let hidden = CloudModelPrefs(hidden: [mini.wireID])
+        let all = ModelFilter(hideNeedsKey: false)
+        #expect(CloudListLogic.isListed(mini, needle: "", filter: all, prefs: CloudModelPrefs()), "a plain model is listed")
+        #expect(!CloudListLogic.isListed(mini, needle: "", filter: all, prefs: hidden), "a hidden model stays out of the lists")
+        #expect(CloudListLogic.isListed(mini, needle: "GPT", filter: all, prefs: hidden), "a search still finds a hidden model")
+        #expect(!CloudListLogic.isListed(mini, needle: "claude", filter: all, prefs: hidden), "a search keeps only matches")
+        #expect(!CloudListLogic.isListed(byok, needle: "", filter: all, prefs: CloudModelPrefs()), "the BYOK router is not listed")
+    }
+
     @Test func onlyTheTopThisWeekSortShowsUsageOnTheRows() {
         let mini = models[4]
         let usage = [mini.wireID: ModelUsage(id: mini.wireID, rank: 1, tokens: 5000, requests: 40)]

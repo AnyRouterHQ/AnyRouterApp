@@ -55,12 +55,8 @@ enum CloudListLogic {
                 // Signed out nothing is installed. The catalog is public, so every model that can be routed at all is listed.
                 return false
             }
-            if !filter.matches(model) { return false }
-            // A hidden model stays out of the lists. A search still finds it, so it can be brought back.
-            if !searching && prefs.isHidden(model) { return false }
             if sort == .free && model.cloud?.pricing.isFree != true { return false }
-            if searching { return ModelPickerLogic.matches(model, needle) }
-            return model.id != ModelDescriptor.byokRouterID
+            return isListed(model, needle: needle, filter: filter, prefs: prefs)
         }
         candidates.sort { lhs, rhs in
             if lhs.isInstalled != rhs.isInstalled { return lhs.isInstalled }
@@ -76,6 +72,16 @@ enum CloudListLogic {
         }
         let shownIDs = starredIDs.union(topPicks.map(\.id))
         return CloudList(topPicks: topPicks, rest: candidates.filter { !shownIDs.contains($0.id) }, starred: starred)
+    }
+
+    /// The part of the list rules that does not depend on availability or sort. `needle` is already trimmed.
+    static func isListed(_ model: ModelDescriptor, needle: String, filter: ModelFilter, prefs: CloudModelPrefs) -> Bool {
+        let searching = !needle.isEmpty
+        if !filter.matches(model) { return false }
+        // A hidden model stays out of the lists. A search still finds it, so it can be brought back.
+        if !searching && prefs.isHidden(model) { return false }
+        if searching { return ModelPickerLogic.matches(model, needle) }
+        return model.id != ModelDescriptor.byokRouterID
     }
 
     private static func shortList(
