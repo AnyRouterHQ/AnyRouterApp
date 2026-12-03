@@ -1,3 +1,5 @@
+import SwiftUI
+
 /// The row under a finished reply: the action icons (copy, share, read aloud, regenerate), the sources and memories
 /// icons when there are any, the model name as a short caption, then a "…" button that opens a sheet with every
 /// detail (cost and speed too). All icons share one size and sit on one centre line. At accessibility text sizes, or
