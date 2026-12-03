@@ -18,8 +18,8 @@ struct AttachmentCard: View {
         }
         .padding(10)
         .frame(maxWidth: 300, alignment: .leading)
-        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 14))
-        .contentShape(.rect(cornerRadius: 14))
+        .cardSurface()
+        .contentShape(.rect(cornerRadius: ARTheme.radiusLarge))
     }
 }
 
@@ -44,7 +44,7 @@ struct FileThumbnail: View {
         }
         .frame(width: side, height: side)
         .background(Color(.tertiarySystemFill))
-        .clipShape(.rect(cornerRadius: 8))
+        .clipShape(.rect(cornerRadius: ARTheme.radius))
         .task(id: attachment.id) {
             image = await ThumbnailMaker.image(for: attachment.url(in: store.root), side: side, scale: displayScale)
         }

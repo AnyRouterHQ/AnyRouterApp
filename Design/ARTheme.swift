@@ -4,6 +4,8 @@ import SwiftUI
 enum ARTheme {
     static let radius: CGFloat = 10
     static let radiusLarge: CGFloat = 14
+    /// The user's message bubble, rounder than a card so the two read as different things.
+    static let radiusBubble: CGFloat = 18
     static let radiusXL: CGFloat = 24
     static let pagePadding: CGFloat = 16
     /// The chat column on a wide screen, margins included, so a line stays readable on an iPad.

@@ -62,6 +62,7 @@ extension Theme {
                 configuration.label
                     .padding(.leading, 12)
                     .overlay(alignment: .leading) {
+                        // A rule line, not text: it stays 3 pt.
                         Color(.separator).frame(width: 3)
                     }
                     .markdownTextStyle { ForegroundColor(.secondary) }
@@ -94,6 +95,7 @@ struct CodeBlockView: View {
     static let lineNumberThreshold = 6
 
     @State private var hasMore = false
+    @ScaledMetric(relativeTo: .body) private var fadeWidth: CGFloat = 56
 
     private var code: String { content.trimmingCharacters(in: .newlines) }
 
@@ -137,11 +139,11 @@ struct CodeBlockView: View {
                     Color.black
                     // Wide enough to fade a few characters, so a cut line reads as "scrolls" (audit #25: 28 pt faded one).
                     LinearGradient(colors: [.black, hasMore ? .clear : .black], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 56)
+                        .frame(width: fadeWidth)
                 }
             }
         }
-        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: ARTheme.radius))
+        .cardSurface()
     }
 
     static func lineCount(_ code: String) -> Int {

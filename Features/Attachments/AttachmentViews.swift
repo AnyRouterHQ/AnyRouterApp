@@ -45,7 +45,7 @@ struct AttachmentChip: View {
             }
             if attachment.kind == .image {
                 AttachmentThumbnail(attachment: attachment, store: store, side: 44)
-                    .clipShape(.rect(cornerRadius: 8))
+                    .clipShape(.rect(cornerRadius: ARTheme.radius))
                     .padding(.leading, 6)
             } else {
                 Label(attachment.filename, systemImage: AttachmentLogic.systemImage(for: attachment.kind))
@@ -63,7 +63,7 @@ struct AttachmentChip: View {
             .accessibilityLabel("Remove \(attachment.filename)")
         }
         .frame(minHeight: 44)
-        .background(.quaternary, in: .rect(cornerRadius: 14))
+        .cardSurface()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("attachment-chip.\(attachment.filename)")
     }
@@ -133,7 +133,7 @@ struct MessageAttachments: View {
     private func content(_ attachment: ChatAttachment) -> some View {
         if attachment.kind == .image {
             AttachmentThumbnail(attachment: attachment, store: store, side: 160)
-                .clipShape(.rect(cornerRadius: 16))
+                .clipShape(.rect(cornerRadius: ARTheme.radiusLarge))
         } else {
             AttachmentCard(attachment: attachment, store: store)
         }

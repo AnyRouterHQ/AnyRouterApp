@@ -23,7 +23,7 @@ struct ToolApprovalCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 14))
+        .cardSurface()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tool-approval.inline")
     }
