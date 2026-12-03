@@ -112,12 +112,14 @@ final class ExtractSession {
     }
 
     func load(images: [Data], name: String) async {
+        guard phase == .idle else { return }
         begin(name)
         defer { phase = .idle }
         await read(images, name: name)
     }
 
     func load(pdf data: Data, name: String) async {
+        guard phase == .idle else { return }
         begin(name)
         defer { phase = .idle }
         if let layer = TextExtraction.pdfText(data) {

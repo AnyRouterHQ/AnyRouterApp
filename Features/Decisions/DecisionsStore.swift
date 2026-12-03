@@ -22,6 +22,7 @@ final class DecisionsStore {
     private(set) var imageError: String?
     private(set) var phase: Phase = .idle
     private var pickedID: String?
+    private var runCount = 0
 
     private let service: any DecisionsService
     let models: ModelStore
@@ -48,6 +49,7 @@ final class DecisionsStore {
     }
 
     func start(_ app: DecisionApp?) {
+        runCount += 1
         self.app = app
         state = ""
         questions = []
@@ -163,18 +165,26 @@ final class DecisionsStore {
 
     func run() async {
         guard canRun, let request else { return }
+        let ran = (modelID: modelID, state: state, questions: questions, appID: app?.id ?? "")
+        runCount += 1
+        let id = runCount
         phase = .running
         do {
             let result = try await service.run(request)
-            phase = .finished(result)
-            save(result)
+            save(result, modelID: ran.modelID, state: ran.state, questions: ran.questions, appID: ran.appID)
+            finish(id, .finished(result))
         } catch {
-            phase = .failed(message: error.localizedDescription, canChangeModel: error is DecisionRunError)
+            finish(id, .failed(message: error.localizedDescription, canChangeModel: error is DecisionRunError))
         }
+    }
+
+    private func finish(_ id: Int, _ phase: Phase) {
+        if id == runCount { self.phase = phase }
     }
 
     func restore(_ record: DecisionRunRecord) {
         guard let result = record.result else { return }
+        runCount += 1
         app = (apps + savedApps).first { $0.id == record.appID }
         pickedID = record.modelID
         state = record.state
@@ -184,9 +194,9 @@ final class DecisionsStore {
         phase = .finished(result)
     }
 
-    private func save(_ result: DecisionResult) {
+    private func save(_ result: DecisionResult, modelID: String, state: String, questions: [QuestionDraft], appID: String) {
         guard let context, let record = try? DecisionRunRecord(
-            modelID: modelID, state: state, questions: questions, result: result, appID: app?.id ?? "") else { return }
+            modelID: modelID, state: state, questions: questions, result: result, appID: appID) else { return }
         context.insert(record)
         if let all = try? context.fetch(FetchDescriptor<DecisionRunRecord>(sortBy: [SortDescriptor(\.createdAt, order: .reverse)])) {
             for old in all.dropFirst(DecisionsLogic.recentLimit) { context.delete(old) }

@@ -226,6 +226,41 @@ struct DecisionsStoreTests {
         withExtendedLifetime(container) {}
     }
 
+    @Test func aRunSavesTheFormThatRanEvenWhenItIsEditedWhileInFlight() async throws {
+        let (container, context) = try makeContext()
+        let service = FakeDecisionsService()
+        let gate = DecisionGate()
+        service.gate = gate
+        let store = await makeStore(service, context: context)
+        let task = Task { await store.run() }
+        while store.phase != .running { await Task.yield() }
+        store.state = "A different email"
+        store.questions[0].prompt = "Something else?"
+        gate.open()
+        await task.value
+        let saved = try context.fetch(FetchDescriptor<DecisionRunRecord>())
+        #expect(saved.count == 1)
+        #expect(saved[0].state == "Please refund my order")
+        #expect(saved[0].questions.map(\.prompt) == ["Is it urgent?"])
+        withExtendedLifetime(container) {}
+    }
+
+    @Test func aResultThatArrivesAfterTheFormWasResetIsSavedButNotShown() async throws {
+        let (container, context) = try makeContext()
+        let service = FakeDecisionsService()
+        let gate = DecisionGate()
+        service.gate = gate
+        let store = await makeStore(service, context: context)
+        let task = Task { await store.run() }
+        while store.phase != .running { await Task.yield() }
+        store.start(nil)
+        gate.open()
+        await task.value
+        #expect(store.phase == .idle)
+        #expect(try context.fetchCount(FetchDescriptor<DecisionRunRecord>()) == 1)
+        withExtendedLifetime(container) {}
+    }
+
     @Test func runIsDisabledWhileARunIsInFlight() async {
         let service = FakeDecisionsService()
         let gate = DecisionGate()

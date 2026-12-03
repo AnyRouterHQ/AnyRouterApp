@@ -125,6 +125,7 @@ struct ExtractScreen: View {
             } label: {
                 Label(session.text.isEmpty ? "Choose a document" : "Choose another", systemImage: "doc.badge.plus")
             }
+            .disabled(session.phase != .idle)
             .accessibilityIdentifier("extract-source")
             if session.phase == .reading {
                 ProgressView("Reading")

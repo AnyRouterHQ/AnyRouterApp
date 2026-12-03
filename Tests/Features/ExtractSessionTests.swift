@@ -123,6 +123,26 @@ struct ExtractSessionTests {
         #expect(await PDFPageImages.render(Data("nope".utf8)).isEmpty)
     }
 
+    @Test func aDocumentLoadedDuringAnExtractIsIgnored() async throws {
+        let (session, _) = try await make()
+        let gate = DecisionGate()
+        session.ask = { _, _ in
+            await gate.wait()
+            return ExtractSession.demoReply
+        }
+        session.applyDemo(stage: "document")
+        let run = Task { await session.extract() }
+        while session.phase != .extracting { await Task.yield() }
+        await session.load(images: [Data([1])], name: "other.png")
+        await session.load(pdf: pdf("Other"), name: "other.pdf")
+        #expect(session.sourceName == ExtractSession.demoName)
+        #expect(session.text == ExtractSession.demoText)
+        gate.open()
+        await run.value
+        #expect(session.fields.contains { $0.name == "Total" })
+        #expect(session.phase == .idle)
+    }
+
     @Test func aSeedAndAFileOpenLikeAPhotoOrAPdf() async throws {
         let (session, _) = try await make()
         await session.load(ExtractSeed(data: Data([1]), filename: "Photo.jpg", isPDF: false))

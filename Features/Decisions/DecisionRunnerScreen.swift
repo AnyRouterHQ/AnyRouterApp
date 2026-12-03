@@ -21,6 +21,7 @@ struct DecisionRunnerScreen: View {
                     store.app?.inputHint ?? "Paste an email, a policy, an incident…", text: $store.state, axis: .vertical)
                     .lineLimit(6...14)
                     .focused($focus, equals: .state)
+                    .disabled(store.phase == .running)
                     .accessibilityIdentifier("decisions-state")
             } footer: {
                 if !store.state.isEmpty {
