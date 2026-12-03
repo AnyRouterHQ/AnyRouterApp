@@ -94,8 +94,6 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
     var isOnboarding: Bool
     var platforms: [String]?
     var recommended: Bool
-    /// RAM below which the model should not be offered as runnable. Nil means use the size estimate.
-    var minRAMBytes: Int64?
     var createdAt: String?
     var updatedAt: String?
     var memory: CatalogMemory?
@@ -123,7 +121,7 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
         origin: CatalogOrigin = .bundled, sha256: String? = nil, iconKey: String? = nil,
         badges: [CatalogBadge] = [], supportsThinking: Bool = false, vision: CatalogVision? = nil,
         isOnboarding: Bool = false, platforms: [String]? = nil, recommended: Bool = false,
-        minRAMBytes: Int64? = nil, createdAt: String? = nil, updatedAt: String? = nil,
+        createdAt: String? = nil, updatedAt: String? = nil,
         memory: CatalogMemory? = nil, sampling: CatalogSampling? = nil, familyID: String? = nil, familyName: String? = nil, publisher: String? = nil,
         website: String? = nil, status: CatalogStatus = .current, replacedBy: String? = nil
     ) {
@@ -149,7 +147,6 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
         self.isOnboarding = isOnboarding
         self.platforms = platforms
         self.recommended = recommended
-        self.minRAMBytes = minRAMBytes
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.memory = memory
@@ -166,7 +163,7 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
         case repo, format, file, title, summary, parameters, quantization, sizeBytes
         case contextLength, license, revision, capabilities, order
         case sha256, iconKey, badges, supportsThinking, vision, isOnboarding, platforms, recommended
-        case minRAMBytes, createdAt, updatedAt, memory, sampling
+        case createdAt, updatedAt, memory, sampling
         case familyID, familyName, publisher, website, status, replacedBy
     }
 
@@ -201,7 +198,6 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
             isOnboarding: try c.decodeIfPresent(Bool.self, forKey: .isOnboarding) ?? false,
             platforms: try c.decodeIfPresent([String].self, forKey: .platforms),
             recommended: try c.decodeIfPresent(Bool.self, forKey: .recommended) ?? false,
-            minRAMBytes: try c.decodeIfPresent(Int64.self, forKey: .minRAMBytes),
             createdAt: try c.decodeIfPresent(String.self, forKey: .createdAt),
             updatedAt: try c.decodeIfPresent(String.self, forKey: .updatedAt),
             memory: try c.decodeIfPresent(CatalogMemory.self, forKey: .memory),
@@ -238,7 +234,6 @@ struct CatalogEntry: Identifiable, Hashable, Codable, Sendable {
         if isOnboarding { try c.encode(true, forKey: .isOnboarding) }
         try c.encodeIfPresent(platforms, forKey: .platforms)
         if recommended { try c.encode(true, forKey: .recommended) }
-        try c.encodeIfPresent(minRAMBytes, forKey: .minRAMBytes)
         try c.encodeIfPresent(createdAt, forKey: .createdAt)
         try c.encodeIfPresent(updatedAt, forKey: .updatedAt)
         try c.encodeIfPresent(memory, forKey: .memory)

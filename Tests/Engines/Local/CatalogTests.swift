@@ -425,7 +425,7 @@ struct SharedCatalogTests {
         #expect(m.badges == [CatalogBadge(label: "New", tone: "success"), CatalogBadge(label: "Recommended", tone: "info")])
         #expect(m.sha256 == String(repeating: "a", count: 64), "sha256 is stored lowercase")
         #expect(m.vision == CatalogVision(mmprojFile: "mmproj-m.gguf", mmprojSize: 350_000_000))
-        #expect(m.platforms == ["ios"] && m.minRAMBytes == 6_000_000_000)
+        #expect(m.platforms == ["ios"], "the retired minRAMBytes key in old catalog JSON is ignored")
         #expect(m.createdAt == "2026-11-26" && m.updatedAt == "2026-11-27")
         #expect(m.status == .current && m.replacedBy == nil)
         let mlx = document.models[1]

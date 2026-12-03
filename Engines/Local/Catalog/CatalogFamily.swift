@@ -19,7 +19,6 @@ struct CatalogVariant: Decodable, Hashable, Sendable {
     var vision: CatalogVision?
     var isOnboarding = false
     var platforms: [String]?
-    var minRAMBytes: Int64?
     var memory: CatalogMemory?
     var sampling: CatalogSampling?
     var createdAt: String?
@@ -27,7 +26,7 @@ struct CatalogVariant: Decodable, Hashable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case repo, engine, file, params, quant, sizeBytes, contextLength, license, revision, sha256, vision
-        case isOnboarding, platforms, minRAMBytes, memory, sampling, createdAt, updatedAt
+        case isOnboarding, platforms, memory, sampling, createdAt, updatedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -51,7 +50,6 @@ struct CatalogVariant: Decodable, Hashable, Sendable {
         vision = try c.decodeIfPresent(CatalogVision.self, forKey: .vision)
         isOnboarding = try c.decodeIfPresent(Bool.self, forKey: .isOnboarding) ?? false
         platforms = try c.decodeIfPresent([String].self, forKey: .platforms)
-        minRAMBytes = try c.decodeIfPresent(Int64.self, forKey: .minRAMBytes)
         memory = try c.decodeIfPresent(CatalogMemory.self, forKey: .memory)
         sampling = try c.decodeIfPresent(CatalogSampling.self, forKey: .sampling)
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
@@ -115,7 +113,7 @@ struct CatalogFamily: Decodable, Hashable, Sendable {
                 capabilities: capabilities, order: (order ?? familyIndex) * 100 + index, sha256: variant.sha256, iconKey: logo,
                 badges: badgeList, supportsThinking: tags.contains("thinking"), vision: variant.vision,
                 isOnboarding: variant.isOnboarding, platforms: variant.platforms, recommended: isRecommended,
-                minRAMBytes: variant.minRAMBytes, createdAt: variant.createdAt, updatedAt: variant.updatedAt,
+                createdAt: variant.createdAt, updatedAt: variant.updatedAt,
                 memory: variant.memory, sampling: variant.sampling, familyID: id, familyName: name, publisher: publisher, website: website,
                 status: status, replacedBy: replacedBy)
         }
