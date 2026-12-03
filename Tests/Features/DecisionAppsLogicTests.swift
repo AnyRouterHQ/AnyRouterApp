@@ -29,9 +29,9 @@ struct DecisionAppsLogicTests {
 
     @Test func theBundledCatalogHasTheStarterAppsAndPasteInOrder() throws {
         #expect(try apps().map(\.id) == [
-            "email-triage", "receipt-sort", "traffic-sign", "incident-triage", "policy-check", "tone-check", "paste",
+            "email-triage", "receipt-sort", "traffic-sign", "tone-check", "paste",
         ])
-        #expect(try Set(apps().map(\.id)).count == 7)
+        #expect(try Set(apps().map(\.id)).count == 5)
         #expect(try apps().allSatisfy { !$0.samples.isEmpty })
     }
 
