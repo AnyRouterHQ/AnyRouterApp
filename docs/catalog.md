@@ -40,7 +40,7 @@ sizes. The app lists families first, then the sizes of one family.
 | `vision` | `{"mmprojFile", "mmprojSize", "imageSide", "optional"}`: the projector file in the same repo, its size, and the longest image side to feed it. The app downloads it with the model and the size accepts photos (llama.cpp `mtmd`). The family needs the `vision` tag. Add it with `--mmproj FILE --image-side 896`. With `"optional": true` (`--optional-projector`) the model downloads without it, the model's page offers "Add photo support" as a separate download, the size lists the vision capability only while the file is on disk, and the family needs no `vision` tag. |
 | `isOnboarding` | Offered first in onboarding when it fits the device. |
 | `sampling` | GGUF only, optional: `{"temperature", "topP", "topK", "minP", "maxOutputTokens"}`. The publisher's sampling, used for this size in place of the app's settings, and a cap on one reply, thinking included. `topK` 0 and `minP` 0 turn those filters off. |
-| `platforms`, `minRAMBytes` | `["ios", "ipados"]`; omit for all. |
+| `platforms` | `["ios", "ipados"]`; omit for all. |
 | `createdAt`, `updatedAt` | `yyyy-MM-dd`. "Newest" sorts by them. |
 
 ## Add a size

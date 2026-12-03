@@ -23,7 +23,7 @@ QUANT_RE = re.compile(r"(?i)(?<![A-Za-z0-9])((?:IQ|Q)\d(?:_[A-Z0-9]+)*|BF16|F16|
 KNOWN_KEYS = {
     "repo", "format", "file", "title", "summary", "parameters", "quantization", "sizeBytes", "contextLength",
     "license", "revision", "capabilities", "order", "sha256", "iconKey", "badges", "supportsThinking", "vision",
-    "isOnboarding", "platforms", "recommended", "minRAMBytes", "createdAt", "updatedAt", "memory", "sampling",
+    "isOnboarding", "platforms", "recommended", "createdAt", "updatedAt", "memory", "sampling",
 }
 MEMORY_KEYS = {"fullKVBytesPerToken", "windowKVBytesPerToken", "windowTokens", "activeFraction", "lazyWeightBytes"}
 SAMPLING_KEYS = {"temperature": float, "topP": float, "topK": int, "minP": float, "maxOutputTokens": int}
@@ -275,12 +275,14 @@ def save(path, document):
 # A family is a model line at one generation: id, name, publisher, line, logo, summary, website, tags, badges, status,
 # replacedBy, order, variants. A variant is one downloadable size: repo, engine (gguf|mlx), file (gguf), params, quant,
 # sizeBytes, contextLength, license, revision, sha256 (gguf), memory, and optional vision, isOnboarding, platforms,
-# minRAMBytes, sampling, createdAt, updatedAt.
+# sampling, createdAt, updatedAt.
 
 FAMILY_KEYS = ["id", "name", "publisher", "line", "logo", "summary", "website", "tags", "badges", "status",
                "replacedBy", "order", "variants"]
 VARIANT_KEYS = ["repo", "engine", "file", "params", "quant", "sizeBytes", "contextLength", "license", "revision",
-                "sha256", "vision", "isOnboarding", "platforms", "minRAMBytes", "sampling", "memory", "createdAt", "updatedAt"]
+                "sha256", "vision", "isOnboarding", "platforms", "sampling", "memory", "createdAt", "updatedAt"]
+# Keys the app no longer reads. An old catalog file may still carry them: they pass validation and are dropped on write.
+RETIRED_VARIANT_KEYS = {"minRAMBytes"}
 TAGS = {"thinking", "vision", "audio", "tools", "code", "multilingual", "mobile"}
 BADGES = {"best", "recommended", "new", "experimental"}
 STATUSES = {"current", "deprecated"}
@@ -294,7 +296,8 @@ def ordered_family(family):
 
 
 def ordered_variant(variant):
-    return {k: variant[k] for k in VARIANT_KEYS if k in variant} | {k: v for k, v in variant.items() if k not in VARIANT_KEYS}
+    return {k: variant[k] for k in VARIANT_KEYS if k in variant} | {
+        k: v for k, v in variant.items() if k not in VARIANT_KEYS and k not in RETIRED_VARIANT_KEYS}
 
 
 def all_variants(document):
@@ -405,7 +408,7 @@ def cmd_add(args):
     if existing is not None:
         old = family["variants"][existing]
         variant["createdAt"] = old.get("createdAt", today)
-        for key in ("isOnboarding", "platforms", "minRAMBytes", "vision", "sampling"):
+        for key in ("isOnboarding", "platforms", "vision", "sampling"):
             if key in old and key not in variant:
                 variant[key] = old[key]
         family["variants"][existing] = ordered_variant(variant)
@@ -481,7 +484,7 @@ def check_file(path, offline):
             continue
         for v_index, m in enumerate(variants):
             vw = f"{where}.variants[{v_index}]"
-            unknown = set(m) - set(VARIANT_KEYS)
+            unknown = set(m) - set(VARIANT_KEYS) - RETIRED_VARIANT_KEYS
             if unknown:
                 bad(vw, f"unknown keys {sorted(unknown)}")
             engine = m.get("engine")
