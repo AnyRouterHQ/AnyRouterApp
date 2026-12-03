@@ -25,8 +25,11 @@ private final class ScriptedSigner: OAuthSigning {
     var holds = false
     var calls = 0
     var modes: [AuthMode] = []
+    var renewed: IssuedToken?
 
     init(_ result: Result<IssuedToken, Error>) { self.result = result }
+
+    func renew() async throws -> IssuedToken? { renewed }
 
     func signIn(mode: AuthMode) async throws -> IssuedToken {
         calls += 1
@@ -64,14 +67,14 @@ struct AnyRouterAuthTests {
         await auth.signIn()
         #expect(auth.isSignedIn)
         #expect(store.token() == "sk-ar-new")
-        #expect(auth.lastError == nil)
+        #expect(auth.failure == nil)
     }
 
     @Test func failedSignInShowsTheReasonAndStaysSignedOut() async {
         let auth = AnyRouterAuth(store: makeStore(), client: ScriptedSigner(.failure(OAuthClient.Failure.message("Registration failed"))))
         await auth.signIn()
         #expect(auth.state == .signedOut)
-        #expect(auth.lastError == "Registration failed")
+        #expect(auth.failure?.message == "Registration failed")
     }
 
     @Test func theModeReachesTheBrowserStep() async {
@@ -85,19 +88,18 @@ struct AnyRouterAuthTests {
     @Test func aServerErrorIsFlaggedBusyAndAnythingElseIsNot() async {
         let busy = AnyRouterAuth(store: makeStore(), client: ScriptedSigner(.failure(OAuthClient.Failure.busy)))
         await busy.signIn(mode: .signUp)
-        #expect(busy.lastFailureWasBusy)
-        #expect(busy.lastError == "AnyRouter is busy. Try again.")
+        #expect(busy.failure == AnyRouterAuth.Failure(message: "AnyRouter is busy. Try again.", isBusy: true))
 
         let other = AnyRouterAuth(store: makeStore(), client: ScriptedSigner(.failure(OAuthClient.Failure.message("nope"))))
         await other.signIn()
-        #expect(!other.lastFailureWasBusy)
+        #expect(other.failure?.isBusy == false)
     }
 
     @Test func cancellingSignInIsNotAnError() async {
         let auth = AnyRouterAuth(store: makeStore(), client: ScriptedSigner(.failure(OAuthClient.Failure.cancelled)))
         await auth.signIn()
         #expect(auth.state == .signedOut)
-        #expect(auth.lastError == nil)
+        #expect(auth.failure == nil)
     }
 
     @Test func aKeychainThatRefusesTheKeyIsReportedNotSilentlyIgnored() async {
@@ -105,7 +107,18 @@ struct AnyRouterAuthTests {
         let auth = AnyRouterAuth(store: store, client: ScriptedSigner(.success(issued)))
         await auth.signIn()
         #expect(auth.state == .signedOut)
-        #expect(auth.lastError == "Could not save the sign-in to the Keychain.")
+        #expect(auth.failure == AnyRouterAuth.Failure(message: AnyRouterAuth.keychainRefusedText))
+    }
+
+    /// A 401 mints the next key from the session. If the Keychain refuses it, the person is signed out with a reason,
+    /// not silently.
+    @Test func aKeychainThatRefusesARenewedKeyIsReportedNotDropped() async {
+        let signer = ScriptedSigner(.success(issued))
+        signer.renewed = issued
+        let auth = AnyRouterAuth(store: KeychainStore(backing: InMemoryBacking(accepts: false)), client: signer)
+        await auth.handleUnauthorized()
+        #expect(auth.state == .signedOut)
+        #expect(auth.failure == AnyRouterAuth.Failure(message: AnyRouterAuth.keychainRefusedText))
     }
 
     @Test func tappingSignInTwiceStartsOnlyOneFlow() async {
@@ -132,7 +145,7 @@ struct AnyRouterAuthTests {
         await auth.signOut()
         #expect(auth.state == .signedOut)
         #expect(store.token() == nil)
-        #expect(auth.lastError == nil)
+        #expect(auth.failure == nil)
     }
 
     @Test func engineSeeingA401SignsTheUserOut() async {

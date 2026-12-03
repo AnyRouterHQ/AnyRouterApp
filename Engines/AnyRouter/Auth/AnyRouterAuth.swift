@@ -26,10 +26,17 @@ final class AnyRouterAuth {
         case signedIn(expiresAt: Date?)
     }
 
+    /// Why the last sign-in or key renewal did not finish.
+    struct Failure: Equatable {
+        var message: String
+        /// The server answered 5xx, so trying again is reasonable.
+        var isBusy = false
+    }
+
+    static let keychainRefusedText = "Could not save the sign-in to the Keychain."
+
     private(set) var state: State = .signedOut
-    private(set) var lastError: String?
-    /// The last failure was the server answering 5xx, so trying again is reasonable.
-    private(set) var lastFailureWasBusy = false
+    private(set) var failure: Failure?
 
     /// How the first state is found. A Keychain read can block for seconds on a cold boot, so launch uses `deferred`.
     enum Restore {
@@ -120,21 +127,21 @@ final class AnyRouterAuth {
     func signIn(mode: AuthMode = .signIn) async {
         guard state != .signingIn else { return }
         state = .signingIn
-        lastError = nil
-        lastFailureWasBusy = false
+        failure = nil
         do {
             let issued = try await client.signIn(mode: mode)
             if !store.save(token: issued.accessToken, expiresAt: issued.expiresAt) {
-                lastError = "Could not save the sign-in to the Keychain."
+                failure = Failure(message: Self.keychainRefusedText)
             }
         } catch ClerkSignInFailure.cancelled, OAuthClient.Failure.cancelled {
-            lastError = nil
+            failure = nil
         } catch {
-            lastError = error.localizedDescription
+            var isBusy = false
             switch error {
-            case ClerkSignInFailure.busy, OAuthClient.Failure.busy: lastFailureWasBusy = true
+            case ClerkSignInFailure.busy, OAuthClient.Failure.busy: isBusy = true
             default: break
             }
+            failure = Failure(message: error.localizedDescription, isBusy: isBusy)
         }
         refresh()
     }
@@ -143,7 +150,7 @@ final class AnyRouterAuth {
     func signOut() async {
         await client.signOut()
         store.clear()
-        lastError = nil
+        failure = nil
         refresh()
     }
 
@@ -157,8 +164,8 @@ final class AnyRouterAuth {
     private func renewKey() async {
         if let renewal { return await renewal.value }
         let task = Task {
-            if let issued = try? await client.renew() {
-                store.save(token: issued.accessToken, expiresAt: issued.expiresAt)
+            if let issued = try? await client.renew(), !store.save(token: issued.accessToken, expiresAt: issued.expiresAt) {
+                failure = Failure(message: Self.keychainRefusedText)
             }
             refresh()
         }

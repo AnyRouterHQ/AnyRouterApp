@@ -108,7 +108,7 @@ struct ClerkSignerTests {
         let auth = makeAuth(FakeClerk(sheetSignsIn: false), keys)
         await auth.signIn()
         #expect(auth.state == .signedOut)
-        #expect(auth.lastError == nil)
+        #expect(auth.failure == nil)
         #expect(keys.mints == 0)
     }
 
@@ -117,16 +117,14 @@ struct ClerkSignerTests {
         let auth = makeAuth(FakeClerk(), FakeKeys(failure: .refused(text)))
         await auth.signIn()
         #expect(auth.state == .signedOut)
-        #expect(auth.lastError == text)
-        #expect(!auth.lastFailureWasBusy)
+        #expect(auth.failure == AnyRouterAuth.Failure(message: text))
         #expect(store.token() == nil)
     }
 
     @Test func aBusyServerIsFlaggedBusy() async {
         let auth = makeAuth(FakeClerk(), FakeKeys(failure: .busy))
         await auth.signIn()
-        #expect(auth.lastFailureWasBusy)
-        #expect(auth.lastError == "AnyRouter is busy. Try again.")
+        #expect(auth.failure == AnyRouterAuth.Failure(message: "AnyRouter is busy. Try again.", isBusy: true))
     }
 
     @Test func signOutRevokesTheKeyThenEndsTheSession() async {
