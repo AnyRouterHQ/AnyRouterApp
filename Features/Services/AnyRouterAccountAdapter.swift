@@ -51,7 +51,7 @@ final class AnyRouterAccountAdapter: AccountService {
     }
 
     func signOut() async {
-        auth.signOut()
+        await auth.signOut()
         forgetSummary()
     }
 

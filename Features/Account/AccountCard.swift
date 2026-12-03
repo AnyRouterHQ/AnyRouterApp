@@ -59,7 +59,7 @@ struct AccountCard: View {
         .listRowSeparator(.visible, edges: .top)
         if let signInError {
             SignInFailureNotice(raw: signInError, tint: .secondary)
-            Button("Try again") { signIn(.signIn) }
+            if !SignInFailureText.isRefusal(signInError) { Button("Try again") { signIn(.signIn) } }
         }
     }
 

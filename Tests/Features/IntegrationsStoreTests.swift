@@ -267,7 +267,7 @@ final class AuthToIntegrationsTests: XCTestCase {
         XCTAssertTrue(connected)
         XCTAssertEqual(store.state(for: .anyRouter).tools.count, 5)
 
-        auth.signOut()
+        await auth.signOut()
         XCTAssertEqual(store.state(for: .anyRouter).status, .needsSignIn)
         XCTAssertTrue(store.state(for: .anyRouter).tools.isEmpty)
     }
@@ -279,7 +279,7 @@ final class AuthToIntegrationsTests: XCTestCase {
         auth.refresh()
         await auth.signIn()
         auth.refresh()
-        auth.handleUnauthorized()
+        await auth.handleUnauthorized()
         XCTAssertEqual(changes, [true, false])
     }
 }

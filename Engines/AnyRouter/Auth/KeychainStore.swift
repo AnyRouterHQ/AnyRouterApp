@@ -5,6 +5,15 @@ import Security
 protocol AuthTokenStore: TokenStoring {
     func expiresAt() -> Date?
     @discardableResult func save(token: String, expiresAt: Date?) -> Bool
+    /// The minted key's hash, the id that revokes it. Kept beside the key, so `clear()` forgets both.
+    func keyHash() -> String?
+    func saveKeyHash(_ hash: String?)
+}
+
+extension AuthTokenStore {
+    /// A store without a hash (the UI-test token, test fakes) has no key to revoke.
+    func keyHash() -> String? { nil }
+    func saveKeyHash(_ hash: String?) {}
 }
 
 /// Where the token is kept. The system Keychain in the app. Tests use memory: an unsigned Simulator build has no Keychain access.
@@ -53,6 +62,7 @@ struct KeychainStore: AuthTokenStore {
     private let backing: any SecretBacking
     private static let tokenAccount = "oauth-access-token"
     private static let expiryAccount = "oauth-expires-at"
+    private static let hashAccount = "key-hash"
 
     init(service: String = "oneni.anyr.app") {
         backing = SystemKeychain(service: service)
@@ -82,8 +92,18 @@ struct KeychainStore: AuthTokenStore {
         return stored
     }
 
+    func keyHash() -> String? {
+        guard let value = backing.read(Self.hashAccount), !value.isEmpty else { return nil }
+        return value
+    }
+
+    func saveKeyHash(_ hash: String?) {
+        _ = backing.write(Self.hashAccount, hash)
+    }
+
     func clear() {
         _ = backing.write(Self.tokenAccount, nil)
         _ = backing.write(Self.expiryAccount, nil)
+        _ = backing.write(Self.hashAccount, nil)
     }
 }

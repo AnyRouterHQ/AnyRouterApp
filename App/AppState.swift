@@ -161,7 +161,9 @@ final class AppState {
             })
         // The Keychain is read off the main thread after launch; the first frame shows the remembered state.
         let authSignpost = Perf.signposter.beginInterval("launch.auth")
-        let auth = AnyRouterAuth(store: tokenStore, restore: .deferred, hints: dependencies.hints)
+        let signer = ClerkSigner(
+            clerk: ClerkSessionAdapter(), keys: KeyMintClient(deviceName: UIDevice.current.name), store: tokenStore)
+        let auth = AnyRouterAuth(store: tokenStore, client: signer, restore: .deferred, hints: dependencies.hints)
         Perf.signposter.endInterval("launch.auth", authSignpost)
         let accountAdapter = AnyRouterAccountAdapter(auth: auth, telemetry: telemetry, cache: dependencies.hints)
         // Signing in connects the AnyRouter MCP server with the same token; signing out disconnects it and, like a 401,

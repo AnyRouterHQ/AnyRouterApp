@@ -130,7 +130,7 @@ struct AnyRouterAuthTests {
         await auth.signIn()
         store.save(token: "sk-ar-1", expiresAt: nil)
         auth.refresh()
-        auth.signOut()
+        await auth.signOut()
         #expect(auth.state == .signedOut)
         #expect(store.token() == nil)
         #expect(auth.lastError == nil)

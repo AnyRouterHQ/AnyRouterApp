@@ -73,7 +73,7 @@ struct AccountSummaryCacheTests {
         let adapter = AnyRouterAccountAdapter(auth: auth, loader: loader(), cache: defaults)
         auth.onSignedInChange = { if !$0 { adapter.forgetSummary() } }
         await adapter.refreshSummary()
-        auth.handleUnauthorized()
+        await auth.handleUnauthorized()
         #expect(adapter.summary == nil)
         #expect(defaults.data(forKey: AnyRouterAccountAdapter.summaryCacheKey) == nil)
     }

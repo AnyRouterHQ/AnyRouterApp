@@ -1,10 +1,20 @@
 import Foundation
 import Observation
 
-/// The browser sign-in step. `OAuthClient` is the real one; tests script it.
+/// The sign-in step: Clerk's sheet and a minted key (`ClerkSigner`), or the browser flow (`OAuthClient`). Tests script it.
 @MainActor
 protocol OAuthSigning {
     func signIn(mode: AuthMode) async throws -> IssuedToken
+    /// A new key without any UI, from a session that can still mint one. Nil when only the person can sign in again.
+    func renew() async throws -> IssuedToken?
+    /// Revokes the stored key and ends the session behind it. Signing out always finishes on the device.
+    func signOut() async
+}
+
+extension OAuthSigning {
+    /// The browser flow keeps no session to mint from.
+    func renew() async throws -> IssuedToken? { nil }
+    func signOut() async {}
 }
 
 /// Sign-in state the UI observes. Owns the Keychain store and the OAuth flow.
@@ -41,6 +51,8 @@ final class AnyRouterAuth {
     @ObservationIgnored private var stateVersion = 0
     /// Called when the user becomes signed in or signed out (also on a 401 or an expired key).
     @ObservationIgnored var onSignedInChange: (@MainActor (Bool) -> Void)?
+    /// The silent key mint in flight, so requests that see a 401 together share one new key.
+    @ObservationIgnored private var renewal: Task<Void, Never>?
 
     init(
         store: any AuthTokenStore = KeychainStore(), client: (any OAuthSigning)? = nil,
@@ -97,13 +109,17 @@ final class AnyRouterAuth {
     private func confirmStoredSignIn(since version: Int) async {
         let store = store
         let signpost = Perf.signposter.beginInterval("launch.keychain")
-        let found = await Task.detached(priority: .userInitiated) { () -> (signedIn: Bool, expiresAt: Date?) in
+        let found = await Task.detached(priority: .userInitiated) { () -> (signedIn: Bool, expiresAt: Date?, expired: Bool) in
             let signedIn = store.token() != nil
-            return (signedIn, signedIn ? store.expiresAt() : nil)
+            let expiry = store.expiresAt()
+            // No usable token but an expiry on record: the key ran out.
+            return (signedIn, signedIn ? expiry : nil, !signedIn && expiry != nil)
         }.value
         Perf.signposter.endInterval("launch.keychain", signpost)
         guard version == stateVersion, state != .signingIn else { return }
         apply(signedIn: found.signedIn, expiresAt: found.expiresAt)
+        // One key per device: a valid key is kept, an expired one is replaced from the session without asking.
+        if found.expired { await renewKey() }
     }
 
     func signIn(mode: AuthMode = .signIn) async {
@@ -116,33 +132,50 @@ final class AnyRouterAuth {
             if !store.save(token: issued.accessToken, expiresAt: issued.expiresAt) {
                 lastError = "Could not save the sign-in to the Keychain."
             }
+        } catch ClerkSignInFailure.cancelled, OAuthClient.Failure.cancelled {
+            lastError = nil
         } catch {
-            if case OAuthClient.Failure.cancelled = error {
-                lastError = nil
-            } else {
-                lastError = error.localizedDescription
-                if case OAuthClient.Failure.busy = error { lastFailureWasBusy = true }
+            lastError = error.localizedDescription
+            switch error {
+            case ClerkSignInFailure.busy, OAuthClient.Failure.busy: lastFailureWasBusy = true
+            default: break
             }
         }
         refresh()
     }
 
-    func signOut() {
+    /// Revokes the key and ends the session first, so the key's hash and the session token are still there to do it.
+    func signOut() async {
+        await client.signOut()
         store.clear()
         lastError = nil
         refresh()
     }
 
-    /// Engine saw a 401: the key expired or was revoked.
-    func handleUnauthorized() {
-        store.clear()
-        refresh()
+    /// Engine saw a 401: the key expired or was revoked. A live session mints the next key without UI; only without
+    /// one does the person end up signed out. A 401 that arrives while a new key is being minted waits for that key.
+    func handleUnauthorized() async {
+        if renewal == nil { store.clear() }
+        await renewKey()
+    }
+
+    private func renewKey() async {
+        if let renewal { return await renewal.value }
+        let task = Task {
+            if let issued = try? await client.renew() {
+                store.save(token: issued.accessToken, expiresAt: issued.expiresAt)
+            }
+            refresh()
+        }
+        renewal = task
+        await task.value
+        renewal = nil
     }
 
     /// Engine wired to this auth state.
     func makeEngine(config: AnyRouterConfig = .standard, session: URLSession = .shared) -> AnyRouterEngine {
         AnyRouterEngine(tokens: store, config: config, session: session) { [weak self] in
-            await MainActor.run { self?.handleUnauthorized() }
+            await self?.handleUnauthorized()
         }
     }
 }

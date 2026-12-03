@@ -1,0 +1,234 @@
+import Foundation
+import Testing
+@testable import AnyRouter
+
+/// Clerk as the signer sees it: a session or none, and a sheet that ends signed in or closed.
+@MainActor
+private final class FakeClerk: ClerkSessioning {
+    var session: Bool
+    var sheetSignsIn: Bool
+    var sheets: [AuthMode] = []
+    var signOuts = 0
+
+    init(session: Bool = false, sheetSignsIn: Bool = true) {
+        self.session = session
+        self.sheetSignsIn = sheetSignsIn
+    }
+
+    func hasSession() async -> Bool { session }
+
+    func presentSignIn(mode: AuthMode) async -> Bool {
+        sheets.append(mode)
+        session = sheetSignsIn
+        return sheetSignsIn
+    }
+
+    func sessionToken() async throws -> String { "clerk-jwt" }
+
+    func signOut() async {
+        signOuts += 1
+        session = false
+    }
+}
+
+/// Mints `sk-ar-v1-N` with hash `hash-N`, slowly enough that two 401s overlap.
+private final class FakeKeys: KeyMinting, @unchecked Sendable {
+    private let lock = NSLock()
+    private var failure: ClerkSignInFailure?
+    private let revokeFails: Bool
+    private var minted = 0
+    private var revokedHashes: [String] = []
+    private var seenBearers: [String] = []
+
+    init(failure: ClerkSignInFailure? = nil, revokeFails: Bool = false) {
+        self.failure = failure
+        self.revokeFails = revokeFails
+    }
+
+    var mints: Int { lock.withLock { minted } }
+    var revoked: [String] { lock.withLock { revokedHashes } }
+    var bearers: [String] { lock.withLock { seenBearers } }
+
+    func mint(bearer: String) async throws -> MintedKey {
+        let (n, failure) = lock.withLock { () -> (Int, ClerkSignInFailure?) in
+            minted += 1
+            seenBearers.append(bearer)
+            return (minted, self.failure)
+        }
+        try await Task.sleep(for: .milliseconds(30))
+        if let failure { throw failure }
+        return MintedKey(key: "sk-ar-v1-\(n)", hash: "hash-\(n)", expiresAt: Date(timeIntervalSinceNow: 3600))
+    }
+
+    func revoke(hash: String, bearer: String) async throws {
+        lock.withLock {
+            revokedHashes.append(hash)
+            seenBearers.append(bearer)
+        }
+        if revokeFails { throw ClerkSignInFailure.busy }
+    }
+}
+
+@MainActor
+struct ClerkSignerTests {
+    private let store = KeychainStore(backing: InMemoryBacking())
+
+    private func makeAuth(_ clerk: FakeClerk, _ keys: FakeKeys, restore: AnyRouterAuth.Restore = .immediate) -> AnyRouterAuth {
+        AnyRouterAuth(store: store, client: ClerkSigner(clerk: clerk, keys: keys, store: store), restore: restore)
+    }
+
+    @Test func signedOutGoesThroughTheSheetToASessionAndAKey() async {
+        let clerk = FakeClerk()
+        let keys = FakeKeys()
+        let auth = makeAuth(clerk, keys)
+        await auth.signIn()
+        #expect(auth.isSignedIn)
+        #expect(clerk.sheets == [.signIn])
+        // The key, never the session token, is what inference uses; the token is only the Bearer for the mint.
+        #expect(store.token() == "sk-ar-v1-1")
+        #expect(store.keyHash() == "hash-1")
+        #expect(store.expiresAt() != nil)
+        #expect(keys.bearers == ["clerk-jwt"])
+    }
+
+    @Test func aSessionAlreadyOnTheDeviceSkipsTheSheet() async {
+        let clerk = FakeClerk(session: true)
+        let auth = makeAuth(clerk, FakeKeys())
+        await auth.signIn()
+        #expect(auth.isSignedIn)
+        #expect(clerk.sheets.isEmpty)
+    }
+
+    @Test func createAccountOpensTheSheetForSignUp() async {
+        let clerk = FakeClerk()
+        await makeAuth(clerk, FakeKeys()).signIn(mode: .signUp)
+        #expect(clerk.sheets == [.signUp])
+    }
+
+    @Test func closingTheSheetWithoutASessionIsACancelNotAnError() async {
+        let keys = FakeKeys()
+        let auth = makeAuth(FakeClerk(sheetSignsIn: false), keys)
+        await auth.signIn()
+        #expect(auth.state == .signedOut)
+        #expect(auth.lastError == nil)
+        #expect(keys.mints == 0)
+    }
+
+    @Test func aRefusedMintShowsTheServerTextAndIsNotBusy() async {
+        let text = "Free-plan accounts can hold up to 3 active API keys."
+        let auth = makeAuth(FakeClerk(), FakeKeys(failure: .refused(text)))
+        await auth.signIn()
+        #expect(auth.state == .signedOut)
+        #expect(auth.lastError == text)
+        #expect(!auth.lastFailureWasBusy)
+        #expect(store.token() == nil)
+    }
+
+    @Test func aBusyServerIsFlaggedBusy() async {
+        let auth = makeAuth(FakeClerk(), FakeKeys(failure: .busy))
+        await auth.signIn()
+        #expect(auth.lastFailureWasBusy)
+        #expect(auth.lastError == "AnyRouter is busy. Try again.")
+    }
+
+    @Test func signOutRevokesTheKeyThenEndsTheSession() async {
+        let clerk = FakeClerk()
+        let keys = FakeKeys()
+        let auth = makeAuth(clerk, keys)
+        await auth.signIn()
+        await auth.signOut()
+        #expect(keys.revoked == ["hash-1"])
+        #expect(keys.bearers.last == "clerk-jwt")
+        #expect(clerk.signOuts == 1)
+        #expect(auth.state == .signedOut)
+        #expect(store.token() == nil)
+        #expect(store.keyHash() == nil)
+    }
+
+    @Test func signOutFinishesOnTheDeviceWhenTheRevokeFails() async {
+        let clerk = FakeClerk()
+        let auth = makeAuth(clerk, FakeKeys(revokeFails: true))
+        await auth.signIn()
+        await auth.signOut()
+        #expect(auth.state == .signedOut)
+        #expect(clerk.signOuts == 1)
+        #expect(store.token() == nil)
+    }
+
+    @Test func aBrowserKeyWithoutASessionSignsOutWithoutARevoke() async {
+        let clerk = FakeClerk()
+        let keys = FakeKeys()
+        store.save(token: "sk-ar-browser", expiresAt: nil)
+        let auth = makeAuth(clerk, keys)
+        #expect(auth.isSignedIn)
+        await auth.signOut()
+        #expect(keys.revoked.isEmpty)
+        #expect(auth.state == .signedOut)
+    }
+
+    @Test func a401WithALiveSessionMintsANewKeyWithoutSigningOut() async {
+        let keys = FakeKeys()
+        let auth = makeAuth(FakeClerk(), keys)
+        await auth.signIn()
+        var changes: [Bool] = []
+        auth.onSignedInChange = { changes.append($0) }
+        let api = StubbedAPI { _ in StubRegistry.Reply(status: 401, body: Data("{}".utf8)) }
+        _ = try? await auth.makeEngine(config: api.config, session: api.session).availableModels()
+        #expect(auth.isSignedIn)
+        #expect(store.token() == "sk-ar-v1-2")
+        #expect(store.keyHash() == "hash-2")
+        // No signed-out blip: the account summary, the cloud list and the MCP connection stay.
+        #expect(changes.isEmpty)
+    }
+
+    @Test func two401sAtOnceShareOneNewKey() async {
+        let keys = FakeKeys()
+        let auth = makeAuth(FakeClerk(), keys)
+        await auth.signIn()
+        async let first: Void = auth.handleUnauthorized()
+        async let second: Void = auth.handleUnauthorized()
+        _ = await (first, second)
+        #expect(keys.mints == 2)
+        #expect(store.token() == "sk-ar-v1-2")
+    }
+
+    @Test func a401WithoutASessionSignsOut() async {
+        let clerk = FakeClerk()
+        let keys = FakeKeys()
+        let auth = makeAuth(clerk, keys)
+        await auth.signIn()
+        clerk.session = false
+        await auth.handleUnauthorized()
+        #expect(auth.state == .signedOut)
+        #expect(keys.mints == 1)
+    }
+
+    @Test func launchReplacesAnExpiredKeyFromTheSession() async {
+        store.save(token: "sk-ar-old", expiresAt: Date(timeIntervalSinceNow: -60))
+        let keys = FakeKeys()
+        let auth = makeAuth(FakeClerk(session: true), keys, restore: .deferred)
+        #expect(await waitUntil { auth.isSignedIn })
+        #expect(keys.mints == 1)
+        #expect(store.token() == "sk-ar-v1-1")
+    }
+
+    @Test func launchKeepsAValidKeyAndMintsNothing() async {
+        store.save(token: "sk-ar-valid", expiresAt: Date(timeIntervalSinceNow: 3600))
+        let keys = FakeKeys()
+        let auth = makeAuth(FakeClerk(session: true), keys, restore: .deferred)
+        #expect(await waitUntil { auth.isSignedIn })
+        #expect(keys.mints == 0)
+        #expect(store.token() == "sk-ar-valid")
+    }
+
+    @Test func eachFailureReadsAsOneLine() {
+        #expect(ClerkSignInFailure.cancelled.localizedDescription == "Sign-in was cancelled.")
+        #expect(ClerkSignInFailure.message("AnyRouter returned no key.").localizedDescription == "AnyRouter returned no key.")
+    }
+
+    @Test func storesWithoutAHashHaveNothingToRevoke() {
+        let spy = SpyTokenStore(tokens: ["sk-ar-1"])
+        spy.saveKeyHash("hash-1")
+        #expect(spy.keyHash() == nil)
+    }
+}
