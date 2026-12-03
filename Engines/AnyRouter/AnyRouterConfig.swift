@@ -43,6 +43,13 @@ enum AnyRouterError: LocalizedError, Equatable {
         (response as? HTTPURLResponse)?.statusCode ?? 0
     }
 
+    /// Throws `.http` with the body's message unless `status` is 2xx. Callers that treat a status differently check it first.
+    static func requireSuccess(_ data: Data, status: Int) throws {
+        guard (200..<300).contains(status) else {
+            throw AnyRouterError.http(status: status, message: message(from: data, status: status))
+        }
+    }
+
     /// Pulls `error.message` (or OAuth `error_description`) out of an error body.
     static func message(from data: Data, status: Int) -> String {
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {

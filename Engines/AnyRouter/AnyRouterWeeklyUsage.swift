@@ -34,9 +34,7 @@ struct AnyRouterWeeklyUsage: WeeklyUsageSource {
         request.setValue(config.clientName, forHTTPHeaderField: "X-AnyRouter-Title")
         let (data, response) = try await session.data(for: request)
         let status = AnyRouterError.status(of: response)
-        guard (200..<300).contains(status) else {
-            throw AnyRouterError.http(status: status, message: AnyRouterError.message(from: data, status: status))
-        }
+        try AnyRouterError.requireSuccess(data, status: status)
         return try JSONDecoder().decode(Response.self, from: data).models
             .sorted { $0.rank < $1.rank }
             .map { ModelUsage(id: $0.modelID, rank: $0.rank, tokens: $0.tokens, requests: $0.requests) }

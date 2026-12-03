@@ -69,4 +69,15 @@ final class ModelsDecodingTests: XCTestCase {
             "Code expired")
         XCTAssertEqual(AnyRouterError.message(from: Data(), status: 502), "Request failed (HTTP 502).")
     }
+
+    func testRequireSuccessThrowsHTTPErrorWithBodyMessageOutside2xx() throws {
+        try AnyRouterError.requireSuccess(Data(), status: 200)
+        try AnyRouterError.requireSuccess(Data(), status: 299)
+        XCTAssertThrowsError(
+            try AnyRouterError.requireSuccess(Data(#"{"error":{"message":"Nope"}}"#.utf8), status: 403)
+        ) { XCTAssertEqual($0 as? AnyRouterError, .http(status: 403, message: "Nope")) }
+        XCTAssertThrowsError(try AnyRouterError.requireSuccess(Data(), status: 300)) {
+            XCTAssertEqual($0 as? AnyRouterError, .http(status: 300, message: "Request failed (HTTP 300)."))
+        }
+    }
 }

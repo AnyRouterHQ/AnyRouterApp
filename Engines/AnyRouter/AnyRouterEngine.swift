@@ -52,9 +52,7 @@ struct AnyRouterEngine: ModelProvider {
             tokens.clear()
             await onUnauthorized()
         }
-        guard (200..<300).contains(status) else {
-            throw AnyRouterError.http(status: status, message: AnyRouterError.message(from: data, status: status))
-        }
+        try AnyRouterError.requireSuccess(data, status: status)
         // Entries that do not read are skipped inside `ModelsResponse`; only a body that is not a catalog fails here.
         guard let decoded = try? JSONDecoder().decode(ModelsResponse.self, from: data) else { throw AnyRouterError.badResponse }
         return (decoded, key != nil && status != 401)

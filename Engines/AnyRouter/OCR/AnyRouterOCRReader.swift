@@ -68,9 +68,7 @@ struct AnyRouterOCRReader: ImageTextReading {
             throw AnyRouterError.signedOut
         }
         if status == 413 { throw AnyRouterOCRError.tooLarge }
-        guard (200..<300).contains(status) else {
-            throw AnyRouterError.http(status: status, message: AnyRouterError.message(from: data, status: status))
-        }
+        try AnyRouterError.requireSuccess(data, status: status)
         return try AnyRouterOCRWire.imageText(from: data)
     }
 }
