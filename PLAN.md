@@ -8,7 +8,7 @@ A native SwiftUI app **AnyRouter** for iPhone and iPad. It follows a reference m
 
 1. **Apple Foundation Models**, on device
 2. **Local Hugging Face models**, GGUF (llama.cpp) and MLX, from a configurable catalog
-3. **AnyRouter models**, after **Sign in with AnyRouter** (OAuth + PKCE)
+3. **AnyRouter models**, after **Sign in with AnyRouter** (Clerk native sign-in, then a key minted for this device)
 
 Milestone 1 is a TestFlight internal build on the operator's own iPhone and iPad. A `v0.1.x` tag uploads it (D36). The archive still needs the App Group on the App IDs (E1).
 
@@ -24,7 +24,7 @@ Milestone 1 is a TestFlight internal build on the operator's own iPhone and iPad
 | D6 | Bundle id `oneni.anyr.app`, display name `AnyRouter`. The family is `oneni.anyr.*`. |
 | D7 | XcodeGen `project.yml`, no committed `.xcodeproj`. Parallel work adds files without pbxproj conflicts. |
 | D8 | CI on GitHub Actions macOS runners is the only build. The operator Mac has no Xcode and a no-local-build rule. |
-| D9 | OAuth: dynamic client registration (`/api/v1/mcp/oauth/register`), PKCE, loopback `127.0.0.1` callback through `ASWebAuthenticationSession`. The server rejects custom URL schemes. |
+| D9 | Clerk native sign-in replaces browser OAuth (owner, 2026-12-03). The app uses ClerkKit and ClerkKitUI 1.8.0 (exact pin) with the production key (`CLERK_PUBLISHABLE_KEY`, every configuration). Sign in presents ClerkKitUI's `AuthView` from the topmost screen. A Clerk session, from the sheet or already on the device, mints this device's `sk-ar-` key: `POST /api/v1/keys` with the session token as Bearer, named "AnyRouter for iOS (<device>)", expiring in 90 days. The Keychain keeps the key and its hash, and inference uses only the key. Sign-out revokes the key (`DELETE /api/v1/keys/<hash>`), then signs out of Clerk, and finishes on the device if the revoke fails. A 401, or an expired key at launch, mints the next key silently while a session exists. Free-plan and blocked-account refusals show the server text, with no retry. The app claims `webcredentials:clerk.anyrouter.dev`. The ad-hoc IPA drops that claim. Account deletion stays the anyrouter.dev link, and purchase links stay US-only (D37). `OAuthClient`, `LoopbackCallback` and `PKCE` stay until a phone sign-in is confirmed (CK1). | Native sign-in, passkeys and Sign in with Apple, with no browser hop. |
 | D10 | SwiftData for threads and messages, Keychain for the AnyRouter key, `UserDefaults` (through `AppSettings`) for settings. |
 | D11 | `Config/Base.xcconfig` is committed, `Config/Local.xcconfig` (Team ID) is gitignored, CI secrets sign. No personal values in git. |
 | D12 | UI-facing service protocols live in `Features/Services/`: `AccountService` (adapter over `AnyRouterAuth`) and `ModelHubService` (adapter `LocalModelHub` over `CatalogService` and `ModelDownloadManager`). The UI imports engine types only inside the adapters. |
@@ -167,7 +167,7 @@ Decisions D25 and D27. `ReplyParts.make` builds the list from a message and `isS
 
 **Tools and agent (D24, D28).** Built-in tools carry a side-effect class (`read`, `sensitiveRead`, `write`, `external`) that decides approval; writes and external calls ask every time, with no "always allow" (LA1). Tools: clock, calculator, `web_search` (Exa without an account, AnyRouter search when signed in), `fetch_url` (reads x.com posts through the official oEmbed endpoint; only the post id goes to `publish.x.com`), `read_attachment`, `ocr_image` (LA3), `memory` and `search_chats` (cloud), `decide`, `delegate_task` (cloud), `propose_skill`, `read_skill`, `notes`. Data-out rules: an address leaves without asking only when its host is in the user's own messages of this chat. Local models without a tool loop get `WebGrounding` (a search before the send, T15). The `Agent` saves a run at each step (`AgentRunRecord`); a killed app shows an interrupted reply with Retry, and a pending approval comes back after a relaunch. Memory: `MemoryRecord`, Settings > Memory, a capped profile frozen per thread, lexical recall with a relevance floor (share above 0.27 of the question's content words) plus on-device NaturalLanguage embeddings for strong meaning-only hits, "Used N memories" in the footer. Skills: 16 bundled (steps for small models: numbered one-line steps, at most 150 tokens each, in `BundledSkills.swift`: read-link for web pages and x.com posts, analyze-content, digest-content, build-artifact for one self-contained HTML file, and one per preset family), a preset names its skill (`PromptPreset.skill`) and that skill's steps go in the question's injected context on every model source with no word match (device chats keep the word-match pick as fallback), the user's AnyRouter hub skills (`GET /api/v1/hubs/sync`) and SKILL.md URL imports (https, 64 KB); skill text is untrusted and grants no tools. Subagents run on cloud models only: read tools, at most 4 requests and 30,000 tokens, one summary back.
 
-**Welcome.** First launch shows the logo, one line, a primary "Log in to AnyRouter" button (web sheet) and a plain "Use local models only" button. Skip goes to chat on Apple Intelligence, else to the one-model local download step.
+**Welcome.** First launch shows the logo, one line, a primary "Log in to AnyRouter" button (Clerk sign-in sheet) and a plain "Use local models only" button. Skip goes to chat on Apple Intelligence, else to the one-model local download step.
 
 **MCP.** `Engines/MCP/` is a small client (initialize, tools/list, tools/call, session id, JSON and SSE bodies; answers capped at 4 MB; bodies and the AnyRouter SSE stream are read in chunks through `forEachChunk`). Signing in connects `https://anyrouter.dev/api/v1/mcp` with the same Keychain token (31 tools, 26 from Firecrawl) and signing out disconnects it. Settings > Integrations holds per-tool switches, tool sources (`ToolSourceCatalog`), and custom servers (URL plus optional bearer token in Keychain). Only read-only tools start on; a custom server's read-only hint does not waive approval. The @ list in the composer shows plugins and the newest files of the chat.
 
@@ -216,13 +216,13 @@ Ids are stable. Delete a line when the task is done.
 
 **Release and CI**
 - IAP1 Top up AnyRouter credits with an in-app purchase (StoreKit 2 consumables, server-side receipt check on anyrouter.dev, restore not needed for consumables). It becomes the out-of-credits fix in `ModelUnavailableReason` and the reply failure's action (D37).
-- AS1 Sign in with Apple on the anyrouter.dev sign-in page (Clerk social connection), because that page offers Google and GitHub (App Review 4.8).
+- AS1 Owner: enable Sign in with Apple on the production Clerk instance, because the sign-in sheet offers Google and GitHub (App Review 4.8). A native Apple button may also need `com.apple.developer.applesignin` on the App ID and in the entitlements (not checked).
+- CK1 Owner: confirm the Clerk Native API is on for the production instance, then sign in on a phone. A 401 "Clerk token verification failed" from `POST /keys` means the server must allow the native app. After a confirmed phone sign-in, delete `OAuthClient`, `LoopbackCallback`, `PKCE` and their tests (D9).
 - F1 Device smoke on iPhone and iPad: sign-in, Apple chat, GGUF and MLX download and chat; background downloads stay device-only.
 - E1 TestFlight build 3 of 0.1.1 is valid and in both groups. External review still needs a phone number on the beta contact. Uploads run from `v0.1.*` tags only (D36).
 - F7 Mac: screenshots wait for a TestFlight install on a real Mac. XCUITest cannot drive "Designed for iPad", and a Mac refuses an ad-hoc signed iPad app, so CI only builds it.
 - F8b Compare screenshots with the reference mobile screenshots. F8c UX scorecard (`docs/ux-rubric.md`, `scripts/ux-score.py`, `ux-score.yml`) stays a work in progress.
 - F19 Part 2: XCUITest flows for every screen in a separate ui-tests job on iPhone and iPad.
-- F20 Adopt the first-party mobile client and universal-link sign-in callback when the server side ships.
 - F21 UI E2E against prod AnyRouter, gated on `ANYROUTER_E2E_API_KEY` (skipped when absent, never on fork PRs).
 - F23 CI speed and cost: one build for many tests, compilation caching, path-aware jobs, Xcode-free checks on Linux.
 - F24 UI test matrix: one iPhone per push, nightly device matrix, Dynamic Type and landscape.
