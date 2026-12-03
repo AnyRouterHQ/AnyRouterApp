@@ -386,12 +386,22 @@ final class ChatViewModel {
         guard toolRouter != nil else {
             return startStream(model: model, thread: thread, mentions: named, memory: memory, presetSkill: skill)
         }
-        return Task { @MainActor in
+        // Streaming from here, with the task where stop() reaches it: the router waits on the network before startStream.
+        phase = .streaming
+        let routing = Task { @MainActor in
             let routed = await self.routedToolNames(model: model, question: text)
+            guard !Task.isCancelled else {
+                self.phase = .idle
+                self.task = nil
+                self.queueReplyEnded(failure: nil)
+                return
+            }
             await self.startStream(
                 model: model, thread: thread, mentions: named, memory: memory, presetSkill: skill, routedNames: routed
             ).value
         }
+        task = routing
+        return routing
     }
 
     @discardableResult
@@ -405,10 +415,12 @@ final class ChatViewModel {
     func enqueue() {
         guard canQueue, let thread, let adopted = adoptPending(into: thread.id) else { return }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        storeQueue(QueueLogic.enqueue(thread.queue, QueueItem(text: text, attachments: adopted)))
+        let item = QueueItem(text: text, attachments: adopted, mentions: mentions.map { QueuedMention($0) }, presetSkill: presetSkill)
+        storeQueue(QueueLogic.enqueue(thread.queue, item))
         pending = []
         input = ""
         presetSkill = nil
+        mentions = []
     }
 
     func storeQueue(_ queue: MessageQueue) {
@@ -431,7 +443,7 @@ final class ChatViewModel {
         user.attachments = item.attachments
         retriedAfterCompaction = false
         let memory = MemoryStore(context: context).remember(item.text, messageID: user.id, thread: thread, source: model.source, settings: settings)
-        _ = startStream(model: model, thread: thread, memory: memory)
+        _ = startStream(model: model, thread: thread, mentions: item.mentionItems, memory: memory, presetSkill: item.presetSkill)
         return true
     }
 
@@ -763,28 +775,26 @@ final class ChatViewModel {
                 Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: history), host: tools, settings: params),
                 resuming: resuming?.run, reply: assistant)
             : nil
-        let task = Task { [weak self] in
+        // Strong on purpose: the chat screen drops the model after stop(), and finish/abandon must still run. They clear `task`.
+        let task = Task {
             let stream: AsyncThrowingStream<ModelPart, Error>
             if let earlyStream {
                 stream = earlyStream
             } else {
-                if let plan = autoPlan, let self, !(await self.fold(plan, model: model, thread: thread)) {
+                if let plan = autoPlan, !(await self.fold(plan, model: model, thread: thread)) {
                     self.compactionNote = String(localized: "Could not shorten the conversation. It was sent as it is.")
                 }
-                if let plan = groundingPlan, let self,
+                if let plan = groundingPlan,
                     let results = await self.ground(query: plan.query, context: plan.context, assistant: assistant) {
                     question?.injectedContext = PromptAssembler.injectedContext(results, question?.injectedContext)
                     try? self.save(self.context)
                 }
                 // The request as the chat is saved now. The system message stays as it was: a summary goes with the first
                 // kept question.
-                var sent = history
-                if let self {
-                    let rebuilt = CompactionLogic.context(
-                        messages: self.turns(of: thread, for: model).filter { $0.id != assistant.id }, compaction: thread.compactions.last)
-                    sent = PromptAssembler.assemble(
-                        instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary, turns: rebuilt.messages).messages
-                }
+                let rebuilt = CompactionLogic.context(
+                    messages: self.turns(of: thread, for: model).filter { $0.id != assistant.id }, compaction: thread.compactions.last)
+                let sent = PromptAssembler.assemble(
+                    instructions: instructions, profile: profile, skills: skills, summary: rebuilt.summary, turns: rebuilt.messages).messages
                 stream = Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: sent), host: tools, settings: params).run()
             }
             var failure: ReplyFailure?
@@ -821,19 +831,19 @@ final class ChatViewModel {
                     if case .text = delta {} else { pending.flush() }
                     switch delta {
                     case .reasoning(let piece):
-                        self?.loadingModelName = nil
+                        self.loadingModelName = nil
                         showThoughts(piece)
                     case .text(let piece):
                         let split = splitter.feed(piece)
                         if !split.reasoning.isEmpty {
-                            self?.loadingModelName = nil
+                            self.loadingModelName = nil
                             showThoughts(split.reasoning)
                         }
                         if split.text.isEmpty { continue }
                         endThoughts()
                         if !firstTokenSeen {
                             firstTokenSeen = true
-                            self?.loadingModelName = nil
+                            self.loadingModelName = nil
                             ttftMs = Self.milliseconds(clock() - startedAt)
                             telemetry.track(.firstTokenMs(TelemetryEvent.milliseconds(ContinuousClock.now - started), source: source))
                         }
@@ -855,7 +865,7 @@ final class ChatViewModel {
                         if run.status != .awaitingApproval { run.node = next.node }
                         run.round = next.round
                         run.updatedAt = Date()
-                        if let self { try? self.save(self.context) }
+                        try? self.save(self.context)
                     }
                 }
             } catch is CancellationError {
@@ -869,7 +879,7 @@ final class ChatViewModel {
                 }
             }
             if Self.isGone(assistant) || Self.isGone(thread) {
-                self?.abandon(replyID)
+                self.abandon(replyID)
                 return
             }
             let rest = splitter.finish()
@@ -887,7 +897,7 @@ final class ChatViewModel {
                     nameOf: { id in knownModels.first { $0.wireID == id }?.displayName })
             }
             telemetry.track(.usage(source: source, outputTokens: tokens?.output ?? 0))
-            self?.finish(assistant, in: thread, failure: failure)
+            self.finish(assistant, in: thread, failure: failure)
         }
         self.task = task
         return task

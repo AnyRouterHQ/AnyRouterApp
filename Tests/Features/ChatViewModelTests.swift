@@ -19,6 +19,22 @@ private struct TwoToolHost: ToolHost {
     func runEnded(sending rounds: [AgentRound]) async {}
 }
 
+private actor RouterGate {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func release() {
+        isOpen = true
+        for continuation in waiting { continuation.resume() }
+        waiting = []
+    }
+}
+
 @MainActor
 struct ChatViewModelTests {
     private struct Rig {
@@ -64,6 +80,58 @@ struct ChatViewModelTests {
         vm.input = "What is 2 + 2?"
         await vm.send()?.value
         #expect(vm.messages.contains { $0.role == .assistant && $0.content == "4" })
+    }
+
+    @Test func theChatIsBusyAndStoppableWhileTheToolRouterWaits() async throws {
+        let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
+        let engine = ScriptedEngine(chunks: ["4"])
+        let registry = ModelRegistry()
+        registry.register(engine)
+        let models = ModelStore(registry: registry, defaults: testDefaults())
+        await models.refresh()
+        let vm = ChatViewModel(
+            thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()),
+            models: models, toolHost: { _ in TwoToolHost() })
+        let gate = RouterGate()
+        vm.toolRouter = { _, _ in
+            await gate.wait()
+            return nil
+        }
+        vm.input = "What is 2 + 2?"
+        let task = try #require(vm.send())
+        #expect(vm.isStreaming, "the chat is not idle while the router decides")
+        vm.input = "again"
+        #expect(!vm.canSend)
+        #expect(vm.send() == nil)
+        vm.stop()
+        await gate.release()
+        await task.value
+        #expect(vm.phase == .idle)
+        #expect(vm.canSend)
+        #expect(vm.messages.map(\.role) == [.user], "no reply was started")
+        #expect(engine.calls.next() == 1, "the model was never asked")
+    }
+
+    @Test func aReplyStillEndsWhenTheScreenDropsItsViewModelAfterStop() async throws {
+        let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
+        let registry = ModelRegistry()
+        registry.register(ScriptedEngine(chunks: ["partial"], hangs: true))
+        let models = ModelStore(registry: registry, defaults: testDefaults())
+        await models.refresh()
+        var vm: ChatViewModel? = ChatViewModel(
+            thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()), models: models)
+        vm?.input = "Hi"
+        let task = try #require(vm?.send())
+        let stored = try context.fetch(FetchDescriptor<MessageRecord>())
+        let reply = try #require(stored.first { $0.role == .assistant })
+        let replyID = reply.id
+        #expect(await waitUntil { reply.content == "partial" })
+        vm?.stop()
+        vm = nil
+        await task.value
+        #expect(!LiveReplies.shared.ids.contains(replyID))
+        #expect(reply.failure == nil, "the reply was finished, not left as interrupted")
+        #expect(try context.fetch(FetchDescriptor<AgentRunRecord>()).isEmpty)
     }
 
     @Test func sendStreamsReplyIntoNewThread() async throws {

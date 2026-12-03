@@ -122,6 +122,29 @@ struct QueueLogicTests {
     @Test func theResumeButtonCountsWhatWaits() {
         #expect(QueueLogic.resumeTitle(count: 2) == "Send queued (2)")
     }
+
+    @Test func aQueuedMessageKeepsItsMentionsAndSkillThroughJSON() throws {
+        let items = [
+            MentionItem(kind: .plugin(sourceID: "exa"), title: "Exa", trailing: "Plugin", icon: .asset("Logo-exa")),
+            MentionItem(kind: .file(attachmentID: UUID(), filename: "a.txt"), title: "a.txt", trailing: "File", icon: .symbol("doc.text")),
+            MentionItem(kind: .preset(presetID: "p"), title: "P", trailing: "Preset", icon: .symbol("star")),
+        ]
+        let stored = QueueItem(text: "later", mentions: items.map { QueuedMention($0) }, presetSkill: "read-link")
+        let back = try JSONDecoder().decode(QueueItem.self, from: JSONEncoder().encode(stored))
+        #expect(back == stored)
+        #expect(back.presetSkill == "read-link")
+        #expect(back.mentionItems.map(\.kind) == items.map(\.kind))
+        #expect(back.mentionItems[0].title == "Exa", "the hint names the plugin")
+    }
+
+    @Test func aQueuedMessageStoredByAnOlderBuildStillDecodes() throws {
+        let old = Data(#"{"id":"E621E1F8-C36C-4C2B-8E8B-0C5C8D2C1E11","text":"later","attachments":[]}"#.utf8)
+        let decoded = try JSONDecoder().decode(QueueItem.self, from: old)
+        #expect(decoded.text == "later")
+        #expect(decoded.mentions == nil)
+        #expect(decoded.presetSkill == nil)
+        #expect(decoded.mentionItems.isEmpty)
+    }
 }
 
 struct QueueRecordTests {

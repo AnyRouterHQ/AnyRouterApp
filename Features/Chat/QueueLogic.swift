@@ -4,6 +4,37 @@ struct QueueItem: Codable, Equatable, Identifiable, Sendable {
     var id = UUID()
     var text: String
     var attachments: [ChatAttachment] = []
+    // Optional, so a queue stored by an older build still decodes.
+    var mentions: [QueuedMention]?
+    var presetSkill: String?
+
+    var mentionItems: [MentionItem] { mentions?.map(\.item) ?? [] }
+}
+
+/// What a @mention keeps while its message waits. Only the kind and a plugin's title reach the request, so the chip's icon is not stored.
+enum QueuedMention: Codable, Equatable, Sendable {
+    case plugin(sourceID: String, title: String)
+    case file(attachmentID: UUID, filename: String)
+    case preset(presetID: String)
+
+    init(_ item: MentionItem) {
+        switch item.kind {
+        case .plugin(let sourceID): self = .plugin(sourceID: sourceID, title: item.title)
+        case .file(let attachmentID, let filename): self = .file(attachmentID: attachmentID, filename: filename)
+        case .preset(let presetID): self = .preset(presetID: presetID)
+        }
+    }
+
+    var item: MentionItem {
+        switch self {
+        case .plugin(let sourceID, let title):
+            MentionItem(kind: .plugin(sourceID: sourceID), title: title, trailing: ComposerMention.pluginLabel, icon: .symbol("at"))
+        case .file(let attachmentID, let filename):
+            MentionItem(kind: .file(attachmentID: attachmentID, filename: filename), title: filename, trailing: ComposerMention.fileLabel, icon: .symbol("at"))
+        case .preset(let presetID):
+            MentionItem(kind: .preset(presetID: presetID), title: presetID, trailing: ComposerMention.presetLabel, icon: .symbol("at"))
+        }
+    }
 }
 
 struct MessageQueue: Codable, Equatable, Sendable {

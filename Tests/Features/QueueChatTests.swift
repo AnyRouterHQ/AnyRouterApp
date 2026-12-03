@@ -42,6 +42,37 @@ struct QueueChatTests {
         vm.enqueue()
     }
 
+    private let exa = MentionItem(kind: .plugin(sourceID: "exa"), title: "Exa", trailing: "Plugin", icon: .asset("Logo-exa"))
+
+    @Test func aQueuedMessageKeepsItsMentionsAndSkillAndTheComposerIsLeftClean() async throws {
+        let steps = SkillLogic.guidance(SkillLogic.bundled.first { $0.name == "read-link" }!)
+        let r = try await rig(numbered())
+        _ = try #require(start(r.vm, "one"))
+        r.vm.input = "two"
+        r.vm.addMention(exa)
+        r.vm.armSkill("read-link")
+        r.vm.enqueue()
+        #expect(r.vm.mentions.isEmpty, "the chip does not stay for the next message")
+        #expect(r.vm.queue.items.first?.mentionItems.map(\.id) == [exa.id])
+        #expect(r.vm.queue.items.first?.presetSkill == "read-link")
+        #expect(await waitUntil { contents(r.vm) == ["one", "reply 1", "two", "reply 2"] && r.vm.phase == .idle })
+        let second = try #require(r.vm.messages.first { $0.content == "two" })
+        #expect(second.injectedContext?.contains("Use the tools of Exa") == true)
+        #expect(second.injectedContext?.contains(steps) == true)
+        r.vm.input = "three"
+        await r.vm.send()?.value
+        let third = try #require(r.vm.messages.first { $0.content == "three" })
+        #expect(third.injectedContext?.contains("Exa") != true, "the next message is not tied to them")
+    }
+
+    @Test func aQueuedMessageWithoutMentionsFieldsStillSends() async throws {
+        let r = try await rig(numbered())
+        await start(r.vm, "one")?.value
+        r.vm.storeQueue(MessageQueue(items: [QueueItem(text: "two")]))
+        r.vm.resumeQueue()
+        #expect(await waitUntil { contents(r.vm) == ["one", "reply 1", "two", "reply 2"] && r.vm.phase == .idle })
+    }
+
     @Test func nothingIsQueuedWhileIdle() async throws {
         let r = try await rig(numbered())
         r.vm.input = "hi"
