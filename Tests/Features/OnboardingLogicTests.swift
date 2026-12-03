@@ -47,19 +47,6 @@ struct OnboardingLogicTests {
         #expect(OnboardingLogic.recommendedLocal(in: []) == nil)
     }
 
-    @Test func canFinishOnlyWhenTheChoiceWorks() {
-        func can(_ c: OnboardingLogic.Choice?, apple: Bool = false, local: DownloadState = .notInstalled, signedIn: Bool = false) -> Bool {
-            OnboardingLogic.canFinish(choice: c, appleAvailable: apple, localState: local, signedIn: signedIn)
-        }
-        #expect(!can(nil, apple: true, signedIn: true))
-        #expect(can(.apple, apple: true))
-        #expect(!can(.apple))
-        #expect(!can(.local, local: .downloading(progress: 0.5)))
-        #expect(can(.local, local: .installed))
-        #expect(!can(.cloud))
-        #expect(can(.cloud, signedIn: true))
-    }
-
     @Test func modelsWithoutAKnownSizeAreStillConsidered() {
         let catalog = [entry("unknown-a", size: nil), entry("unknown-b", size: nil)]
         #expect(OnboardingLogic.recommendedLocal(in: catalog)?.id == "unknown-a" || OnboardingLogic.recommendedLocal(in: catalog)?.id == "unknown-b")

@@ -19,14 +19,12 @@ enum LocalModelsLogic {
     struct Storage: Equatable {
         var modelCount: Int
         var usedBytes: Int64
-        var freeBytes: Int64?
     }
 
-    static func storage(installed: [LocalModelEntry], freeBytes: Int64?) -> Storage {
+    static func storage(installed: [LocalModelEntry]) -> Storage {
         Storage(
             modelCount: installed.count,
-            usedBytes: installed.reduce(0) { $0 + max(0, $1.descriptor.sizeBytes ?? 0) },
-            freeBytes: freeBytes)
+            usedBytes: installed.reduce(0) { $0 + max(0, $1.descriptor.sizeBytes ?? 0) })
     }
 
     /// The best size of each family for this device, top picks first, without what is already installed

@@ -12,7 +12,7 @@ struct LocalModelsScreen: View {
     private var hub: any ModelHubService { app.hub }
     private var device: String { DeviceName.current }
     private var actions: LocalModelActions {
-        LocalModelActions(hub: hub, models: models, memory: app.memory, prompts: prompts, device: device)
+        LocalModelActions(hub: hub, models: models, memory: app.memory, prompts: prompts)
     }
 
         private var apple: ModelDescriptor? { models.models.first { $0.source == .apple } }

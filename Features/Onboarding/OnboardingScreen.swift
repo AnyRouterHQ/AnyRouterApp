@@ -6,15 +6,12 @@ struct OnboardingScreen: View {
 
     var onFinish: () -> Void
 
-    @State private var flow = SignInFlow.State.signedOut
+    @State private var authorizing = false
+    @State private var failure: String?
     @State private var showsLocalStep = false
 
     private var appleAvailable: Bool { models.models.contains { $0.source == .apple && $0.isInstalled } }
     private var signedIn: Bool { app.account.state.isSignedIn }
-    private var authorizing: Bool {
-        if case .authorizing = flow { return true }
-        return false
-    }
 
     var body: some View {
         NavigationStack {
@@ -28,8 +25,8 @@ struct OnboardingScreen: View {
                 }
                 Spacer()
                 VStack(spacing: 12) {
-                    if case .failed(let reason, _) = flow {
-                        Text(reason.text).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                    if let failure {
+                        Text(failure).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                     }
                     Button { signedIn ? finishWithCloud() : authorize(.signIn) } label: {
                         Group {
@@ -68,24 +65,20 @@ struct OnboardingScreen: View {
     /// sign-in, so there is no second login. The email can be verified later (see Settings).
     private func authorize(_ mode: AuthMode) {
         guard !authorizing else { return }
-        flow = SignInFlow.reduce(flow, .start(mode))
-        guard authorizing else { return }
+        failure = nil
+        authorizing = true
         Task {
             do {
                 try await app.account.signIn(mode: mode)
             } catch let error as AnyRouterAccountAdapter.SignInFailed where error.isBusy {
-                flow = SignInFlow.reduce(flow, .failed(.busy))
-                return
+                failure = "AnyRouter is busy. Try again in a moment."
             } catch {
-                flow = SignInFlow.reduce(flow, .failed(.message(error.localizedDescription)))
-                return
+                failure = error.localizedDescription
             }
-            guard app.account.state.isSignedIn else {
-                flow = SignInFlow.reduce(flow, .cancelled)
-                return
-            }
+            authorizing = false
+            guard failure == nil, app.account.state.isSignedIn else { return }
+            // The model picker reads the plan from the summary.
             await app.account.refreshSummary()
-            flow = SignInFlow.reduce(flow, .succeeded(emailVerified: app.account.summary?.emailVerified))
             await finish(.cloud)
         }
     }

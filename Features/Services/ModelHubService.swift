@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 
 enum ModelFit: Sendable, Equatable {
     case fits, tight, wontFit, unknown
@@ -174,28 +173,4 @@ extension ModelHubService {
 
     var families: [LocalModelFamily] { FamilyLogic.families(from: catalog) }
     var ungroupedModels: [LocalModelEntry] { FamilyLogic.ungrouped(catalog) }
-}
-
-@MainActor @Observable
-final class EmptyModelHubService: ModelHubService {
-    var catalog: [LocalModelEntry] = []
-    var lastError: String?
-    var remoteCatalogURL: String = ""
-    var usesDevelopmentCatalog = false
-    var memoryLimitNote: String?
-
-    func refreshCatalog() async {}
-    func setUsesDevelopmentCatalog(_ on: Bool) async { usesDevelopmentCatalog = on }
-    func reload() async {}
-    func downloadState(for modelID: String) -> DownloadState { .notInstalled }
-    func download(_ entry: LocalModelEntry) {}
-    func pause(modelID: String) {}
-    func resume(modelID: String) {}
-    func cancel(modelID: String) {}
-    func delete(modelID: String) async {}
-    func searchRepos(_ query: String) async throws -> [RepoHit] { [] }
-    func entries(for hit: RepoHit) async throws -> [LocalModelEntry] { [] }
-    func addRepo(_ hit: RepoHit) async throws {}
-    func removeUserModel(modelID: String) async {}
-    func setRemoteCatalogURL(_ text: String) async throws { remoteCatalogURL = text }
 }

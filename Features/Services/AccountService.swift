@@ -1,10 +1,9 @@
 import Foundation
-import Observation
 
 enum AccountState: Equatable, Sendable {
     case signedOut
     case signingIn
-    case signedIn(label: String?)
+    case signedIn
 }
 
 @MainActor
@@ -26,18 +25,4 @@ extension AccountState {
         if case .signedIn = self { return true }
         return false
     }
-}
-
-@MainActor @Observable
-final class UnavailableAccountService: AccountService {
-    private(set) var state: AccountState = .signedOut
-
-    struct Unavailable: LocalizedError {
-        var errorDescription: String? { "Sign-in is not available in this build." }
-    }
-
-    func signIn(mode: AuthMode) async throws { throw Unavailable() }
-    func signOut() async {}
-    var summary: AccountSummary? { nil }
-    func refreshSummary() async {}
 }

@@ -32,20 +32,4 @@ struct ExtractServiceTests {
             try await service(reply: "[]", seen: seen).extract(text: " ", fields: [FieldSpec("A")])
         }
     }
-
-    @Test func theHeadlessServiceSizesTheCutByTheModelAndAsksThroughTheChat() async throws {
-        let registry = ModelRegistry()
-        registry.register(ScriptedEngine(chunks: ["[]"]))
-        let models = ModelStore(registry: registry, defaults: testDefaults())
-        await models.refresh()
-        models.select(try #require(models.models.first))
-        let presets = PresetStore(
-            fileURL: FileManager.default.temporaryDirectory.appending(path: "presets-\(UUID().uuidString).json"), builtIns: [])
-        let service = ExtractService.make(chat: HeadlessChat(registry: registry, models: models, presets: presets))
-        #expect(service.characterLimit(nil) == 6_000)
-        #expect(service.characterLimit("apple/foundation") == 6_000)
-        #expect(service.characterLimit("unknown") == 6_000)
-        let fields = try await service.extract(text: "Total 5", fields: [FieldSpec("Total")])
-        #expect(fields.map(\.value) == [""])
-    }
 }

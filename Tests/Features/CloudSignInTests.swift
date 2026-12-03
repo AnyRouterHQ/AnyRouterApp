@@ -20,7 +20,7 @@ final class SignInTestAccount: AccountService {
         modes.append(mode)
         switch behavior {
         case .signsIn:
-            state = .signedIn(label: nil)
+            state = .signedIn
             signedIn.value = true
         case .cancels: break
         case .fails: throw Refused()

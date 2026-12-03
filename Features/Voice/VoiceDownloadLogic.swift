@@ -19,13 +19,6 @@ struct VoiceDownloadState: Equatable, Sendable {
 
     static let idle = VoiceDownloadState()
 
-    var showsProgress: Bool {
-        switch phase {
-        case .downloading, .verifying, .paused: true
-        default: false
-        }
-    }
-
     var canRetry: Bool { phase == .paused || phase == .failed }
 }
 

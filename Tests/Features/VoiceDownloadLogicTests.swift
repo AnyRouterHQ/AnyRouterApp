@@ -17,30 +17,30 @@ struct VoiceDownloadLogicTests {
         #expect(state(target: nil, .downloading(received: 1, total: 2)) == .idle)
         #expect(state(target: "gone", .downloading(received: 1, total: 2)) == .idle)
         #expect(state(.notInstalled) == .idle)
-        #expect(!VoiceDownloadState.idle.showsProgress && !VoiceDownloadState.idle.canRetry)
+        #expect(!VoiceDownloadState.idle.canRetry)
     }
 
     @Test func downloadingCarriesTheFractionForTheRing() {
         let s = state(.downloading(received: 25, total: 100))
-        #expect(s.phase == .downloading && s.fraction == 0.25 && s.showsProgress && !s.canRetry)
+        #expect(s.phase == .downloading && s.fraction == 0.25 && !s.canRetry)
         #expect(s.modelID == "whisper-tiny" && s.title == "whisper-tiny")
     }
 
     @Test func verifyingIsAnIndeterminateRingAndPausedOffersRetry() {
         let verifying = state(.verifying)
-        #expect(verifying.phase == .verifying && verifying.fraction == nil && verifying.showsProgress && !verifying.canRetry)
+        #expect(verifying.phase == .verifying && verifying.fraction == nil && !verifying.canRetry)
         let paused = state(.paused(received: 50, total: 100))
-        #expect(paused.phase == .paused && paused.fraction == 0.5 && paused.showsProgress && paused.canRetry)
+        #expect(paused.phase == .paused && paused.fraction == 0.5 && paused.canRetry)
     }
 
     @Test func aFailureKeepsItsMessageAndOffersRetry() {
         let s = state(.failed("No connection"))
-        #expect(s.phase == .failed && s.message == "No connection" && s.canRetry && !s.showsProgress)
+        #expect(s.phase == .failed && s.message == "No connection" && s.canRetry)
     }
 
     @Test func installedIsReadyOnlyForTheModelThatJustFinished() {
         let ready = state(target: nil, finished: "whisper-small", .installed)
-        #expect(ready.phase == .ready && ready.modelID == "whisper-small" && !ready.showsProgress && !ready.canRetry)
+        #expect(ready.phase == .ready && ready.modelID == "whisper-small" && !ready.canRetry)
         #expect(state(target: "whisper-tiny", finished: "whisper-small", .installed) == .idle, "the chosen one is not installed yet")
     }
 }

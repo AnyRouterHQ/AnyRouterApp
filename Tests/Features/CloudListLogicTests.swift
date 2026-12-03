@@ -100,13 +100,6 @@ struct CloudListLogicTests {
         #expect(list.rest.map(\.displayName) == ["GPT Mini"])
     }
 
-    @Test func theSheetOpensOnTheTabOfTheCurrentModel() {
-        #expect(PickerTab.tab(for: models[0]) == .anyrouter)
-        #expect(PickerTab.tab(for: testModel(id: "apple/foundation", source: .apple)) == .local)
-        #expect(PickerTab.tab(for: localModel("gguf/o/r/f.gguf")) == .local)
-        #expect(PickerTab.tab(for: nil) == .local)
-    }
-
     @Test func topThisWeekRowsShowTheirRankInRankingOrder() {
         let ranking = ["openai/gpt-mini", "anthropic/claude-sonnet", "google/gemini-flash"].enumerated().map {
             ModelUsage(id: $1, rank: $0 + 1, tokens: 1000 * (3 - $0), requests: 10)

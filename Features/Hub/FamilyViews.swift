@@ -14,7 +14,7 @@ struct FamilyDetailView: View {
     private var variants: [LocalModelEntry] { FamilyLogic.variants(of: family, filter: filter) }
     private var recommendedID: String? { FamilyLogic.recommendedVariantID(in: family) }
     private var actions: LocalModelActions {
-        LocalModelActions(hub: app.hub, models: models, memory: app.memory, prompts: prompts, device: device)
+        LocalModelActions(hub: app.hub, models: models, memory: app.memory, prompts: prompts)
     }
     private var brand: ModelBrand {
         family.variants.first.map { ModelBrand.resolve($0.descriptor) } ?? .unknown

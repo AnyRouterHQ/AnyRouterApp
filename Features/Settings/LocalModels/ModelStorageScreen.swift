@@ -14,7 +14,7 @@ struct ModelStorageScreen: View {
     private var installed: [LocalModelEntry] {
         LocalModelsLogic.installed(in: hub)
     }
-    private var storage: LocalModelsLogic.Storage { LocalModelsLogic.storage(installed: installed, freeBytes: freeBytes) }
+    private var storage: LocalModelsLogic.Storage { LocalModelsLogic.storage(installed: installed) }
 
     var body: some View {
         List {

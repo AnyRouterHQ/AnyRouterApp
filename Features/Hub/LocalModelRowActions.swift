@@ -13,7 +13,6 @@ struct LocalModelActions {
     let models: ModelStore
     let memory: MemoryMonitor
     let prompts: LocalModelPrompts
-    let device: String
 
     @ViewBuilder
     func swipe(_ entry: LocalModelEntry, state: DownloadState) -> some View {

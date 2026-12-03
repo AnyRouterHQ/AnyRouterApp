@@ -33,7 +33,7 @@ final class AnyRouterAccountAdapter: AccountService {
         switch auth.state {
         case .signedOut: .signedOut
         case .signingIn: .signingIn
-        case .signedIn: .signedIn(label: nil)
+        case .signedIn: .signedIn
         }
     }
 

@@ -546,7 +546,7 @@ enum DemoData {
         } else {
             registry.register(cloudEngine)
         }
-        let account: any AccountService = DemoAccount(state: signedOut || onboarding ? .signedOut : .signedIn(label: "you@example.com"))
+        let account: any AccountService = DemoAccount(state: signedOut || onboarding ? .signedOut : .signedIn)
         return (settings, ModelStore(registry: registry, defaults: defaults), DemoHub(installed: !onboarding), account)
     }
 
@@ -902,7 +902,7 @@ final class DemoAccount: AccountService {
             key: nil)
     }
 
-    func signIn(mode: AuthMode) async throws { state = .signedIn(label: "you@example.com") }
+    func signIn(mode: AuthMode) async throws { state = .signedIn }
     func signOut() async { state = .signedOut }
     func refreshSummary() async {}
 }

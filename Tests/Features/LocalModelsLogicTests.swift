@@ -31,21 +31,20 @@ struct LocalModelsLogicTests {
 
     @Test func storageSumsTheInstalledFileSizes() {
         let installed = [entry("a", size: 1_500_000_000), entry("b", size: 600_000_000)]
-        let storage = LocalModelsLogic.storage(installed: installed, freeBytes: 20_000_000_000)
-        #expect(storage == .init(modelCount: 2, usedBytes: 2_100_000_000, freeBytes: 20_000_000_000))
+        let storage = LocalModelsLogic.storage(installed: installed)
+        #expect(storage == .init(modelCount: 2, usedBytes: 2_100_000_000))
         #expect(FitFormat.gigabytes(storage.usedBytes) == "2.1 GB")
     }
 
     @Test func aModelWithoutAKnownSizeCountsAsZero() {
-        let storage = LocalModelsLogic.storage(installed: [entry("a", size: nil), entry("b", size: 500_000_000)], freeBytes: nil)
+        let storage = LocalModelsLogic.storage(installed: [entry("a", size: nil), entry("b", size: 500_000_000)])
         #expect(storage.usedBytes == 500_000_000)
-        #expect(storage.freeBytes == nil)
-        #expect(LocalModelsLogic.storage(installed: [], freeBytes: nil) == .init(modelCount: 0, usedBytes: 0, freeBytes: nil))
+        #expect(LocalModelsLogic.storage(installed: []) == .init(modelCount: 0, usedBytes: 0))
     }
 
     @Test func deleteAllMessageSaysHowManyAndHowMuch() {
-        let two = LocalModelsLogic.Storage(modelCount: 2, usedBytes: 2_100_000_000, freeBytes: nil)
-        let one = LocalModelsLogic.Storage(modelCount: 1, usedBytes: 600_000_000, freeBytes: nil)
+        let two = LocalModelsLogic.Storage(modelCount: 2, usedBytes: 2_100_000_000)
+        let one = LocalModelsLogic.Storage(modelCount: 1, usedBytes: 600_000_000)
         #expect(LocalModelsLogic.deleteAllMessage(two, device: "iPhone")
             == "This removes 2 models (2.1 GB) from this iPhone. You can download them again later.")
         #expect(LocalModelsLogic.deleteAllMessage(one, device: "iPad")

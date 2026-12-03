@@ -66,40 +66,6 @@ struct CatalogEdgeTests {
     }
 }
 
-struct PickerEdgeTests {
-    private func cloud(_ id: String, summary: String? = nil) -> ModelDescriptor {
-        var model = testModel(id: id, source: .anyrouter)
-        model.summary = summary
-        return model
-    }
-
-    @Test func aCloudModelWithoutAProviderLandsInOther() {
-        let sections = ModelPickerLogic.sections(models: [cloud("anyrouter/loner")], query: "")
-        #expect(sections.contains { $0.models.map(\.id) == ["anyrouter/loner"] })
-        #expect(ModelPickerLogic.subtitle(for: cloud("anyrouter/loner")) == "Cloud")
-    }
-
-    @Test func providerGroupsAreSortedByTheirDisplayTitle() {
-        let models = [cloud("anyrouter/x-ai/grok"), cloud("anyrouter/anthropic/claude"), cloud("anyrouter/openai/gpt")]
-        let kinds = ModelPickerLogic.sections(models: models, query: "").map(\.id)
-        #expect(kinds.count == 4, "the empty router group stays, then one group per provider")
-        let titles = ModelPickerLogic.sections(models: models, query: "").dropFirst().map(\.title)
-        #expect(titles == titles.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending })
-    }
-
-    @Test func routerSubtitleUsesItsSummaryOrJustAnyRouter() {
-        #expect(ModelPickerLogic.subtitle(for: cloud("anyrouter/anyrouter/coding")) == "AnyRouter")
-        #expect(ModelPickerLogic.subtitle(for: cloud("anyrouter/anyrouter/coding", summary: "Best for code. Uses many models.")) == "Best for code")
-        #expect(ModelPickerLogic.subtitle(for: cloud(ModelDescriptor.autoRouterID)) == ModelPickerLogic.autoSubtitle)
-    }
-
-    @Test func shortSummaryHandlesEmptyAndLongText() {
-        #expect(ModelPickerLogic.shortSummary("") == "")
-        #expect(ModelPickerLogic.shortSummary("One line.\nSecond line.") == "One line")
-        #expect(ModelPickerLogic.shortSummary(String(repeating: "x", count: 120)).count == 80)
-    }
-}
-
 @MainActor
 struct ChatViewModelEdgeTests {
     private func make(

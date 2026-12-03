@@ -5,10 +5,6 @@ enum PickerTab: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
     var title: String { self == .local ? "Local" : "AnyRouter" }
-
-    static func tab(for model: ModelDescriptor?) -> PickerTab {
-        model?.source == .anyrouter ? .anyrouter : .local
-    }
 }
 
 enum PickerSort: String, CaseIterable, Identifiable {
