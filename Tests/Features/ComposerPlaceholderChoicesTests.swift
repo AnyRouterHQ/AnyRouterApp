@@ -4,6 +4,7 @@ import Testing
 
 /// A tap on a suggested fill replaces the selected blank, so the person does not delete and type. Only the built-in
 /// presets have fills, at most three each.
+@MainActor
 struct ComposerPlaceholderChoicesTests {
     @Test func aBlankHasUpToThreeFills() {
         let fills = ComposerPlaceholderChoices.choices(for: "explain-simply", placeholder: "[a topic]")
