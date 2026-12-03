@@ -206,6 +206,9 @@ struct CameraCaptureModelTests {
         let (model, fake) = make { $0.results = [.success(Data([1]))] }
         await model.open()
         #expect(fake.onPage == nil)
-        #expect(model.page == nil && !model.capturedPage && model.pageCapture == nil)
+        // Even told about a page (by the uptime clock a real camera uses), it has nothing to hold still for.
+        model.saw(sheet)
+        model.saw(sheet)
+        #expect(model.page == sheet && !model.capturedPage && model.pageCapture == nil)
     }
 }
