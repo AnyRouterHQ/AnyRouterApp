@@ -2,7 +2,7 @@ import Foundation
 import os
 
 enum TelemetryCategory: String, CaseIterable, Sendable {
-    case app, auth, chat, engine, download, mcp
+    case app, auth, chat, engine, download
 }
 
 /// The fixed set of things the app reports. Every value is a number, a model source or a short code,

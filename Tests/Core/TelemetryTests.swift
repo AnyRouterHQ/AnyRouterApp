@@ -91,7 +91,7 @@ struct TelemetryBoundaryTests {
     }
 
     @Test func everyCategoryHasALoggerName() {
-        #expect(TelemetryCategory.allCases.map(\.rawValue) == ["app", "auth", "chat", "engine", "download", "mcp"])
+        #expect(TelemetryCategory.allCases.map(\.rawValue) == ["app", "auth", "chat", "engine", "download"])
     }
 }
 

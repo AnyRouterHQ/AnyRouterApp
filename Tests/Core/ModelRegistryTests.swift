@@ -43,22 +43,6 @@ struct ModelRegistryTests {
         #expect(text == "hi from anyrouter")
     }
 
-    @Test func allModelsKeepsRegistrationOrderAndSkipsFailingEngine() async {
-        let registry = ModelRegistry()
-        registry.register(FakeEngine(source: .apple, models: [descriptor("apple/foundation", .apple)]))
-        registry.register(FakeEngine(source: .gguf, fails: true))
-        registry.register(FakeEngine(source: .anyrouter, models: [descriptor("anyrouter/a/b", .anyrouter)]))
-        let ids = await registry.allModels().map(\.id)
-        #expect(ids == ["apple/foundation", "anyrouter/a/b"])
-    }
-
-    @Test func allModelsKeepsRegistrationOrderWhenEnginesAnswerOutOfOrder() async {
-        let registry = ModelRegistry()
-        registry.register(FakeEngine(source: .anyrouter, models: [descriptor("anyrouter/slow", .anyrouter)], delay: .milliseconds(150)))
-        registry.register(FakeEngine(source: .apple, models: [descriptor("apple/fast", .apple)]))
-        #expect(await registry.allModels().map(\.id) == ["anyrouter/slow", "apple/fast"])
-    }
-
     @Test func listingsGrowAsEnginesAnswerSoAFastEngineIsNotHeldBackBySlowOne() async {
         let registry = ModelRegistry()
         registry.register(FakeEngine(source: .anyrouter, models: [descriptor("anyrouter/slow", .anyrouter)], delay: .milliseconds(200)))
@@ -101,7 +85,9 @@ struct ModelRegistryTests {
         let registry = ModelRegistry()
         registry.register(FakeEngine(source: .mlx, models: [descriptor("mlx/old", .mlx)]))
         registry.register(FakeEngine(source: .mlx, models: [descriptor("mlx/new", .mlx)]))
-        #expect(await registry.allModels().map(\.id) == ["mlx/new"])
+        var last: ModelListing?
+        for await listing in registry.modelListings() { last = listing }
+        #expect(last?.models.map(\.id) == ["mlx/new"])
     }
 
     @Test func missingEngineFailsStreamInsteadOfCrashing() async {

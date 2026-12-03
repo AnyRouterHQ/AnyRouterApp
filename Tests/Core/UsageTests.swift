@@ -6,10 +6,10 @@ import Testing
 /// only one round knows (a local engine's decoded tokens, a price) is kept rather than lost or turned into 0.
 struct UsageTests {
     @Test func roundsAddUpFieldByField() {
-        let first = Usage(input: 900, output: 20, cacheRead: 800, cacheWrite: 100, decoded: 900, reasoning: 5, costUSD: 1)
-        let second = Usage(input: 1_200, output: 30, cacheRead: 1_000, cacheWrite: 200, decoded: 300, reasoning: 7, costUSD: 2)
+        let first = Usage(input: 900, output: 20, cacheRead: 800, cacheWrite: 100, decoded: 900, costUSD: 1)
+        let second = Usage(input: 1_200, output: 30, cacheRead: 1_000, cacheWrite: 200, decoded: 300, costUSD: 2)
         #expect(first + second == Usage(
-            input: 2_100, output: 50, cacheRead: 1_800, cacheWrite: 300, decoded: 1_200, reasoning: 12, costUSD: 3))
+            input: 2_100, output: 50, cacheRead: 1_800, cacheWrite: 300, decoded: 1_200, costUSD: 3))
     }
 
     @Test func aCountOnlyOneRoundKnowsIsKept() {

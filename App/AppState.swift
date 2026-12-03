@@ -29,8 +29,8 @@ final class AppState {
     let settings: AppSettings
     let presets = PresetStore()
     let models: ModelStore
-    var account: any AccountService
-    var hub: any ModelHubService
+    let account: any AccountService
+    let hub: any ModelHubService
     let memory: MemoryMonitor
     /// Loads a local model's weights ahead of the first message. Called after launch, never before the first frame.
     let warmUp: @Sendable (ModelDescriptor) async -> Void
@@ -167,8 +167,9 @@ final class AppState {
         let anyRouter = auth.makeEngine()
         registry.register(anyRouter)
         modelStore.catalogSource = anyRouter
-        decisions = DecisionsStore(service: AnyRouterDecisionsAdapter(engine: anyRouter), models: modelStore)
-        tools.decisions = AnyRouterDecisionsAdapter(engine: anyRouter)
+        let decisionsService = AnyRouterDecisionsAdapter(engine: anyRouter)
+        decisions = DecisionsStore(service: decisionsService, models: modelStore)
+        tools.decisions = decisionsService
         cloudOCR = { AnyRouterOCRReader(engine: anyRouter, filename: $0) }
         listArtifacts = { try await ArtifactsClient().list(tokens: tokenStore) }
         account = accountAdapter

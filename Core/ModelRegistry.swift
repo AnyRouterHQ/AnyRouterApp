@@ -80,12 +80,6 @@ final class ModelRegistry {
         }
     }
 
-    func allModels() async -> [ModelDescriptor] {
-        var latest: [ModelDescriptor] = []
-        for await listing in modelListings() { latest = listing.models }
-        return latest
-    }
-
     /// The model from its source's engine. With none registered, the returned model fails its stream.
     func model(for descriptor: ModelDescriptor) -> any ChatModel {
         engines.first { $0.source == descriptor.source }?.model(for: descriptor) ?? MissingModel(descriptor: descriptor)

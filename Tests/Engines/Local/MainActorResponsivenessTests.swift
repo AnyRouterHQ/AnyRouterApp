@@ -77,7 +77,8 @@ struct MainActorResponsivenessTests {
             #expect(await engine.loadedModelID() == model.id)
         }
         #expect(gap < Self.allowedGap, "warming blocked the main actor for \(gap)")
-        let listed = await registry.allModels()
+        var listed: [ModelDescriptor] = []
+        for await listing in registry.modelListings() { listed = listing.models }
         #expect(listed.map(\.id) == [model.id])
     }
 
