@@ -155,16 +155,10 @@ struct AgentToolHost: ToolHost {
                     return refused
                 }
             }
-            let timeout = builtInTimeout
-            do {
-                let answer = try await withDeadline(timeout) { try await tool.runOutput(arguments) }
+            return await toolResult(for: call, deadline: builtInTimeout, { try await tool.runOutput(arguments) }) { answer in
                 var done = result(MCPToolHost.clip(answer.text), error: false)
                 done.costUSD = answer.costUSD
                 return done
-            } catch is CancellationError {
-                return result("The tool call was cancelled.", error: true)
-            } catch {
-                return result(error.localizedDescription, error: true)
             }
         }
         if call.name == WebSearchBinding.name, let search {
@@ -174,14 +168,8 @@ struct AgentToolHost: ToolHost {
             let client = search.client
             let toolName = search.match.tool.name
             let forwarded: JSONValue = .object([search.match.queryKey: .string(query)])
-            let timeout = searchTimeout
-            do {
-                let answer = try await withDeadline(timeout) { try await client.callTool(name: toolName, arguments: forwarded) }
-                return result(MCPToolHost.clip(answer.text), error: answer.isError)
-            } catch is CancellationError {
-                return result("The tool call was cancelled.", error: true)
-            } catch {
-                return result(error.localizedDescription, error: true)
+            return await toolResult(for: call, deadline: searchTimeout, { try await client.callTool(name: toolName, arguments: forwarded) }) { answer in
+                result(MCPToolHost.clip(answer.text), error: answer.isError)
             }
         }
         guard let mcp else { return result("Unknown tool: \(call.name).", error: true) }

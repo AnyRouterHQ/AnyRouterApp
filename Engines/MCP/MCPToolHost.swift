@@ -129,17 +129,11 @@ struct MCPToolHost: ToolHost {
             return failure(ToolResult.deniedText)
         }
 
-        do {
-            let client = entry.client
-            let toolName = entry.tool.name
-            let timeout = timeout
-            // The deadline starts after approval: waiting for the user does not count.
-            let result = try await withDeadline(timeout) { try await client.callTool(name: toolName, arguments: arguments) }
-            return ToolResult(callID: call.id, name: call.name, text: Self.clip(result.text), isError: result.isError)
-        } catch is CancellationError {
-            return failure("The tool call was cancelled.")
-        } catch {
-            return failure(error.localizedDescription)
+        let client = entry.client
+        let toolName = entry.tool.name
+        // The deadline starts after approval: waiting for the user does not count.
+        return await toolResult(for: call, deadline: timeout, { try await client.callTool(name: toolName, arguments: arguments) }) { result in
+            ToolResult(callID: call.id, name: call.name, text: Self.clip(result.text), isError: result.isError)
         }
     }
 

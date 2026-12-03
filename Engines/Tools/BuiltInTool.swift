@@ -80,3 +80,20 @@ func withDeadline<T: Sendable>(
         return first
     }
 }
+
+/// Runs a tool call under a deadline. The user hears "cancelled" for a cancellation and the error's own text for
+/// anything else, including a timeout. `success` turns the operation's value into the result.
+func toolResult<T: Sendable>(
+    for call: ToolCall,
+    deadline seconds: Double,
+    _ operation: @escaping @Sendable () async throws -> T,
+    success: (T) -> ToolResult
+) async -> ToolResult {
+    do {
+        return success(try await withDeadline(seconds, operation))
+    } catch is CancellationError {
+        return ToolResult(callID: call.id, name: call.name, text: "The tool call was cancelled.", isError: true)
+    } catch {
+        return ToolResult(callID: call.id, name: call.name, text: error.localizedDescription, isError: true)
+    }
+}
