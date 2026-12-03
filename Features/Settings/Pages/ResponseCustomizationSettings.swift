@@ -72,6 +72,7 @@ struct ResponseCustomizationSettings: View {
 /// Length and sampling, kept off the main page: most people never change them.
 struct ResponseAdvancedSettings: View {
     @Environment(AppSettings.self) private var settings
+    @ScaledMetric(relativeTo: .body) private var fieldWidth: CGFloat = 110
 
     var body: some View {
         @Bindable var settings = settings
@@ -90,7 +91,7 @@ struct ResponseAdvancedSettings: View {
                     )
                     .keyboardType(.numberPad)
                     .multilineTextAlignment(.trailing)
-                    .frame(width: 110)
+                    .frame(width: fieldWidth)
                     .accessibilityIdentifier("settings-max-tokens")
                 }
             }

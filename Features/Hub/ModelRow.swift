@@ -30,6 +30,7 @@ struct ModelRow: View {
     var note: String?
 
     @ScaledMetric(relativeTo: .body) private var logoSize: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var progressWidth: CGFloat = 56
 
     var body: some View {
         ListRow(entry.descriptor.shortName, secondary: secondary) {
@@ -77,7 +78,7 @@ struct ModelRow: View {
         case .downloading(let value?), .paused(let value?):
             // A bar, not the circular style: on iOS that draws a spinner whatever the value, next to "Downloading 42%".
             ProgressView(value: min(max(value, 0), 1))
-                .frame(width: 56)
+                .frame(width: progressWidth)
                 .accessibilityLabel("Download progress")
         case .downloading(.none), .paused(.none), .verifying:
             ProgressView()

@@ -88,6 +88,7 @@ private struct DecisionThumbnail: View {
     let data: Data
     let remove: () -> Void
     @State private var image: UIImage?
+    @ScaledMetric(relativeTo: .body) private var photoSide: CGFloat = 88
 
     var body: some View {
         Group {
@@ -97,8 +98,8 @@ private struct DecisionThumbnail: View {
                 Color.secondary.opacity(0.2)
             }
         }
-        .frame(width: 88, height: 88)
-        .clipShape(.rect(cornerRadius: 10))
+        .frame(width: photoSide, height: photoSide)
+        .clipShape(.rect(cornerRadius: ARTheme.radius))
         .overlay(alignment: .topTrailing) {
             Button(action: remove) {
                 Label("Remove photo", systemImage: "xmark.circle.fill")
