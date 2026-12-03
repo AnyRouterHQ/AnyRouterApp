@@ -21,7 +21,6 @@ final class ChromeTests: XCTestCase {
         XCTAssertTrue(app.tabsControl.waitForExistence(timeout: 5), "the picker opens")
     }
 
-    /// A cold launch is the start screen. New chat belongs to a thread that already has messages.
     private func openSeededConversation(_ app: XCUIApplication) {
         let title = "Explain Swift actors"
         app.revealSidebar(whenVisible: app.staticTexts[title])
@@ -137,7 +136,6 @@ final class ChromeTests: XCTestCase {
         assertMenuRowsHaveTitles(app, from: source)
     }
 
-    /// Every control in the open menu's column, from `first` down, has a label. Menu rows share the first row's x and width.
     private func assertMenuRowsHaveTitles(_ app: XCUIApplication, from first: XCUIElement, line: UInt = #line) {
         let column = first.frame
         let types: [XCUIElement.ElementType] = [.button, .switch, .toggle, .menuItem]

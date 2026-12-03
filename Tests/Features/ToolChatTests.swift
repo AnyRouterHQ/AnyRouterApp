@@ -88,7 +88,6 @@ struct ToolTraceTests {
         #expect(record.toolTraceData == nil)
     }
 
-    /// The steps are for the screen; what a model reads of a run is its sent rounds (agent v2 U5b), not these.
     @Test func toolStepsAreNotTheRecordsText() {
         let record = MessageRecord(role: .assistant, content: "hi")
         record.toolSteps = [step("a")]
@@ -190,7 +189,6 @@ struct ToolTraceTests {
                           toolHost: { _ in StubToolHost() })
         }
 
-        // Off before the first send: the new thread keeps the choice.
         let first = makeVM(nil)
         first.setToolsEnabled(false)
         first.input = "Hi"
@@ -206,7 +204,6 @@ struct ToolTraceTests {
         let secondThread = try #require(second.thread)
         #expect(!secondThread.toolsDisabled)
 
-        // Reopening restores each choice; switching back on is saved.
         let reopened = makeVM(firstThread)
         #expect(!reopened.toolsEnabled)
         #expect(makeVM(secondThread).toolsEnabled)
@@ -257,7 +254,7 @@ struct ToolApprovalTests {
         asked.cancel()
         #expect(await asked.value == .deny)
         #expect(await waitUntil { center.pending == nil })
-        center.resolveCurrent(.allowOnce)  // nothing pending: harmless
+        center.resolveCurrent(.allowOnce)
     }
 
     @Test func callerCancelledBeforeItArrivesIsNeverShown() async {
@@ -275,7 +272,6 @@ struct ToolApprovalTests {
         let first = Task { await center.decide(request("a")) }
         #expect(await waitUntil { center.pending != nil })
         let second = Task { await center.decide(request("b")) }
-        // Give the second request time to queue behind the first.
         try? await Task.sleep(for: .milliseconds(50))
         #expect(center.pending?.request.spec.name == "a")
         center.resolveCurrent(.allowOnce)

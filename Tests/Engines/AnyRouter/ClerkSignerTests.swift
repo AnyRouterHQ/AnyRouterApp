@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Clerk as the signer sees it: a session or none, and a sheet that ends signed in or closed.
 @MainActor
 private final class FakeClerk: ClerkSessioning {
     var session: Bool
@@ -31,7 +30,6 @@ private final class FakeClerk: ClerkSessioning {
     }
 }
 
-/// Mints `sk-ar-v1-N` with hash `hash-N`, slowly enough that two 401s overlap.
 private final class FakeKeys: KeyMinting, @unchecked Sendable {
     private let lock = NSLock()
     private var failure: ClerkSignInFailure?

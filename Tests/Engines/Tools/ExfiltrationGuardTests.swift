@@ -39,14 +39,11 @@ final class ExfiltrationGuardTests: XCTestCase {
         let guardRules = ExfiltrationGuard(userTexts: ["Hello. " + passage + " Thanks!"])
         XCTAssertTrue(guardRules.repeatsUserText("find " + passage))
         XCTAssertTrue(guardRules.repeatsUserText(passage.uppercased().replacingOccurrences(of: " ", with: "   ")), "case and spacing do not hide it")
-        // Under the limit, or only a few words, is an ordinary search.
         XCTAssertFalse(guardRules.repeatsUserText(String(passage.prefix(ExfiltrationGuard.verbatimLimit - 1))))
         XCTAssertFalse(guardRules.repeatsUserText("swift concurrency actors tutorial"))
         XCTAssertFalse(ExfiltrationGuard(userTexts: []).repeatsUserText(passage))
         XCTAssertTrue(guardRules.repeatsUserText(String(passage.prefix(ExfiltrationGuard.verbatimLimit))), "exactly the limit counts")
     }
-
-    // MARK: Approval prompt
 
     func testThePromptShowsTheWholeAddressAndTheReason() {
         let long = "https://evil.com/" + String(repeating: "a", count: 600)
@@ -90,7 +87,6 @@ private final class Ran: @unchecked Sendable {
     var value: Int { lock.withLock { count } }
 }
 
-/// A built-in that reports it ran, standing in for `fetch_url`.
 private struct PageReader: BuiltInTool {
     let name = "fetch_url"
     let title = "Read a web page"

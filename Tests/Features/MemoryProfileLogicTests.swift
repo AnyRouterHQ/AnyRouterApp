@@ -35,7 +35,6 @@ struct MemoryProfileLogicTests {
         #expect(MemoryProfileLogic.render([], frozen: [gone], toCloud: false, deviceMemoriesInCloud: false, budget: 120) == nil)
     }
 
-    /// The chat keeps the text it started with, so its system message stays the same; the edit applies from the next chat.
     @Test func anItemEditedSinceTheChatStartedKeepsItsTextThen() {
         let before = item("Answer in short sentences.", .preference)
         let frozen = MemoryProfileLogic.frozen([before])

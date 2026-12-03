@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// The `decide` tool (PLAN D29): the chat's question becomes one Decisions request, and the answer comes back as a line.
 struct DecideToolTests {
     private final class Service: DecisionsService, @unchecked Sendable {
         private let lock = NSLock()
@@ -74,7 +73,6 @@ struct DecideToolTests {
         #expect(host.sourceID(forTool: "calculator") == ToolSourceCatalog.device.id)
     }
 
-    /// A text with an address the user never wrote asks first, and names AnyRouter, not this device, as the receiver.
     @Test func anUnwrittenAddressAsksAndNamesAnyRouter() async {
         let asked = Asked()
         let host = AgentToolHost(builtIns: [DecideTool(service: Service(yes))], search: nil, mcp: nil, approver: asked)

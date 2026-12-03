@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// A cloud chat offers the skills the user owns and switched on, next to the bundled ones (agent design 4.2, unit K2).
 @MainActor
 struct SkillChatTests {
     private final class ToolBox {

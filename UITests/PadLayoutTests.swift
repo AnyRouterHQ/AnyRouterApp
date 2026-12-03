@@ -1,12 +1,8 @@
 import UIKit
 import XCTest
 
-/// iPad layouts on demo data: the sidebar column, the readable chat width, the model popover, form and page
-/// sheets, rotation, and the compact-width fallback. Skipped on iPhone. Run on an iPad mini and an iPad Pro 13
-/// by .github/workflows/verify-ui.yml (nightly, and with `-f ipad=true`).
 @MainActor
 final class PadLayoutTests: XCTestCase {
-    /// Same as `ARTheme.contentMaxWidth`: the chat column, margins included.
     private let columnCap: CGFloat = 720
 
     override func setUpWithError() throws {
@@ -43,8 +39,6 @@ final class PadLayoutTests: XCTestCase {
         }
         return condition()
     }
-
-    // MARK: Shell
 
     func testSidebarIsBesideTheChatInLandscapeAndTheToolbarTogglesIt() {
         let app = launch(orientation: .landscapeLeft)
@@ -97,8 +91,6 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(element(app, "main.container").exists, "the phone shell is on screen")
     }
 
-    // MARK: Chat column
-
     func testChatColumnIsCappedAndCentered() {
         for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
             let app = launch(["-ARDemoLongThread", "8"], orientation: orientation)
@@ -113,8 +105,6 @@ final class PadLayoutTests: XCTestCase {
             app.terminate()
         }
     }
-
-    // MARK: Presentations
 
     func testModelPickerIsAPopoverUnderThePill() {
         let app = launch(orientation: .landscapeLeft)
@@ -164,8 +154,6 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         XCTAssertLessThan(bar.frame.width, app.windows.firstMatch.frame.width - 40, "inset from the screen edges")
     }
-
-    // MARK: Hardware keyboard
 
     func testCmdNStartsANewChat() {
         let app = launch(["-ARDemoLongThread", "8"], orientation: .landscapeLeft)

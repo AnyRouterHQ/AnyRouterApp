@@ -37,8 +37,6 @@ private enum JudgeStubs {
 }
 
 final class AgentEvalJudgeTests: XCTestCase {
-    // MARK: Choosing
-
     func testTheJudgeRunsOnlyWithAKeyAndNeverForAModelGivenAtRunTime() {
         func reason(_ choice: AgentJudgeChoice) -> String? {
             if case .skipped(let text) = choice { return text }
@@ -58,8 +56,6 @@ final class AgentEvalJudgeTests: XCTestCase {
         }
         XCTAssertEqual(custom.model, "other/model")
     }
-
-    // MARK: Asking and reading
 
     func testTheRequestIsTemperatureZeroJSONWithTheReplyInIt() throws {
         let body = try AgentEvalJudge.requestBody(model: "m", user: "hello")
@@ -129,8 +125,6 @@ final class AgentEvalJudgeTests: XCTestCase {
         }
     }
 
-    // MARK: Reporting
-
     func testMeansAndTheSpreadBetweenTheTwoRuns() {
         let results = [
             AgentJudgeResult(id: "a", runs: [AgentJudgeVerdict(usedRightMemory: 5, inventedMemory: 0), AgentJudgeVerdict(usedRightMemory: 3, inventedMemory: 1)]),
@@ -148,8 +142,6 @@ final class AgentEvalJudgeTests: XCTestCase {
             "judge m on 2 replies: used the right memory 4.0/5 (spread between the two runs 1.0), invented a memory 1.25/5 (spread 0.5), 1 replies not judged")
         XCTAssertEqual(AgentEvalJudge.summarize([], failed: 0), AgentJudgeSummary())
     }
-
-    // MARK: The whole set, on stubs
 
     func testTheSetRunsEveryPromptThroughAStubModelAndAStubJudge() async throws {
         let model = ModelDescriptor(

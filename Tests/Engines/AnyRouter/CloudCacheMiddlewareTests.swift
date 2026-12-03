@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Agent v2 U16: a chat's id goes with each of its requests, and cache breakpoints only to Anthropic models with the
-/// switch on.
 struct CloudCacheMiddlewareTests {
     private let claude = testModel(id: "anyrouter/anthropic/claude-sonnet-4-6", source: .anyrouter)
     private let gpt = testModel(id: "anyrouter/openai/gpt-5.4-mini", source: .anyrouter)
@@ -26,7 +24,6 @@ struct CloudCacheMiddlewareTests {
     }
 }
 
-/// How the hints go out in the request body.
 struct CacheBreakpointWireTests {
     private let engine = AnyRouterEngine(tokens: FakeTokens("k"))
     private let claude = testModel(id: "anyrouter/anthropic/claude-sonnet-4-6", source: .anyrouter)

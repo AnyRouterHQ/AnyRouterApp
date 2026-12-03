@@ -3,14 +3,12 @@ import Testing
 @testable import AnyRouter
 
 struct ReasoningSplitterTests {
-    /// Agent v2 U5b: a run's answer goes back to the model without the reasoning it started with.
     @Test func theAnswerOfATextIsWhatFollowsItsReasoning() {
         #expect(ReasoningSplitter.answer("<think>hmm</think>\nIt is 4.") == "It is 4.")
         #expect(ReasoningSplitter.answer("It is 4.") == "It is 4.")
         #expect(ReasoningSplitter.answer("<think>never closed").isEmpty)
     }
 
-    /// Feeds the pieces and the end of the stream; returns everything that came out.
     private func run(_ pieces: [String]) -> ReasoningSplitter.Output {
         var splitter = ReasoningSplitter()
         var all = ReasoningSplitter.Output()

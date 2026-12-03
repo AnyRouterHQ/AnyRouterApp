@@ -8,7 +8,6 @@ final class FakeVoiceTransport: VoiceDownloadTransport {
     var onEvent: (@MainActor (DownloadCallback) -> Void)?
     var fails = false
     var hangs = false
-    /// Paths the "system" still has running, as after a relaunch.
     var live: Set<String> = []
     private(set) var enqueued: [String] = []
     private(set) var cancelled: [String] = []
@@ -32,7 +31,6 @@ final class FakeVoiceTransport: VoiceDownloadTransport {
 
     func livePaths(modelID: String) async -> Set<String> { live }
 
-    /// What the delegate does when a file is complete: put it in the partial folder, then say so.
     func land(_ modelID: String, path: String, _ data: Data) throws {
         let url = storage.partialFileURL(id: modelID, path: path)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

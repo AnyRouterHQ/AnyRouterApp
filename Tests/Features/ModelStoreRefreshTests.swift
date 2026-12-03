@@ -3,7 +3,6 @@ import Testing
 
 @testable import AnyRouter
 
-/// What an engine does on its next listing, changed by the test between refreshes.
 final class ListingScript: @unchecked Sendable {
     private let lock = NSLock()
     private var failsRaw = false

@@ -153,11 +153,8 @@ struct ToolChainTests {
         // A custom server shows the server icon, whatever its tool is called.
         #expect(icon("web_search_exa", "my-server") == ToolSourceCatalog.customIcon)
         #expect(icon("calendar_lookup", "my-server") == .symbol("server.rack"))
-        // A public service shows its logo.
         #expect(icon("anything", ToolSourceCatalog.exa.id) == ToolSourceCatalog.exa.icon)
-        // The app's own tools keep their own symbols.
         #expect(icon("calculator", ToolSourceCatalog.device.id) == .symbol("plusminus"))
-        // An older saved reply has no source: the name decides, as before.
         #expect(icon("web_search_exa", nil) == ToolSourceCatalog.exa.icon)
         #expect(icon("deploy", nil) == .symbol("wrench.and.screwdriver"))
     }
@@ -170,8 +167,6 @@ struct ToolChainTests {
         let again = try JSONDecoder().decode(ToolStep.self, from: JSONEncoder().encode(withSource))
         #expect(again.sourceID == "exa")
     }
-
-    // MARK: Every branch of the sentence and the summary
 
     private func title(_ name: String, _ args: String, done: Bool) -> String {
         let call = ToolCall(id: "1", name: name, argumentsJSON: args)
@@ -229,8 +224,6 @@ struct ToolChainTests {
         #expect((summary?.count ?? 0) <= ToolRowLogic.maxTitleArgument + 1)
     }
 
-    // MARK: Row wording, result hints, and the unchanged digest
-
     private func finished(_ name: String, _ args: String = "{}", text: String = "ok", source: String? = nil) -> ToolStep {
         ToolStep(call: ToolCall(id: "1", name: name, argumentsJSON: args),
                  result: ToolResult(callID: "1", name: name, text: text, isError: false), sourceID: source)
@@ -270,7 +263,6 @@ struct ToolChainTests {
         #expect(ToolRowLogic.title(for: finished("get_invoice", source: "acme")) == "Used get invoice")
     }
 
-    /// The digest is part of every later request (agent v2 U10): the new row wording must never reach it.
     @Test func theDigestKeepsTheOldWordsForTheNewlyPhrasedTools() {
         let steps = [finished("read_skill", #"{"name":"trip-planner"}"#), finished("memory", #"{"action":"add"}"#),
                      finished("search_chats", #"{"query":"visa"}"#)]

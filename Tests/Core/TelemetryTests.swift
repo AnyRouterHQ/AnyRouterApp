@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Records what it is given, so tests can check which events reach the boundary.
 final class RecordingTelemetry: Telemetry, @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [TelemetryEvent] = []

@@ -43,7 +43,6 @@ struct MarkdownBlocksTests {
         #expect(MarkdownBlocks.split("- a\n- b\n\nplain") == ["- a\n- b", "plain"])
     }
 
-    /// The reason for blocks: while text grows, every block except the last stays exactly as it was.
     @Test func growingTextNeverChangesEarlierBlocks() {
         let full = "# Title\n\nFirst paragraph.\n\n- one\n\n- two\n\n```swift\nlet a = 1\n\nlet b = 2\n```\n\n1. step\n\n   detail\n\nDone."
         let final = MarkdownBlocks.split(full)

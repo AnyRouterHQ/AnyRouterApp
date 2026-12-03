@@ -1,7 +1,5 @@
 import XCTest
 
-/// First launch (`-ARDemoOnboarding YES`: signed out, the system model installed). The welcome page offers two ways in,
-/// and both Log in to AnyRouter and Use local models only end at the chat.
 @MainActor
 final class OnboardingTests: XCTestCase {
     private func launch() -> XCUIApplication {

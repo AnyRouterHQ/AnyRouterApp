@@ -25,8 +25,6 @@ struct DecisionAppsLogicTests {
         DecisionAnswer(id: id, prompt: "Question \(id)?", outcome: outcome, citations: [])
     }
 
-    // MARK: Catalog
-
     @Test func theBundledCatalogHasTheStarterAppsInOrder() throws {
         #expect(try apps().map(\.id) == [
             "email-triage", "receipt-sort", "traffic-sign", "tone-check",
@@ -42,11 +40,8 @@ struct DecisionAppsLogicTests {
         }
     }
 
-    // MARK: Traffic sign
-
     private func trafficSign() throws -> DecisionApp { try #require(try apps().first { $0.id == "traffic-sign" }) }
 
-    /// The photo is the input: photos come first, a model that can read them is picked, and text is optional.
     @Test func theTrafficSignAppIsPhotoFirstWithTypedQuestions() throws {
         let sign = try trafficSign()
         #expect(DecisionAppsLogic.problem(with: sign) == nil)
@@ -63,7 +58,6 @@ struct DecisionAppsLogicTests {
         #expect(sign.questions[2].list == ["none", "20", "30", "40", "50", "60", "70", "80", "90", "100", "120"])
     }
 
-    /// A photo with no text goes out as the photo plus the fixed line, with all four questions.
     @Test func aTrafficSignPhotoAloneBuildsTheRequest() throws {
         let photo = DecisionImage(mediaType: "image/jpeg", data: Data([1, 2, 3]))
         let request = try #require(DecisionAppsLogic.request(try trafficSign(), model: "google/gemini-decision-1", state: "", images: [photo]))
@@ -77,7 +71,6 @@ struct DecisionAppsLogicTests {
         #expect(speed.count == 11)
     }
 
-    /// The result names only what the answers say: the sign, its kind, the number on it and who it is for.
     @Test func theTrafficSignResultLineSaysOnlyWhatTheSignSays() throws {
         let line = DecisionAppsLogic.resultLine(try trafficSign(), result: result([
             answer("kind", verdict("regulatory or prohibitory")),
@@ -115,8 +108,6 @@ struct DecisionAppsLogicTests {
         #expect(throws: CocoaError.self) { try DecisionAppsLogic.load(bundle: empty) }
     }
 
-    // MARK: Validity rules
-
     @Test func eachValidityRuleIsChecked() {
         let choice = DecisionApp.Question(id: "a", prompt: "Which?", type: .choice, items: ["x", "y"])
         #expect(DecisionAppsLogic.problem(with: app([choice])) == nil)
@@ -147,10 +138,6 @@ struct DecisionAppsLogicTests {
         #expect(request.state == DecisionsLogic.photoOnlyState && request.images == [image])
     }
 
-    // MARK: Photos and models
-
-    /// A decision model reads photos only when the catalog says its input takes images; nothing chosen yet still lets a
-    /// photo be added first.
     @Test func photosShowForPhotoAppsAndModelsThatReadThem() {
         var see = testModel(id: "anyrouter/x/see", source: .anyrouter)
         see.capabilities = ModelCapabilities(["decision", "vision"])
@@ -185,8 +172,6 @@ struct DecisionAppsLogicTests {
         #expect(DecisionsLogic.imageProblemText(.tooLarge) == "That photo is too large.")
         #expect(DecisionsLogic.imageProblemText(.tooMany) == "You can add up to 4 photos.")
     }
-
-    // MARK: Result text
 
     @Test func theResultLineFillsEachToken() throws {
         let triage = try #require(try apps().first)

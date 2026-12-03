@@ -18,8 +18,6 @@ struct TitleLogicTests {
         TitleLogic.plan(source: source, messages: messages ?? exchange, chat: chat ?? cloud, models: models, isOnline: isOnline)
     }
 
-    // MARK: When to ask
-
     @Test func aTitleTheUserSetOrAModelWroteIsNotAskedAgain() {
         #expect(plan(source: .user) == nil)
         #expect(plan(source: .generated) == nil)
@@ -59,8 +57,6 @@ struct TitleLogicTests {
         #expect(text.count < 2 * TitleLogic.maxExcerpt + 100)
     }
 
-    // MARK: Which engine
-
     @Test func appleWritesTheTitleWhenItIsReadyEvenForACloudChat() throws {
         let forCloud = try #require(plan(chat: cloud, models: [cloud, apple]))
         let forLocal = try #require(plan(chat: local, models: [local, apple]))
@@ -90,8 +86,6 @@ struct TitleLogicTests {
     @Test func aCloudChatOfflineKeepsItsFallbackTitle() {
         #expect(plan(chat: cloud, models: [cloud], isOnline: false) == nil)
     }
-
-    // MARK: Cleaning
 
     @Test func cleanKeepsAPlainTitle() {
         #expect(TitleLogic.clean("Trip to Lisbon") == "Trip to Lisbon")

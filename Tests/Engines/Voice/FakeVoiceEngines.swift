@@ -1,7 +1,6 @@
 import Foundation
 @testable import AnyRouter
 
-/// A speech engine the test drives by hand.
 @MainActor
 final class FakeSpeechToText: SpeechToText {
     let id: String
@@ -42,7 +41,6 @@ final class FakeSpeechToText: SpeechToText {
     func fail(_ error: Error) { continuation?.finish(throwing: error) }
 }
 
-/// A speech synthesizer that records what it was asked to say. With `holds`, `speak` waits until `release` or `stop`.
 @MainActor
 final class FakeTextToSpeech: TextToSpeech {
     let id: String

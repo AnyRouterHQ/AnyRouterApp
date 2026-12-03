@@ -5,15 +5,12 @@ import Testing
 private func shortWire(_ place: Int) -> String { String(format: "vendor/m%02d", place) }
 private func shortName(_ place: Int) -> String { String(format: "M%02d", place) }
 
-/// The AnyRouter tab without a search: the top ten of the week, the model in use, and a way to see the rest.
-/// AnyRouter's own presets get no section of their own: they are in the top ten only when the usage order puts them there.
 struct CloudShortListTests {
     private let models: [ModelDescriptor] = [
         cloudModel("anyrouter/auto", name: "AnyRouter Auto"), cloudModel("anyrouter/free", name: "AnyRouter Free"),
         cloudModel("anyrouter/byok", name: "AnyRouter BYOK"),
     ] + (0..<14).map { cloudModel(shortWire($0), name: shortName($0)) }
 
-    /// M13 is the most used, M00 the least: the usage order is the opposite of the name order.
     private let rank: [String: Int] = Dictionary(uniqueKeysWithValues: (0..<14).map { (shortWire($0), 13 - $0) })
 
     private func list(

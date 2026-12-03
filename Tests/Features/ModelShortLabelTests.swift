@@ -34,7 +34,6 @@ struct ModelShortLabelTests {
     }
 
     @Test(arguments: [
-        // On-device models, as the catalog and the engines name them.
         ("Gemma 4 E2B", "Gemma 4 E2B"),
         ("Gemma 4 E2B (Q4_0 (QAT))", "Gemma 4 E2B"),
         ("Llama 3.2 3B", "Llama 3.2 3B"),
@@ -42,7 +41,6 @@ struct ModelShortLabelTests {
         ("Apple Intelligence", "Apple"),
         ("Apple Foundation Model", "Apple"),
         ("Apple Intelligence (Cloud)", "Apple Cloud"),
-        // Cloud models, as the AnyRouter list names them.
         ("AnyRouter", "AnyRouter"),
         ("AnyRouter Auto", "AnyRouter Auto"),
         ("GPT-6.2 Sol", "GPT-6.2 Sol"),

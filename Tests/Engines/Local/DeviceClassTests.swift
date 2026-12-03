@@ -13,8 +13,6 @@ struct DeviceClassTests {
         }, "the catalog has no \(repoPart) \(params)")
     }
 
-    // MARK: Table
-
     @Test func eachClassHasAStandardAndAnIncreasedBudgetThatGrowWithRAM() {
         var lastStandard: Int64 = 0
         var lastIncreased: Int64 = 0
@@ -55,8 +53,6 @@ struct DeviceClassTests {
         #expect(DeviceClass.nearest(physicalBytes: 64_000_000_000) == .gb64)
         #expect(DeviceClass.nearest(physicalBytes: 0) == .gb4)
     }
-
-    // MARK: The catalog on each class
 
     @Test func gemma4E2BRunsWellOnA6GBPhoneAndE4BNeedsMore() throws {
         let e2b = try model("gemma-4-E2B", params: "E2B")

@@ -46,7 +46,6 @@ final class FakeDecisionsService: DecisionsService, ModelCatalogSource, @uncheck
     }
 }
 
-/// A decision model as the catalog lists it: `wire` is the id the request sends.
 func testDecision(_ wire: String, vision: Bool = false, installed: Bool = true) -> ModelDescriptor {
     var model = testModel(id: "anyrouter/\(wire)", source: .anyrouter, installed: installed)
     model.capabilities = vision ? ModelCapabilities(["decision", "vision"]) : ModelCapabilities(["decision"])
@@ -55,7 +54,6 @@ func testDecision(_ wire: String, vision: Bool = false, installed: Bool = true) 
 
 @MainActor
 struct DecisionsStoreTests {
-    /// A store whose model list comes from `service`, with its own defaults so saved picks never leak between tests.
     private func newStore(
         _ service: FakeDecisionsService = FakeDecisionsService(), context: ModelContext? = nil, defaults: UserDefaults = testDefaults()
     ) -> DecisionsStore {
@@ -89,7 +87,6 @@ struct DecisionsStoreTests {
         #expect(store.models.kindLoadFailure == nil)
     }
 
-    /// A failed refresh keeps the lists it had; signing out forgets them.
     @Test func aFailedCatalogRefreshKeepsTheListsAndSignOutForgetsThem() async {
         let service = FakeDecisionsService()
         let store = newStore(service)
@@ -130,7 +127,6 @@ struct DecisionsStoreTests {
         #expect(store.selectedModel == nil && store.blocker == "Choose a model.")
     }
 
-    /// Signed out every decision model is listed but none can run, so Run waits for a sign-in.
     @Test func signedOutNoModelIsChosen() async {
         let service = FakeDecisionsService()
         service.models = .success([testDecision("anyrouter/decision", installed: false)])
@@ -138,7 +134,6 @@ struct DecisionsStoreTests {
         #expect(store.selectedModel == nil && !store.canRun)
     }
 
-    /// The pick is saved per app: another app keeps its own model, and a new store finds the pick again.
     @Test func aPickIsRememberedForItsAppOnly() async throws {
         let defaults = testDefaults()
         let service = FakeDecisionsService()
@@ -160,7 +155,6 @@ struct DecisionsStoreTests {
         #expect(defaults.string(forKey: "miniApps.model.decisions.receipt-sort") == nil)
     }
 
-    /// A photo leaves out every model that cannot read it, without forgetting the text-only pick.
     @Test func aPhotoSwitchesToAModelThatReadsIt() async throws {
         let store = await makeStore()
         store.choose(try #require(store.models.models(of: .decision).first { $0.wireID == "anyrouter/decision" }))
@@ -294,8 +288,6 @@ struct DecisionsStoreTests {
         #expect(try context.fetchCount(FetchDescriptor<DecisionRunRecord>()) == 1)
         withExtendedLifetime(container) {}
     }
-
-    // MARK: Apps
 
     private func jpeg() -> Data {
         UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).jpegData(withCompressionQuality: 0.9) { context in
@@ -435,8 +427,6 @@ struct DecisionsStoreTests {
         withExtendedLifetime(container) {}
     }
 
-    // MARK: Saved apps and sign-in
-
     @Test func aCustomDecisionIsSavedAsAnApp() async throws {
         let (container, context) = try makeContext()
         let store = await makeStore(context: context)
@@ -480,7 +470,6 @@ struct DecisionsStoreTests {
         #expect(store.app == saved && store.state == "old")
     }
 
-    /// Decisions run on the cloud service, so signed out Run says to sign in instead of asking for a model.
     @Test func signedOutRunSaysToSignIn() async {
         let store = await makeStore()
         #expect(store.isSignedIn && store.blocker == nil)

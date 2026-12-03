@@ -78,7 +78,6 @@ struct CatalogDecodingTests {
     }
 }
 
-/// Answers from a closure, remembers every request and can send response headers.
 final class GateRecordingHTTP: HTTPFetching, @unchecked Sendable {
     struct Reply: Sendable {
         var status = 200

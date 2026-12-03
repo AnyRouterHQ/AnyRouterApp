@@ -73,8 +73,6 @@ struct PaperSessionTests {
         return (session, calls, defaults)
     }
 
-    // MARK: A model reads the page
-
     @Test func aModelGetsThePageAsAJPEGAndItsAnswerBecomesThePage() async {
         let (session, calls, _) = await make(replies: ["```markdown\n# Notes\n\\(x^2\\)\n```"])
         #expect(session.plan == .model(vision(.anyrouter)))
@@ -123,8 +121,6 @@ struct PaperSessionTests {
         #expect(calls.pages.isEmpty && session.previews.isEmpty)
     }
 
-    // MARK: The page stays on the device
-
     @Test func theDeviceReaderKeepsThePageOnTheDevice() async {
         let (session, calls, defaults) = await make()
         session.use(.device)
@@ -168,8 +164,6 @@ struct PaperSessionTests {
         #expect(failing.errorMessage == "Vision is not available.")
     }
 
-    // MARK: PDF
-
     @Test func aPDFsOwnTextIsUsedOnTheDeviceAndAModelReadsItsPagesAsPictures() async {
         let (session, calls, _) = await make(replies: ["# From the picture"])
         session.use(.device)
@@ -189,8 +183,6 @@ struct PaperSessionTests {
         await session.load(.pdf(pdf(nil), name: "scan.pdf"))
         #expect(session.markdown == "device text")
     }
-
-    // MARK: Choices and files
 
     @Test func theReaderAndTheModelPickAreRemembered() async {
         let (session, _, defaults) = await make()

@@ -15,7 +15,6 @@ struct FitPlannerTests {
         fileBytes: 6_880_000_000, fullKVBytesPerToken: 4 * 4096, windowKVBytesPerToken: 20 * 4096, windowTokens: 1024,
         trainedContext: 1_000_000, activeFraction: ModelMemoryProfile.activeFraction(expertCount: 128, expertsUsed: 8))
 
-    /// A budget on a 16 GB device, so the RAM rule for streaming never decides these cases.
     private func memory(_ gigabytes: Double) -> DeviceMemory {
         DeviceMemory(budgetBytes: Int64(gigabytes * 1_000_000_000), physicalBytes: 16_000_000_000)
     }
@@ -23,8 +22,6 @@ struct FitPlannerTests {
     private func verdict(_ profile: ModelMemoryProfile, _ gigabytes: Double) -> FitEstimate.Verdict {
         FitPlanner.estimate(profile, memory: memory(gigabytes)).verdict
     }
-
-    // MARK: Per-layer embeddings (Gemma 4)
 
     // Numbers from the real GGUF headers: the file, and per_layer_token_embd.weight, which mmap keeps out of RAM.
     private let gemmaE2B = ModelMemoryProfile(
@@ -70,8 +67,6 @@ struct FitPlannerTests {
         #expect(profile.activeBytes == Int64(Double(5_880_000_000) * 0.119))
     }
 
-    // MARK: Device budget
-
     @Test func theBudgetIsTheProcessLimitMinusTheAppAndDoesNotShrinkWhileAModelIsLoaded() {
         // limit = used + available stays the same whether or not a 3 GB model is part of "used".
         let idle = MemorySnapshot(footprintBytes: 300_000_000, availableBytes: 5_700_000_000, physicalBytes: 8_000_000_000)
@@ -85,8 +80,6 @@ struct FitPlannerTests {
         let blind = MemorySnapshot(footprintBytes: 200_000_000, availableBytes: 0, physicalBytes: 8_000_000_000)
         #expect(blind.deviceMemory.budgetBytes == 3_700_000_000)
     }
-
-    // MARK: KV cache
 
     @Test func kvGrowsWithContextForFullAttentionLayers() {
         #expect(dense4.kvBytes(context: 4096) == 147_456 * 4096)
@@ -124,8 +117,6 @@ struct FitPlannerTests {
         #expect(guess.fullKVBytesPerToken == 160_000)
         #expect(FitPlanner.estimate(guess, memory: memory(8)).isEstimated)
     }
-
-    // MARK: Verdicts on 6, 8 and 12 GB budgets
 
     @Test func aTinyDenseModelRunsWellEverywhereBigEnough() {
         for gigabytes in [3.0, 4.5, 6, 8, 12] { #expect(verdict(dense06, gigabytes) == .runsWell) }
@@ -180,8 +171,6 @@ struct FitPlannerTests {
         #expect(verdict(bigDense, 8) == .tight(maxContext: 1024, maxReply: 128))
     }
 
-    // MARK: Boundaries
-
     @Test func runsWellStartsWhenFourThousandTokensFitWithFifteenPercentHeadroom() {
         let needed = dense4.fileBytes + dense4.kvBytes(context: 4096) + FitPlanner.overheadBytes
         #expect(needed == 4_101_261_088)
@@ -208,8 +197,6 @@ struct FitPlannerTests {
         #expect(FitPlanner.maxReply(forContext: 4096) == 512)
         #expect(FitPlanner.maxReply(forContext: 8192) == 512)
     }
-
-    // MARK: Context pick
 
     @Test func theContextIsTheLargestThatFitsInSteps() {
         let picked = FitPlanner.pickContext(dense4, memory: memory(4.5))

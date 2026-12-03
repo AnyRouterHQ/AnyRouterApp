@@ -8,7 +8,6 @@ private func sse(_ payloads: [String]) -> StubRegistry.Reply {
 
 private func text(_ piece: String) -> String { #"{"choices":[{"delta":{"content":"\#(piece)"}}]}"# }
 
-/// A streamed fragment of tool call `index`.
 private func fragment(index: Int, id: String? = nil, name: String? = nil, arguments: String? = nil) -> String {
     var function: [String: String] = [:]
     if let name { function["name"] = name }
@@ -42,7 +41,6 @@ private func body(of request: URLRequest) -> [String: Any] {
     return (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
 }
 
-/// Records what each request carried.
 private final class Seen: @unchecked Sendable {
     private let lock = NSLock()
     private var all: [[String: Any]] = []
@@ -125,13 +123,11 @@ struct AnyRouterToolLoopTests {
 
         let bodies = seen.bodies
         #expect(bodies.count == 2)
-        // First request offers the tool with its schema.
         let tools = try #require(bodies[0]["tools"] as? [[String: Any]])
         let function = try #require(tools.first?["function"] as? [String: Any])
         #expect(function["name"] as? String == "web_search")
         #expect(((function["parameters"] as? [String: Any])?["required"] as? [String]) == ["q"])
         #expect(bodies[0]["tool_choice"] as? String == "auto")
-        // Second request replays the assistant's tool call and the result.
         let messages = try #require(bodies[1]["messages"] as? [[String: Any]])
         #expect(messages.map { $0["role"] as? String } == ["user", "assistant", "tool"])
         let assistant = messages[1]

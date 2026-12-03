@@ -16,8 +16,6 @@ struct LocalToolParserTests {
 
     private func args(_ call: ParsedToolCall) -> JSONValue? { JSONValue.parse(call.argumentsJSON) }
 
-    // MARK: Qwen
-
     @Test func qwenCallsAreReadWhateverTheChunking() {
         let text = #"Let me check.<tool_call>{"name": "web_search_exa", "arguments": {"query": "swift 7"}}</tool_call>"#
         for chunks in [[text], chars(text), [String(text.prefix(20)), String(text.dropFirst(20))]] {
@@ -71,8 +69,6 @@ struct LocalToolParserTests {
         #expect(result.end.calls.count == 1)
     }
 
-    // MARK: Llama
-
     @Test func llamaPlainTextStreamsAtOnce() {
         var parser = LocalToolParser(format: .llama)
         #expect(parser.feed("The ") == "The ")
@@ -111,8 +107,6 @@ struct LocalToolParserTests {
         #expect(parser.feed("on rocks") == "  <|python rocks")
         #expect(parser.finish().calls.isEmpty)
     }
-
-    // MARK: Gemma
 
     @Test func gemmaReadsKeywordCallsInAToolCodeBlock() {
         let text = "I will look it up.\n```tool_code\nweb_search_exa(query=\"swift \\\"7\\\"\", numResults=3, fresh=True, tags=['a', 'b'], skip=None)\n```"
@@ -156,8 +150,6 @@ struct LocalToolParserTests {
         let text = "```tool_code\na()\n\nb(x=1)\n```"
         #expect(run(.gemma, [text]).end.calls.map(\.name) == ["a", "b"])
     }
-
-    // MARK: No format
 
     @Test func withoutAFormatEverythingPassesThrough() {
         let text = "<tool_call>{}</tool_call>"
@@ -215,7 +207,6 @@ struct LocalToolFormatTests {
     }
 }
 
-/// A base engine that plays one reply per call and keeps what it was asked.
 private final class Rounds: @unchecked Sendable {
     private let lock = NSLock()
     private var replies: [String]
@@ -241,7 +232,6 @@ private struct RoundsEngine: ModelProvider {
     let source: ModelSource = .gguf
     let rounds: Rounds
     let models: [ModelDescriptor]
-    /// Pieces per reply, to prove calls survive streaming.
     var pieces = 3
 
     func availableModels() async throws -> [ModelDescriptor] { models }
@@ -313,7 +303,6 @@ struct LocalToolTextTests {
         #expect(engine([]).0.source == .gguf)
     }
 
-    /// Agent design E4: four rounds of long results at 8,192 tokens. Every request fits the window less the answer's room.
     @Test func fourRoundsOfLongPagesEachFitTheWindow() async throws {
         let model = ModelDescriptor(
             id: qwen.id, source: .gguf, displayName: "Qwen", contextLength: 8192, capabilities: [.chat], sizeBytes: nil, isInstalled: true)

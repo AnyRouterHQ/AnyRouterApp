@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Plays one scripted round per request (the last one again when it runs out) and keeps whether tools were on.
 private final class ChildScript: ChatModel, @unchecked Sendable {
     let descriptor = testModel()
     private let lock = NSLock()
@@ -44,7 +43,6 @@ private struct BusyServer: LocalizedError {
     var errorDescription: String? { "The server is busy." }
 }
 
-/// A request that fails.
 private struct FailingStep: ChatModel {
     let descriptor = testModel()
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
@@ -82,7 +80,6 @@ private final class ChatTools: ToolHost, @unchecked Sendable {
     func recitation() async -> String? { "Your notes" }
 }
 
-/// What the runner asked the model with.
 private final class ChildRequests: @unchecked Sendable {
     private let lock = NSLock()
     private var all: [(messages: [String], specs: [ToolSpec])] = []
@@ -105,7 +102,6 @@ private func delegate(_ id: String = "d1", _ arguments: String = #"{"task":"How 
     ToolCall(id: id, name: SubagentLogic.toolName, argumentsJSON: arguments)
 }
 
-/// Keeps the first request of each subagent run, then plays `base`.
 private struct Asking: ChatModel {
     let base: any ChatModel
     let asked: ChildRequests
@@ -137,8 +133,6 @@ private func collect(_ stream: AsyncThrowingStream<ModelPart, Error>) async -> [
     return deltas
 }
 
-/// S1: a cloud model hands a bounded research task to a subagent with its own small context and tool budget, and gets
-/// back one summary (PLAN D28, D25 unit 5).
 @MainActor
 struct SubagentRunTests {
     /// Two searches, then a summary: the parent's call shows both searches as its steps and gets the summary back, with

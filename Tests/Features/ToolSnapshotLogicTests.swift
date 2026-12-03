@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// One tool list per chat (agent v2 U7): the tools a provider caches first keep their places from message to message.
 struct ToolSnapshotLogicTests {
     private func spec(_ name: String) -> ToolSpec {
         ToolSpec(name: name, title: nil, description: "d", schema: "{}", isReadOnly: true)

@@ -3,7 +3,6 @@ import XCTest
 
 @testable import AnyRouter
 
-/// Agent v2 K1a: Apple's generation schema reads the subset of a tool's JSONSchema; ToolSchemaNode is gone.
 final class ToolSchemaTests: XCTestCase {
     private func props(_ json: String) -> [JSONSchema.Property] { JSONSchema(parsing: json).argumentProperties }
 
@@ -232,7 +231,6 @@ final class AppleToolRunTests: XCTestCase {
 }
 
 final class AppleToolStreamTests: XCTestCase {
-    /// Replays how the stream loop uses the tracker around a tool call.
     private func replay(_ steps: [String?]) -> String {
         var tracker = SnapshotDeltaTracker()
         var out = ""

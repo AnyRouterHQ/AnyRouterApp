@@ -37,7 +37,6 @@ struct RecordsTests {
         #expect(MessageRecord(original).chatMessage == original)
     }
 
-    /// Agent v2 U5b: a reply keeps the rounds its run sent, and data this build cannot read is no run.
     @Test func aReplyKeepsTheRoundsItsRunSent() {
         let reply = MessageRecord(role: .assistant, content: "It is 4.")
         #expect(reply.sentRounds.isEmpty && reply.sentRoundsData == nil)

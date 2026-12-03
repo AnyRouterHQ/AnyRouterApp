@@ -1,10 +1,5 @@
 import XCTest
 
-/// Temporary probe (removed with the fix): which part of a Label row makes the audit report "Text clipped" on its title
-/// (drawer Apps, Local Models' Apple Intelligence, the picker's Browse models). Each variant launches alone
-/// (App/LabelClipProbe.swift) at the default text size and at Accessibility L, under a fixed-size Text of the same title
-/// that measures its natural height. Reports only, never fails: one LABELCLIP line per variant and size, printed, attached
-/// and written to SCREENSHOT_DIR/labelclip, which verify-ui uploads even when every test passes.
 @MainActor
 final class LabelClipProbeTests: XCTestCase {
     private let drawerVariants = [
@@ -39,7 +34,6 @@ final class LabelClipProbeTests: XCTestCase {
         evidence(Data(text.utf8), "\(name).txt")
     }
 
-    /// One line: clipped or ok, the row's frame, every clipped element and every text on screen with its frame.
     private func probe(_ app: XCUIApplication, variant: String, size: String) -> String {
         let head = "LABELCLIP \(variant) \(size)"
         let row = app.descendants(matching: .any)["probe.row"].firstMatch

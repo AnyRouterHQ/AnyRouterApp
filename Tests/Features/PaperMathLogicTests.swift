@@ -7,8 +7,6 @@ import Testing
 struct PaperMathLogicTests {
     private func spans(_ markdown: String) -> [PaperSpan] { PaperMathLogic.spans(markdown) }
 
-    // MARK: Formulas
-
     @Test func dollarsMarkAFormulaInALineAndDoubleDollarsOneOnItsOwn() {
         #expect(spans(#"Area $\pi r^2$ here"#) == [.text("Area "), .inline(#"\pi r^2"#), .text(" here")])
         #expect(spans("$$\na = b\n$$") == [.block("a = b")])
@@ -48,8 +46,6 @@ struct PaperMathLogicTests {
         #expect(spans(#"\(\)"#) == [.text(#"\(\)"#)])
     }
 
-    // MARK: Code
-
     @Test func codeSpansKeepTheirDollars() {
         #expect(spans("use `$x$` then $y$") == [.text("use `$x$` then "), .inline("y")])
         #expect(spans("``a ` $b$`` c") == [.text("``a ` $b$`` c")], "a longer run closes only on a run as long")
@@ -72,16 +68,12 @@ struct PaperMathLogicTests {
         #expect(spans("   ") == [.text("   ")])
     }
 
-    // MARK: What the model's answer becomes
-
     @Test func everyFormulaIsWrittenWithDollars() {
         #expect(PaperMathLogic.canonical(#"so \(a\) and \[ b \] and $c$ and $$d$$ and $5"#) == "so $a$ and $$b$$ and $c$ and $$d$$ and $5")
         let once = PaperMathLogic.canonical("# T\n\n$$\nx\n$$\n")
         #expect(once == "# T\n\n$$x$$\n")
         #expect(PaperMathLogic.canonical(once) == once)
     }
-
-    // MARK: What the page view gets
 
     @Test func aFormulaBecomesAnImageLinkThatCarriesItsLatex() throws {
         #expect(PaperMathLogic.renderable("a $x$ b") == "a ![Formula](armath://i/eA) b")

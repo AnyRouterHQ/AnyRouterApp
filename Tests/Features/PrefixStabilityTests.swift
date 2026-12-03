@@ -18,8 +18,6 @@ import Testing
 /// in another language. U10's golden tests cover both.
 @MainActor
 struct PrefixStabilityTests {
-    // MARK: The probe
-
     private func data(_ text: String) -> Data { Data(text.utf8) }
 
     private func request(
@@ -90,8 +88,6 @@ struct PrefixStabilityTests {
         #expect(String(decoding: prompted.system, as: UTF8.self) == "Tools")
     }
 
-    // MARK: Cloud chats
-
     /// The plain case every cache is built for: each turn only adds to the request before it.
     @Test func threePlainTurnsKeepThePrefix() async throws {
         let rig = try await CloudPrefixRig.make()
@@ -101,7 +97,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// A recalled memory is stored with its question and sent with it again on every later turn (U6).
     @Test func aRecallHitStaysWithItsQuestion() async throws {
         let rig = try await CloudPrefixRig.make()
         try rig.store.add("My dog is called Mochi", kind: .fact)
@@ -112,8 +107,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// Forget takes the item out of the question that recalled it too (agent design E10). That chat's next request starts
-    /// over at that question.
     @Test func aForgottenMemoryLeavesEveryLaterRequest() async throws {
         let rig = try await CloudPrefixRig.make()
         try rig.store.add("My dog is called Mochi", kind: .fact)
@@ -127,9 +120,6 @@ struct PrefixStabilityTests {
         #expect(bodies.last?.contains("My dog is called Mochi") == false)
     }
 
-    /// "Don't use memory in this chat" applies from the next request to what earlier questions recalled too (agent
-    /// design E8): no later request carries the recalled text, while the request already sent stays as it was. A
-    /// privacy regression of U6 (fixed in f0b8fe5) replayed the stored recall after memory was turned off.
     @Test func memoryTurnedOffForTheChatLeavesEarlierRecallsOut() async throws {
         let rig = try await CloudPrefixRig.make()
         try rig.store.add("My dog is called Mochi", kind: .fact)
@@ -145,8 +135,6 @@ struct PrefixStabilityTests {
         #expect(bodies.dropFirst().allSatisfy { !$0.contains("My dog is called Mochi") }, "no later request carries the recall")
     }
 
-    /// The attachment tools are listed from the first message, since the tools come before everything else a provider
-    /// caches (U7).
     @Test func aPhotoInTheSecondTurnKeepsTheToolList() async throws {
         let rig = try await CloudPrefixRig.make()
         defer { rig.temp.cleanup() }
@@ -160,7 +148,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty, "the photo itself is sent with the same bytes every turn")
     }
 
-    /// An @mention keeps the chat's tools and skills index; the hint is stored with its question (U6, U7).
     @Test func anAtMentionKeepsThePrefix() async throws {
         let rig = try await CloudPrefixRig.make()
         let exa = MentionItem(kind: .plugin(sourceID: "exa"), title: "Exa", trailing: "Plugin", icon: .asset("Logo-exa"))
@@ -172,8 +159,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// The profile sits in the system message, the start of every request. The chat keeps the text it started with, so
-    /// an edit applies from the next chat (U8).
     @Test func editingAProfileItemKeepsTheSystemMessage() async throws {
         let rig = try await CloudPrefixRig.make()
         let item = try rig.store.add("Answer in short sentences.", kind: .preference)
@@ -185,8 +170,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// Vietnamese text in the profile, the questions and a tool run keeps its bytes from turn to turn. The rounds of a
-    /// tool run extend each other, and the turn after it sends the run's rounds again as they were sent (U5b).
     @Test func aVietnameseChatWithAToolReplyKeepsItsBytes() async throws {
         let rig = try await CloudPrefixRig.make()
         try rig.store.add("Trả lời bằng tiếng Việt.", kind: .preference)
@@ -199,9 +182,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// Every request of a cloud chat, a tool round's included, carries the chat's id as `session_id`, so the router sends
-    /// the next one to the upstream whose cache is warm (U16). Cache breakpoints stay off until the live check passes,
-    /// even for an Anthropic model.
     @Test func everyRequestOfAChatCarriesItsIDAsTheSession() async throws {
         let rig = try await CloudPrefixRig.make(modelID: "anthropic/claude-sonnet-4-6")
         rig.script.then(.call(name: "calculator", arguments: #"{"expression":"2 + 2"}"#), .text("4."))
@@ -215,10 +195,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(try rig.requests()).isEmpty)
     }
 
-    // MARK: Local chats
-
-    /// A local model reads its tools in the system prompt. Offline, the web tools stay listed and answer that they are not
-    /// available, so the start of the prompt, and the KV cache with it, stays (U7).
     @Test func goingOfflineKeepsALocalModelsToolText() async throws {
         let rig = try await LocalPrefixRig.make(model: LocalPrefixRig.withTools)
         await rig.send("Hello there")
@@ -231,9 +207,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// Three rounds: a call that fails, the same call again, and the round that must answer without tools. Each round
-    /// re-reads the whole prompt when the start of it changes. U9 keeps the tool text in the last round's system prompt
-    /// and asks for the answer at the end of its newest message, so this one holds.
     @Test func theForcedLastRoundOfALocalToolRunKeepsThePrefix() async throws {
         let rig = try await LocalPrefixRig.make(model: LocalPrefixRig.withTools)
         let call = ScriptedReply.call(name: "calculator", arguments: #"{"expression": "1 / 0"}"#)
@@ -246,8 +219,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// The turn after a local tool run starts with that run's last prompt: the call as the model wrote it, the results
-    /// message and the answer (U5b), so a kept KV cache stays valid.
     @Test func theTurnAfterALocalToolRunKeepsThePrefix() async throws {
         let rig = try await LocalPrefixRig.make(model: LocalPrefixRig.withTools)
         rig.script.then(.call(name: "calculator", arguments: #"{"expression": "2 + 2"}"#), .text("<think>Add them.</think>It is 4."))
@@ -261,7 +232,6 @@ struct PrefixStabilityTests {
         #expect(PrefixProbe.breaks(requests).isEmpty)
     }
 
-    /// Web results for a model without tools are stored with their question and sent with it again (U6).
     @Test func webResultsAreSentOnlyWithTheirOwnQuestion() async throws {
         let answer = ToolResult(
             callID: "search", name: "web_search_exa",
@@ -276,14 +246,10 @@ struct PrefixStabilityTests {
     }
 }
 
-// MARK: Scripted chats
-
-/// What the scripted model answers, one reply per request. Once the script runs out it answers "reply N".
 private enum ScriptedReply: Sendable {
     case text(String)
     case call(name: String, arguments: String)
 
-    /// The reply as an AnyRouter stream.
     func stream(number: Int) -> StubRegistry.Reply {
         let delta: [String: Any]
         let finish: String
@@ -303,7 +269,6 @@ private enum ScriptedReply: Sendable {
         return StubRegistry.Reply(body: Data(events.map { "data: \($0)\n\n" }.joined().utf8))
     }
 
-    /// The reply as a Qwen-family local model writes it.
     var qwenText: String {
         switch self {
         case .text(let text): text
@@ -323,14 +288,12 @@ private final class ReplyScript: @unchecked Sendable {
     }
 }
 
-/// Every request one test's model got, in order. Written off the main actor by the stub and the engine.
 private final class RequestLog<Entry: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [Entry] = []
 
     var entries: [Entry] { lock.withLock { raw } }
 
-    /// The entry's number, from 1.
     func record(_ entry: Entry) -> Int { lock.withLock { raw.append(entry); return raw.count } }
 }
 
@@ -409,7 +372,6 @@ private struct CloudPrefixRig {
     }
 }
 
-/// What a local engine was asked: the system prompt and the messages, before the chat template.
 private struct LocalPrompt: Sendable {
     let system: String?
     let messages: [ModelMessage]

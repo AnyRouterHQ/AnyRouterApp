@@ -1,6 +1,5 @@
 import XCTest
 
-/// Composer: focus raises the keyboard, typing enables Send, sending shows the reply, a tap on the list dismisses the keyboard.
 @MainActor
 final class ComposerJourney: JourneyCase {
     func testTypeSendAndDismissKeyboard() {

@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Secrets in memory. `accepts: false` plays a Keychain that refuses writes.
 final class InMemoryBacking: SecretBacking, @unchecked Sendable {
     private let lock = NSLock()
     private var items: [String: String] = [:]

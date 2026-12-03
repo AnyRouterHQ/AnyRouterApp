@@ -36,7 +36,6 @@ struct AgentRunLogicTests {
     }
 }
 
-/// A run is saved at its step boundaries; a kill leaves it where it stopped, and the next launch marks it interrupted.
 @MainActor
 struct AgentRunChatTests {
     private let call = ToolCall(id: "c1", name: "web_search", argumentsJSON: #"{"query":"swift"}"#)
@@ -79,7 +78,6 @@ struct AgentRunChatTests {
     }
 }
 
-/// The resume rules of agent design 1.3, step by step.
 struct AgentResumeRuleTests {
     private func step(_ id: String, approval: ToolDecision? = nil, result: String? = nil) -> ToolStep {
         let call = ToolCall(id: id, name: "send_\(id)", argumentsJSON: "{}")
@@ -151,7 +149,6 @@ struct AgentResumeRuleTests {
     }
 }
 
-/// The launch sweep against a saved store: what each kind of unfinished run looks like afterwards.
 @MainActor
 struct AgentRunSweepTests {
     @Test func aRunningRunIsInterruptedAndItsApprovedWriteSaysItMayNotHaveFinished() throws {

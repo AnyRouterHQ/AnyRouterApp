@@ -14,7 +14,6 @@ struct SignInFlowTests {
     }
 
     @Test func aNewAccountComesBackSignedInWithoutASecondLogin() {
-        // Create account is one authorize flow: start(signUp) then the key, no extra sign-in step between.
         #expect(run([.start(.signUp), .succeeded(emailVerified: false)]) == .signedIn(.unverified))
     }
 
@@ -36,7 +35,6 @@ struct SignInFlowTests {
         let failed = run([.start(.signUp), .failed(.busy)])
         #expect(failed == .failed(.busy, retry: .signUp))
         #expect(Flow.FailureReason.busy.text == "AnyRouter is busy. Try again in a moment.")
-        // Try again: same mode, then it can succeed.
         let again = run([.start(.signUp)], from: failed)
         #expect(again == .authorizing(.signUp))
         #expect(run([.succeeded(emailVerified: true)], from: again) == .signedIn(.verified))
@@ -77,8 +75,6 @@ struct SignInFlowTests {
         #expect(OnboardingLogic.onDeviceRoute(appleAvailable: false) == .pickLocal)
     }
 }
-
-// MARK: Adapter: how a browser result reaches the flow
 
 private final class MemoryTokenStore: AuthTokenStore, @unchecked Sendable {
     private let lock = NSLock()

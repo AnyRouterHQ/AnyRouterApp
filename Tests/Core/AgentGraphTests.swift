@@ -1,7 +1,6 @@
 import Testing
 @testable import AnyRouter
 
-/// The step graph of agent design 1.2, row by row.
 struct AgentGraphTests {
     private func next(_ node: AgentNode, _ event: AgentEvent, round: Int = 0, max: Int = 4) -> AgentNode {
         AgentGraph.next(node, on: event, round: round, maxRounds: max)

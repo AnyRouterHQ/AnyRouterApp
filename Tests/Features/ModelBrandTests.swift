@@ -131,7 +131,6 @@ struct ModelBrandTests {
         URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     }
 
-    /// The live AnyRouter owner list, refreshed by `scripts/logo-coverage.py --refresh`.
     private func fixtureOwners() throws -> [String] {
         let url = repoRoot.appendingPathComponent("Tests/Fixtures/anyrouter-owners.json")
         let ids = try JSONDecoder().decode(OwnerFixture.self, from: Data(contentsOf: url)).ids

@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// The footer's speed is the reply's own output over its own generation time: a subagent's tokens and the time the
-/// reply waited on tools are left out (operator-visible bug after S1).
 struct ReplySpeedTests {
     @Test func timeSpentInToolsIsNotGenerationTime() {
         var metadata = ResponseMetadata(completionTokens: 100)

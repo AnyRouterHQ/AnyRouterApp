@@ -14,8 +14,6 @@ final class AgentEvalSupportTests: XCTestCase {
         id: "gguf/org/Qwen-test-GGUF/qwen-test-Q4_0.gguf", source: .gguf, displayName: "Qwen test", contextLength: 32768,
         capabilities: [], sizeBytes: nil, isInstalled: true)
 
-    // MARK: Fixture
-
     func testFixtureHasTwentyCasesInTwoLanguagesAndEveryToolAndNone() throws {
         let cases = try AgentEvalFixtures.toolCases()
         XCTAssertEqual(cases.count, 20)
@@ -47,8 +45,6 @@ final class AgentEvalSupportTests: XCTestCase {
         }
     }
 
-    // MARK: Host
-
     func testHostOffersTheFourToolsAndRunsThemWithTheGuard() async throws {
         let search = try caseNamed("fetch-changelog-en")
         let approver = EvalApprover()
@@ -67,8 +63,6 @@ final class AgentEvalSupportTests: XCTestCase {
         XCTAssertFalse(other.isError)
         XCTAssertEqual(approver.asked, 1, "a URL the user never wrote asks first")
     }
-
-    // MARK: Scoring
 
     func testAnswerTextIsWhatFollowsTheThinking() {
         XCTAssertEqual(AgentEvalScoring.answerText(from: "<think>2+2</think>\n\n4"), "4")
@@ -199,8 +193,6 @@ final class AgentEvalSupportTests: XCTestCase {
         XCTAssertTrue(AgentEvalScoring.toolLine(apple, engine: "Apple").hasSuffix("rounds n/a"))
     }
 
-    // MARK: Report
-
     func testReportKeepsEverySectionAndRewritesOne() throws {
         let path = makeTempDirectory().appending(path: "agent-eval.json").path
         try AgentEvalReport.write("tools", AgentToolSummary(cases: 20, ran: 20), to: path)
@@ -219,9 +211,6 @@ final class AgentEvalSupportTests: XCTestCase {
         XCTAssertTrue(deadline.passed(at: now.addingTimeInterval(60)))
     }
 
-    // MARK: The harness end to end, on a scripted model
-
-    /// Writes a Qwen-style call in round one and the answer in round two.
     private struct ScriptedEvalEngine: ModelProvider {
         let replies: [String]
         var source: ModelSource { .gguf }

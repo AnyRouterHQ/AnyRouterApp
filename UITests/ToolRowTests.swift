@@ -1,7 +1,5 @@
 import XCTest
 
-/// A demo thread (launch argument `-ARDemoTools YES`) has a reply that searched the web.
-/// The tool row is collapsed, says what was searched, and shows the result once expanded.
 @MainActor
 final class ToolRowTests: XCTestCase {
     func testToolRowIsCollapsedAndExpandsToTheResult() {
@@ -18,7 +16,6 @@ final class ToolRowTests: XCTestCase {
         thread.tap()
         // The drawer closes on iPhone but the iPad column stays, so the open chat is what proves the tap worked.
 
-        // Once the answer has started, the calls fold into one "Used N tools" line.
         let chain = app.descendants(matching: .any)["tool.chain"]
         XCTAssertTrue(chain.waitForExistence(timeout: 10), "the calls are folded into one line")
         chain.tap()

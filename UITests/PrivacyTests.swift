@@ -1,6 +1,5 @@
 import XCTest
 
-/// Settings > Privacy > Delete All Conversations: reachable, asks first, then deletes. Uses demo data (which has threads).
 @MainActor
 final class PrivacyTests: XCTestCase {
     private func button(_ app: XCUIApplication, _ text: String) -> XCUIElement {

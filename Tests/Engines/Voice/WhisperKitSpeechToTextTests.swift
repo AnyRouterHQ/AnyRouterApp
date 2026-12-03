@@ -8,7 +8,6 @@ struct WhisperKitSpeechToTextTests {
         var errorDescription: String? { "boom" }
     }
 
-    /// Counts loads, and holds one until released.
     private final class Loads: @unchecked Sendable {
         private let lock = NSLock()
         private var count = 0

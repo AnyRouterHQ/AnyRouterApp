@@ -1,7 +1,5 @@
 import XCTest
 
-/// The Presets sheet from the composer's + menu: search narrows it, a preset with choices (Reply to this) asks for its message
-/// before it sends, and a plain preset (Fix my English) fills the composer. Nothing is sent.
 @MainActor
 final class PresetSheetTests: XCTestCase {
     private func openSheet(_ app: XCUIApplication) {

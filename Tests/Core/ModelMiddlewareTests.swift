@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Gives each request a session, and breakpoints when the model it is in front of is a cloud model.
 private struct MarksCloudRequests: ModelMiddleware {
     let session: UUID
     func prepare(_ request: ModelRequest, for model: ModelDescriptor) -> ModelRequest {
@@ -20,7 +19,6 @@ private final class SeenRequests: @unchecked Sendable {
     func add(_ request: ModelRequest) { lock.withLock { raw.append(request) } }
 }
 
-/// A cloud model on the app's loop that counts ten tokens a message and records what it is asked.
 private struct RecordingModel: ChatModel {
     let descriptor = testModel(id: "anyrouter/anthropic/claude", source: .anyrouter)
     let traits = ModelTraits(maxToolRounds: 7, runsSubagents: true)
@@ -69,7 +67,6 @@ struct ModelMiddlewareTests {
         #expect(wrapped.countTokens(request) == 10)
     }
 
-    /// A model with nothing to warm does nothing, and a wrapper passes a prewarm on to the model it wraps.
     @Test func aPrewarmReachesTheWrappedModel() async {
         let base = RecordingModel(seen: SeenRequests())
         await base.prewarm(chat: UUID())

@@ -70,7 +70,7 @@ struct ModelFilterTests {
     @Test func filtersCombine() {
         let filter = ModelFilter(vision: true, maxInputPrice: .upTo5, providers: ["openai", "google", "anyrouter"])
         #expect(names(filter) == ["AnyRouter Auto", "Flash", "GPT-5"])
-        #expect(filter.activeCount == 3) // vision, price, providers
+        #expect(filter.activeCount == 3)
     }
 
     @Test func activeCountIgnoresTheDefaults() {
@@ -88,8 +88,6 @@ struct ModelFilterTests {
     @Test func nothingMatchingGivesAnEmptyList() {
         #expect(names(ModelFilter(freeOnly: true, reasoning: true)).isEmpty)
     }
-
-    // MARK: Local tab
 
     private let gguf = localModel("gguf/org/repo/file-Q4_K_M.gguf")
     private let mlx = localModel("mlx/org/repo", source: .mlx)
@@ -110,8 +108,8 @@ struct ModelFilterTests {
         #expect(filter.matches(gguf, fit: .fits))
         #expect(!filter.matches(gguf, fit: .tight))
         #expect(!filter.matches(gguf, fit: .wontFit))
-        #expect(filter.matches(gguf, fit: .unknown)) // no verdict yet, so it is not hidden
-        #expect(filter.matches(apple, fit: nil)) // no fit check for Apple Intelligence
+        #expect(filter.matches(gguf, fit: .unknown))
+        #expect(filter.matches(apple, fit: nil))
     }
 
     @Test func hideUnavailableDropsAppleWhenItIsOff() {
@@ -125,8 +123,6 @@ struct ModelFilterTests {
         #expect(LocalFilter(engine: .gguf, fitsOnly: true, hideUnavailable: true).activeCount == 3)
     }
 
-    // MARK: Persistence
-
     @Test func eachTabRemembersItsOwnFilters() {
         let defaults = testDefaults()
         let store = PickerFilterStore(defaults: defaults)
@@ -139,7 +135,6 @@ struct ModelFilterTests {
         let again = PickerFilterStore(defaults: defaults)
         #expect(again.cloud() == ModelFilter(freeOnly: true, vision: true, maxInputPrice: .upTo5, providers: ["openai"], hideNeedsKey: false))
         #expect(again.local() == LocalFilter(engine: .mlx, fitsOnly: true))
-        // Changing one tab leaves the other alone.
         again.save(cloud: ModelFilter())
         #expect(again.local().engine == .mlx)
     }

@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// One test per reason a model can be missing from the picker's lists, plus the order of the Not available list.
 struct ModelAvailabilityLogicTests {
     private func summary(balance: Double? = nil, free: Int? = nil) -> AccountSummary {
         var summary = AccountSummary()
@@ -10,8 +9,6 @@ struct ModelAvailabilityLogicTests {
         summary.freeRequests = free.map { AccountSummary.FreeRequests(remaining: $0, limit: 5) }
         return summary
     }
-
-    // MARK: Cloud
 
     @Test func signedOutCloudModelsAskToSignIn() {
         let model = cloudModel("openai/gpt-5", usable: false)
@@ -105,8 +102,6 @@ struct ModelAvailabilityLogicTests {
         #expect(ModelAvailabilityLogic.reason(for: model, signedIn: true, summary: summary(balance: 0)) == .outOfCredits)
     }
 
-    // MARK: Local
-
     /// The operator ran Inkling 2 Mini on a phone the estimate called too small. The phone is the evidence: an installed
     /// local model is always pickable, whatever the fit check guesses; its row says "May not load" instead.
     @Test func anInstalledLocalModelIsPickableWhateverTheEstimate() {
@@ -134,7 +129,6 @@ struct ModelAvailabilityLogicTests {
         #expect(reason?.fix == nil)
     }
 
-    /// The cloud Apple model goes under Not available with the exact reason it cannot be used.
     @Test func cloudAppleIntelligenceUnavailableSaysWhy() {
         for status in [ApplePCCStatus.needsNewerSystem, .notEntitled, .deviceNotEligible, .systemNotReady, .unavailable] {
             let reason = ModelAvailabilityLogic.reason(for: ApplePCCLogic.descriptor(status), signedIn: false)
@@ -159,8 +153,6 @@ struct ModelAvailabilityLogicTests {
         #expect(ModelUnavailableReason.Fix.addKey.title == "Add key")
     }
 
-    // MARK: Lists
-
     @Test func partitionSplitsAndOrdersTheUnavailableByHowFixableTheyAre() {
         let models = [
             cloudModel("a/ok", name: "Fine"),
@@ -174,9 +166,7 @@ struct ModelAvailabilityLogicTests {
         ]
         let result = ModelAvailabilityLogic.partition(
             models, signedIn: true, engineNote: { $0.id == "mlx/x" ? "No MLX here" : nil })
-        // An installed local model is available whatever the fit estimate says: "Big" is pickable.
         #expect(result.available.map(\.displayName) == ["Fine", "Big"])
-        // A local model that is not on the device has no fix, so it sorts with the other engine reasons.
         #expect(result.unavailable.map(\.model.displayName) == ["Key", "Alpha none", "Beta none", "Zed off", "Later", "Mlx"])
         #expect(result.unavailable.first?.id == "anyrouter/a/key")
     }

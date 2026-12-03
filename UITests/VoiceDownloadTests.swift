@@ -1,8 +1,5 @@
 import XCTest
 
-/// Voice Mode's model download from the gate: it starts in the background, the cover closes, the chat stays usable, and the
-/// progress is in Settings > Local Models > Voice with Cancel. Demo data: the download never reaches the network, it
-/// stops part way. (The ring on the composer's voice button belongs to the composer and is not asserted here.)
 @MainActor
 final class VoiceDownloadTests: XCTestCase {
     private func button(_ app: XCUIApplication, _ text: String) -> XCUIElement {
@@ -44,7 +41,6 @@ final class VoiceDownloadTests: XCTestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 5), "the chat is back")
         XCTAssertTrue(input.isHittable, "and not covered")
 
-        // Opened again while it downloads: progress, not a second download.
         voice.tap()
         XCTAssertTrue(element(app, "voice-gate.progress").waitForExistence(timeout: 5), "the gate shows the running download")
         XCTAssertFalse(app.buttons["voice-gate.download"].exists, "no second download is offered")

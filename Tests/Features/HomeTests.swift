@@ -54,7 +54,6 @@ struct HomeTests {
         let thread = try #require(vm.thread)
         #expect(thread.thinkingEnabled)
 
-        // A fresh view model on the stored thread restores the flag, and toggling off is saved.
         let again = await makeVM(engineModel: r, container: container, context: context, thread: thread)
         #expect(again.thinkingEnabled)
         again.setThinkingEnabled(false)

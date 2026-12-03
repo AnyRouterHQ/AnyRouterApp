@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// Keeps the session id of every request an engine got, and whether it was the title's.
 private final class SessionLog: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [(id: UUID?, isTitle: Bool)] = []

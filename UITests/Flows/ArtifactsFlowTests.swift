@@ -1,7 +1,5 @@
 import XCTest
 
-/// Artifacts: open the list from the sidebar on demo data, see the device rows and the AnyRouter rows, and open one of
-/// each kind of viewer. Screenshots go to the result bundle and, when SCREENSHOT_DIR is set, to `artifacts/` under it.
 @MainActor
 final class ArtifactsFlowTests: XCTestCase {
     private let pageRow = "artifacts.row.00000000-0000-0000-0000-0000000A27F1"
@@ -36,8 +34,6 @@ final class ArtifactsFlowTests: XCTestCase {
         try? screenshot.pngRepresentation.write(to: folder.appendingPathComponent("\(label).png"))
     }
 
-    /// One pass of Apple's audit: hit areas, contrast, clipped text, Dynamic Type. The two notes `AccessibilityAuditTests`
-    /// lets through (system secondary text, partial Dynamic Type) are let through here too.
     private func issues(_ app: XCUIApplication, _ screen: String) -> [String] {
         var found: [String] = []
         do {

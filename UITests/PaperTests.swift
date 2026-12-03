@@ -1,7 +1,5 @@
 import XCTest
 
-/// The Paper app on demo data: Scan Page gives the sample page (the Simulator has no camera) and the reader's answer is
-/// canned, so this checks the screen from the Apps list to the rendered page, not a model.
 @MainActor
 final class PaperTests: XCTestCase {
     private let auditTypes: XCUIAccessibilityAuditType = [.hitRegion, .contrast, .textClipped, .dynamicType]
@@ -32,7 +30,6 @@ final class PaperTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["paper.page"].waitForExistence(timeout: 20), "the page is written out again")
     }
 
-    /// A PNG in the verify-ui evidence (SCREENSHOT_DIR/paper) and in the result bundle.
     private func evidence(_ app: XCUIApplication, _ name: String) {
         sleep(1)
         let screenshot = app.screenshot()
@@ -46,7 +43,6 @@ final class PaperTests: XCTestCase {
         try? screenshot.pngRepresentation.write(to: folder.appendingPathComponent("\(name).png"))
     }
 
-    /// One audit pass: the issues as "type | description | id | label" lines.
     private func issues(_ app: XCUIApplication) throws -> [String] {
         var found: [String] = []
         try app.performAccessibilityAudit(for: auditTypes) { issue in
@@ -56,7 +52,6 @@ final class PaperTests: XCTestCase {
             if id.hasPrefix("sidebar") || id.hasPrefix("composer") || id.hasPrefix("chat") { return true }
             let place = issue.element.map { " type=\($0.elementType.rawValue) frame=\($0.frame)" } ?? ""
             let line = "\(issue.auditType.rawValue) | \(issue.compactDescription) | id=\(id) label=\(label)\(place)"
-            // Notes, not failures, as in AccessibilityAuditTests.
             let isNote = line.contains("| Contrast nearly passed |") || line.contains("| Dynamic Type font sizes are partially unsupported |")
             if !isNote { found.append(line) }
             return true
@@ -75,7 +70,6 @@ final class PaperTests: XCTestCase {
         evidence(app, "light-01-empty")
     }
 
-    /// "Read text" in the chat's + menu is Paper on its device reader: the photo is read here and nothing is sent.
     func testReadTextInThePlusMenuOpensPaperOnThisDevice() {
         let app = launch()
         XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 15))
@@ -138,7 +132,6 @@ final class PaperTests: XCTestCase {
         let app = launch()
         openPaper(app)
         scanTheSamplePage(app)
-        // Two passes a second apart, as in AccessibilityAuditTests: an issue seen once came from a view still moving.
         sleep(1)
         let first = try issues(app)
         sleep(1)

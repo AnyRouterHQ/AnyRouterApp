@@ -23,7 +23,6 @@ struct ToolProfileTests {
         #expect(shaped.map(\.name).dropFirst(3) == ["other0"])
     }
 
-    /// The one cap on Apple's four-tool window: the clock, the calculator, search and one page reader.
     @Test func appleKeepsTheClockTheCalculatorSearchAndOnePageReader() {
         let names = ["fetch_url", "current_date_time", "calculator", "read_attachment", "web_search_exa", "web_fetch_exa"]
         #expect(ToolProfile.apple.shaped(names.map { spec($0) }).map(\.name) == [
@@ -36,7 +35,6 @@ struct ToolProfileTests {
         ])
     }
 
-    /// With every source on, the four are still one of each kind: a docs search or a second page reader waits its turn.
     @Test func aSecondSearchOrPageReaderDoesNotTakeASlotFromAnotherKind() {
         let names = ["fetch_url", "current_date_time", "calculator", "web_search_exa", "web_fetch_exa",
                      "ask_wiki_question", "microsoft_docs_search", "microsoft_docs_fetch"]
@@ -77,7 +75,6 @@ struct ToolProfileTests {
     @Test func smallModelsGetShortDescriptions() {
         let long = "Search the web for any topic. " + String(repeating: "More detail follows here. ", count: 40)
         let shaped = ToolProfile.compact.shaped([spec("web_search_exa", long)])
-        // Cut after the last whole sentence that fits.
         #expect(shaped[0].description.count <= 160)
         #expect(shaped[0].description.hasPrefix("Search the web for any topic. More detail"))
         #expect(shaped[0].description.hasSuffix("here."))

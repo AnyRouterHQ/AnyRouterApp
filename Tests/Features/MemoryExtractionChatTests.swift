@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// After a reply on Apple's model the chat keeps what the user said about themselves (agent design 2.3, unit M6).
 @MainActor
 struct MemoryExtractionChatTests {
     private final class FakeExtractor: MemoryExtracting, @unchecked Sendable {

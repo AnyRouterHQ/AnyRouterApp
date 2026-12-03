@@ -86,7 +86,7 @@ struct LocalModelStorageTests {
         try storage.delete(entryID: entry.id)
         #expect(!storage.isInstalled(entryID: entry.id))
         #expect(storage.installedManifests().isEmpty)
-        try storage.delete(entryID: entry.id) // deleting twice is fine
+        try storage.delete(entryID: entry.id)
     }
 
     @Test func discardPartialKeepsAnInstalledModelAndDropsAnUnfinishedOne() throws {
@@ -145,7 +145,6 @@ struct ModelInstallerTests {
         let url = storage.partialFileURL(forEntryID: entry.id, path: "model-Q4_K_M.gguf")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("hello".utf8).write(to: url)
-        // Right size, wrong content.
         let record = DownloadJobRecord(
             entry: entry, files: [HFFile(path: "model-Q4_K_M.gguf", size: 5, sha256: String(repeating: "0", count: 64))])
         #expect(throws: LocalModelError.checksumMismatch("model-Q4_K_M.gguf")) {
@@ -176,7 +175,7 @@ struct ModelInstallerTests {
         try Data("{}".utf8).write(to: good)
         let record = DownloadJobRecord(entry: entry, files: [
             HFFile(path: "config.json", size: 2),
-            HFFile(path: "model.safetensors", size: 9), // never downloaded
+            HFFile(path: "model.safetensors", size: 9),
         ])
         #expect(throws: (any Error).self) { try ModelInstaller.verifyAndInstall(record, storage: storage) }
         #expect(!storage.isInstalled(entryID: entry.id))

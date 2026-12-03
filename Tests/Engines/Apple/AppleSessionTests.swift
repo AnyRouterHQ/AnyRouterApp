@@ -2,7 +2,6 @@ import XCTest
 
 @testable import AnyRouter
 
-/// Agent v2 U15: when an Apple chat goes on in the session it kept, and when it starts a new one.
 final class AppleSessionTests: XCTestCase {
     private let chat = UUID()
 
@@ -18,12 +17,10 @@ final class AppleSessionTests: XCTestCase {
 
     private func turn(_ isUser: Bool, _ text: String) -> ApplePrompt.Turn { ApplePrompt.Turn(isUser: isUser, text: text) }
 
-    /// The chat as the model reads it when `question` is the user's last message, after `history`.
     private func conversation(_ history: [ApplePrompt.Turn], _ question: String, instructions: String? = "Be brief.") -> ApplePrompt.Conversation {
         ApplePrompt.Conversation(instructions: instructions, history: history, question: question)
     }
 
-    /// What a session holds after the first turn of a chat was answered "Four."
     private func keptAfterFirstTurn(key: AppleSessionKey? = nil) throws -> AppleSessionLedger {
         try XCTUnwrap(AppleSessionLedger(
             key: key ?? self.key(), after: conversation([], "2+2?"), answer: " Four.\n", completed: true, toolCalls: 0))
@@ -32,8 +29,6 @@ final class AppleSessionTests: XCTestCase {
     private var secondTurn: ApplePrompt.Conversation {
         conversation([turn(true, "2+2?"), turn(false, "Four.")], "And 3+3?")
     }
-
-    // MARK: Key
 
     func testTheKeyChangesWithTheChatTheInstructionsAndTheTools() {
         let base = key()
@@ -51,8 +46,6 @@ final class AppleSessionTests: XCTestCase {
             key(tools: [tool("calculator"), tool("current_date_time")]),
             key(tools: [tool("current_date_time"), tool("calculator")]))
     }
-
-    // MARK: Plan
 
     func testAnExactExtensionOfWhatTheSessionReadIsReused() throws {
         XCTAssertEqual(AppleSessionPlan.make(kept: try keptAfterFirstTurn(), key: key(), next: secondTurn), .reuse)
@@ -96,8 +89,6 @@ final class AppleSessionTests: XCTestCase {
         XCTAssertNil(AppleSessionLedger(key: key(), after: first, answer: " \n", completed: true, toolCalls: 0), "no answer")
         XCTAssertNotNil(AppleSessionLedger(key: key(), after: first, answer: "Four.", completed: true, toolCalls: 0))
     }
-
-    // MARK: Keeper
 
     func testACleanTurnIsKeptAndTheNextTurnTakesItOnce() async throws {
         let keeper = AppleSessionKeeper<Int>(reuses: true)

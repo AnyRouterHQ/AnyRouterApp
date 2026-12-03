@@ -42,7 +42,6 @@ struct ApplePCCLogicTests {
     }
 }
 
-/// The Apple engine lists the cloud model next to the on-device one and refuses a request with the exact reason.
 @MainActor
 struct ApplePCCEngineTests {
     private struct Stub: ApplePCCProbing {

@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// Memory across chats as the model receives it (agent design E1, E8, E10).
 @MainActor
 struct MemoryRecallChatTests {
     @MainActor private struct Rig {

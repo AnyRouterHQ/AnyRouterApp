@@ -4,9 +4,6 @@ import Testing
 import UIKit
 @testable import AnyRouter
 
-/// What shows above the composer, in what order, and what a chip does. One row holds the starters, the clipboard's
-/// actions and the paste offer, so the rules that keep them from piling up live here. The cards follow what is on the
-/// clipboard without reading it, and only offer what the model can do.
 @MainActor
 struct ComposerSuggestionTests {
     private func preset(_ id: String, offered: Bool = false, options: Bool = false) -> PromptPreset {
@@ -20,17 +17,14 @@ struct ComposerSuggestionTests {
 
     private let six = ["a", "b", "c", "d", "e", "f"]
 
-    /// Every preset the rules name, as the store would hand them over.
     private let catalog = [
         "fix-english", "explain-text", "translate", "summarize", "reply-to-this", "summarize-link", "about-link", "describe-image",
         "read-photo", "what-time", "plan-day", "write-message", "ask-photo", "explain-simply", "what-can-you-do",
         "write-professionally", "surprise-me", "spanish-week", "brainstorm", "research-web", "compare-products", "plan-trip",
     ]
 
-    /// The empty chat's starters in Task mode: the presets marked as tasks, in the catalog's order.
     private let taskRow = ["preset.research-web", "preset.compare-products", "preset.plan-trip"]
 
-    /// The empty chat's starters as row ids, in order: the first `maxStarters` of the operator's set.
     private let starterRow = ["preset.surprise-me", "preset.write-professionally", "preset.spanish-week"]
 
     private func state(
@@ -52,9 +46,6 @@ struct ComposerSuggestionTests {
 
     private func ids(_ suggestions: ComposerSuggestions?) -> [String] { suggestions?.items.map(\.id) ?? [] }
 
-    // MARK: - A selected blank
-
-    /// The fills are the whole row while a blank is selected, over every other offer, since the person is mid-edit.
     @Test func aSelectedBlankShowsOnlyItsFills() {
         let fills = ["one", "two", "three"]
         for current in [state(empty: false, fills: fills), state(messages: true, empty: false, pasted: true, fills: fills)] {
@@ -66,9 +57,6 @@ struct ComposerSuggestionTests {
         #expect(show(state(empty: false))?.fills.isEmpty != false, "no blank, no fills")
     }
 
-    // MARK: - An empty chat
-
-    /// The operator's set, in their order, then the extra starters; More holds the rest.
     @Test func nothingCopiedOffersTheStartersInOrder() {
         let shown = show(state())
         #expect(shown?.mode == .starters && shown?.list == true)
@@ -76,19 +64,16 @@ struct ComposerSuggestionTests {
         #expect(Array(ComposerSuggestionLogic.starterPresetIDs.prefix(4)) == ["surprise-me", "write-professionally", "spanish-week", "plan-day"])
     }
 
-    /// The starters need neither tools nor a model that sees photos, so every model gets the same row.
     @Test func everyModelGetsTheSameStarters() {
         #expect(ids(show(state(tools: false, vision: false))) == starterRow + ["more"])
     }
 
-    /// The switch swaps the list: Chat keeps the starters, Task offers three jobs that need tools.
     @Test func taskModeOffersTheTaskStartersAndChatModeTheOthers() {
         #expect(ids(show(state(task: true))) == taskRow + ["more"])
         #expect(ids(show(state(task: false))) == starterRow + ["more"])
         #expect(show(state(task: true))?.mode == .starters)
     }
 
-    /// Task starters call tools, so a model without them never shows them, even with the switch on.
     @Test func taskModeOnAModelWithoutToolsKeepsTheChatStarters() {
         #expect(ids(show(state(tools: false, task: true))) == starterRow + ["more"])
     }
@@ -100,7 +85,6 @@ struct ComposerSuggestionTests {
         #expect(ids(both) == taskRow + ["more"], "a custom task preset is not listed twice")
     }
 
-    /// A copy still wins on an empty chat, in either mode.
     @Test func theClipboardActionsWinOverTheTaskStarters() {
         #expect(show(state(content: .text, task: true))?.mode == .clipboard)
     }
@@ -119,7 +103,6 @@ struct ComposerSuggestionTests {
         #expect(ids(shown) == ["preset.fix-english", "preset.explain-text", "preset.translate", "more"])
     }
 
-    /// On an empty chat the cards say what they do with the copy, so a fresh copy adds no chip of its own.
     @Test func aFreshCopyOnAnEmptyChatIsOnlyCards() {
         let shown = show(state(clipboard: .text, content: .text))
         #expect(ids(shown) == ["preset.fix-english", "preset.explain-text", "preset.translate", "more"])
@@ -135,7 +118,6 @@ struct ComposerSuggestionTests {
         #expect(ids(noTools) == starterRow + ["more"])
     }
 
-    /// Reading the text in a picture runs on the device, so it is offered for any model.
     @Test func aPictureIsDescribedOnlyByAModelThatSeesIt() {
         #expect(ids(show(state(content: .image))) == ["preset.describe-image", "preset.read-photo", "more"])
         #expect(ids(show(state(content: .image, vision: false))) == ["preset.read-photo", "more"])
@@ -154,11 +136,8 @@ struct ComposerSuggestionTests {
         #expect(ids(shown) == ["preset.fix-english", "preset.translate", "preset.summarize", "more"])
     }
 
-    // MARK: - What the device found in a paste
-
     private let json = #"{"name": "Ada", "tags": ["math", "code"]}"#
 
-    /// A paste the device recognizes leads the row, ahead of the presets, and a tap on it shows the details.
     @Test func aPastedJSONLeadsTheRow() {
         let shown = show(state(empty: false, pasted: true, pastedText: json))
         #expect(ids(shown) == ["detected", "preset.fix", "preset.sum", "more"])
@@ -167,7 +146,6 @@ struct ComposerSuggestionTests {
         #expect(ids(show(state(empty: false, pasted: true, pastedText: "#FF8800"), text: [])) == ["detected"], "a chip alone is still a row")
     }
 
-    /// Plain text goes to a model, so it gets the presets only; so does text that was typed, whatever it looks like.
     @Test func plainTextAndTypedTextGetNoDetectedChip() {
         #expect(ids(show(state(empty: false, pasted: true, pastedText: "Fix the mistakes in this sentence, please."))) == ["preset.fix", "preset.sum", "more"])
         #expect(ids(show(state(empty: false, pasted: true))) == ["preset.fix", "preset.sum", "more"])
@@ -184,15 +162,12 @@ struct ComposerSuggestionTests {
         for symbol in symbols { #expect(UIImage(systemName: symbol) != nil, "\(symbol)") }
     }
 
-    // MARK: - A chat with messages
-
     @Test func aFollowUpNamesTheReply() {
         #expect(FollowUpLogic.questions(after: "Actors isolate their state. They do not share it.") == [
             "Say more about Actors isolate their state", "Give me an example", "What should I do next?",
         ])
     }
 
-    /// The chip shows the words, not the markdown around them.
     @Test func aFollowUpDropsTheReplyMarkdown() {
         #expect(FollowUpLogic.topic(in: "An **actor** protects its own mutable state. More.") == "An actor protects its own mutable")
         #expect(FollowUpLogic.topic(in: "## Use `await` with [actors](https://example.com) here") == "Use await with actors here")
@@ -221,8 +196,6 @@ struct ComposerSuggestionTests {
         #expect(row.contains { $0.hasPrefix("follow.") })
     }
 
-    // MARK: - Typing, pasting, dictating
-
     @Test func typingHidesEverythingAndAPasteIsTheOnlyTextThatKeepsItShowing() {
         #expect(show(state(empty: false)) == nil)
         #expect(show(state(empty: false, clipboard: .text, content: .text)) == nil, "the clipboard is offered to an empty composer only")
@@ -250,8 +223,6 @@ struct ComposerSuggestionTests {
         #expect(show(state(), presets: []) == nil)
         #expect(show(state(empty: false, pasted: true), text: []) == nil)
     }
-
-    // MARK: - From the chat
 
     private func chat() async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
@@ -310,8 +281,6 @@ struct ComposerSuggestionTests {
         #expect(ids(shown) == ["preset.fix", "preset.reply", "more"])
     }
 
-    // MARK: - Taps
-
     @Test func aStarterTapFillsTheComposerAndNeverReadsTheClipboard() async throws {
         let vm = try await chat()
         var reads = 0
@@ -322,8 +291,6 @@ struct ComposerSuggestionTests {
         #expect(reads == 0, "the text is only read for a clipboard tap")
     }
 
-    /// A tap is a prefill to edit, never a send: the prompt is in the field, its first blank is picked for the cursor,
-    /// and the chat is still empty.
     @Test func aStarterTapPrefillsTheFieldAtItsFirstBlankAndSendsNothing() async throws {
         let vm = try await chat()
         var plan = preset("plan-day")
@@ -335,8 +302,6 @@ struct ComposerSuggestionTests {
         #expect(vm.input[blank] == "[your tasks]")
         #expect(vm.messages.isEmpty, "nothing was sent")
     }
-
-    // MARK: - Prefill
 
     @Test func theFirstBlankIsAShortBracketedPhraseNotALink() {
         func blank(_ text: String) -> String? { ComposerSuggestionLogic.placeholderRange(in: text).map { String(text[$0]) } }
@@ -350,7 +315,6 @@ struct ComposerSuggestionTests {
         #expect(blank("Nested [a [b] c]") == "[b]")
     }
 
-    /// What is already typed is never lost: it fills the first blank, or follows the prompt.
     @Test func aPresetKeepsWhatIsAlreadyTyped() {
         #expect(ComposerSuggestionLogic.prefill("Explain [a topic] simply.", into: "  ") == "Explain [a topic] simply.")
         #expect(ComposerSuggestionLogic.prefill("Explain [a topic] simply.", into: " tides ") == "Explain tides simply.")

@@ -13,8 +13,6 @@ struct ComposerMentionTests {
         ChatAttachment(id: UUID(), kind: kind, filename: name, utType: "public.plain-text", byteCount: 1, relativePath: "t/\(name)")
     }
 
-    // MARK: Typing an @
-
     @Test func anAtThatStartsTheLastWordOpensTheList() {
         #expect(ComposerMention.query(in: "@") == "")
         #expect(ComposerMention.query(in: "@ex") == "ex")
@@ -29,8 +27,6 @@ struct ComposerMentionTests {
         #expect(ComposerMention.query(in: "no at sign") == nil)
         #expect(ComposerMention.query(in: "") == nil)
     }
-
-    // MARK: The rows
 
     @Test func pluginsComeFirstThenTheNewestFilesWithTheirKind() {
         let sources = [ToolSourceCatalog.device, ToolSourceCatalog.exa]
@@ -49,8 +45,6 @@ struct ComposerMentionTests {
         #expect(rows.count == ComposerMention.maxFiles)
         #expect(rows.first?.title == "f11.txt")
     }
-
-    // MARK: Filtering
 
     @Test func anEmptyQueryKeepsEveryRow() {
         let all = [exa, deepWiki, learn]
@@ -71,8 +65,6 @@ struct ComposerMentionTests {
         #expect(ComposerMention.filter([cafe, exa], query: "CAFE").map(\.title) == ["Café notes"])
         #expect(ComposerMention.filter([cafe, exa], query: "EXA").map(\.title) == ["Exa"])
     }
-
-    // MARK: Choosing
 
     @Test func choosingTakesTheAtWordsOutOfTheText() {
         #expect(ComposerMention.removingQuery(from: "what is swift @ex") == "what is swift")

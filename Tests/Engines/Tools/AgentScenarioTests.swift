@@ -7,12 +7,8 @@ import XCTest
 /// sent and answers from the tool messages in it) drives `AnyRouterEngine` and `AgentToolHost`. Nothing here needs a network
 /// or a language model, but a tool result that never reached the model, or a reply that ignores it, fails these tests.
 final class AgentScenarioTests: XCTestCase {
-    // MARK: Scripted model
-
     enum Step: Sendable {
-        /// Ask for these tools in one round.
         case calls([(name: String, arguments: String)])
-        /// Reply in text, built from the tool messages sent so far.
         case answer(@Sendable ([String]) -> String)
     }
 
@@ -32,7 +28,6 @@ final class AgentScenarioTests: XCTestCase {
         var toolEvents: [ModelPart] { deltas.filter { if case .toolCall = $0 { return true }; if case .toolResult = $0 { return true }; return false } }
         var results: [ToolResult] { deltas.compactMap { if case .toolResult(let result) = $0 { return result } else { return nil } } }
 
-        /// The `tool` messages of request `index`, in order.
         func toolMessages(_ index: Int) -> [String] {
             ((requests[index]["messages"] as? [[String: Any]]) ?? [])
                 .filter { $0["role"] as? String == "tool" }
@@ -65,7 +60,6 @@ final class AgentScenarioTests: XCTestCase {
         String(decoding: try! JSONSerialization.data(withJSONObject: object), as: UTF8.self)
     }
 
-    /// Plays `steps`; once they run out the last one repeats.
     private func play(
         steps: [Step], host: AgentToolHost, user: String = "hi"
     ) async -> Run {
@@ -125,8 +119,6 @@ final class AgentScenarioTests: XCTestCase {
 
     private let echo: Step = .answer { "Result: " + $0.joined(separator: " | ") }
 
-    // MARK: Scenarios
-
     func testASingleCallAndTheAnswerUsesItsValue() async {
         let run = await play(steps: [.calls([("calculator", #"{"expression":"17 * 23"}"#)]), echo], host: host(), user: "What is 17 times 23?")
         XCTAssertNil(run.error)
@@ -153,7 +145,6 @@ final class AgentScenarioTests: XCTestCase {
         ])
         XCTAssertTrue(run.text.contains("Friday 15 January 2027"))
         XCTAssertTrue(run.text.contains("52.1428571429"))
-        // Events come in order: call, result, call, result, call, result.
         XCTAssertEqual(run.toolEvents.count, 6)
         XCTAssertEqual(run.results.map(\.name), ["current_date_time", "calculator", "calculator"])
     }

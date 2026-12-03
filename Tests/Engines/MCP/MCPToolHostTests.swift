@@ -119,7 +119,6 @@ final class MCPToolHostTests: XCTestCase {
         let bad = await host.execute(call("get_credits", "[1,2]"))
         XCTAssertTrue(bad.isError)
         XCTAssertEqual(bad.text, "The arguments are not a JSON object.")
-        // A model that sends no arguments for a tool without parameters is fine.
         let empty = await host.execute(call("get_credits", ""))
         XCTAssertFalse(empty.isError)
     }
@@ -156,7 +155,6 @@ final class MCPToolHostTests: XCTestCase {
         XCTAssertEqual(MCPToolHost.sanitize(""), "tool")
         XCTAssertEqual(MCPToolHost.sanitize(String(repeating: "x", count: 100)).count, 64)
 
-        // Even the prefixed names can collide; they still end up unique.
         let twins = MCPToolHost.uniqueNames(for: [
             (server: a, tool: MCPTool(name: "x")), (server: a, tool: MCPTool(name: "x")),
         ])

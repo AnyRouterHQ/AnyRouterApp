@@ -18,8 +18,6 @@ private func folded(_ text: String) -> String {
 
 @MainActor
 struct ReadTextTests {
-    // MARK: Pure logic
-
     @Test func languagesFollowThePreferredOrderAndOnlyKeepSupportedOnes() {
         #expect(OCRLogic.languages(supported: ["en-US", "fr-FR", "vi-VT"]) == ["vi-VT", "en-US"])
         #expect(OCRLogic.languages(supported: ["vi-VN", "en-US"]) == ["vi-VN", "en-US"], "the standard code works if a system uses it")
@@ -37,8 +35,6 @@ struct ReadTextTests {
     @Test func photosAreJoinedWithABlankLine() {
         #expect(OCRLogic.join(["one", "two"]) == "one\n\ntwo")
     }
-
-    // MARK: Vision on the fixture image
 
     @Test func visionOnThisSystemKnowsBothLanguagesWeAskFor() throws {
         // The real list, not a copy of it: a wrong code would be dropped by Vision without an error.
@@ -64,8 +60,6 @@ struct ReadTextTests {
     @Test func aPhotoWithoutTextReadsAsEmpty() async throws {
         #expect(try await VisionTextReader().read(pngData(width: 300, height: 200)).isEmpty)
     }
-
-    // MARK: Attachments and Shortcuts
 
     @Test func thePresetsAPageIsSentToAreShipped() throws {
         let items = try PresetStore.bundled(bundle: Bundle(for: PresetStore.self))

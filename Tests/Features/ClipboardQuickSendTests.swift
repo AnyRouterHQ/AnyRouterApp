@@ -22,8 +22,6 @@ struct ClipboardQuickSendTests {
         try #require(bundled().all.first { $0.id == id })
     }
 
-    // MARK: Kind
-
     @Test func anImageWinsOverALinkAndALinkOverText() {
         #expect(ClipboardLaunchLogic.kind(hasStrings: true, hasURLs: true, hasImages: true) == .image)
         #expect(ClipboardLaunchLogic.kind(hasStrings: true, hasURLs: true, hasImages: false) == .link)
@@ -52,8 +50,6 @@ struct ClipboardQuickSendTests {
         #expect(launcher.offeredKind == .image, "the next copy is offered, by its own kind")
     }
 
-    // MARK: Chips
-
     @Test func everyQuickActionAndStarterIsABundledPreset() {
         let ids = Set(bundled().all.map(\.id))
         var named = ComposerSuggestionLogic.starterPresetIDs
@@ -71,7 +67,6 @@ struct ClipboardQuickSendTests {
         let registry = ModelRegistry()
         let vm = ChatViewModel(thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()),
                                models: ModelStore(registry: registry, defaults: testDefaults()))
-        // No model is chosen, so the row offers what works without tools or photos.
         let text = vm.suggestions(presets: store, clipboardKind: .text, clipboardContent: .text, isDictating: false, mentionPanelOpen: false)
         #expect(text?.mode == .clipboard)
         #expect(text?.items.map(\.id) == ["preset.fix-english", "preset.explain-text", "preset.translate", "more"])
@@ -80,8 +75,6 @@ struct ClipboardQuickSendTests {
         let image = vm.suggestions(presets: store, clipboardKind: .image, clipboardContent: .image, isDictating: false, mentionPanelOpen: false)
         #expect(image?.items.map(\.id) == ["preset.read-photo", "more"])
     }
-
-    // MARK: Prompt
 
     @Test func aTextActionIsThePromptThenTheCopy() throws {
         let fix = try preset("fix-english")
@@ -104,8 +97,6 @@ struct ClipboardQuickSendTests {
         let sent = ClipboardQuickSend.prompt(points, text: "https://example.com/post", deviceLanguage: "en")
         #expect(sent?.hasSuffix("https://example.com/post") == true)
     }
-
-    // MARK: Send
 
     private func chat() async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))

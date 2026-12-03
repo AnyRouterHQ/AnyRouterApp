@@ -35,7 +35,6 @@ struct LlamaLoadPlanTests {
         #expect(LlamaLoadPlan.make(estimate, profile: small) == LlamaLoadPlan(context: estimate.context, streamsFromStorage: false, doubted: false))
     }
 
-    /// The address-space probe no longer decides anything in the engine: a file bigger than it still gets a plan.
     @Test func aFileBiggerThanTheMappingProbeIsNotRefused() {
         var memory = DeviceMemory(budgetBytes: 20_000_000_000, physicalBytes: 16_000_000_000)
         memory.mappableBytes = 4_200_000_000
@@ -43,8 +42,6 @@ struct LlamaLoadPlanTests {
         let plan = LlamaLoadPlan.make(FitPlanner.estimate(moe, memory: memory), profile: moe)
         #expect(plan.doubted && plan.streamsFromStorage, "even a probe that says no leaves llama.cpp to try")
     }
-
-    // MARK: The kept context (agent v2 U11)
 
     /// The context stays loaded between replies with the plan's size, so a doubted model still loads and runs in 2048
     /// tokens, and the kept KV is what the plan counted.

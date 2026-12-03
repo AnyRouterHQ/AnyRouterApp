@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// The cloud model's `memory` and `search_chats` tools and their scope rules (agent design 2.4, 2.6, E8).
 @MainActor
 struct ChatMemoryToolsTests {
     @MainActor private struct Rig {
@@ -52,7 +51,6 @@ struct ChatMemoryToolsTests {
         #expect(try r.memory(["action": .string("add"), "text": .string("prefers METRIC units.")]) == "Already saved.")
     }
 
-    /// The memory tool is a write that saves without asking (manager default, D28); search_chats reads the user's chats.
     @Test func memorySavesThroughTheHostWithoutAskingAndSearchChatsIsASensitiveRead() async throws {
         let r = try rig()
         let tools = r.tools.tools

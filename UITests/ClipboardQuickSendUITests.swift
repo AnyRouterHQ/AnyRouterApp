@@ -10,12 +10,10 @@ final class ClipboardQuickSendUITests: XCTestCase {
         app.launchArguments = ["-ARDemoData", "YES", "-ARDemoClipboard", "YES"]
         app.launch()
 
-        // The first card, in view on every device: the cards act on the copy.
         let fix = app.descendants(matching: .any)["composer.suggestion.preset.fix-english"]
         XCTAssertTrue(fix.waitForExistence(timeout: 15), "Fix my English is a quick action for copied text")
         fix.tap()
 
-        // Reading the pasteboard in code asks once per tap unless the person allowed it in Settings.
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Paste"]
         if allow.waitForExistence(timeout: 3) { allow.tap() }
 

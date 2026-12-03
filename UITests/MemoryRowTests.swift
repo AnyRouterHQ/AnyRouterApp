@@ -1,6 +1,5 @@
 import XCTest
 
-/// "Remember that" in a message: the reply leads with a "Memory updated" row, and its Undo takes the item back.
 @MainActor
 final class MemoryRowTests: XCTestCase {
     func testRememberThatShowsTheRowAndUndoTakesItBack() {

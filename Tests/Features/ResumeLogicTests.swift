@@ -9,7 +9,6 @@ struct ResumeLogicTests {
         ResumeLogic.decide(backgroundedAt: t0, now: t0.addingTimeInterval(away), delay: delay, isStreaming: streaming)
     }
 
-    /// The operator's rule: an app switch and return keeps the open chat. A new chat after time away is opt-in.
     @Test func neverIsTheDefault() {
         #expect(NewChatDelay.standard == .never)
         #expect(NewChatDelay.oneMinute.seconds == 60)

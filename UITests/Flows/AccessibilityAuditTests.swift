@@ -1,8 +1,5 @@
 import XCTest
 
-/// Walks the main screens and runs Apple's accessibility audit on each, in light and dark: hit regions (44pt),
-/// contrast, clipped text and Dynamic Type. Every issue is listed in the failure, grouped by screen, so the
-/// owning lane can fix it. Do not skip an issue here without a TODO that names the lane that owns the file.
 /// One rule: "Contrast nearly passed" is a note in the attachment, not a failure. It fires on the system's own
 /// secondaryLabel text (section headers, row subtitles), which the HIG prescribes for that role; making that text
 /// primary to pass would break the hierarchy. A second note: "Dynamic Type font sizes are partially unsupported". It
@@ -34,7 +31,6 @@ final class AccessibilityAuditTests: XCTestCase {
         return labels
     }
 
-    /// One audit pass: the issues as "type | description | id | label" lines.
     private func issues(_ app: XCUIApplication, skipping drawer: Set<String> = []) -> [String]? {
         var found: [String] = []
         do {
@@ -42,7 +38,6 @@ final class AccessibilityAuditTests: XCTestCase {
                 let id = issue.element?.identifier ?? ""
                 let label = (issue.element?.label ?? "").replacingOccurrences(of: "\n", with: " ")
                 if !drawer.isEmpty, drawer.contains(label) || id.hasPrefix("sidebar") { return true }
-                // Type and frame name the element, so a finding with an empty label can be traced to a view.
                 let place = issue.element.map { " type=\($0.elementType.rawValue) frame=\($0.frame)" } ?? ""
                 found.append("\(issue.auditType.rawValue) | \(issue.compactDescription) | id=\(id) label=\(label)\(place)")
                 return true
@@ -100,11 +95,9 @@ final class AccessibilityAuditTests: XCTestCase {
     func testHome() {
         eachAppearance { app, appearance in
             XCTAssertTrue(app.element(UITestIDs.homeSubtitle).waitForExistence(timeout: 15))
-            // The starter cards above the composer are part of Home: wait for them so the audit covers them.
             XCTAssertTrue(app.descendants(matching: .any)["composer.suggestions"].waitForExistence(timeout: 10))
             audit(app, "home", appearance)
         }
-        // A copy waiting: the cards turn into the copy's quick actions.
         UIPasteboard.general.string = "Can you send me the revised budget by Friday?"
         eachAppearance(["-ARDemoClipboard", "YES"]) { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["composer.suggestion.preset.fix-english"].waitForExistence(timeout: 15))
@@ -150,7 +143,6 @@ final class AccessibilityAuditTests: XCTestCase {
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            // The sheet opens on the AnyRouter tab in demo data; audit the Local tab on purpose.
             tabs.buttons["Local"].tap()
             XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForExistence(timeout: 5))
             audit(app, "model-picker-local", appearance)

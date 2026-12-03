@@ -6,8 +6,6 @@ import Testing
 /// The phone use cases that sit among the presets: what they start from, and what "Answer offline" decides.
 @MainActor
 struct UseCaseTests {
-    // MARK: Presets
-
     private func bundled() throws -> [PromptPreset] {
         try PresetStore.bundled(bundle: Bundle(for: PresetStore.self))
     }
@@ -36,8 +34,6 @@ struct UseCaseTests {
         }
     }
 
-    // MARK: Clipboard texts
-
     @Test func askingAboutTheClipboardKeepsTheTextAndEndsOnTheQuestion() {
         #expect(UseCaseLogic.clipboardQuestion("  \n ") == nil)
         #expect(UseCaseLogic.clipboardQuestion(" Meeting moved to 5pm \n") == "About this text:\nMeeting moved to 5pm\n\nMy question: ")
@@ -59,8 +55,6 @@ struct UseCaseTests {
         #expect(waiting.text == "Summarize this page:\n")
         #expect(UseCaseLogic.cannotOpenLinks("Qwen").hasPrefix("Qwen cannot open links"))
     }
-
-    // MARK: Answer offline
 
     private func entry(_ id: String, mb: Int64, fit: ModelFit, reason: String? = nil, deprecated: Bool = false) -> LocalModelEntry {
         var descriptor = testModel(id: id, source: .gguf, installed: false)
@@ -118,8 +112,6 @@ struct UseCaseTests {
         #expect(OfflineLogic.usingMessage(testModel(source: .gguf)).contains("runs on this device"))
         #expect(OfflineLogic.nothingFitsMessage.contains("No model fits"))
     }
-
-    // MARK: In the chat
 
     private func chat(tools: Bool) async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))

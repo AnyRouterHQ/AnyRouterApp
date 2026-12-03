@@ -3,13 +3,11 @@ import Testing
 
 @testable import AnyRouter
 
-/// Account that signs in when told to, and remembers how it was asked.
 @MainActor @Observable
 final class SignInTestAccount: AccountService {
     private(set) var state: AccountState = .signedOut
     var summary: AccountSummary? { nil }
     private(set) var modes: [AuthMode] = []
-    /// What the browser sign-in does: finish signed in, close without a key, or fail.
     enum Behavior { case signsIn, cancels, fails }
     var behavior = Behavior.signsIn
     let signedIn: Flag
@@ -33,11 +31,9 @@ final class SignInTestAccount: AccountService {
     func refreshSummary() async {}
 }
 
-/// An AnyRouter engine whose models can be used only once the person is signed in, like the real one.
 struct GatedCloudEngine: ModelProvider {
     let source = ModelSource.anyrouter
     let signedIn: Flag
-    /// A model that still needs the person's own provider key after sign-in.
     var needsKeyAfterSignIn = false
 
     func availableModels() async throws -> [ModelDescriptor] {
@@ -62,8 +58,6 @@ struct CloudSignInTests {
         return (SignInTestAccount(signedIn: signedIn), models, models.models[0])
     }
 
-    // MARK: the signed-out list
-
     @Test func theSignedOutCatalogReadsEveryRoutableModelAsUsableAndRowsLookNormal() throws {
         let body = """
             {"data":[
@@ -80,7 +74,6 @@ struct CloudSignInTests {
         let row = PickerRow.make(mini)
         #expect(!row.isDimmed && !row.needsKey)
         #expect(!row.details.contains(PickerRow.needsKeyText))
-        // Signed in, the same entry still says it needs the person's own key.
         let signedIn = try #require(response.descriptors(usable: true).first { $0.id == mini.id })
         #expect(signedIn.cloud?.availability == .needsKey)
     }
@@ -104,8 +97,6 @@ struct CloudSignInTests {
         #expect(list.rest.map(\.id) == ["anyrouter/openai/mini"])
     }
 
-    // MARK: tapping
-
     @Test func tappingACloudModelSignedOutOpensTheSignInSheet() {
         let model = cloudModel("openai/mini", usable: false)
         #expect(CloudSignInLogic.tap(model, signedIn: false) == .signIn)
@@ -114,8 +105,6 @@ struct CloudSignInTests {
         #expect(CloudSignInLogic.tap(cloudModel("a/b", availability: .disabled, usable: true), signedIn: true) == .ignore)
         #expect(CloudSignInLogic.tap(testModel(), signedIn: false) == .select, "on-device models never ask for sign-in")
     }
-
-    // MARK: signing in from the sheet
 
     @Test func aGoodSignInPicksTheTappedModel() async throws {
         let r = await rig()

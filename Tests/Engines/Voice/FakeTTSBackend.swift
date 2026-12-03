@@ -26,7 +26,6 @@ final class FakeTTSBackend: TTSBackend, @unchecked Sendable {
     var overlapped: Bool { lock.withLock { state.overlapped } }
     var unloads: Int { lock.withLock { state.unloads } }
 
-    /// With `holds`, `speak` plays until `release` or until its task is cancelled.
     func hold() { lock.withLock { state.holds = true } }
     func release() { lock.withLock { state.holds = false } }
     func fail(_ error: any Error) { lock.withLock { state.failure = error } }

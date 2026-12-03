@@ -56,14 +56,10 @@ struct SettingsLogicTests {
         #expect(LicenseNotice.all.allSatisfy { !$0.copyright.isEmpty && !$0.license.isEmpty })
     }
 
-    // MARK: Diagnostics
-
     private let inkling = ModelMemoryProfile(
         fileBytes: 6_881_463_904, fullKVBytesPerToken: 16_384, windowKVBytesPerToken: 81_920, windowTokens: 1024,
         trainedContext: 1_048_576, activeFraction: 0.119, lazyBytes: 260_527_104)
 
-    /// "Inkling still says not available": the operator's one Diagnostics screenshot must show which guess fired and
-    /// with which numbers (the address-space probe, the streaming class, or the budget), never a bare "not available".
     @Test func theFitVerdictNamesTheRuleThatDoubtsAModelAndItsNumbers() {
         func verdict(_ memory: DeviceMemory) -> String {
             SettingsLogic.fitVerdict(FitPlanner.estimate(inkling, memory: memory), memory: memory)

@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// A failed reply is saved with the reply, so reopening the chat or relaunching the app shows the same failure.
 @MainActor
 struct ReplyFailureStoreTests {
     @Test func aFailedReplyReadsBackFromDiskWithItsKindDetailTextAndSteps() throws {

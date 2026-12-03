@@ -1,6 +1,5 @@
 import XCTest
 
-/// The long-press menu on a chat row in the sidebar (demo data).
 @MainActor
 final class ThreadMenuTests: XCTestCase {
     private let title = "Dinner with chickpeas"

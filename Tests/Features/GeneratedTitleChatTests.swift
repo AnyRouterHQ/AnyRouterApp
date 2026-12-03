@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// Answers a chat reply with "Reply." and the title request with `title` (or fails). A title request waits for `gate`.
 private struct TitleEngine: ModelProvider {
     var source: ModelSource = .apple
     var models: [ModelDescriptor]

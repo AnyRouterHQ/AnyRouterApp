@@ -52,7 +52,6 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(initialize.body?["params"]?["protocolVersion"]?.string, MCPClient.requestedProtocolVersion)
         XCTAssertEqual(initialize.body?["params"]?["clientInfo"]?["name"]?.string, "AnyRouter for iOS")
         XCTAssertNil(initialize.header("Mcp-Session-Id"))
-        // Later requests carry the session id and the negotiated version.
         XCTAssertEqual(seen[2].header("Mcp-Session-Id"), "sess-1")
         XCTAssertEqual(seen[2].header("MCP-Protocol-Version"), "2025-06-18")
         // The notification has no id: it is not a request.
@@ -87,10 +86,8 @@ final class MCPClientTests: XCTestCase {
         XCTAssertEqual(list.displayName, "List models")
         XCTAssertEqual(list.inputSchema["properties"]?["free_only"]?["type"]?.string, "boolean")
         XCTAssertEqual(tools[1].inputSchema["required"]?.array, [.string("task")])
-        // No annotations: not read-only, so approval is needed later. No description is fine.
         XCTAssertFalse(tools[3].isReadOnly)
         XCTAssertNil(tools[3].description)
-        // A server that omits inputSchema still gets an object schema we can send to a model.
         let bare = try JSONDecoder().decode(MCPTool.self, from: Data(#"{"name":"ping"}"#.utf8))
         XCTAssertEqual(bare.inputSchema["type"]?.string, "object")
         XCTAssertFalse(tools[4].isReadOnly)
@@ -117,7 +114,6 @@ final class MCPClientTests: XCTestCase {
     func testToolListFromEventStream() async throws {
         let url = MCPStubProtocol.register { request in
             if request.rpcMethod == "tools/list" {
-                // A priming event with empty data, a progress notification, then the answer.
                 var response = MCPFixtures.reply(MCPFixtures.toolsList, to: request, sse: true)
                 let answer = String(decoding: response.body, as: UTF8.self)
                 response.body = Data(("id: 1\ndata:\n\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{}}\n\n" + answer).utf8)

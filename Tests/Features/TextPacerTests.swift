@@ -3,7 +3,6 @@ import Testing
 @testable import AnyRouter
 
 struct TextPacerTests {
-    /// Runs a pacer with ticks every 33 ms and returns what each tick showed.
     private func run(_ pacer: inout TextPacer, ticks: Int, from start: TimeInterval = 1.0) -> [String] {
         (1...ticks).compactMap { pacer.tick(now: start + Double($0) * 0.033) }
     }

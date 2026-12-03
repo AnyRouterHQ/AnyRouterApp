@@ -4,7 +4,6 @@ import Testing
 
 @testable import AnyRouter
 
-/// The files the @ list offers: those waiting under the field, then those of the chat.
 @MainActor
 struct MentionFilesChatTests {
     private struct Rig {

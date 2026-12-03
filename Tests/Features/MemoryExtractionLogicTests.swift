@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// What decides that Apple's model is asked, and what of its answer is kept (agent design 2.3, unit M6).
 struct MemoryExtractionLogicTests {
     @Test func aSentenceAboutTheUserThatIsNotAQuestionIsAStatement() {
         for message in [

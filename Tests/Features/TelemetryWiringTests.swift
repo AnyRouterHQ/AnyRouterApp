@@ -61,7 +61,6 @@ struct TelemetryWiringTests {
     }
 
     @Test func aReplyRaisesTheQuestionAndAFailedOneDoesNot() async throws {
-        // The test build has no DSN, so the alert flag stays down. What matters here is the wiring: asked once, via settings.
         let settings = AppSettings(defaults: testDefaults())
         let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["ok"]))

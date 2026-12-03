@@ -33,7 +33,6 @@ func sampleMLX(repo: String = "org/model-4bit", order: Int? = nil, title: String
     CatalogEntry(repo: repo, format: .mlx, title: title, sizeBytes: 2_000, order: order)
 }
 
-/// Installs `entry` with one small placeholder file, enough for the engine to list it.
 func installPlaceholder(_ entry: CatalogEntry, path: String, in storage: LocalModelStorage) throws {
     let url = storage.partialFileURL(forEntryID: entry.id, path: path)
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -50,7 +49,6 @@ func tinyLlamaEntry() -> CatalogEntry {
     CatalogEntry(repo: "ggml-org/tiny-llamas", format: .gguf, file: "stories260K.gguf", title: "Tiny", quantization: "F32")
 }
 
-/// Installs the stories260K fixture as `tinyLlamaEntry()`.
 func installTinyLlama(in storage: LocalModelStorage) throws {
     let entry = tinyLlamaEntry()
     guard let source = Bundle(for: TinyLlamaAnchor.self).url(forResource: "stories260K", withExtension: "gguf") else {
@@ -64,7 +62,6 @@ func installTinyLlama(in storage: LocalModelStorage) throws {
         DownloadJobRecord(entry: entry, files: [HFFile(path: "stories260K.gguf", size: size)]), storage: storage)
 }
 
-/// A catalog with no models, so nothing is fetched.
 func emptyCatalogService() -> CatalogService {
     CatalogService(
         bundled: { CatalogDocument(schemaVersion: 1, updatedAt: nil, models: []) },

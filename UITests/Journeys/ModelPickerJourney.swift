@@ -1,6 +1,5 @@
 import XCTest
 
-/// Model picker: open from the pill, choose a cloud model in the AnyRouter tab, then switch models in the middle of a conversation.
 @MainActor
 final class ModelPickerJourney: JourneyCase {
     private func choose(id: String, shownAs name: String, search: String, _ app: XCUIApplication) {

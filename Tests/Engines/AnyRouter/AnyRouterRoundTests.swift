@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// AnyRouter as a round of the Agent, on a model whose window is known.
 struct AnyRouterRoundTests {
     private final class Bodies: @unchecked Sendable {
         private let lock = NSLock()
@@ -31,7 +30,6 @@ struct AnyRouterRoundTests {
         }
     }
 
-    /// Every page is 30,000 characters, about 10,000 tokens.
     private struct Pages: ToolHost {
         let specs = [ToolSpec(name: "page", title: nil, description: "Read a page", schema: "{}", isReadOnly: true)]
         func execute(_ call: ToolCall) async -> ToolResult {
@@ -85,7 +83,6 @@ struct AnyRouterRoundTests {
         #expect(last.dropFirst().allSatisfy { $0.count == 30_000 })
     }
 
-    /// A subagent runs on the same model and key, with only its own messages, prompt and tools (PLAN D28 S1).
     @Test func aSubagentUsesTheSameModelWithItsOwnMessagesAndTools() {
         let engine = AnyRouterEngine(tokens: FakeTokens("k"))
         let model = ModelDescriptor(

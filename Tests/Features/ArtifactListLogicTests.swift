@@ -26,8 +26,6 @@ struct ArtifactListLogicTests {
         ArtifactListItem(origin: origin, title: title, kind: .page, updatedAt: base, visibility: visibility)
     }
 
-    // MARK: Merge
-
     @Test func aPublishedDeviceArtifactIsOneRowJoinedByItsAnyRouterID() {
         let local = [
             record(deviceID, "Notes", entry: "notes.md", age: 300),
@@ -48,7 +46,6 @@ struct ArtifactListLogicTests {
         #expect(items[2].kind == .sheet && items[2].visibility == .public)
     }
 
-    /// Signed out or offline, the published list is empty: a published device artifact still shows what the device knows.
     @Test func withoutThePublishedListADeviceArtifactKeepsItsOwnDateAndVisibility() {
         let items = ArtifactListLogic.items(local: [record(publishedID, "Trip plan", age: 200, remoteID: "trip01", visibility: .public)], remote: [])
         #expect(items == [ArtifactListItem(
@@ -81,8 +78,6 @@ struct ArtifactListLogicTests {
         #expect(ArtifactListLogic.remoteItems(signedIn: true, state: .failed("down")).isEmpty)
     }
 
-    // MARK: Sections and search
-
     @Test func sectionsSplitByWhereTheFilesAreAndSearchReadsTheTitle() {
         let items = [
             item(.local(deviceID), title: "Café menu"), item(.both(local: publishedID, remote: "r1"), title: "Trip plan"),
@@ -96,8 +91,6 @@ struct ArtifactListLogicTests {
         #expect(none == ArtifactListLogic.Sections(onDevice: [], onAnyRouter: []))
     }
 
-    // MARK: The AnyRouter section's note
-
     @Test func theNoteSaysWhyThePublishedRowsAreMissing() {
         let loaded = ArtifactListLogic.RemoteState.loaded([remote("a", "Alpha", age: 0)])
         #expect(ArtifactListLogic.note(signedIn: false, online: true, state: loaded) == .signIn)
@@ -109,8 +102,6 @@ struct ArtifactListLogicTests {
         #expect(ArtifactListLogic.note(signedIn: true, online: true, state: .loaded([])) == .empty)
         #expect(ArtifactListLogic.note(signedIn: true, online: false, state: loaded) == nil, "a loaded list stays offline")
     }
-
-    // MARK: What a row says
 
     @Test func everyKindHasANameAndASymbol() {
         let kinds: [ArtifactKind?] = ArtifactKind.allCases.map(Optional.some) + [nil]
@@ -128,7 +119,6 @@ struct ArtifactListLogicTests {
         #expect(ArtifactListLogic.visibilityName(item(.remote("r1"), visibility: .public)) == "Public")
     }
 
-    /// A private page opens only for its owner, so its link is never offered to send to someone else.
     @Test func onlyAnUnlistedOrPublicArtifactHasALinkToShare() {
         let link = URL(string: "https://anyrouter.dev/a/r1")
         #expect(ArtifactListLogic.shareURL(item(.remote("r1"), visibility: .unlisted)) == link)

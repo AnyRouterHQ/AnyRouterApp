@@ -2,15 +2,12 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Which model a chat gets when nobody picked one. The matrix is signed in or out, Apple available
-/// or not, a local model installed or not, and a saved pick that is valid or not.
 struct DefaultModelPolicyTests {
     private func cloud(_ wire: String, usable: Bool) -> ModelDescriptor {
         ModelDescriptor(id: "anyrouter/\(wire)", source: .anyrouter, displayName: wire, contextLength: nil,
                         capabilities: [.chat], sizeBytes: nil, isInstalled: usable)
     }
 
-    /// The model list as the registry returns it for one combination.
     private func world(signedIn: Bool, apple: Bool, local: Bool) -> [ModelDescriptor] {
         [
             cloud("anyrouter/byok", usable: signedIn),
@@ -54,11 +51,8 @@ struct DefaultModelPolicyTests {
     }
 
     @Test func anInvalidSavedPickFallsBackToThePolicy() {
-        // Deleted model.
         #expect(pick(saved: "gguf/gone/m.gguf", signedIn: true, apple: true, local: true) == "anyrouter/anyrouter/auto")
-        // Cloud pick after signing out.
         #expect(pick(saved: "anyrouter/openai/gpt-5", signedIn: false, apple: true, local: true) == "apple/foundation")
-        // Local pick that is no longer installed.
         #expect(pick(saved: "gguf/org/m/m.gguf", signedIn: false, apple: false, local: false) == nil)
     }
 
@@ -69,8 +63,6 @@ struct DefaultModelPolicyTests {
         #expect(DefaultModelPolicy.resolve(saved: nil, models: withCoding)?.id == "anyrouter/anyrouter/coding")
     }
 
-    // MARK: Fallback note
-
     @Test func noNoteWithoutASavedDefaultOrWhileItStillWorks() {
         let models = world(signedIn: true, apple: true, local: true)
         #expect(DefaultModelPolicy.fallbackNote(saved: nil, models: models) == nil)
@@ -78,7 +70,6 @@ struct DefaultModelPolicyTests {
     }
 
     @Test func aDefaultThatCannotBeUsedNamesItAndTheModelThatTookOver() {
-        // Signed out: the saved cloud model is listed but not usable, Apple Intelligence takes over.
         let models = world(signedIn: false, apple: true, local: true)
         #expect(DefaultModelPolicy.fallbackNote(saved: "anyrouter/openai/gpt-5", models: models)
             == "Your default model, openai/gpt-5, is not available. New chats use apple/foundation.")

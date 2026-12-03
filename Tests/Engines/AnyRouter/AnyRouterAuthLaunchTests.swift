@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// A token store that never touches the Keychain. It counts reads and notes whether any ran on the main thread.
 final class SpyTokenStore: AuthTokenStore, @unchecked Sendable {
     private let lock = NSLock()
     private var answers: [String?]
@@ -10,7 +9,6 @@ final class SpyTokenStore: AuthTokenStore, @unchecked Sendable {
     private var mainReads = 0
     private let expiry: Date?
 
-    /// `tokens` answer successive `token()` calls; the last answer repeats.
     init(tokens: [String?], expiry: Date? = nil) {
         answers = tokens
         self.expiry = expiry

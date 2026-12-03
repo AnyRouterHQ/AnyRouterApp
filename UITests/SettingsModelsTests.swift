@@ -1,6 +1,5 @@
 import XCTest
 
-/// Settings > Local Models: the Not available list with its reasons, and the Delete All Models confirmation. Uses demo data.
 @MainActor
 final class SettingsModelsTests: XCTestCase {
     private func button(_ app: XCUIApplication, _ text: String) -> XCUIElement {
@@ -29,8 +28,6 @@ final class SettingsModelsTests: XCTestCase {
         XCTAssertTrue(element.isHittable)
     }
 
-    /// The fit estimate is a guess (the operator ran a model it called too big): a size it doubts is listed in Browse like
-    /// any other, with a quiet "May not load" line, and there is no Not available list for fit.
     func testATooBigModelIsListedInBrowseWithAQuietLine() {
         let app = openLocalModels()
         let browse = app.buttons["local.browse"]
@@ -154,7 +151,6 @@ final class SettingsModelsTests: XCTestCase {
 
     func testDeleteAllModelsAsksFirst() {
         let app = openLocalModels()
-        // Delete All moved into Storage, the first row of Local Models.
         let storage = app.descendants(matching: .any).matching(identifier: "local.storage").firstMatch
         XCTAssertTrue(storage.waitForExistence(timeout: 10))
         storage.tap()
@@ -169,7 +165,6 @@ final class SettingsModelsTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Storage"].waitForExistence(timeout: 5), "cancel keeps the screen and the models")
     }
 
-    /// A PNG in the verify-ui evidence (SCREENSHOT_DIR/instructions): whether Done closed the sheet, as the app showed it.
     private func evidence(_ app: XCUIApplication, _ name: String) {
         guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
         let folder = URL(fileURLWithPath: dir).appendingPathComponent("instructions")

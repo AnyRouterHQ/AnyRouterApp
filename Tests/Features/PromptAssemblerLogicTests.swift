@@ -8,7 +8,6 @@ struct PromptAssemblerLogicTests {
         ModelMessage(role: .user, content: "Question 5"),
     ]
 
-    /// The app's base prompt comes first (agent v2 U22), then the instructions, the profile and the skills index.
     @Test func theSystemMessageHoldsTheBaseThenInstructionsThenProfileAndNothingThatChanges() {
         let base = AppPrompt.text + "\n\n"
         let plain = PromptAssembler.assemble(instructions: "Be brief.", profile: "P", summary: nil, turns: turns)
@@ -34,8 +33,6 @@ struct PromptAssemblerLogicTests {
         #expect(PromptAssembler.assemble(instructions: nil, profile: nil, summary: "S", turns: answerOnly).messages == answerOnly)
     }
 
-    /// Web results, memories, a device skill and the @mention hint go in front of the question in one order, and the
-    /// question is sent with them the same way on every later turn (agent v2 U6).
     @Test func aQuestionsContextGoesInFrontOfItInOneOrder() {
         let context = PromptAssembler.injectedContext("Web", nil, "Memories", "Use the tools of Exa to answer this message.")
         #expect(context == "Web\n\nMemories\n\nUse the tools of Exa to answer this message.")
@@ -47,8 +44,6 @@ struct PromptAssemblerLogicTests {
         #expect(PromptAssembler.sent(question, context: nil) == question)
     }
 
-    /// A question's context goes only to the model that answered it: a device-only memory a local model was given must
-    /// not reach a cloud model the chat switches to (agent design E8).
     @Test func aQuestionsContextIsSentAgainOnlyToTheModelThatAnsweredIt() {
         let start = Date(timeIntervalSince1970: 1)
         func record(_ role: ModelMessage.Role, _ seconds: TimeInterval, context: String? = nil, model: String? = nil) -> MessageRecord {

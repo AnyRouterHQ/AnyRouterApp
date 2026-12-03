@@ -144,7 +144,6 @@ struct ArtifactStoreTests {
         }
     }
 
-    /// The manager's rule: making or changing a local artifact never asks, whatever the approver would say.
     @Test func theToolsRunWithoutAskingThroughTheChatsToolHost() async throws {
         let store = store()
         let tools = store.tools

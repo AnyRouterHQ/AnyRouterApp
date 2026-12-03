@@ -2,10 +2,6 @@ import XCTest
 
 @testable import AnyRouter
 
-/// LA11 on a real GGUF model (PLAN D28 unit L1): the tool-calling set through the real `GGUFEngine` (it writes and
-/// reads its own tool text) and the app's tool loop (`Agent`). The clock and the calculator are the real tools; web search and
-/// the page reader answer fixed text (see `agent-tool-evals.json`). It reports numbers and never fails on the model's
-/// skill: a small model that picks the wrong tool is a finding, not a broken harness. Runs in model-smoke.yml only.
 final class AgentToolEvalSmokeTests: XCTestCase {
     func testToolCallingSetThroughTheRealEngineAndLoop() async throws {
         let ctx = try await GGUFModelSmokeTests.makeContext(toolsOn: true)
@@ -34,9 +30,6 @@ final class AgentToolEvalSmokeTests: XCTestCase {
     }
 }
 
-/// The memory set (agent design 5.2) on the real model's budget: each prompt's request is built the way the chat builds it,
-/// and the scripted checks say whether the right memory was in it. With the judge secret, the model also writes each reply and
-/// a judge scores it twice. Reports numbers; asserts only that the harness ran.
 final class AgentMemoryEvalSmokeTests: XCTestCase {
     func testMemorySetRequestsOnTheRealModel() async throws {
         let ctx = try await GGUFModelSmokeTests.makeContext()

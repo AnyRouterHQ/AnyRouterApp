@@ -1,8 +1,5 @@
 import XCTest
 
-/// The jump-to-latest button: absent while the list is at the bottom, present after scrolling up, gone again after the tap
-/// and after scrolling back down by hand.
-/// Uses the 200-message demo thread, which opens at launch.
 @MainActor
 final class ScrollJumpTests: XCTestCase {
     /// A fast drag inside the window, right of the iPad sidebar column. Not `chat.content.swipe…`: that container is as
@@ -32,8 +29,6 @@ final class ScrollJumpTests: XCTestCase {
         XCTAssertTrue(jump.waitForNonExistence(timeout: 5), "back at the bottom the button should go away")
     }
 
-    /// Decision D27: a sent question settles at the top of the view and stays there when its reply ends, in a long thread
-    /// where the end of the list would otherwise be far below it.
     func testASentQuestionSettlesAtTheTopAndStaysWhenTheReplyEnds() {
         let app = XCUIApplication()
         app.launchArguments = ["-ARDemoData", "YES", "-ARDemoLongThread", "200", "-ARAnchorProbe", "YES"]
@@ -67,8 +62,6 @@ final class ScrollJumpTests: XCTestCase {
         XCTAssertGreaterThan(question.frame.minY, 0, "and is on screen, not scrolled past")
     }
 
-    /// The operator's report: scrolled back to the end by hand, the arrow stayed. The list ends at the bottom, so extra
-    /// swipes up only bounce there.
     func testJumpButtonGoesAwayWhenScrolledBackToTheBottomByHand() {
         let app = XCUIApplication()
         app.launchArguments = ["-ARDemoData", "YES", "-ARDemoLongThread", "200"]
@@ -85,14 +78,12 @@ final class ScrollJumpTests: XCTestCase {
         XCTAssertTrue(jump.waitForNonExistence(timeout: 5), "at the bottom again the button must go away without a tap")
     }
 
-    /// The app's D27 numbers (`-ARAnchorProbe`) and what the test sees around them, for the failure text.
     private func probe(_ app: XCUIApplication) -> String {
         let numbers = app.staticTexts["chat.anchor-probe"]
         let text = numbers.exists ? numbers.label : "no probe"
         return "\(text); keyboards \(app.keyboards.count); composer \(app.element(UITestIDs.composerInput).frame)"
     }
 
-    /// A PNG in the verify-ui evidence (SCREENSHOT_DIR/scrolljump), so a failing anchor run shows where the question was.
     private func evidence(_ app: XCUIApplication, _ name: String) {
         guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
         let folder = URL(fileURLWithPath: dir).appendingPathComponent("scrolljump")

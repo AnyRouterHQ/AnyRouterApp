@@ -47,7 +47,6 @@ struct ClipboardLauncherTests {
         first.dismiss()
         first.check(composerEmpty: true)
         #expect(!first.isOffered, "the same clipboard is offered once")
-        // Also after a relaunch.
         let second = launcher(board, defaults)
         second.check(composerEmpty: true)
         #expect(!second.isOffered)
@@ -86,7 +85,6 @@ struct ClipboardLauncherTests {
         #expect(l.isOffered)
     }
 
-    /// The cards follow what is on the clipboard for every new chat, not once like the chip, until Hide or the next copy.
     @Test func theClipboardsKindStaysUntilReplaced() {
         let board = FakePasteboard()
         let l = launcher(board)
@@ -114,7 +112,6 @@ struct ClipboardLauncherTests {
         #expect(l.contentKind == nil)
     }
 
-    /// Text that is probably a link becomes a link, found without reading it; a copy made meanwhile is left alone.
     @Test func textThatIsProbablyALinkTurnsIntoALink() async {
         let board = FakePasteboard()
         board.copy(link: true)

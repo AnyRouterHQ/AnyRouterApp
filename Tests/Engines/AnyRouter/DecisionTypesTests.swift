@@ -74,8 +74,6 @@ struct DecisionResponseParsingTests {
         return verdict
     }
 
-    // MARK: yes/no
-
     @Test func yesNoReadsTheProbabilityOfTrue() throws {
         let result = try parse(answers(#"{"q1":{"type":"noul","noul":0.92}}"#))
         let v = try verdict(result)
@@ -97,8 +95,6 @@ struct DecisionResponseParsingTests {
         let v = try verdict(parse(answers(#"{"q1":{"type":"NOUL","noul":1.7}}"#)))
         #expect(v.probability == 1)
     }
-
-    // MARK: choice
 
     @Test func choiceUsesThePickedOptionAndRanksTheRest() throws {
         let json = answers(#"{"q1":{"type":"choice","choice":"billing","probabilities":{"billing":0.7,"tech":0.2,"other":0.1},"confidence":0.81}}"#)
@@ -131,8 +127,6 @@ struct DecisionResponseParsingTests {
         let v = try verdict(parse(answers(#"{"q1":{"type":"choice","choice":"a","probabilities":{"a":1},"confidence":4}}"#), [.choice(options: ["a", "b"])]))
         #expect(v.confidence == nil)
     }
-
-    // MARK: rubric
 
     @Test func aScoreBetweenLevelsNamesBothLevels() throws {
         let json = answers(#"{"q1":{"type":"score","score":3.4,"legend":{"3":"Good","4":"Great"},"probabilities":{"3":0.6,"4":0.4}}}"#)
@@ -180,8 +174,6 @@ struct DecisionResponseParsingTests {
         }
     }
 
-    // MARK: refusals and gaps
-
     @Test func anAnswerLevelRefusalIsKeptWithItsReason() throws {
         let result = try parse(answers(#"{"q1":{"type":"noul","refusal":" Cannot judge this. "}}"#))
         #expect(result.answers[0].outcome == .refused("Cannot judge this."))
@@ -215,8 +207,6 @@ struct DecisionResponseParsingTests {
         #expect(throws: AnyRouterError.badResponse) { try parse("not json") }
         #expect(throws: AnyRouterError.badResponse) { try parse("[1]") }
     }
-
-    // MARK: metadata
 
     @Test func costAndTokensComeFromUsageAndTheModelFallsBackToTheRequest() throws {
         let result = try parse(#"{"answers":{},"usage":{"input_tokens":10,"output_tokens":2,"cost":0.0012}}"#)

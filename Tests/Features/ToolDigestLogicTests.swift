@@ -19,9 +19,6 @@ struct ToolDigestLogicTests {
         #expect(ToolDigestLogic.digest(many) == "[Tools: Read example.com/page; Read example.com/page; Read example.com/page; and 2 more]")
     }
 
-    /// The digest is part of every later request, so its bytes are fixed: English words, no cost, whatever the app's
-    /// language or the chat's (agent v2 U10). The app ships no translations and a test process cannot change its
-    /// language, so the golden text is the check: nothing in it goes through String(localized:) or a price format.
     @Test func theDigestIsFixedEnglishWithoutCostForAnEnglishAndAVietnameseChat() {
         var decide = step("decide", #"{"question":"Which one?"}"#)
         decide.result?.costUSD = Decimal(string: "0.0004")
@@ -33,7 +30,6 @@ struct ToolDigestLogicTests {
                 == Data("[Tools: Searched the web for “thời tiết Đà Lạt”; Searched the web for “giá vé xe”]".utf8))
     }
 
-    /// Device tools D1: what a row shows is the user's, never the model's, so the digest bytes stay the same.
     @Test func whatARowShowsLeavesTheDigestAlone() {
         let plain = [step("web_search", search), step("fetch_url", page)]
         var shown = plain
@@ -51,7 +47,6 @@ struct ToolDigestLogicTests {
         #expect(turns[1].id == answer.id)
     }
 
-    /// Agent v2 U5b: a reply with the rounds its run sent goes back as those rounds, not as its text and digest.
     @Test func aReplyWithTheRoundsItsRunSentGoesBackAsThoseRounds() {
         let answer = ModelMessage(role: .assistant, content: "Sunny.")
         let round = AgentRound(

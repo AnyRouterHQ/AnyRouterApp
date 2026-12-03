@@ -38,7 +38,6 @@ private final class OverflowingModel: ChatModel, @unchecked Sendable {
     }
 }
 
-/// Answers every call with a 5,000-character page.
 private struct PageHost: ToolHost {
     let specs = [ToolSpec(name: "look", title: nil, description: "", schema: "{}", isReadOnly: true)]
     func execute(_ call: ToolCall) async -> ToolResult {
@@ -46,8 +45,6 @@ private struct PageHost: ToolHost {
     }
 }
 
-/// Agent design E4, extended by agent v2 U20: a run whose rounds outgrow the window first clears old results, then
-/// folds the chat before its question into one summary, once, and still answers.
 struct RunCompactionTests {
     @Test func anOverflowingRunCompactsOnceAndFinishes() async throws {
         let model = OverflowingModel()

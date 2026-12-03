@@ -1,18 +1,14 @@
 import Foundation
 @testable import AnyRouter
 
-/// Scripted HTTP for URLSession-based code. Each test uses its own host, so tests run in parallel.
 final class StubRegistry: @unchecked Sendable {
     static let shared = StubRegistry()
 
     struct Reply: Sendable {
         var status = 200
         var body = Data()
-        /// Keep the connection open after the body, like a slow stream.
         var hangs = false
-        /// Answer with a plain URLResponse instead of an HTTPURLResponse.
         var nonHTTP = false
-        /// Response headers, such as Content-Type.
         var headers: [String: String] = [:]
     }
 
@@ -61,7 +57,6 @@ final class StubURLProtocol: URLProtocol, @unchecked Sendable {
     }
 }
 
-/// A URLSession wired to a stub, plus a config that points the AnyRouter engine at it.
 struct StubbedAPI {
     let host = "t-\(UUID().uuidString.lowercased()).test"
     let session: URLSession

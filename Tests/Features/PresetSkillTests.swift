@@ -62,8 +62,6 @@ struct PresetSkillTests {
         #expect(SkillPickLogic.presetName(in: "Plain context") == nil && SkillPickLogic.presetName(in: nil) == nil)
     }
 
-    // MARK: - The send
-
     @MainActor
     private struct Rig {
         let engine: ScriptedEngine

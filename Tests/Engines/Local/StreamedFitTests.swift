@@ -66,7 +66,6 @@ struct StreamedFitTests {
     }
 
     @Test func whereRAMCannotCacheTheFileAModelThatFitsWithAShortContextStaysInMemory() {
-        // A budget big enough for the whole file with a short context, on an 8 GB device: no streaming, no RAM note.
         let memory = DeviceMemory(budgetBytes: 9_000_000_000, physicalBytes: 7_500_000_000)
         let estimate = FitPlanner.estimate(inkling, memory: memory)
         guard case .tight = estimate.verdict else {

@@ -48,7 +48,6 @@ struct HeadlessIntentTests {
         RecordingEngine(source: source, models: models, reply: reply, failure: failure, calls: calls)
     }
 
-    /// Replaces what the intents run on with scripted engines. `selected` is the default model of the app.
     private func install(_ engines: [RecordingEngine], selected: String, online: Bool = true) async throws {
         let registry = ModelRegistry()
         engines.forEach { registry.register($0) }
@@ -65,7 +64,6 @@ struct HeadlessIntentTests {
         ModelEntity(try #require(models.first { $0.id == id }))
     }
 
-    /// A Shortcut answer follows the person's custom instructions, as a chat does: they go as the system text.
     @Test func theCustomInstructionsGoAsTheSystemText() async throws {
         let calls = Calls()
         let registry = ModelRegistry()
@@ -79,8 +77,6 @@ struct HeadlessIntentTests {
         #expect(try await chat.ask("Hello") == "Answer.")
         #expect(calls.all.first?.system == "Answer in French.")
     }
-
-    // MARK: The four answering intents
 
     @Test func runPresetReturnsTheAnswerAndSendsThePresetWithTheText() async throws {
         let calls = Calls()
@@ -148,8 +144,6 @@ struct HeadlessIntentTests {
         #expect(appleCalls.all.isEmpty && localCalls.all.count == 1)
     }
 
-    // MARK: Offline
-
     @Test func offlineACloudDefaultGivesWayToAModelOnTheDevice() async throws {
         let cloudCalls = Calls(), appleCalls = Calls()
         try await install([engine(.anyrouter, [cloud], calls: cloudCalls), engine(.apple, [apple], calls: appleCalls)],
@@ -173,8 +167,6 @@ struct HeadlessIntentTests {
             #expect(error.message.contains("You are offline") && error.message.contains("Switch to Apple Intelligence"))
         }
     }
-
-    // MARK: Failures
 
     @Test func aFailingEngineAndAnEmptyAnswerAreErrorsNotBlankResults() async throws {
         let calls = Calls()
@@ -208,8 +200,6 @@ struct HeadlessIntentTests {
         }
         #expect(calls.all.isEmpty)
     }
-
-    // MARK: Entities
 
     @Test func shortcutsListTheModelsThatCanAnswerNow() async throws {
         let calls = Calls()

@@ -24,12 +24,10 @@ struct ScriptedModel: ChatModel {
 }
 
 extension ModelRequest {
-    /// The rounds of the run this request carries: the replies after the question (agent v2 K2a).
     var runRounds: [AgentRound] {
         let start = prompt.messages.lastIndex { $0.role == .user }.map { $0 + 1 } ?? 0
         return prompt.messages[start...].flatMap { $0.toolRounds ?? [] }
     }
 
-    /// Whether this round may call tools.
     var toolsOn: Bool { toolChoice == .auto }
 }

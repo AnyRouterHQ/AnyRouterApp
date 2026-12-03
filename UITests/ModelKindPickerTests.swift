@@ -1,6 +1,5 @@
 import XCTest
 
-/// The kind control shows only when a requirement allows several kinds. The chat allows one, so its picker has none.
 @MainActor
 final class ModelKindPickerTests: XCTestCase {
     func testTheChatPickerHasNoKindControl() {

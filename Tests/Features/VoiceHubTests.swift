@@ -151,7 +151,6 @@ struct VoiceHubTests {
         #expect(r.hub.recommended(.stt, memory: DeviceMemory(budgetBytes: 1, physicalBytes: 1)) == nil)
     }
 
-    /// The voice button offers the recommended speech model once: not when one is installed, nothing fits, or after Not Now.
     @Test func voiceModeOffersTheRecommendedModelUntilOneIsInstalledOrDeclined() throws {
         let gb8 = DeviceClass.gb8.memory(.standard)
         let r = rig(catalog: [small, tiny, voice])
@@ -214,8 +213,6 @@ struct VoiceHubTests {
         #expect(VoiceModeGateLogic.optionTitle(tiny, recommended: nil, memory: gb8) == VoiceModeGateLogic.headline(tiny))
     }
 
-    /// The path the gate relies on once its cover is gone: the model the person chose (not the recommendation) is the
-    /// selected speech model when its download ends, with no view alive to write it.
     @Test func aVoiceModeDownloadThatFinishesIsTheSelectedModelAndReady() async throws {
         let gb8 = DeviceClass.gb8.memory(.standard)
         let r = rig(catalog: [small, tiny])

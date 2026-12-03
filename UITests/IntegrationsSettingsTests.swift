@@ -1,7 +1,5 @@
 import XCTest
 
-/// Settings > Integrations: the tool sources, one source's page, a source's switch, and the Add MCP server sheet.
-/// Nothing is sent: Add stays off the network because the sheet is cancelled, and the connection test is never tapped.
 @MainActor
 final class IntegrationsSettingsTests: XCTestCase {
     func testASourcePageOpensAndItsSwitchFlips() {

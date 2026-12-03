@@ -1,7 +1,5 @@
 import XCTest
 
-/// The rest of a chat row's long-press menu in the sidebar (ThreadMenuTests covers Archive): Pin turns into Unpin, Rename
-/// changes the name the sidebar shows, and Delete asks first and then removes the chat. Demo data.
 @MainActor
 final class ThreadActionsTests: XCTestCase {
     private let title = "Dinner with chickpeas"

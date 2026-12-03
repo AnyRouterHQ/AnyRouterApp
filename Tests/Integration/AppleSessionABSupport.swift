@@ -1,17 +1,12 @@
 import Foundation
 
-/// The keep-or-drop rule of agent v2 U15: "Keep reuse only if median time to first token drops by more than twice the
-/// spread." Pure, so the rule is tested without a device. A person reads the verdict and acts on it; no test fails on it.
 enum AppleSessionABRule {
-    /// One turn of the chat, over the runs of both arms. Times are milliseconds to the first token.
     struct TurnResult: Equatable {
         var turn: Int
         var reusedMedian: Double
         var freshMedian: Double
-        /// The larger of the two arms' ranges (largest run minus smallest). Strict on purpose: five runs say little.
         var spread: Double
 
-        /// How much sooner the first token came with reuse. Negative when reuse was slower.
         var drop: Double { freshMedian - reusedMedian }
         var passes: Bool { drop > 2 * spread }
     }

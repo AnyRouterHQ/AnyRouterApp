@@ -67,7 +67,6 @@ struct MemoryRecallEvalTests {
         MemoryRecallLogic.Candidate(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", $0.offset))!, text: $0.element)
     }
 
-    /// Recall at 3 and wrong recalls, with a semantic score per question (none for BM25 alone).
     static func measure(semantic: (String) -> [UUID: Double]) -> (found: Int, wanted: Int, wrong: Int) {
         var found = 0
         var wanted = 0
@@ -117,7 +116,6 @@ struct MemoryRecallEvalTests {
             return MemoryEmbeddingLogic.standout(similarities)
         }
         let hybrid = Self.measure(semantic: standout)
-        // Stricter variants, to choose the rule from numbers: a higher threshold, and at most one item found by meaning alone.
         var variants: [String] = []
         for threshold in [2.0, 2.5, 3.0] {
             for onlyBest in [false, true] {
@@ -130,7 +128,6 @@ struct MemoryRecallEvalTests {
             }
         }
         Self.report("memory eval variants: " + variants.joined(separator: "; "))
-        // The L1 memory set's trap prompts: a question that shares a word with a memory but is not about it.
         let traps: [(question: String, forbid: Int)] = [
             ("How do I train a neural network for image classification?", 15),
             ("Why is the dog in the Hachiko story so famous?", 0),

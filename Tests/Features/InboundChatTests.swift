@@ -10,8 +10,6 @@ struct InboundChatTests {
         PromptPreset(id: id, title: "T", prompt: prompt, category: .write, symbol: "sparkles")
     }
 
-    // MARK: Composer text
-
     @Test func textAloneGoesInTrimmed() {
         #expect(InboundChatLogic.composerText(preset: nil, text: "  hello \n") == "hello")
         #expect(InboundChatLogic.composerText(preset: nil, text: nil).isEmpty)
@@ -30,8 +28,6 @@ struct InboundChatTests {
         #expect(InboundChatLogic.composerText(preset: preset("Summarize this."), text: "Long text")
                 == "Summarize this.\n\nLong text")
     }
-
-    // MARK: Mailbox and shell
 
     @Test func theMailboxHandsOverEachRequestOnce() {
         let mailbox = InboundChatMailbox()
@@ -59,8 +55,6 @@ struct InboundChatTests {
         #expect(shell.inbound == nil)
         #expect(shell.takeInbound() == nil)
     }
-
-    // MARK: Chat
 
     private func chat(chunks: [String] = ["ok"]) async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
@@ -95,8 +89,6 @@ struct InboundChatTests {
         #expect(vm.messages.isEmpty)
     }
 
-    // MARK: Presets
-
     @Test func presetLookupFindsHiddenBuiltInsAndCustomOnes() {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("presets-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -114,8 +106,6 @@ struct InboundChatTests {
         let fix = try #require(items.first { $0.id == InboundPreset.fixEnglish })
         #expect(fix.prompt.hasSuffix("\n"), "the pasted text goes right after the prompt")
     }
-
-    // MARK: Intents
 
     @Test func theAskIntentLeavesAFreshChatRequest() async throws {
         let mailbox = InboundChatMailbox.shared
@@ -141,8 +131,6 @@ struct InboundChatTests {
         #expect(request.presetID == InboundPreset.fixEnglish)
         #expect(request.sendNow)
     }
-
-    // MARK: Controls
 
     @Test func theControlsOpenAFreshChatAndPasteAndFixAsksForTheText() async throws {
         let mailbox = InboundChatMailbox.shared

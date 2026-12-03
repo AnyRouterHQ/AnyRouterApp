@@ -2,11 +2,6 @@ import XCTest
 
 @testable import AnyRouter
 
-/// Agent v2 U16 live check: two identical requests of about 2,000 tokens through the app's own engine, and the second
-/// must report a cache read. The Anthropic model gets cache breakpoints (CloudCacheMiddleware with breakpoints on);
-/// OpenAI caches on its own. `CloudCacheMiddleware.breakpointsOn` turns on only after the Anthropic case passes.
-/// Opt-in: it needs ANYROUTER_E2E_API_KEY and is skipped without it, so CI stays offline. The requests are not at
-/// temperature 0, so AnyRouter's response cache never answers the second one.
 final class CloudCacheLiveTests: XCTestCase {
     func testAnAnthropicModelReadsItsCacheOnTheSecondRequest() async throws {
         try await secondRequestReadsTheCache(modelID: "anyrouter/anthropic/claude-sonnet-4-6")

@@ -1,7 +1,5 @@
 import XCTest
 
-/// Settings > Local Models > Browse all models, on the demo catalog: an installed model's page asks before it deletes,
-/// search narrows the list, a family opens its sizes, and Add by link needs a repo. Nothing is downloaded or added.
 @MainActor
 final class HubBrowseTests: XCTestCase {
     private func openBrowse() -> XCUIApplication {

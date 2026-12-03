@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// One context budget for every trimmer (agent v2 U18).
 struct ContextBudgetTests {
     private func model(_ source: ModelSource, context: Int?) -> ModelDescriptor {
         ModelDescriptor(
@@ -45,7 +44,6 @@ struct ContextBudgetTests {
     }
 }
 
-/// What the Apple engine got: is it the summary request, its system text and its messages.
 private struct BudgetCall: Sendable {
     let isSummary: Bool
     let system: String?
@@ -59,8 +57,6 @@ private final class BudgetCallLog: @unchecked Sendable {
     func add(_ call: BudgetCall) { lock.withLock { raw.append(call) } }
 }
 
-/// Apple's on-device model with its 4,096-token window: a fixed summary for the summary request, and replies that take
-/// turns in English and Vietnamese.
 private struct BudgetEngine: ModelProvider {
     static let summary = "Họ nói về chuyến đi Đà Lạt, thời tiết, áo khoác và quán cà phê. The user wants short answers in metric units."
     static let replies = [
@@ -89,7 +85,6 @@ private struct BudgetEngine: ModelProvider {
     }
 }
 
-/// Agent design E3: a long chat on Apple's 4,096-token window keeps working. It shrinks by summaries instead of failing.
 @MainActor
 struct LongChatBudgetTests {
     private func question(_ turn: Int) -> String {
@@ -98,7 +93,6 @@ struct LongChatBudgetTests {
             : "Lượt \(turn): hôm nay thời tiết ở Đà Lạt thế nào, và tôi có nên mang theo áo khoác không?"
     }
 
-    /// Tokens a request holds, by the counter the chat's compaction reads.
     private func tokens(_ call: BudgetCall) -> Int {
         call.messages.reduce(TokenCountLogic.estimate(call.system ?? "")) {
             $0 + TokenCountLogic.estimate($1) + PromptAssembler.perMessageTokens

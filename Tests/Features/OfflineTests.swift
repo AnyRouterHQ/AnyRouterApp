@@ -26,8 +26,6 @@ private final class Connection {
 
 @MainActor
 struct OfflineTests {
-    // MARK: Path monitor
-
     @Test func theStatusFollowsThePathMonitor() {
         let monitor = FakePathMonitor()
         let status = NetworkStatus(monitor: monitor)
@@ -51,8 +49,6 @@ struct OfflineTests {
         status.start()
         #expect(monitor.stops == 1 && monitor.starts == 2)
     }
-
-    // MARK: Logic
 
     private let apple = RealisticModels.apple()
     private let cloud = RealisticModels.router()
@@ -91,8 +87,6 @@ struct OfflineTests {
         #expect(OfflineLogic.sourceTitle("On this device", needsNetwork: false, isOffline: true) == "On this device")
     }
 
-    // MARK: Tools
-
     private struct Refuses: ToolApproving {
         func decide(_ request: ToolApprovalRequest) async -> ToolDecision { .deny }
     }
@@ -109,8 +103,6 @@ struct OfflineTests {
         registry.makeHost(approver: Refuses(), context: ToolContext(modelSource: .apple, isOffline: offline))?.specs.map(\.name)
     }
 
-    /// The tool list does not follow the connection, so the start of a request stays the same (agent v2 U7). A web tool
-    /// answers that it cannot run; the device's own tools still run.
     @Test func offlineKeepsEveryToolListedAndTheWebOnesSaySoWhenCalled() async throws {
         let registry = registry()
         #expect(names(registry, offline: false)?.contains("fetch_url") == true)
@@ -144,8 +136,6 @@ struct OfflineTests {
         #expect(names(registry, offline: true) == names(registry, offline: false))
         #expect(names(registry, offline: true)?.isEmpty == false)
     }
-
-    // MARK: Chat
 
     private func chat(connection: Connection, models list: [ModelDescriptor], tools: @escaping @MainActor (ToolContext) -> (any ToolHost)? = { _ in nil },
                       sawContext: @escaping @MainActor (ToolContext) -> Void = { _ in }) async throws -> ChatViewModel {

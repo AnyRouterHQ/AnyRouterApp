@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Stars and hidden models: what they do to a list, and that they survive a relaunch.
 struct CloudModelPrefsTests {
     private let models: [ModelDescriptor] = [
         cloudModel("openai/a", name: "Alpha"), cloudModel("openai/b", name: "Bravo"), cloudModel("google/c", name: "Charlie"),
@@ -14,8 +13,6 @@ struct CloudModelPrefsTests {
             models: models, query: query, sort: .name, usageRank: [:], showUnusable: true, picks: picks,
             filter: ModelFilter(hideNeedsKey: false), prefs: prefs)
     }
-
-    // MARK: Marks
 
     @Test func starringKeepsTheOrderAndTogglesOff() {
         var prefs = CloudModelPrefs()
@@ -52,8 +49,6 @@ struct CloudModelPrefsTests {
         prefs.toggleStar("gone/model")
         #expect(prefs.starredCount(in: models) == 1)
     }
-
-    // MARK: In a list
 
     @Test func starredModelsLeadInStarOrderAndAreNotRepeated() {
         var prefs = CloudModelPrefs()
@@ -94,8 +89,6 @@ struct CloudModelPrefsTests {
         #expect(!only.isEmpty)
         #expect(CloudList(topPicks: [], rest: []).isEmpty)
     }
-
-    // MARK: Saving
 
     @Test func prefsRoundTripThroughDefaults() {
         let defaults = testDefaults()

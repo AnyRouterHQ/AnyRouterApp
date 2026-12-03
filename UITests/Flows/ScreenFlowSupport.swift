@@ -1,6 +1,5 @@
 import XCTest
 
-/// Polls a condition on the main thread. For states that have no element to wait for.
 @MainActor
 enum FlowWait {
     static func until(_ timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
@@ -13,7 +12,6 @@ enum FlowWait {
     }
 }
 
-/// Moves the screen-by-screen flow tests share. Settings opens through the sidebar's gear, and a page opens by its row.
 extension XCUIApplication {
     /// The first element of any type whose label contains `text`. A container with its own identifier can hide the
     /// labels of its children from a typed query, so this one does not care about the type.
@@ -21,12 +19,10 @@ extension XCUIApplication {
         descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
     }
 
-    /// An element's label and value as one string, for a check on what it says.
     func words(of element: XCUIElement) -> String {
         element.label + " " + String(describing: element.value ?? "")
     }
 
-    /// Opens Settings from the sidebar's gear and waits for its navigation bar.
     func showSettings() {
         let gear = buttons["sidebar.settings"]
         revealSidebar(whenVisible: gear)
@@ -50,7 +46,6 @@ extension XCUIApplication {
         buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
     }
 
-    /// Opens Settings and pushes the page whose row is called `title`.
     func showSettingsPage(_ title: String) {
         showSettings()
         let row = listRow(title)
@@ -60,7 +55,6 @@ extension XCUIApplication {
         XCTAssertTrue(navigationBars[title].waitForExistence(timeout: 10), "the \(title) page opened")
     }
 
-    /// Goes back from the page called `title` and waits for the page called `parent`.
     func goBack(from title: String, to parent: String) {
         navigationBars[title].buttons["BackButton"].tap()
         XCTAssertTrue(navigationBars[parent].waitForExistence(timeout: 5), "back on \(parent)")

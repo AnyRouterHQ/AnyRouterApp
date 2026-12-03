@@ -30,7 +30,6 @@ private let searchListing = """
     ]}}
     """
 
-/// An AnyRouter-like server that has a search tool, served at the real AnyRouter URL.
 func serveSearchServer(callBody: @escaping @Sendable (RecordedRequest) -> StubResponse = { MCPFixtures.reply(MCPFixtures.callText, to: $0) }) {
     MCPStubProtocol.register(host: MCPServer.anyRouter.url.host()!) { request in
         switch request.rpcMethod {
@@ -254,7 +253,6 @@ final class ToolRegistryTests: XCTestCase {
         XCTAssertFalse(mcpCalculator.needsApproval, "the app's own server is trusted for read-only tools")
 
         let host = try XCTUnwrap(registry.makeHost(approver: NeverAsks()))
-        // web_search replaces firecrawl_search; the MCP calculator gives way to the built-in one.
         XCTAssertEqual(host.specs.map(\.name), [
             "fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval", "web_search", "get_credits", "AnyRouter__calculator",
         ])
@@ -267,7 +265,6 @@ final class ToolRegistryTests: XCTestCase {
         let empty = await host.execute(ToolCall(id: "e", name: "web_search", argumentsJSON: "{}"))
         XCTAssertEqual(empty.text, "Missing the \"query\" argument.")
 
-        // Turning the search off hides web_search but leaves the MCP tool behind it available.
         registry.setBuiltIn("web_search", enabled: false)
         let withoutSearch = try XCTUnwrap(registry.makeHost(approver: NeverAsks()))
         XCTAssertFalse(withoutSearch.specs.contains { $0.name == "web_search" })
@@ -294,7 +291,6 @@ final class ToolRegistryTests: XCTestCase {
     }
 }
 
-/// Records tool-call requests.
 private final class Seen: @unchecked Sendable {
     private let lock = NSLock()
     private var all: [RecordedRequest] = []
@@ -302,7 +298,6 @@ private final class Seen: @unchecked Sendable {
     var last: RecordedRequest? { lock.withLock { all.last } }
 }
 
-/// The real AnyRouter tool list, end to end through the registry.
 @MainActor
 final class AnyRouterRealToolsTests: XCTestCase {
     private func tools() throws -> [MCPTool] {
@@ -331,7 +326,6 @@ final class AnyRouterRealToolsTests: XCTestCase {
             XCTAssertFalse(MCPServer.anyRouter.skipsApproval(tool), name)
             XCTAssertFalse(MCPServer.anyRouter.enabledByDefault(tool), name)
         }
-        // A custom server gets none of this: its hints never waive approval, and its tools start on.
         let custom = MCPServer(id: "c", name: "C", url: URL(string: "https://example.com/mcp")!, auth: .bearerToken)
         let search = try XCTUnwrap(all.first { $0.name == "firecrawl__firecrawl_search" })
         XCTAssertFalse(custom.skipsApproval(search))
@@ -359,8 +353,6 @@ final class AnyRouterRealToolsTests: XCTestCase {
         XCTAssertEqual(scrape.queryKey, "url")
         XCTAssertEqual(scrape.extra, ["onlyMainContent": .bool(true)])
     }
-
-    // MARK: Through the registry
 
     private func serve(call: @escaping @Sendable (RecordedRequest) -> StubResponse) {
         MCPStubProtocol.register(host: MCPServer.anyRouter.url.host()!) { request in
@@ -393,7 +385,6 @@ final class AnyRouterRealToolsTests: XCTestCase {
         let specs = Set(try XCTUnwrap(registry.makeHost(approver: NeverAsks())).specs.map(\.name))
         XCTAssertTrue(specs.contains("web_search"))
         XCTAssertTrue(specs.contains("fetch_url"))
-        // The tools behind them are not offered twice, and tools that act are off until the user turns them on.
         XCTAssertFalse(specs.contains("firecrawl__firecrawl_search"))
         XCTAssertFalse(specs.contains("firecrawl__firecrawl_scrape"))
         XCTAssertFalse(specs.contains("firecrawl__firecrawl_monitor_create"))
@@ -417,7 +408,6 @@ final class AnyRouterRealToolsTests: XCTestCase {
         XCTAssertEqual(result.text, "The user did not allow this tool call.")
         XCTAssertNil(seen.last, "a denied call never reaches the server")
 
-        // Turning it back off returns to the stored default, so nothing is left behind.
         registry.integrations.setEnabled(false, tool: create, on: .anyRouter)
         XCTAssertTrue(registry.integrations.overrides.isEmpty)
     }
@@ -449,7 +439,6 @@ final class AnyRouterRealToolsTests: XCTestCase {
         XCTAssertFalse(fallback.isError)
         XCTAssertTrue(fallback.text.hasPrefix("echo:"), "the on-device fetch answered")
 
-        // With fetch_url switched off the scrape tool is an ordinary tool again.
         registry.setBuiltIn("fetch_url", enabled: false)
         let specs = Set(try XCTUnwrap(registry.makeHost(approver: NeverAsks())).specs.map(\.name))
         XCTAssertFalse(specs.contains("fetch_url"))
@@ -464,7 +453,6 @@ private final class SeenCalls: @unchecked Sendable {
     var last: RecordedRequest? { lock.withLock { all.last } }
 }
 
-/// Search and scrape of the real AnyRouter list obey the same rules.
 @MainActor
 final class RegistryExfiltrationTests: XCTestCase {
     private final class Approver: ToolApproving, @unchecked Sendable {

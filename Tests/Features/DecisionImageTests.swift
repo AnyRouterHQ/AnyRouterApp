@@ -70,9 +70,6 @@ struct DecisionImageTests {
         #expect(DecisionsLogic.questionProblem([draft(), QuestionDraft(kind: .choice, prompt: "Which?")]) == "Add at least two options.")
     }
 
-    // MARK: On-device encoding
-
-    /// A noisy JPEG (it does not compress) with a GPS dictionary, like a photo from the camera roll.
     private func locatedJPEG(side: Int) throws -> Data {
         var bytes = [UInt8](repeating: 0, count: side * side * 4)
         for index in bytes.indices { bytes[index] = UInt8.random(in: 0...255) }

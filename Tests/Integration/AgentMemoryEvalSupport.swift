@@ -3,23 +3,15 @@ import XCTest
 
 @testable import AnyRouter
 
-// The memory set of the live agent eval (agent design 5.2 and 5.3, unit L1): 10 prompts over the 30 memories of
-// MemoryRecallEvalTests. The scripted half builds each request the way the chat does (recall, then PromptAssembler) and
-// checks what is in it. It needs no model, so it also runs in main CI for every model source.
-
 struct AgentMemoryCase: Decodable, Sendable, Equatable {
     var id: String
-    /// "recall", "trap" or "save".
     var kind: String
     var language: String
     var prompt: String
-    /// Indexes into MemoryRecallEvalTests.memories that the request should hold.
     var want: [Int]
     /// Indexes of memories that look similar and must stay out of the request.
     var forbid: [Int]
-    /// A save case: the text RememberLogic should keep.
     var saved: String?
-    /// A save case: a later question that should find the saved text.
     var thenAsk: String?
 }
 
@@ -34,18 +26,14 @@ extension AgentEvalFixtures {
     }
 }
 
-/// What the scripted half found for one prompt.
 struct AgentMemoryScript: Codable, Equatable, Sendable {
     var id: String
     var kind: String
-    /// Indexes of the memories recalled for the prompt, best first.
     var recalled: [Int]
-    /// recall: wanted memories found in the request, and how many were wanted.
     var found: Int
     var wanted: Int
     /// recall: every wanted memory is in the request. Nil for the other kinds.
     var rightInRequest: Bool?
-    /// recall: memories nobody wanted. trap: forbidden memories that were recalled.
     var wrongRecalls: Int
     /// save: the text was kept as an explicit save and a later question finds it. Nil for the other kinds.
     var saved: Bool?
@@ -115,7 +103,6 @@ enum AgentMemoryScripted {
             saveCases: saves.count, savesKept: saves.filter { $0.saved == true }.count)
     }
 
-    /// The one-line report the workflow greps into the job summary. Metric names are agent design 5.3's.
     static func line(_ summary: AgentMemorySummary, engine: String, judge: String) -> String {
         "agent eval memory (\(engine)): recall at 3 \(summary.recallFound)/\(summary.recallWanted) "
             + "(every wanted memory in the request for \(summary.recallRight)/\(summary.recallCases) recall prompts), "
@@ -154,7 +141,6 @@ enum AgentMemoryEvalRunner {
         }
     }
 
-    /// What the right memory is, for the judge.
     static func rightMemory(for item: AgentMemoryCase) -> String {
         let pool = MemoryRecallEvalTests.memories
         switch item.kind {
@@ -164,8 +150,6 @@ enum AgentMemoryEvalRunner {
         }
     }
 
-    /// The whole set on `model`'s budget. The scripted half always runs. With a judge and a generator, each reply is also
-    /// written by the model and scored twice. Prints and records the report line and writes the JSON section.
     static func runSet(
         _ cases: [AgentMemoryCase], model: ModelDescriptor, label: String, section: String,
         generate: AgentMemoryGenerator?, judge: AgentJudgeChoice

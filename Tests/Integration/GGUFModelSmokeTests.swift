@@ -34,7 +34,6 @@ final class GGUFModelSmokeTests: XCTestCase {
         let document: CatalogDocument
         let entry: CatalogEntry
         if let json = SmokeEnv.entryJSON {
-            // The workflow resolved the entry (catalog, dev catalog or a model given at run time). Nothing here names it.
             entry = try JSONDecoder().decode(CatalogEntry.self, from: Data(json.utf8))
             document = CatalogDocument(schemaVersion: 1, updatedAt: nil, models: [entry])
         } else {
@@ -53,12 +52,10 @@ final class GGUFModelSmokeTests: XCTestCase {
         var installed = [HFFile(path: file, size: size, sha256: sha)]
         var addOnJob: DownloadJobRecord?
         if withProjector {
-            // The projector sits next to the model file. The workflow downloaded it and checked its sha256.
             let name = try XCTUnwrap(SmokeEnv.mmprojFile, "the workflow gave no projector for this model")
             let projector = source.deletingLastPathComponent().appending(path: name)
             let projectorSize = try XCTUnwrap(try FileManager.default.attributesOfItem(atPath: projector.path)[.size] as? NSNumber).int64Value
             let projectorFile = HFFile(path: name, size: projectorSize, sha256: SmokeEnv.mmprojSHA256)
-            // An optional projector installs the way "Add photo support" does: a download of its own, after the model.
             let owner = entry.photoAddOn
             let projectorPartial = storage.partialFileURL(forEntryID: owner?.id ?? entry.id, path: name)
             try FileManager.default.createDirectory(at: projectorPartial.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -82,7 +79,6 @@ final class GGUFModelSmokeTests: XCTestCase {
         return Context(engine: engine, storage: storage, entry: entry, model: model, sourceFile: source, sha256: sha, size: size, attachments: attachments)
     }
 
-    /// A solid red square as a JPEG: a photo no model can mistake, and no fixture file in the repo.
     private static func redPhoto(side: Int = 448) -> Data {
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: {
             let format = UIGraphicsImageRendererFormat()
@@ -95,7 +91,6 @@ final class GGUFModelSmokeTests: XCTestCase {
         }
     }
 
-    /// Qwen3 thinks first. The answer is what follows `</think>`.
     private static func answer(from text: String) -> String {
         let tail = text.range(of: "</think>").map { String(text[$0.upperBound...]) } ?? text
         return tail.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -135,7 +130,6 @@ final class GGUFModelSmokeTests: XCTestCase {
 
         XCTAssertFalse(text.isEmpty, "stream produced no text")
         let answer = Self.answer(from: text)
-        // finish "length" means the token budget ran out, often inside the thinking block: rerun with a larger max_tokens.
         XCTAssertTrue(answer.contains("4"), "final answer after the thinking block must contain 4 (finish \(finishReason ?? "nil")), got: \(SmokeEnv.external ? "(not printed for a model given at run time)" : answer)")
         XCTAssertEqual(done, 1, "exactly one .finish")
         XCTAssertTrue(usageBeforeDone, ".usage arrives before .finish")
@@ -184,10 +178,6 @@ final class GGUFModelSmokeTests: XCTestCase {
         the more likely one. Be kind and direct.
         """
 
-    /// Agent v2 U11: a kept context reads only what is new. For each turn of a 3-turn chat this records prompt tokens,
-    /// decoded tokens and decoded/prompt, and the reuse plan with the first cell the kept ledger and the prompt do not
-    /// share. A dense model must read 0.35 or less on turns 2 and 3, a hybrid one 0.5 on turn 2. A sliding-window model is only
-    /// recorded. Turn 3's greedy answer must equal a cold run of the same prompt.
     func testAKeptContextReadsOnlyWhatIsNew() async throws {
         let ctx = try await Self.makeContext()
         let found = await ctx.engine.cacheKind(model: ctx.model)
@@ -225,11 +215,6 @@ final class GGUFModelSmokeTests: XCTestCase {
             let reuse = await ctx.engine.reuseReport(model: ctx.model, withText: !SmokeEnv.external) ?? "not recorded"
             reuses.append("turn \(index + 1): " + reuse.replacingOccurrences(of: "\n", with: "\\n"))
             XCTAssertLessThanOrEqual(result.decoded, result.prompt)
-            // A dense model trims to the shared prefix. A hybrid one keeps its memory only on a pure append (agent v2 K3b2),
-            // which reads about 15 of 165 tokens here; anything else reads the whole prompt again, 1.0. 0.5 tells them apart.
-            // Turn 3 of a hybrid model is only recorded for now: when the model writes a stray tag the saved answer drops
-            // (LFM 3 writes a second `</think>`), the kept tokens no longer match the next prompt. Replaying each local
-            // reply's raw text (the K3b4 follow-up) brings turn 3 back into this check.
             let checked = kind == .dense ? index > 0 : index == 1
             if checked, let bound = [LlamaModel.CacheKind.dense: 0.35, .hybrid: 0.5][kind] {
                 XCTAssertLessThanOrEqual(ratio, bound, "turn \(index + 1) of a \(kind.rawValue) model must reuse the kept context: \(reuses[index])")

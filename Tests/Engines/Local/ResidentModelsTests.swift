@@ -6,7 +6,6 @@ private struct FakeWeights: Sendable, Equatable { var name: String }
 private struct OtherWeights: Sendable, Equatable { var name: String }
 private struct LoadFailure: Error {}
 
-/// Counts loads and can hold one back until the test lets it go.
 private final class Loader: @unchecked Sendable {
     private let lock = NSLock()
     private var loads = 0
@@ -28,7 +27,6 @@ private final class Loader: @unchecked Sendable {
 
     var count: Int { lock.withLock { loads } }
 
-    /// Waits until a load has begun.
     func waitForStart() async {
         for await _ in startedEvents { return }
     }
@@ -103,7 +101,7 @@ struct ResidentModelsTests {
         let loader = Loader(holdsBack: true)
         let call = Task { try await weights(models, "a", using: loader) }
         await loader.waitForStart()
-        await models.unload() // a memory warning while the model loads
+        await models.unload()
         loader.letLoadFinish()
         let got = try await call.value
         #expect(got == FakeWeights(name: "a"), "the chat that asked still gets its model")
@@ -250,7 +248,7 @@ struct KeptWithWeightsTests {
     @Test func aTurnThatEndsAfterAnUnloadCannotKeepItsSessionAgain() async throws {
         let models = ResidentModels()
         try await loaded(models)
-        await models.unload() // a memory warning while the turn ran
+        await models.unload()
         await models.keep(Session(chat: "one"), forID: "a")
         try await loaded(models)
         #expect(await models.takeKept(Session.self) == nil)

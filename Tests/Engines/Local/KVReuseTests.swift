@@ -57,7 +57,6 @@ struct KVReuseTests {
         #expect(KVReuse.plan(cached: cached, next: next) == .append(from: 7))
     }
 
-    /// Two photos with the same token count are told apart by id only.
     @Test func aPhotoWithAnotherIdNeverMatchesEvenWithTheSameCount() {
         let cached = ledger(.text([1, 2]), .photo("red", count: 4, nPos: 4), .text([5]))
         let next = ledger(.text([1, 2]), .photo("blue", count: 4, nPos: 4), .text([5]))

@@ -1,22 +1,14 @@
 import Foundation
 @testable import AnyRouter
 
-/// The prompt-cache probe (agent v2 U5, agent design E2). Every cache the app can use depends on a byte-stable prefix: a
-/// local model's KV cache, Apple's session and the provider caches behind AnyRouter each reuse a request only as far as
-/// it repeats the request before it, byte for byte. The probe holds each recorded request to the one before it.
 enum PrefixProbe {
-    /// A request in the order a model reads it.
     enum Part: String, Hashable, Sendable {
         case tools, system, messages
     }
 
-    /// A break the run made on purpose and named in its record. The request after it may start over.
     enum PlannedBreak: String, CaseIterable, Sendable {
-        /// Old tool results cleared to fit the window (U20).
         case clearedResults
-        /// The chat folded into a summary (U18).
         case compaction
-        /// Old photos dropped at a compaction (U17).
         case droppedPhotos
     }
 

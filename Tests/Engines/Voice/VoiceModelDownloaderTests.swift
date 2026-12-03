@@ -167,7 +167,6 @@ struct VoiceModelDownloaderTests {
         await task.value
     }
 
-    /// The app was closed while the system kept going: one file is complete in the partial folder, the other is still running.
     @Test func restoreKeepsCompleteFilesAndDoesNotQueueRunningOnesAgain() async throws {
         let (downloader, transport, root) = makeDownloader([:])
         defer { try? FileManager.default.removeItem(at: root) }

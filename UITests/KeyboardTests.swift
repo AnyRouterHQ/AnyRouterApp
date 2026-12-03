@@ -1,6 +1,5 @@
 import XCTest
 
-/// Keyboard behavior around the sidebar drawer and tap-outside dismissal (demo data, iPhone layout).
 @MainActor
 final class KeyboardTests: XCTestCase {
     private func launch() -> XCUIApplication {

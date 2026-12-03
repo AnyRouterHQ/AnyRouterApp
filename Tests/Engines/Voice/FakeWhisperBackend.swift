@@ -34,13 +34,11 @@ final class FakeWhisperBackend: WhisperBackend, @unchecked Sendable {
         body(&state)
     }
 
-    // Script
     func hear(seconds: Float, loud: Bool = true) { write { $0.seconds = seconds; $0.isLoud = loud } }
     func say(_ segments: [WhisperSegment], language: String = "vi") { write { $0.segments = segments; $0.detected = language } }
     func failStart(_ error: any Error) { write { $0.startError = error } }
     func failTranscribe(_ error: any Error) { write { $0.transcribeError = error } }
 
-    // Record
     var detectCalls: Int { read(\.detectCalls) }
     var transcribeCalls: [(language: String, from: Float)] { read(\.transcribeCalls) }
     var startCount: Int { read(\.startCount) }
@@ -48,7 +46,6 @@ final class FakeWhisperBackend: WhisperBackend, @unchecked Sendable {
     var unloadCount: Int { read(\.unloadCount) }
     var reads: Int { read(\.reads) }
 
-    // WhisperBackend
     func startRecording() throws {
         if let error = read({ $0.startError }) { throw error }
         write { $0.startCount += 1 }

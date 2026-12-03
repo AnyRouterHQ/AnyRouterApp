@@ -11,7 +11,6 @@ struct ToolSourceCatalogTests {
         #expect(allSources.allSatisfy { !$0.title.isEmpty && !$0.subtitle.isEmpty })
     }
 
-    /// A public service never gets a token: no account, no key, and the app names who receives the text.
     @Test func publicSourcesNeedNoAccountAndNameTheirRecipient() {
         #expect(ToolSourceCatalog.publicSources.map(\.id) == ["exa", "deepwiki", "mslearn"])
         for source in ToolSourceCatalog.publicSources {

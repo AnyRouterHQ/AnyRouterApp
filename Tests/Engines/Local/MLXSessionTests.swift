@@ -17,7 +17,6 @@ struct MLXSessionTests {
         try MLXConversation.split(messages: messages, systemPrompt: system)
     }
 
-    /// The record of a session that answered the first question of a chat.
     private func kept(_ messages: [ModelMessage], answer: String, system: String? = "Be brief.", key: MLXSessionKey? = nil) throws -> MLXSessionLedger {
         MLXSessionLedger(key: key ?? self.key, conversation: try conversation(messages, system: system), answer: answer)
     }
@@ -28,7 +27,6 @@ struct MLXSessionTests {
         let ledger = try kept([first], answer: "Apple.")
         let next = try conversation([first, message(.assistant, "Apple."), message(.user, "Name a color.")])
         #expect(MLXSessionPlan.make(kept: ledger, key: key, next: next) == .reuse)
-        // The turn after that goes on from the record of the turn before.
         let second = MLXSessionLedger(key: key, conversation: next, answer: "Blue.")
         let third = try conversation([
             first, message(.assistant, "Apple."), message(.user, "Name a color."), message(.assistant, "Blue."), message(.user, "An animal."),
@@ -95,7 +93,6 @@ struct MLXSessionTests {
     }
 
     @Test func aToolRoundGoesOnInTheSessionWhenItsHistoryMatches() throws {
-        // Round 1 asked the question and the model wrote a call; round 2 sends that text and the results as the new turn.
         let call = "<tool_call>{\"name\": \"clock\"}</tool_call>"
         let ledger = try kept([first], answer: call)
         let results = "<tool_response>noon</tool_response>"

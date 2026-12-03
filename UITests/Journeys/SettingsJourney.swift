@@ -1,6 +1,5 @@
 import XCTest
 
-/// Settings: drill into pages and back, flip "Show keyboard on launch" and see it take effect after a relaunch.
 @MainActor
 final class SettingsJourney: JourneyCase {
     private func setKeyboardToggle(_ on: Bool, _ app: XCUIApplication) {
@@ -11,7 +10,6 @@ final class SettingsJourney: JourneyCase {
         let toggle = app.switches["settings-show-keyboard"]
         reveal(toggle, in: app)
         if (toggle.value as? String == "1") != on {
-            // Tap the switch itself, at the trailing edge of the row.
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         }
         let expected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", on ? "1" : "0"), object: toggle)
@@ -19,8 +17,6 @@ final class SettingsJourney: JourneyCase {
         step("keyboard-toggle-\(on ? "on" : "off")")
     }
 
-    /// Demo launches signed in, so the other settings shot never shows these two rows. The hairline is the screenshot.
-    /// Settings root in large text: the rows and the section titles wrap instead of clipping.
     func testRootAtLargeText() {
         runPasses([.largeText]) { app, _ in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
@@ -59,7 +55,6 @@ final class SettingsJourney: JourneyCase {
             }
             app.terminate()
 
-            // Persistence, with the pass appearance carried over the relaunch.
             let on = launch(pass.launchArguments)
             setKeyboardToggle(true, on)
             on.terminate()

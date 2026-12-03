@@ -10,7 +10,6 @@ private final class PrewarmLog: @unchecked Sendable {
     func add(_ chat: UUID) { lock.withLock { raw.append(chat) } }
 }
 
-/// A model of any source that records the chats it was asked to prewarm for.
 private struct PrewarmingEngine: ModelProvider {
     let source: ModelSource
     let models: [ModelDescriptor]
@@ -36,7 +35,6 @@ private struct PrewarmingModel: ChatModel {
     }
 }
 
-/// Agent v2 U15: the composer's focus asks Apple's on-device model, and no other, to get ready for the chat's next turn.
 @MainActor
 struct ChatPrewarmTests {
     private let apple = testModel()
@@ -118,7 +116,6 @@ struct ChatPrewarmTests {
         #expect(!cloudApple)
         #expect(PrewarmGate.warms(apple))
         #expect(!PrewarmGate.warms(cloud))
-        // An Apple model that is not the on-device one (id of another model) is not warmed either.
         #expect(!PrewarmGate.warms(testModel(id: "apple/other")))
     }
 }

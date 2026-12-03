@@ -29,7 +29,6 @@ struct AppPromptTests {
         #expect(AppPrompt.text.contains("notes") && AppPrompt.text.contains("Use a tool"))
     }
 
-    /// The rules that stop a small model from guessing, omitting arguments or inventing a tool result.
     @Test func itSaysHowToCallTools() {
         #expect(AppPrompt.text.contains("memory cannot answer"))
         #expect(AppPrompt.text.contains("complete arguments"))

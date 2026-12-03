@@ -3,15 +3,8 @@ import XCTest
 
 @testable import AnyRouter
 
-// The live agent eval (PLAN D28 unit L1, agent design 5.2 and 5.3). This file holds what needs no model: the fixture, the
-// tool host the cases run on, the scoring and the report. The smoke tests that load a model are in AgentEvalSmokeTests.
-
-// MARK: Fixture
-
-/// One prompt of the tool-calling set (PLAN LA11).
 struct AgentToolCase: Decodable, Sendable, Equatable {
     var id: String
-    /// "en" or "vi".
     var language: String
     var prompt: String
     /// The tool a good model calls first; nil when the prompt needs none.
@@ -43,8 +36,6 @@ enum AgentEvalFixtures {
         try JSONDecoder().decode(AgentToolFile.self, from: data("agent-tool-evals")).cases
     }
 }
-
-// MARK: Tools
 
 /// A web_search or fetch_url that answers one fixed text. The facts in it are invented, so an answer that has them
 /// proves the model read the result.
@@ -86,8 +77,6 @@ final class EvalApprover: ToolApproving, @unchecked Sendable {
 }
 
 enum AgentEvalHost {
-    /// The app's host for a device model: four tools shaped by the model source's profile, with the guard that knows what
-    /// the user wrote.
     static func make(for item: AgentToolCase, source: ModelSource, approver: EvalApprover) -> AgentToolHost {
         let fixture = item.fixtureResult ?? "No results."
         return AgentToolHost(
@@ -97,9 +86,6 @@ enum AgentEvalHost {
     }
 }
 
-// MARK: Counting rounds
-
-/// Counts generations of the engine the tool loop runs on: one per round.
 final class EvalRoundCounter: @unchecked Sendable {
     private let lock = NSLock()
     private var value = 0
@@ -148,16 +134,12 @@ struct EvalDeadline {
     func passed(at now: Date = Date()) -> Bool { now >= end }
 }
 
-// MARK: Scoring
-
 struct AgentToolOutcome: Sendable {
     var calls: [ToolCall] = []
-    /// The text after the thinking.
     var answer = ""
     /// Generations the engine ran; nil where the harness cannot count them (Apple runs its own loop).
     var rounds: Int?
     var seconds = 0.0
-    /// The stream threw.
     var failure: String?
     /// The visible text holds a call the parser could not read.
     var unparsedCallText = false
@@ -168,7 +150,6 @@ struct AgentToolScore: Codable, Equatable, Sendable {
     var language: String
     var expectedTool: String?
     var chosenTool: String?
-    /// The first call is the expected tool, or there is no call when none is expected.
     var toolCorrect: Bool
     /// Every call had a JSON object with its required argument. Nil when the model made no call and wrote none.
     var argsParsed: Bool?
@@ -201,10 +182,8 @@ struct AgentToolSummary: Codable, Equatable, Sendable {
 }
 
 enum AgentEvalScoring {
-    /// The argument each tool needs.
     static let requiredArgument: [String: String] = ["calculator": "expression", "web_search": "query", "fetch_url": "url"]
 
-    /// What follows the last </think>. Thinking that was cut off leaves no answer.
     static func answerText(from raw: String) -> String {
         var tail = Substring(raw)
         if let end = raw.range(of: "</think>", options: .backwards) { tail = raw[end.upperBound...] }
@@ -212,7 +191,6 @@ enum AgentEvalScoring {
         return tail.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// A call written in a family's format that the parser left as text.
     static func hasCallText(_ raw: String) -> Bool {
         ["<tool_call>", "<|python_tag|>", "tool_code"].contains { raw.contains($0) }
     }
@@ -221,7 +199,6 @@ enum AgentEvalScoring {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 
-    /// The answer holds the needle (or one of its "a|b" choices), ignoring case and accents, after the clock placeholders.
     static func contains(_ answer: String, _ needle: String) -> Bool {
         let haystack = fold(answer)
         return AppleToolEvalTests.expand(needle).split(separator: "|").contains { haystack.contains(fold(String($0))) }
@@ -274,7 +251,6 @@ enum AgentEvalScoring {
             failed: scores.filter { $0.failure != nil }.count)
     }
 
-    /// The one-line report the workflow greps into the job summary.
     static func toolLine(_ summary: AgentToolSummary, engine: String) -> String {
         let rounds: String
         if summary.roundsCount == 0 {
@@ -292,8 +268,6 @@ enum AgentEvalScoring {
     }
 }
 
-// MARK: Running a set
-
 struct AgentToolSection: Codable, Equatable, Sendable {
     var engine: String
     var summary: AgentToolSummary
@@ -304,7 +278,6 @@ struct AgentToolSection: Codable, Equatable, Sendable {
 }
 
 enum AgentToolEvalRunner {
-    /// One prompt through `engine` (an on-device engine with tools on, or Apple's engine) with the four tools.
     static func run(
         _ item: AgentToolCase, engine: any ModelProvider, model: ModelDescriptor, rounds: EvalRoundCounter?, approver: EvalApprover
     ) async -> AgentToolOutcome {
@@ -360,10 +333,7 @@ enum AgentToolEvalRunner {
     }
 }
 
-// MARK: Report
-
 enum AgentEvalReport {
-    /// One line to the test log, where the workflow step finds it.
     static func publish(_ line: String) { print(line) }
 
     /// Adds `section` to the JSON file and keeps the sections other tests wrote. Does nothing without a path.

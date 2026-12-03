@@ -5,7 +5,6 @@ import UIKit
 @testable import AnyRouter
 
 struct CompactionLogicTests {
-    /// The meter says how full the window is, with the needle at full from 80%.
     @Test func theContextMeterFollowsTheShareOfTheWindow() {
         #expect(CompactionLogic.contextFraction(used: 420, window: 1_000) == 0.42)
         #expect(CompactionLogic.contextFraction(used: 420, window: nil) == nil)
@@ -26,7 +25,6 @@ struct CompactionLogicTests {
 
     private func message(_ role: ModelMessage.Role, _ text: String) -> ModelMessage { ModelMessage(role: role, content: text) }
 
-    /// user, assistant, user, assistant, ... with short texts.
     private func chat(_ count: Int, text: String = "hello there") -> [ModelMessage] {
         (0..<count).map { message($0.isMultiple(of: 2) ? .user : .assistant, "\(text) \($0)") }
     }
@@ -39,8 +37,6 @@ struct CompactionLogicTests {
         ModelDescriptor(id: "m", source: source, displayName: "M", contextLength: context, capabilities: [.chat],
                         sizeBytes: nil, isInstalled: true)
     }
-
-    // MARK: Tokens and window
 
     @Test func fourBytesMakeAToken() {
     }
@@ -67,8 +63,6 @@ struct CompactionLogicTests {
         }
     }
 
-    // MARK: What is sent
-
     @Test func withoutACompactionEverythingIsSent() {
         let messages = chat(4)
         let context = CompactionLogic.context(messages: messages, compaction: nil)
@@ -89,8 +83,6 @@ struct CompactionLogicTests {
         #expect(context.summary == nil)
         #expect(context.messages == messages)
     }
-
-    // MARK: What
 
     @Test func aChatTooShortToFoldHasNoPlan() {
         #expect(CompactionLogic.plan(messages: chat(3), compaction: nil, window: 8_192, keepRecent: 2) == nil)
@@ -145,8 +137,6 @@ struct CompactionLogicTests {
         #expect(plan.messages == Array(messages[0..<4]))
         #expect(plan.previousSummary == nil)
     }
-
-    // MARK: The request and its answer
 
     @Test func theRequestHoldsThePreviousSummaryAndTheMessagesWithTheirSpeakers() {
         let messages = [message(.user, "What is an actor?"), message(.assistant, "A type that guards state.")]

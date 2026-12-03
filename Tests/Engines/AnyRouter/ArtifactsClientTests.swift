@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// The published artifacts list: what a row of `GET /artifacts` becomes, which rows are left out, and how the pages and
-/// the sign-in key are sent.
 struct ArtifactsClientTests {
     /// Two rows as the endpoint returns them (keys and formats from a real list, values made up), then rows the app must
     /// survive: other kinds, ISO times, missing fields.

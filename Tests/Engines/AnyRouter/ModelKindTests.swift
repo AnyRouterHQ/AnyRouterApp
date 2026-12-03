@@ -13,12 +13,9 @@ enum CatalogSample {
 
     // Shape inferred, replace with a live sample: the public catalog lists no image or audio output model yet.
     static let image = #"{"id":"example/image-1","name":"Image 1","category":"image","architecture":{"modality":"text->image","input_modalities":["text"],"output_modalities":["image"]}}"#
-    // Shape inferred, replace with a live sample.
     static let speech = #"{"id":"example/speech-1","name":"Speech 1","category":"audio","architecture":{"modality":"text->audio","input_modalities":["text"],"output_modalities":["audio"]}}"#
-    // Shape inferred, replace with a live sample.
     static let transcription = #"{"id":"example/transcribe-1","name":"Transcribe 1","category":"audio","architecture":{"modality":"audio->text","input_modalities":["audio"],"output_modalities":["text"]}}"#
     static let omniChat = #"{"id":"example/omni-1","name":"Omni 1","category":"multimodal","capabilities":["chat","vision"],"architecture":{"modality":"text+image+audio->text","input_modalities":["text","image","video","file","audio"],"output_modalities":["text"]}}"#
-    // Shape inferred, replace with a live sample.
     static let unknown = #"{"id":"example/video-1","name":"Video 1","category":"video","architecture":{"modality":"text->video","input_modalities":["text"],"output_modalities":["video"]}}"#
 
     static func list(_ items: String...) -> Data { Data(#"{"object":"list","data":[\#(items.joined(separator: ","))]}"#.utf8) }
@@ -111,13 +108,11 @@ struct ModelKindTests {
         #expect(decisions.allSatisfy { $0.source == .anyrouter && $0.cloud != nil && $0.isInstalled })
     }
 
-    /// Signed out a decision model is listed, but no mini app may pick it.
     @Test func signedOutDecisionModelsAreListedButNotUsable() throws {
         let response = try JSONDecoder().decode(ModelsResponse.self, from: CatalogSample.list(CatalogSample.decision))
         #expect(response.descriptorsByKind(usable: false)[.decision]?.map(\.isInstalled) == [false])
     }
 
-    /// One list per kind, each in catalog order; an entry no rule recognises is in none of them.
     @Test func everyKindGetsItsOwnListAndUnknownEntriesAreDropped() throws {
         let data = CatalogSample.list(
             CatalogSample.image, CatalogSample.chat, CatalogSample.decision, CatalogSample.speech, CatalogSample.embedding,
@@ -155,7 +150,6 @@ struct AnyRouterEngineKindTests {
         #expect(try await engine.availableModels().map(\.id) == ["anyrouter/anyrouter/byok"])
     }
 
-    /// Every kind comes from a single `GET /models`.
     @Test func modelsByKindMakesOneRequest() async throws {
         let data = CatalogSample.list(CatalogSample.chat, CatalogSample.decision, CatalogSample.image)
         let requests = CatalogRequestCount()
@@ -171,7 +165,6 @@ struct AnyRouterEngineKindTests {
         #expect(lists[.image]?.map(\.wireID) == ["example/image-1"])
     }
 
-    /// An image model never reaches `availableModels()`, so the chat picker never offers it.
     @Test func availableModelsSkipsImageModels() async throws {
         let data = CatalogSample.list(CatalogSample.image, CatalogSample.chat, CatalogSample.speech)
         let api = StubbedAPI { _ in reply(data) }
@@ -180,7 +173,6 @@ struct AnyRouterEngineKindTests {
     }
 }
 
-/// Counts the requests a stubbed API answers.
 final class CatalogRequestCount: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0

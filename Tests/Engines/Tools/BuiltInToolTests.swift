@@ -178,7 +178,6 @@ final class DeadlineTests: XCTestCase {
     }
 }
 
-/// Polls from a non-main context.
 func waitUntilAsync(_ condition: @Sendable () -> Bool) async -> Bool {
     for _ in 0..<300 {
         if condition() { return true }

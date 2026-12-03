@@ -1,7 +1,5 @@
 import XCTest
 
-/// Settings > Skills (unit K2): the three bundled skills, the empty "yours" list, and an import that refuses a link that
-/// is not https before anything is fetched or saved.
 @MainActor
 final class SkillsSettingsTests: XCTestCase {
     private func button(_ app: XCUIApplication, _ text: String) -> XCUIElement {

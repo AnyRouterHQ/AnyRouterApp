@@ -3,8 +3,6 @@ import Testing
 @testable import AnyRouter
 
 struct ReplyFooterTests {
-    // MARK: Fixtures
-
     private func search(_ pages: [(title: String, url: String)], name: String = "web_search_exa", id: String = "s1") -> ToolStep {
         let text = pages.map { "Title: \($0.title)\nURL: \($0.url)\nHighlights:\nsome text" }.joined(separator: "\n\n")
         let call = ToolCall(id: id, name: name, argumentsJSON: #"{"query":"q"}"#)
@@ -26,8 +24,6 @@ struct ReplyFooterTests {
         return value
     }
 
-    // MARK: Visibility and order
-
     @Test func noFooterWhileTheReplyIsStillWritten() {
         #expect(make(streaming: true) == nil)
     }
@@ -45,8 +41,6 @@ struct ReplyFooterTests {
         let footer = try #require(make(regenerate: true))
         #expect(footer.actions == [.copy, .share, .readAloud, .regenerate])
     }
-
-    // MARK: Model label
 
     @Test func theLabelNamesTheModelThatServedTheReplyBehindARouter() throws {
         var metadata = ResponseMetadata()
@@ -86,8 +80,6 @@ struct ReplyFooterTests {
         #expect(f5.modelLabel == nil)
     }
 
-    // MARK: The line
-
     private func meta(
         cost: String? = nil, completion: Int? = nil, ttft: Int? = nil, total: Int? = nil
     ) -> ResponseMetadata {
@@ -114,7 +106,6 @@ struct ReplyFooterTests {
     }
 
     @Test func aLocalOrAppleReplyShowsNoPrice() throws {
-        // Local and Apple models are stored with cost 0 and provider "On device" (ChatViewModel.finalMetadata).
         var local = meta(cost: "0", completion: 40, ttft: 500, total: 1500)
         local.provider = "On device"
         let footer = try #require(make(name: "Apple Intelligence", id: "apple/foundation", metadata: local))
@@ -163,8 +154,6 @@ struct ReplyFooterTests {
         #expect(try #require(make(steps: [step])).hasDetails, "tool calls alone are worth a sheet")
     }
 
-    // MARK: Row caption and more button
-
     @Test func theRowCaptionIsOnlyTheModelNameAndCostAndSpeedLiveInTheSheet() throws {
         let metadata = meta(cost: "0.0012", completion: 84, ttft: 400, total: 2400)
         let footer = try #require(make(name: "Claude Haiku 4.5", metadata: metadata))
@@ -190,8 +179,6 @@ struct ReplyFooterTests {
         #expect(ReplyFooterLayout.preferred(isAccessibilitySize: false) == .inline)
         #expect(ReplyFooterLayout.minCaptionWidth > 0)
     }
-
-    // MARK: Sources
 
     @Test func sourcesFollowTheOrderOfTheCallsAndOfTheResults() throws {
         let first = search([("One", "https://a.example.com/1"), ("Two", "https://b.example.com/2")], id: "s1")
@@ -259,8 +246,6 @@ struct ReplyFooterTests {
         #expect(footer.sources.map(\.title) == ["Good"])
     }
 
-    // MARK: One source
-
     @Test func aSourceReadsLikeAPersonWouldWriteIt() throws {
         let source = try #require(ReplyFooter.Source(title: "", link: "http://WWW.Example.COM/a/b?x=1"))
         #expect(source.host == "example.com")
@@ -272,8 +257,6 @@ struct ReplyFooterTests {
         let source = try #require(ReplyFooter.Source(title: "T", link: "http://news.example.com/story"))
         #expect(source.faviconURL.absoluteString == "https://news.example.com/favicon.ico")
     }
-
-    // MARK: The chain and the count
 
     @Test func theChainShowsThreeDistinctSitesInOrder() throws {
         let step = search([

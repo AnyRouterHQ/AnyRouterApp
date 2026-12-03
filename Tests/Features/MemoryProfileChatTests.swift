@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// The always-on profile as the model receives it (agent design E2, E8 and E10 for the profile).
 @MainActor
 struct MemoryProfileChatTests {
     @MainActor private struct Rig {
@@ -89,7 +88,6 @@ struct MemoryProfileChatTests {
         #expect(r.prompts[1]?.contains("insulin") == true)
     }
 
-    /// The chat that was open keeps the text it started with; a chat started after the edit gets the new text (agent v2 U8).
     @Test func anEditedMemoryAppliesFromTheNextChat() async throws {
         let r = try await rig()
         let record = try r.store.add("Answer in short sentences.", kind: .preference)

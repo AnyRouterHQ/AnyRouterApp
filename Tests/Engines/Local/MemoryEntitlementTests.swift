@@ -11,7 +11,6 @@ struct MemoryEntitlementTests {
         return be(0xFADE_7171) + be(UInt32(8 + xml.count)) + xml
     }
 
-    /// A code signature with an unrelated blob first, then the entitlements blob.
     private static func signature(_ plist: [String: Any]?) throws -> Data {
         let other = be(0xFADE_0C02) + be(8)
         var blobs: [(UInt32, Data)] = [(UInt32(0), other)]
@@ -28,7 +27,6 @@ struct MemoryEntitlementTests {
         return out
     }
 
-    /// A 64-bit Mach-O header with a segment command and a code-signature command, then the signature at dataoff.
     private static func machO(signature: Data?) -> Data {
         let commands = 2
         let segment = le(0x19) + le(24) + Data(count: 16)

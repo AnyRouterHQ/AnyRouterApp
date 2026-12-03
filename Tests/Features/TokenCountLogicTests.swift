@@ -12,10 +12,8 @@ struct TokenCountLogicTests {
     }
 
     @Test func vietnameseWordsWithMarksCountOneTokenACharacter() {
-        // Tên, tôi, là: 8 characters at one each; Lan and the three spaces: 6 at a third.
         #expect(TokenCountLogic.estimate("Tên tôi là Lan") == 10)
         #expect(TokenCountLogic.estimate("Chào bạn") > TokenCountLogic.estimate("Chao ban"))
-        // A tone mark written as a combining character counts like the precomposed letter.
         #expect(TokenCountLogic.estimate("a\u{0323}n") == TokenCountLogic.estimate("ạn"))
     }
 

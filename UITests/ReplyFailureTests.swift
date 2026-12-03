@@ -1,6 +1,5 @@
 import XCTest
 
-/// A reply that fails shows why in the chat, stays after a relaunch, and Retry replaces it. Demo data with an on-disk store.
 @MainActor
 final class ReplyFailureTests: XCTestCase {
     private func launch(store: String, failing: Bool) -> XCUIApplication {
@@ -31,7 +30,6 @@ final class ReplyFailureTests: XCTestCase {
         XCTAssertTrue(app.buttons["reply-failure.copy"].exists)
         app.terminate()
 
-        // The engine works again after the relaunch, so Retry gets an answer.
         app = launch(store: "keep", failing: false)
         let row = app.collectionViews.staticTexts[question]
         app.revealSidebar(whenVisible: row)

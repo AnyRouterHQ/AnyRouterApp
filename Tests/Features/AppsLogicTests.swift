@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// The Apps list: which rows, in what order, what each says signed in or out, and what a saved custom decision becomes.
 struct AppsLogicTests {
     private func bundled() throws -> [DecisionApp] { try DecisionAppsLogic.load() }
 
@@ -13,9 +12,6 @@ struct AppsLogicTests {
             questions: [.init(id: "q1", prompt: "Is it?", type: .yesNo)], resultLine: "{q1}.")
     }
 
-    // MARK: Sections
-
-    /// Paper and Extract read, the rest decides; the custom decision leads the decisions because it is the one that always works.
     @Test func theListHasReadThenDecideWithTheCustomDecisionFirst() throws {
         let apps = try bundled()
         let sections = AppsLogic.sections(bundled: apps, saved: [savedApp("saved-2"), savedApp("saved-1")])
@@ -44,8 +40,6 @@ struct AppsLogicTests {
         #expect(AppEntry.decision(apps[0]).id == "decision-\(apps[0].id)" && AppEntry.saved(savedApp("saved-1")).id == "saved-1")
     }
 
-    // MARK: Rows
-
     /// The identifiers are what the UI tests tap, so they stay as they were.
     @Test func rowsKeepTheirTitlesSymbolsAndIdentifiers() throws {
         let email = try #require(try bundled().first { $0.id == "email-triage" })
@@ -65,7 +59,6 @@ struct AppsLogicTests {
         #expect(mine.title == "Refunds" && mine.subtitle == "Paste or snap, then Run" && mine.identifier == "apps-saved-7")
     }
 
-    /// Signed out, a decision cannot run, so its row says so; Extract and Paper run on this device and do not.
     @Test func signedOutDecisionRowsSayToSignInAndExtractDoesNot() throws {
         let email = try #require(try bundled().first { $0.id == "email-triage" })
         for entry in [AppEntry.customDecision, .decision(email), .saved(savedApp("saved-1"))] {
@@ -77,8 +70,6 @@ struct AppsLogicTests {
             #expect(!row.needsSignIn && row.subtitle != AppsLogic.signInSubtitle)
         }
     }
-
-    // MARK: Save as app
 
     private func draft(_ kind: QuestionDraft.Kind, _ prompt: String, _ list: String = "") -> QuestionDraft {
         QuestionDraft(kind: kind, prompt: prompt, list: list)
@@ -111,7 +102,6 @@ struct AppsLogicTests {
         #expect(try made([draft(.yesNo, "Is it?")], state: "  \n").get().samples.isEmpty)
     }
 
-    /// Each reason is the words the form already shows for that question, so the person knows what to fix.
     @Test func anAppNeedsANameAndQuestionsThatCanRun() {
         #expect(made([draft(.yesNo, "Is it?")], title: "  ") == .failure(AppsSaveError(message: "Name the app.")))
         #expect(made([]) == .failure(AppsSaveError(message: "Add a question.")))
@@ -121,7 +111,6 @@ struct AppsLogicTests {
         #expect(made([draft(.rubric, "How?", eleven)]) == .failure(AppsSaveError(message: "Add 2 to 10 levels.")))
     }
 
-    /// Whatever the form lets through, the result passes the same check the bundled catalog does.
     @Test func everyCustomSampleCanBeSavedAsAnApp() throws {
         for sample in DecisionsLogic.samples {
             let app = try made(sample.questions, state: sample.state).get()

@@ -1,7 +1,5 @@
 import XCTest
 
-/// Settings > Shortcuts & Controls: the phrases Siri knows, then every way to reach the app from outside it.
-/// Nothing here is tapped: the Siri tip and the Shortcuts link leave the app.
 @MainActor
 final class ShortcutsSettingsTests: XCTestCase {
     func testShortcutsListsTheSiriPhrasesAndEachWayToReachTheApp() {

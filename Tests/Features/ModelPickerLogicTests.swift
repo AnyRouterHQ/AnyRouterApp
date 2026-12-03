@@ -39,7 +39,6 @@ struct ModelPickerLogicTests {
         let routers = section(.anyrouter)?.models ?? []
         #expect(routers.first?.id == ModelDescriptor.autoRouterID)
         #expect(routers.first?.shortName == "AnyRouter")
-        // Named routers first, the rest alphabetical.
         #expect(routers.map(\.wireID) == [
             "anyrouter/auto", "anyrouter/coding", "anyrouter/agent", "anyrouter/free",
             "anyrouter/latest", "anyrouter/decision", "anyrouter/hermes",
@@ -70,7 +69,6 @@ struct ModelPickerLogicTests {
     }
 
     @Test func localGroupMergesFormatsSortsByNameAndSkipsUninstalled() {
-        // Sorted by display name, which the test helper sets to the id.
         #expect(ids(section(.local)) == ["gguf/org/zeta/z.gguf", "mlx/org/alpha"])
     }
 
@@ -94,7 +92,7 @@ struct ModelPickerLogicTests {
         var big = catalog
         for i in 0..<500 { big.append(cloud("vendor\(i % 25)/model-\(i)")) }
         let sections = ModelPickerLogic.sections(models: big, query: "")
-        #expect(sections.flatMap(\.models).count == big.count - 2) // byok and the uninstalled local
+        #expect(sections.flatMap(\.models).count == big.count - 2)
         #expect(sections.filter { if case .provider = $0.kind { true } else { false } }.count == 28)
     }
 

@@ -1,6 +1,5 @@
 import XCTest
 
-/// Settings > Presets: add a preset of your own (Save waits for a title and a prompt), see it listed, delete it.
 @MainActor
 final class PresetsSettingsTests: XCTestCase {
     func testAddAPresetAndDeleteIt() {

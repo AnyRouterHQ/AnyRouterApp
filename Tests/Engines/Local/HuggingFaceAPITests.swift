@@ -120,7 +120,6 @@ struct HuggingFaceAPITests {
     }
 }
 
-/// Lets a Sendable fake record what it saw.
 final class LockedBox<Value: Sendable>: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: Value

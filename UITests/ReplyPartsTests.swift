@@ -1,8 +1,5 @@
 import XCTest
 
-/// One reply with its parts (`-ARDemoParts YES`, the "Reply parts" chat): the reasoning row opens to its text, the subagent
-/// card opens to its steps, and the divider of the folded history opens to the summary. The same walk as
-/// ScreenshotTests.testReplyParts, with the assertions on what opens.
 @MainActor
 final class ReplyPartsTests: XCTestCase {
     private func openPartsChat() -> XCUIApplication {
@@ -14,7 +11,6 @@ final class ReplyPartsTests: XCTestCase {
         return app
     }
 
-    /// Scrolls the chat until `element` can take a tap: down first (earlier parts), then up.
     private func bringIntoView(_ element: XCUIElement, in app: XCUIApplication) {
         var tries = 0
         while !(element.exists && element.isHittable) && tries < 6 { app.swipeDown(); tries += 1 }

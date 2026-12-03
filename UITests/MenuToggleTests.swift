@@ -11,7 +11,6 @@ final class MenuToggleTests: XCTestCase {
         return app
     }
 
-    /// Buttons, switches and menu items on screen with no words: what a blank menu row looks like to XCUITest.
     private func blankRows(_ app: XCUIApplication) -> Int {
         let blank = NSPredicate(format: "label == %@ AND identifier == %@", "", "")
         return [XCUIElement.ElementType.button, .switch, .menuItem].reduce(0) { total, type in

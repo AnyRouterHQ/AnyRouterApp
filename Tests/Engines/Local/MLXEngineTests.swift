@@ -90,7 +90,6 @@ struct MLXEngineTests {
     #endif
 }
 
-/// The tool text is the model's own (agent v2 K2b), as for GGUF.
 struct MLXEngineToolTextTests {
     private func makeEngine(toolsOn: Bool?) throws -> MLXEngine {
         let storage = LocalModelStorage(root: makeTempDirectory())

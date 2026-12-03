@@ -8,7 +8,6 @@ struct TTSKitTextToSpeechTests {
         var errorDescription: String? { "boom" }
     }
 
-    /// Counts loads, can hold one until released, and can fail the first ones.
     private final class Loads: @unchecked Sendable {
         private let lock = NSLock()
         private var count = 0

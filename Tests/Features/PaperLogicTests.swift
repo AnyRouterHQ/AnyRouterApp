@@ -17,8 +17,6 @@ struct PaperLogicTests {
         testModel(id: source == .anyrouter ? "anyrouter/acme/vision-1" : "gguf/acme/vision-1", source: source)
     }
 
-    // MARK: Prompt
-
     /// The prompt is the contract with every model: a change here changes how each page reads, so it is made on purpose.
     @Test func thePromptIsFixed() {
         let golden = #"""
@@ -39,8 +37,6 @@ struct PaperLogicTests {
         #expect(PaperLogic.requirement == ModelRequirement(kinds: [.chat], requiredInputs: [.image]))
         #expect(PaperLogic.pickKey == "paper")
     }
-
-    // MARK: Answer
 
     @Test func theAnswerIsTrimmedAndItsFormulasAreWrittenWithDollars() {
         #expect(PaperLogic.cleaned(#"  # Title\n\(x\)  "#.replacingOccurrences(of: #"\n"#, with: "\n")) == "# Title\n$x$")
@@ -76,8 +72,6 @@ struct PaperLogicTests {
         #expect(PaperLogic.join([]) == "")
     }
 
-    // MARK: Pages
-
     @Test func onlyTheFirstSixPagesAreReadAndTheScreenSaysSo() {
         let pages = (0 ..< 8).map { Data([UInt8($0)]) }
         #expect(PaperLogic.limited(pages) == Array(pages.prefix(6)))
@@ -87,8 +81,6 @@ struct PaperLogicTests {
         #expect(PaperLogic.progress(page: 2, of: 3) == "Reading page 2 of 3")
         #expect(PaperLogic.progress(page: 1, of: 1) == "Reading the page")
     }
-
-    // MARK: Reader
 
     /// The rule that keeps a page on the device: no model chosen, no model ready, or a cloud model without consent.
     @Test func aPageGoesToAModelOnlyWhenOneIsChosenReadyAndAllowed() {
@@ -120,8 +112,6 @@ struct PaperLogicTests {
         #expect(PaperError.noText.localizedDescription == OCRLogic.noTextMessage)
     }
 
-    // MARK: Read text
-
     @Test func photosGetANameAndSharedFilesThatCannotBeReadAreSkipped() throws {
         #expect(PaperLogic.photosName(count: 1) == "Photo")
         #expect(PaperLogic.photosName(count: 3) == "3 photos")
@@ -144,8 +134,6 @@ struct PaperLogicTests {
             _ = try await PaperLogic.read(pngData(width: 60, height: 40), with: TextReader(answer: ImageText(text: " ")))
         }
     }
-
-    // MARK: Using the page
 
     @Test func aPageGoesToANewChatWithoutBeingSent() {
         #expect(!PaperLogic.canUse(" \n") && PaperLogic.canUse("x"))

@@ -1,8 +1,6 @@
 import UIKit
 import XCTest
 
-/// A paste into the composer: what the device finds in it (JSON, here) leads the row as a chip that opens the details;
-/// plain text gets no chip. Demo data; no model is called.
 @MainActor
 final class PasteChipTests: XCTestCase {
     /// Pastes from the field's edit menu, the way a person does. Reading the pasteboard may ask "Allow Paste" once.

@@ -48,8 +48,6 @@ struct ExtractSessionTests {
         return (session, engine)
     }
 
-    // MARK: Fixture
-
     @Test func theReceiptPhotoReadByVisionIsExtractedThroughAScriptedModel() async throws {
         let (session, engine) = try await make(reply: [reply], reader: nil)
         await session.load(images: [try receiptPhoto()], name: "receipt.png")
@@ -70,8 +68,6 @@ struct ExtractSessionTests {
         #expect(session.fields.first { $0.name == "Date" }?.source == nil)
         #expect(session.fields.map(\.name) == ["Merchant", "Date", "Total", "Tax", "Payment method"])
     }
-
-    // MARK: Reading
 
     @Test func aPhotoIsReadOnTheDeviceByDefault() async throws {
         let (session, _) = try await make()
@@ -150,8 +146,6 @@ struct ExtractSessionTests {
         #expect(session.errorMessage == "The file could not be opened.")
     }
 
-    // MARK: Extract
-
     @Test func theReplyBecomesFieldsLinkedToTheText() async throws {
         let (session, engine) = try await make(reply: [reply])
         session.applyDemo(stage: "document")
@@ -163,7 +157,6 @@ struct ExtractSessionTests {
         #expect(engine.usedModels.values == ["apple/foundation"])
     }
 
-    /// The preset prefers the AnyRouter router; signed out it is not listed, so the fallback, Apple, answers.
     @Test func signedOutThePresetFallsBackToAppleAndItAnswers() async throws {
         let (session, engine) = try await make(reply: [reply])
         session.applyDemo(stage: "document")
@@ -173,7 +166,6 @@ struct ExtractSessionTests {
         #expect(engine.usedModels.values == ["apple/foundation"])
     }
 
-    /// The picker's choice is remembered for Extract, and a pick that is gone falls back to the preset's models.
     @Test func thePickIsRememberedAndAGoneOneFallsBack() async throws {
         let defaults = testDefaults()
         let registry = ModelRegistry()
@@ -228,8 +220,6 @@ struct ExtractSessionTests {
         session.applyDemo(stage: "document")
         #expect(session.cutNote == nil)
     }
-
-    // MARK: Choices
 
     @Test func tappingAFieldSelectsItsSourceOnlyWhenItHasOne() async throws {
         let (session, _) = try await make()

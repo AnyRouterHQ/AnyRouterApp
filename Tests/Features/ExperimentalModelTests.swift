@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// An experimental family (Inkling 2 Mini 1-bit) in Local Models: Featured on every device after the picks, never as a
-/// pick, and where the estimate doubts it, a quiet line that names the RAM instead of a block.
 struct ExperimentalModelTests {
     private let experimentalBadge = CatalogBadge.experimental.label.lowercased()
 
@@ -42,8 +40,6 @@ struct ExperimentalModelTests {
         #expect(LocalModelsLogic.featured(families: [inkling, small], state: states([:])).map(\.id) == ["s", "ink"])
     }
 
-    /// The estimate once hid Inkling from a phone that runs it. Now only the install (or an engine that cannot run here)
-    /// takes it out of Featured.
     @Test func itIsFeaturedEvenWhereTheEstimateDoubtsItButNotOnceInstalled() {
         let inkling = family("inkling", badges: [experimentalBadge], variants: [entry("ink", family: "inkling", params: "26B", fit: .wontFit)])
         #expect(LocalModelsLogic.featured(families: [inkling], state: states([:])).map(\.id) == ["ink"])

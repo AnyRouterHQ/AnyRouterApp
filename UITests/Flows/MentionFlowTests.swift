@@ -1,6 +1,5 @@
 import XCTest
 
-/// The composer "@" panel: plugin rows, filtering, picking keeps the keyboard up, chips can be removed.
 @MainActor
 final class MentionFlowTests: XCTestCase {
     private func mentionRows(_ app: XCUIApplication) -> XCUIElementQuery {

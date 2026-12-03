@@ -1,6 +1,5 @@
 import XCTest
 
-/// Queue mode: messages sent while a reply streams wait above the composer and go out one by one (demo data, slow stream).
 /// Each demo reply streams for 50 s: at 7.5 s (verify-ui 46091124302) the first reply ended while the test still typed, so
 /// the queue had already gone out when it was checked.
 @MainActor

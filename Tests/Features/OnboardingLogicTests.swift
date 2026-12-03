@@ -81,7 +81,6 @@ struct OnboardingLogicTests {
         #expect(OnboardingLogic.onDeviceRoute(appleAvailable: true) == .chat(.apple))
         #expect(OnboardingLogic.modelID(for: .apple, models: models, local: nil) == "apple/foundation")
         #expect(OnboardingLogic.onDeviceRoute(appleAvailable: false) == .pickLocal)
-        // Log in to AnyRouter: the cloud model.
         #expect(OnboardingLogic.modelID(for: .cloud, models: models, local: nil) == "anyrouter/x/y")
     }
 

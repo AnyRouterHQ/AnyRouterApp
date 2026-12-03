@@ -44,7 +44,6 @@ private struct WindowEngine: ModelProvider {
     }
 }
 
-/// Agent design 3.5: on Apple's context error the chat folds once and asks again; a second failure stays.
 @MainActor
 struct ContextRetryTests {
     private func rig(limit: Int) async throws -> (vm: ChatViewModel, limit: MessageLimit) {

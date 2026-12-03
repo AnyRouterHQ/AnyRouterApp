@@ -2,7 +2,6 @@ import Testing
 @testable import AnyRouter
 
 struct HomeTipsTests {
-    /// Cycles through fixed values so the test is deterministic.
     struct Sequence: RandomNumberGenerator {
         var values: [UInt64]
         var i = 0

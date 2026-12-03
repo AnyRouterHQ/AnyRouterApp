@@ -6,7 +6,6 @@ private final class EvalFixtureAnchor {}
 
 /// Prompts a person can run on a device to see whether the on-device model uses the built-in tools well. The model run is
 /// opt-in (`RUN_DEVICE_EVALS=1`) and skips everywhere else with a message that says so; the fixture checks always run.
-/// Cases live in `Fixtures/apple-tool-evals.json`.
 final class AppleToolEvalTests: XCTestCase {
     struct Case: Decodable {
         var id: String
@@ -25,7 +24,6 @@ final class AppleToolEvalTests: XCTestCase {
         return try JSONDecoder().decode(File.self, from: Data(contentsOf: url)).cases
     }
 
-    /// `{year}`, `{month}` and `{weekday}` become what the clock shows now.
     static func expand(_ text: String, now: Date = Date(), zone: TimeZone = .current) -> String {
         func formatted(_ pattern: String) -> String {
             let format = DateFormatter()
@@ -38,8 +36,6 @@ final class AppleToolEvalTests: XCTestCase {
             .replacingOccurrences(of: "{month}", with: formatted("MMMM"))
             .replacingOccurrences(of: "{weekday}", with: formatted("EEEE"))
     }
-
-    // MARK: The fixture itself runs everywhere
 
     func testTheEvalListIsWellFormed() throws {
         let cases = try loadCases()
@@ -58,8 +54,6 @@ final class AppleToolEvalTests: XCTestCase {
         XCTAssertEqual(Self.expand("{weekday} {month} {year}", now: date, zone: TimeZone(identifier: "GMT")!), "Friday January 2027")
         XCTAssertEqual(Self.expand("no placeholders"), "no placeholders")
     }
-
-    // MARK: On a device
 
     /// Opt in with `RUN_DEVICE_EVALS=1` in the test process (for `xcodebuild`: `TEST_RUNNER_RUN_DEVICE_EVALS=1`, or the scheme's
     /// environment variables in Xcode). The model can report itself available on a CI host and still not answer like it does on a

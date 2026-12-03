@@ -1,8 +1,5 @@
 import XCTest
 
-/// Settings › Local Models with a model the catalog dropped (Qwen3 0.6B) and an unfinished download on disk
-/// (`-ARDemoOffCatalog YES`). The model must stay listed with its note and delete from Installed, or its files fill
-/// the phone with no way out; Storage lists everything on disk and clears the unfinished download but not a running one.
 @MainActor
 final class ModelStorageTests: XCTestCase {
     private let droppedFolder = "gguf--unsloth--Qwen3-0.6B-GGUF--Qwen3-0.6B-Q4_K_M.gguf"

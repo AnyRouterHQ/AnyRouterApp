@@ -6,7 +6,6 @@ private final class ScriptedConsent: ToolApproving, @unchecked Sendable {
     private let lock = NSLock()
     private var asked: [ToolApprovalRequest] = []
     var requests: [ToolApprovalRequest] { lock.withLock { asked } }
-    /// A first-use note is accepted for good; any other question is refused.
     func decide(_ request: ToolApprovalRequest) async -> ToolDecision {
         lock.withLock { asked.append(request) }
         return request.canRemember ? .alwaysAllow : .deny
@@ -35,12 +34,8 @@ final class ToolSourceRegistryTests: XCTestCase {
 
     private let device = ["fetch_url", "current_date_time", "calculator", "workspace_list", "workspace_read", "workspace_write", "workspace_eval"]
     private let exa = ["web_search_exa", "web_fetch_exa"]
-    /// The main tool of DeepWiki and of Microsoft Learn, on out of the box.
     private let docs = ["ask_wiki_question", "microsoft_docs_search", "microsoft_docs_fetch"]
-    /// Apple's model gets four tools: the clock, the calculator, search and one page reader.
     private let apple = ["current_date_time", "calculator", "web_search_exa", "fetch_url"]
-
-    // MARK: Defaults per sign-in state and model source
 
     func testSignedOutStartsWithDeviceToolsExaAndTheDocsServicesForEveryModel() {
         let registry = makeRegistry()
@@ -91,8 +86,6 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertEqual(names(registry, .anyrouter), ["fetch_url", "current_date_time", "workspace_list", "workspace_read", "workspace_write", "workspace_eval"] + exa + ["ask_wiki_question"])
     }
 
-    // MARK: Named with @
-
     private func forcedNames(_ registry: ToolRegistry, _ ids: Set<String>, _ source: ModelSource? = .anyrouter) -> [String]? {
         registry.makeHost(approver: Refuses(), context: ToolContext(modelSource: source, forcedSourceIDs: ids))?.specs.map(\.name)
     }
@@ -116,8 +109,6 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertEqual(forcedNames(registry, ["device"]), device)
     }
 
-    /// In a chat with tools on, a name adds its source to the chat's tools and takes none away, so the list a provider
-    /// caches stays the same (agent v2 U7).
     func testANamedSourceInAChatWithToolsOnJoinsTheOthers() {
         let registry = makeRegistry()
         registry.setSource(ToolSourceCatalog.deepWiki, on: false)
@@ -138,8 +129,6 @@ final class ToolSourceRegistryTests: XCTestCase {
     func testNamingASourceWithNothingConnectedOffersNothing() {
         XCTAssertNil(forcedNames(makeRegistry(), ["anyrouter"]))
     }
-
-    // MARK: Search for models without tools
 
     func testALocalModelCanHaveASearchRunWhenExaIsOn() {
         let registry = makeRegistry()
@@ -201,8 +190,6 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertNil(off)
     }
 
-    // MARK: The user's choice
-
     func testAChoiceBeatsTheDefaultAndSurvivesARestart() {
         let defaults = testDefaults()
         let registry = makeRegistry(defaults: defaults)
@@ -256,8 +243,6 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertTrue(listed.allSatisfy { !$0.needsApproval })
     }
 
-    // MARK: Small models
-
     func testLocalModelsAndAppleGetFourToolsWithShortDescriptions() {
         let registry = makeRegistry()
         for source in [ToolSourceCatalog.deepWiki, ToolSourceCatalog.microsoftLearn] {
@@ -274,8 +259,6 @@ final class ToolSourceRegistryTests: XCTestCase {
         let cloud = registry.makeHost(approver: Refuses(), context: ToolContext(modelSource: .anyrouter))!
         XCTAssertEqual(cloud.specs.count, 15, "a cloud model is offered every tool that is on")
     }
-
-    // MARK: Exa against a recorded answer
 
     private func serveExa() {
         let initialize = exaFixture("exa-initialize"), list = exaFixture("exa-tools-list"), search = exaFixture("exa-search")
@@ -316,7 +299,6 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertTrue(result.text.hasPrefix("Title: Swift Programming Language"))
         XCTAssertLessThanOrEqual(result.text.count, ToolProfile.compact.maxResultCharacters + 40)
 
-        // The first use named the service and was remembered; the second asked nothing.
         let note = try XCTUnwrap(approver.requests.first)
         XCTAssertEqual(approver.requests.count, 1)
         XCTAssertTrue(note.canRemember)
@@ -390,7 +372,6 @@ final class ToolSourceRegistryTests: XCTestCase {
 
 private final class FixtureAnchor {}
 
-/// A recording of the public Exa server, one server-sent-event answer per file.
 private func exaFixture(_ name: String) -> String {
     guard let url = Bundle(for: FixtureAnchor.self).url(forResource: name, withExtension: "txt"),
         let text = try? String(contentsOf: url, encoding: .utf8)

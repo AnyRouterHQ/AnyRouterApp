@@ -15,7 +15,6 @@ struct MainActorResponsivenessTests {
     /// test: a frame is 16 ms, the app's own watchdog flags 250 ms.
     private static let allowedGap: Duration = .milliseconds(750)
 
-    /// Runs `work` off the main actor while the main actor ticks every 10 ms. Returns the longest gap between ticks.
     private func longestGap(while work: @escaping @Sendable () async throws -> Void) async throws -> Duration {
         let clock = ContinuousClock()
         let finished = Flag()
@@ -61,7 +60,6 @@ struct MainActorResponsivenessTests {
         settings.maxTokens = 48
         let params = settings
         let gap = try await longestGap {
-            // First call loads the weights and creates the context; the second reuses them.
             for _ in 0..<2 {
                 for try await _ in engine.model(for: model).stream(ModelRequest(prompt: ModelPrompt(messages: [ModelMessage(role: .user, content: "Once upon a time")]), settings: params)) {}
             }
@@ -86,7 +84,7 @@ struct MainActorResponsivenessTests {
     @Test func aWarmUpDuringAGenerationDoesNothingAndLoadsAfterwards() async throws {
         let engine = try installedEngine()
         let model = entry.descriptor(isInstalled: true)
-        await engine.gate.acquire() // a generation is running
+        await engine.gate.acquire()
         await engine.warm(model: model)
         #expect(await engine.loadedModelID() == nil, "the warm-up must not compete with a chat")
         await engine.gate.release()

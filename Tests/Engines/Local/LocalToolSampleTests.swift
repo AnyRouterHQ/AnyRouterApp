@@ -15,8 +15,6 @@ struct LocalToolSampleTests {
 
     private func args(_ call: ParsedToolCall?) -> JSONValue? { call.flatMap { JSONValue.parse($0.argumentsJSON) } }
 
-    // MARK: Qwen 2.5 / Qwen 3
-
     /// Qwen 3 thinks first, then writes the call on its own lines. The thinking is shown; the call is not.
     @Test func qwenThinkingThenACallInTokenPieces() {
         let chunks = [
@@ -32,7 +30,6 @@ struct LocalToolSampleTests {
         #expect(args(result.end.calls.first)?["numResults"]?.number == 3)
     }
 
-    /// The token limit hits inside the arguments. No call runs, and the person sees what the model wrote.
     @Test func qwenCallCutOffByTheTokenLimitComesBackAsText() {
         let chunks = ["Searching.", "\n<tool", "_call>\n{\"name\": \"web_search_exa\", ", "\"arguments\": {\"query\": \"swi"]
         let result = run(.qwen, chunks)
@@ -48,7 +45,6 @@ struct LocalToolSampleTests {
         #expect(result.shown + result.end.text == text)
     }
 
-    /// One good call and one broken one: the good one runs, the broken one is shown.
     @Test func qwenGoodAndBrokenCallsInOneReply() {
         let good = "<tool_call>\n{\"name\": \"current_date_time\", \"arguments\": {}}\n</tool_call>"
         let broken = "<tool_call>\n{\"name\": \"calculator\", \"arguments\": {\"expression\": }\n</tool_call>"
@@ -56,8 +52,6 @@ struct LocalToolSampleTests {
         #expect(result.end.calls.map(\.name) == ["current_date_time"])
         #expect(result.end.text == broken)
     }
-
-    // MARK: Llama 3.1 / 3.2
 
     /// Llama 3.2 answers a tool turn with bare JSON, often after a blank line, and ends with the end-of-message token.
     @Test func llamaBareJSONInTokenPiecesWithTheEndOfMessageToken() {
@@ -79,7 +73,6 @@ struct LocalToolSampleTests {
         #expect(args(result.end.calls.first)?["query"]?.string == "swift 6.2")
     }
 
-    /// Cut off mid-call: the JSON never closes, so it comes back as text.
     @Test func llamaCallCutOffComesBackAsText() {
         let chunks = ["{\"name\": \"calculator\", ", "\"parameters\": {\"expression\": \"6*"]
         let result = run(.llama, chunks)
@@ -87,15 +80,12 @@ struct LocalToolSampleTests {
         #expect(result.shown + result.end.text == chunks.joined())
     }
 
-    /// A call without a name is not a call.
     @Test func llamaJSONWithoutANameIsText() {
         let text = #"{"parameters": {"expression": "1+1"}}"#
         let result = run(.llama, [text])
         #expect(result.end.calls.isEmpty)
         #expect(result.shown + result.end.text == text)
     }
-
-    // MARK: Gemma 3
 
     /// Gemma 3 says a line, then wraps the call in print(default_api....) inside a tool_code block, fence split in tokens.
     @Test func gemmaToolCodeBlockInTokenPieces() {
@@ -111,7 +101,6 @@ struct LocalToolSampleTests {
         #expect(args(result.end.calls.first)?["numResults"]?.number == 3)
     }
 
-    /// Cut off inside a string: nothing runs and the block is shown as written.
     @Test func gemmaCallCutOffInsideAStringComesBackAsText() {
         let chunks = ["```tool_code\n", "web_search_exa(query=\"Han"]
         let result = run(.gemma, chunks)
@@ -119,7 +108,6 @@ struct LocalToolSampleTests {
         #expect(result.shown + result.end.text == chunks.joined())
     }
 
-    /// A plain code fence is an answer, not a call: it streams as text.
     @Test func gemmaPlainCodeFenceIsAnAnswer() {
         let text = "Here it is:\n```python\nprint(2 + 2)\n```"
         let result = run(.gemma, Array(text).map(String.init))

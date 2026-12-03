@@ -15,7 +15,6 @@ private actor SizeLog {
     func add(_ size: Int) { sizes.append(size) }
 }
 
-/// Builds a GGUF header (version 3, no tensors) from key/value pairs.
 private struct HeaderBuilder {
     private(set) var data = Data()
     private var pairs: [(String, Data)] = []
@@ -53,7 +52,6 @@ private struct HeaderBuilder {
         pairs.append((key, Self.le(UInt32(1)) + Data([UInt8(bitPattern: value)])))
     }
 
-    /// An array header that promises far more elements than the file holds.
     mutating func array(_ key: String, element: UInt32, claiming count: UInt64) {
         pairs.append((key, Self.le(UInt32(9)) + Self.le(element) + Self.le(count)))
     }
@@ -64,7 +62,6 @@ private struct HeaderBuilder {
         pairs.append((key, body))
     }
 
-    /// A tensor-list entry: only the name and the data offset matter to the reader.
     mutating func tensor(_ name: String, offset: UInt64) {
         tensors.append((name, offset))
     }
@@ -195,7 +192,6 @@ struct GGUFHeaderTests {
         many.u32("qwen3.block_count", 1_000_000)
         #expect(throws: GGUFHeaderError.self) { _ = try GGUFHeader.parse(many.build()) }
 
-        // A negative shared-layer count used to index past the per-layer lists.
         var negative = HeaderBuilder()
         negative.string("general.architecture", "qwen3")
         negative.u32("qwen3.block_count", 4)

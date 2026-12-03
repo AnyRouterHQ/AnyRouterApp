@@ -1,6 +1,5 @@
 import XCTest
 
-/// Sidebar: open, search (the search button opens a full-screen search with the keyboard up), pick a thread, start a new chat.
 @MainActor
 final class DrawerJourney: JourneyCase {
     func testDrawerSearchSelectAndNewChat() {

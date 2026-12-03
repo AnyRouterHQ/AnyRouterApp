@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// A store in its own temporary folder. Call `cleanup()` when the test ends.
 struct TempAttachments {
     let store: AttachmentStore
     private let folder: URL

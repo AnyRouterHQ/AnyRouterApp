@@ -17,7 +17,6 @@ struct ShareHandoffTests {
                     builtIns: try PresetStore.bundled(bundle: Bundle(for: PresetStore.self)))
     }
 
-    /// Saves a share with files the way the extension does.
     @discardableResult
     private func save(_ inbox: ShareInbox, text: String? = nil, url: String? = nil, files: [(SharedFile, Data)] = [],
                       action: ShareAction = .ask, at date: Date = Date()) throws -> SharedPayload {
@@ -30,8 +29,6 @@ struct ShareHandoffTests {
         try inbox.save(payload)
         return payload
     }
-
-    // MARK: Inbox
 
     @Test func theInboxListsCompleteSharesOldestFirst() throws {
         let inbox = ShareInbox(root: tempFolder().appending(path: "ShareInbox"))
@@ -69,8 +66,6 @@ struct ShareHandoffTests {
         let first = try inbox.claim(again, into: work)
         #expect(first.lastPathComponent == again.id.uuidString)
     }
-
-    // MARK: Links
 
     @Test func aShortTextTravelsInALinkAndComesBackWithItsAction() throws {
         let url = try #require(ShareDeepLink.askURL(text: "Dinner at 5 & bring wine?", action: .reply))
@@ -113,8 +108,6 @@ struct ShareHandoffTests {
         #expect(ShareMessages.noAppGroup(hasFiles: false).contains("paste"))
         #expect(!ShareMessages.saveFailed.isEmpty)
     }
-
-    // MARK: Requests
 
     @Test func textAndLinkAreJoinedAndNothingIsNil() {
         #expect(ShareImportLogic.text(of: SharedPayload(text: " Look \n", url: "https://example.com")) == "Look\nhttps://example.com")
@@ -177,8 +170,6 @@ struct ShareHandoffTests {
         #expect(mailbox.pending == nil)
         #expect(inbox.pending().isEmpty)
     }
-
-    // MARK: Chat
 
     private func chat() async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))

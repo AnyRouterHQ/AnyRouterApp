@@ -23,7 +23,6 @@ private func commonBytes(_ a: String, _ b: String) -> Int {
     zip(a.utf8, b.utf8).prefix(while: { $0.0 == $0.1 }).count
 }
 
-/// One way the app writes a chat for a local model.
 private struct ChatFormat {
     let name: String
     /// The prompt for a chat. `opensReply` adds the text that asks the model to answer.
@@ -80,7 +79,6 @@ private enum ChatFormats {
 
     static let qwenOpening = "<|im_start|>assistant\n<think>\n\n</think>\n\n"
 
-    /// The chat template of Qwen3, and of Qwen3.5 as its GGUF file carries it.
     static func qwenTemplate(_ fixture: String) throws -> JinjaChatTemplate {
         try #require(JinjaChatTemplate(source: templateFixture(fixture)))
     }
@@ -154,7 +152,6 @@ private enum ChatFormats {
 
 private enum Chats {
     static let system = "Be brief."
-    /// What a model that thinks writes before its answer.
     static let reasoning = "<think>\nTwo plus two.\n</think>\n\n"
 
     /// user, assistant, user, assistant, user. The system prompt is added by `messages`, as a request does.
@@ -168,7 +165,6 @@ private enum Chats {
         ]
     }
 
-    /// The first `count` messages of the chat as a local model's request writes them, system prompt first.
     static func messages(_ chat: [ModelMessage], _ count: Int) -> [PromptMessage] {
         PromptBuilder.promptMessages(from: Array(chat.prefix(count)), systemPrompt: system)
     }

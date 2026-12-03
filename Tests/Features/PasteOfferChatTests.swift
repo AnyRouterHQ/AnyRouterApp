@@ -18,7 +18,6 @@ struct PasteOfferChatTests {
         return ChatViewModel(thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()), models: models)
     }
 
-    /// What the composer view does: the field changes, then onChange reports old and new.
     private func type(_ vm: ChatViewModel, _ text: String) {
         let old = vm.input
         vm.input = text

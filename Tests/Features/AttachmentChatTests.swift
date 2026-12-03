@@ -112,7 +112,6 @@ struct AttachmentChatTests {
         defer { r.temp.cleanup() }
         r.vm.attachFiles([try textFile("a.txt")])
         await settle(r.vm)
-        // A plain file where the thread folder must go: creating the folder fails.
         try FileManager.default.createDirectory(at: r.temp.store.root, withIntermediateDirectories: true)
         try Data().write(to: r.temp.store.root.appending(path: r.vm.draftThreadID.uuidString))
         #expect(r.vm.send() == nil)

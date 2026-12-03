@@ -47,7 +47,6 @@ struct ChatNotesTests {
     }
 }
 
-/// A read tool for the scripted runs.
 private struct LookTool: BuiltInTool {
     let name = "look"
     let title = "Look"
@@ -58,7 +57,6 @@ private struct LookTool: BuiltInTool {
     func run(_ arguments: JSONValue) async throws -> String { "looked" }
 }
 
-/// One scripted model round per request, keeping the rounds each request carried.
 private final class NotesScript: ChatModel, @unchecked Sendable {
     let descriptor = testModel()
     private let lock = NSLock()
@@ -82,7 +80,6 @@ private final class NotesScript: ChatModel, @unchecked Sendable {
     }
 }
 
-/// A cloud engine on the app's loop.
 private struct CloudLoopEngine: ModelProvider {
     let source = ModelSource.anyrouter
     let model: ModelDescriptor
@@ -97,7 +94,6 @@ private struct CloudLoopEngine: ModelProvider {
     }
 }
 
-/// G5: a long cloud run sees its notes after the last tool result of each round (agent design 4, "Todo recitation").
 @MainActor
 struct NotesRecitationChatTests {
     @Test func aFiveRoundCloudRunRecitesTheNotesAfterTheLastResultFromRoundThree() async throws {

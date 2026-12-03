@@ -1,8 +1,6 @@
 import XCTest
 import UIKit
 
-/// Base class for user journeys. Each journey runs in passes (light, dark, large text), launches the app on
-/// demo data, and records a screenshot and an accessibility audit at every step.
 /// Evidence goes to the result bundle and, when SCREENSHOT_DIR is set (TEST_RUNNER_SCREENSHOT_DIR), to
 /// `$SCREENSHOT_DIR/<journey>/<pass>-<NN>-<step>.png` plus `results.tsv` and `audit.tsv` rows.
 @MainActor
@@ -24,8 +22,6 @@ class JourneyCase: XCTestCase {
     private var currentPass = Pass.light
     var journey: String { String(describing: type(of: self)).replacingOccurrences(of: "Journey", with: "").lowercased() }
 
-    // MARK: Passes and launch
-
     func runPasses(_ passes: [Pass] = Pass.allCases, _ body: (XCUIApplication, Pass) -> Void) {
         continueAfterFailure = false
         for pass in passes {
@@ -44,8 +40,6 @@ class JourneyCase: XCTestCase {
         app.launch()
         return app
     }
-
-    // MARK: Evidence
 
     private var evidenceDir: URL? {
         guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return nil }
@@ -66,7 +60,6 @@ class JourneyCase: XCTestCase {
         }
     }
 
-    /// Screenshot of the current state. Name the step after what just happened or what is now visible.
     func step(_ name: String) {
         sleep(1)
         stepNumber += 1
@@ -86,7 +79,6 @@ class JourneyCase: XCTestCase {
         }
     }
 
-    /// Runs the system accessibility audit on the current screen. Issues are recorded as evidence, not failures.
     func audit(_ app: XCUIApplication, _ name: String) {
         // Let drawers, sheets and tab switches finish animating first; a mid-animation audit reports false clipping.
         sleep(1)
@@ -113,8 +105,6 @@ class JourneyCase: XCTestCase {
         }
     }
 
-    // MARK: Driving helpers
-
     func button(_ app: XCUIApplication, containing text: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
@@ -124,7 +114,6 @@ class JourneyCase: XCTestCase {
         return XCTWaiter().wait(for: [done], timeout: timeout) == .completed
     }
 
-    /// True once the element is gone or off screen.
     func waitGone(_ element: XCUIElement, timeout: TimeInterval) -> Bool {
         let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == false"), object: element)
         return XCTWaiter().wait(for: [done], timeout: timeout) == .completed
@@ -178,8 +167,6 @@ class JourneyCase: XCTestCase {
         logSidebarFrames(app, "drawer-open")
     }
 
-    /// Frames of the gear, the chat panel, its + button and the scrim with the drawer open, to tell a real overlap
-    /// from a test mistake: what covers what is visible in the numbers. Written to frames.tsv and attached.
     func logSidebarFrames(_ app: XCUIApplication, _ context: String) {
         func frame(_ element: XCUIElement) -> String {
             element.exists ? NSCoder.string(for: element.frame) + (element.isHittable ? " hittable" : " not-hittable") : "missing"
@@ -218,7 +205,6 @@ class JourneyCase: XCTestCase {
         fail(app, "settings-did-not-open", "Settings did not open after two taps")
     }
 
-    /// Records the screen and the element tree as evidence, then fails the test.
     func fail(_ app: XCUIApplication, _ name: String, _ message: String) {
         step(name)
         let tree = XCTAttachment(string: app.debugDescription)
@@ -240,7 +226,6 @@ class JourneyCase: XCTestCase {
         XCTAssertTrue(element.isHittable, "\(element) is not reachable")
     }
 
-    /// The home greeting ("What can I help with?"). It is a button now: tapping it swaps the subtitle for a tip.
     func greeting(_ app: XCUIApplication) -> XCUIElement {
         app.descendants(matching: .any)["home.greeting"]
     }
@@ -249,7 +234,6 @@ class JourneyCase: XCTestCase {
         app.descendants(matching: .any)["composer.input"]
     }
 
-    /// Mean brightness of the screen, 0 (black) to 1 (white). Tells a dark theme from a light one.
     func brightness() -> Double {
         guard let image = XCUIScreen.main.screenshot().image.cgImage else { return -1 }
         let side = 16
@@ -270,7 +254,6 @@ class JourneyCase: XCTestCase {
 }
 
 extension XCUIApplication {
-    /// A reply's text block. Headings, lists and paragraphs are selectable text views, so their words are the value.
     /// One copy for both UI test targets: AnyRouterUITests compiles UITests/Journeys too (perf 46064983090 failed on a
     /// second copy in ReplyTextSupport.swift with "invalid redeclaration of 'replyText'").
     func replyText(_ text: String) -> XCUIElement { replyTexts(text).firstMatch }

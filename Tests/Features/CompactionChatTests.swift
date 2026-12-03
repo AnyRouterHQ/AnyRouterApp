@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// One request an engine received: is it the summary request, what it carried, and the system prompt.
 private struct CompactionEngineCall: Sendable {
     let isSummary: Bool
     let messages: [ModelMessage]
@@ -17,7 +16,6 @@ private final class CompactionCallLog: @unchecked Sendable {
     func add(_ call: CompactionEngineCall) { lock.withLock { raw.append(call) } }
 }
 
-/// Answers the summary request with `summary` (or fails when it is nil) and every other request with "Reply."
 private struct CompactingEngine: ModelProvider {
     var source: ModelSource = .apple
     var model: ModelDescriptor
@@ -77,8 +75,6 @@ struct CompactionChatTests {
     private let long = String(repeating: "word ", count: 38)
     private let smallWindow = 1_300
 
-    // MARK: By hand
-
     @Test func compactingByHandFoldsTheOlderMessagesAndKeepsThemOnScreen() async throws {
         let r = try await rig(window: 8_192)
         for index in 1...4 { await say(r.vm, "Question \(index)") }
@@ -127,8 +123,6 @@ struct CompactionChatTests {
         #expect(r.vm.errorMessage == "Could not shorten the conversation.")
         #expect(r.vm.phase == .idle)
     }
-
-    // MARK: By itself
 
     @Test func aChatFarFromFullIsNeverCompacted() async throws {
         let r = try await rig(window: smallWindow)

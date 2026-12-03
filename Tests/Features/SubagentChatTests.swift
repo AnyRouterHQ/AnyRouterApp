@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// One scripted model round per request.
 private final class ScriptedRounds: ChatModel, @unchecked Sendable {
     let descriptor = testModel()
     private let lock = NSLock()
@@ -20,9 +19,6 @@ private final class ScriptedRounds: ChatModel, @unchecked Sendable {
     }
 }
 
-/// An engine on the app's loop whose one model can run subagents, and keeps what the chat and its subagent were offered
-/// on the first round of each run. It is its own model. A request that starts with a task the chat delegated is the
-/// subagent's, so the system text the subagent got is read from what it was sent, not used to find it.
 private final class DelegatingEngine: ModelProvider, ChatModel, @unchecked Sendable {
     let source: ModelSource
     let model: ModelDescriptor
@@ -118,8 +114,6 @@ private func chat(_ engine: DelegatingEngine, search: Bool = true, subagents: Bo
 private let delegation = ToolCall(
     id: "d1", name: SubagentLogic.toolName, argumentsJSON: #"{"task":"Find how Swift actors handle calls.","title":"Actors"}"#)
 
-/// S1 in a chat: a cloud model hands research to a subagent; one collapsed row holds its steps; its spend counts in the
-/// reply (PLAN D28, D25 unit 5).
 @MainActor
 struct SubagentChatTests {
     @Test func aCloudReplyShowsTheSubagentsStepsAsOneRowAndCountsWhatItSpent() async throws {

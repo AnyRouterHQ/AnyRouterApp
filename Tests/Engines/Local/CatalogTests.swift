@@ -243,7 +243,6 @@ struct CatalogServiceTests {
 
 }
 
-/// A fake HTTP layer that records requests and can answer with headers.
 private final class CatalogRecordingHTTP: HTTPFetching, @unchecked Sendable {
     private let lock = NSLock()
     private var seen: [URLRequest] = []
@@ -268,7 +267,6 @@ struct SharedCatalogTests {
 
     private static func remoteJSON(_ families: String) -> String { #"{"schemaVersion":2,"families":[\#(families)]}"# }
 
-    /// A family called `title` with one MLX size of repo `repo`. Its entry is titled "<title> 1B (MLX)".
     private static func mlxJSON(repo: String, title: String, extra: String = "") -> String {
         #"{"id":"\#(repo.replacingOccurrences(of: "/", with: "-"))","name":"\#(title)","publisher":"P"\#(extra),"variants":[{"repo":"\#(repo)","engine":"mlx","params":"1B","sizeBytes":1}]}"#
     }
@@ -420,7 +418,6 @@ struct SharedCatalogTests {
         #expect(mlx.title == "Fam 1B (MLX)", "an MLX size says so in its name")
         #expect(!mlx.isOnboarding && mlx.vision == nil && mlx.platforms == nil && mlx.sha256 == nil)
         #expect(document.models.map(\.order) == [300, 301], "family order first, then the order inside the family")
-        // A round trip through the settings format keeps the family facts.
         #expect(try JSONDecoder().decode(CatalogEntry.self, from: JSONEncoder().encode(m)) == m)
     }
 

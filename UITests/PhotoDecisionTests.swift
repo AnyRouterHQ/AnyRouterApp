@@ -1,8 +1,5 @@
 import XCTest
 
-/// A photo app (Receipt sort) on demo data: the Simulator has no camera, so `-ARDemoDecisionPhoto YES` puts a drawn receipt
-/// in the photo row. Run reads it and answers; Remove photo empties the row, and Add photo offers Photos and Files, with
-/// Camera off because the Simulator has none.
 @MainActor
 final class PhotoDecisionTests: XCTestCase {
     private func openReceiptApp() -> XCUIApplication {

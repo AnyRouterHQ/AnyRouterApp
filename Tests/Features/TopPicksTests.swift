@@ -25,7 +25,6 @@ struct TopPicksTests {
     @Test func theMostUsedUsableModelsPresetsIncluded() {
         let rank = ["vendor/locked": 0, "google/gemini": 1, "vendor/big": 2, "anyrouter/coding": 3, "openai/gpt-5": 4, "vendor/small": 5]
         let picks = TopPicks.compose(config: config, models: world(), usageRank: rank)
-        // The locked model is skipped; a preset counts like any other model; three models.
         #expect(ids(picks) == ["google/gemini", "vendor/big", "anyrouter/coding"])
     }
 
@@ -116,7 +115,7 @@ struct WeeklyUsageTests {
         let offline = FakeSource(ids: [])
         offline.fails = true
         let s = store(offline, defaults: defaults)
-        await s.refreshWeeklyUsage(now: Date(timeIntervalSince1970: 7 * 3600)) // stale, fetch fails
+        await s.refreshWeeklyUsage(now: Date(timeIntervalSince1970: 7 * 3600))
         #expect(s.usageRank == ["x": 0])
         let fresh = store(offline, defaults: testDefaults())
         await fresh.refreshWeeklyUsage()

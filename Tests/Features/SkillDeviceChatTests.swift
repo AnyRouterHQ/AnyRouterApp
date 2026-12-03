@@ -3,8 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// A chat on this device has no read_skill: one skill that matches the question goes in front of it for that request
-/// only (agent design 4.2, unit K1).
 @MainActor
 struct SkillDeviceChatTests {
     @MainActor private struct Rig {

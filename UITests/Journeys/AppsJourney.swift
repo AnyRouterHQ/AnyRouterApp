@@ -1,6 +1,5 @@
 import XCTest
 
-/// Apps: open the list from the sidebar row and read it in light, dark and large text.
 @MainActor
 final class AppsJourney: JourneyCase {
     func testOpenAppsFromTheSidebar() {

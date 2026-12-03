@@ -1,7 +1,6 @@
 import Foundation
 @testable import AnyRouter
 
-/// A cloud model as the picker sees it. `usable` is "signed in and routable".
 func cloudModel(
     _ wire: String, name: String? = nil, input: Decimal? = 3, output: Decimal? = 15,
     billing: CloudBilling = .credits, availability: CloudAvailability = .usable, usable: Bool = true,

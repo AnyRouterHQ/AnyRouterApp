@@ -17,7 +17,6 @@ enum MetadataFixture {
 
         """
 
-    /// Same, but the server sends the token counts only inside the metadata.
     static let metadataOnlyUsage = """
         data: {"choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":null}]}
 
@@ -117,7 +116,6 @@ struct ResponseMetadataTests {
         #expect(ResponseMetadata.combining(first, nil) == first)
     }
 
-    /// Agent v2 U1: a local tool run's rounds add up what the engine actually decoded, the numerator of decoded/prompt.
     @Test func decodedTokensAddUpOverTheRoundsOfALocalRun() {
         let first = ResponseMetadata(promptTokens: 900, decodedTokens: 900)
         let second = ResponseMetadata(promptTokens: 1_200, decodedTokens: 300)
@@ -140,7 +138,6 @@ struct ResponseFormatTests {
         let routed = ResponseMetadata(servedModelID: "nvidia/nemotron-3.5-bolt-e4b", servedModelName: "Nemotron 3.5 Bolt E4B")
         #expect(ResponseFormat.title(requestedName: "AnyRouter", requestedID: "anyrouter/anyrouter/auto", metadata: routed)
             == "AnyRouter → Nemotron 3.5 Bolt E4B")
-        // A normal model keeps its own name.
         let same = ResponseMetadata(servedModelID: "openai/gpt-5", servedModelName: "GPT-5")
         #expect(ResponseFormat.title(requestedName: "GPT-5", requestedID: "anyrouter/openai/gpt-5", metadata: same) == "GPT-5")
         // Old replies have a name but no metadata.
@@ -154,7 +151,6 @@ struct ResponseFormatTests {
     }
 }
 
-/// The timings are measured by the chat with an injected clock, and saved with the reply.
 @MainActor
 struct ResponseTimingTests {
     private final class FakeClock: @unchecked Sendable {
@@ -178,7 +174,6 @@ struct ResponseTimingTests {
     }
 
     @Test func firstTokenAndTotalTimeComeFromTheClock() async throws {
-        // start, first text, end
         let clock = FakeClock([100, 100.6, 102.1])
         var engine = ScriptedEngine(source: .anyrouter, models: [cloudModel("anyrouter/auto", name: "AnyRouter Auto")])
         engine.chunks = ["Hello"]

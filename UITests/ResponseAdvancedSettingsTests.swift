@@ -1,6 +1,5 @@
 import XCTest
 
-/// Settings > Responses > Advanced: moving the temperature slider changes it, and Reset to defaults puts it back.
 @MainActor
 final class ResponseAdvancedSettingsTests: XCTestCase {
     func testTemperatureMovesAndResetToDefaultsPutsItBack() {

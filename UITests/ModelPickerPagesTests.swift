@@ -1,7 +1,5 @@
 import XCTest
 
-/// Two model picker states no other flow reaches: signed out, the AnyRouter tab lists nothing usable and puts every model under Not available, and a router's
-/// detail page opens the list of models it routes to (its content comes from the network, so only the sheet is checked).
 @MainActor
 final class ModelPickerPagesTests: XCTestCase {
     private func openPicker(_ app: XCUIApplication) -> XCUIElement {

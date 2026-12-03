@@ -23,8 +23,6 @@ struct LocalModelsLogicTests {
         { table[$0] ?? .notInstalled }
     }
 
-    // MARK: Installed and storage
-
     @Test func installedModelsAreListedAToZ() {
         let catalog = [entry("b", name: "banana"), entry("a", name: "Apple"), entry("c", name: "cherry")]
         let list = LocalModelsLogic.installed(catalog, state: states(["b": .installed, "a": .installed, "c": .notInstalled]))
@@ -54,8 +52,6 @@ struct LocalModelsLogicTests {
             == "This removes 1 model (600 MB) from this iPad. You can download them again later.")
     }
 
-    // MARK: Featured
-
     private func families(_ entries: [LocalModelEntry]) -> [LocalModelFamily] { FamilyLogic.families(from: entries) }
 
     @Test func featuredIsEachFamilysBestSizeWithoutWhatIsInstalled() {
@@ -81,8 +77,6 @@ struct LocalModelsLogicTests {
         #expect(LocalModelsLogic.featured(families: all, state: states([:]), limit: -1).isEmpty)
     }
 
-    // MARK: Row text
-
     @Test func appleStatusIsReadyOrSaysWhyNot() {
         var apple = testModel(id: "apple/foundation", source: .apple)
         #expect(LocalModelsLogic.appleStatus(apple) == "Available · Built in")
@@ -101,7 +95,6 @@ struct LocalModelsLogicTests {
 
 @MainActor
 struct DeleteAllModelsTests {
-    /// A hub whose installed set shrinks as models are deleted.
     @MainActor @Observable
     final class RecordingHub: ModelHubService {
         var catalog: [LocalModelEntry]

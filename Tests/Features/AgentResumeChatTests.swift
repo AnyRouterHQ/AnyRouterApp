@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// How many times the tool body itself ran.
 private final class RunCount: @unchecked Sendable {
     private let lock = NSLock()
     private var raw = 0
@@ -11,7 +10,6 @@ private final class RunCount: @unchecked Sendable {
     func add() { lock.withLock { raw += 1 } }
 }
 
-/// A tool that acts outside the app, so it asks every time.
 private struct SendNote: BuiltInTool {
     let runs: RunCount
     let name = "send_note"
@@ -27,7 +25,6 @@ private struct SendNote: BuiltInTool {
     }
 }
 
-/// One scripted model round per request, keeping the rounds each request carried.
 private final class RoundScript: ChatModel, @unchecked Sendable {
     let descriptor = testModel()
     private let lock = NSLock()
@@ -51,7 +48,6 @@ private final class RoundScript: ChatModel, @unchecked Sendable {
     }
 }
 
-/// An engine on the app's loop, as the AnyRouter and local engines are.
 private struct LoopEngine: ModelProvider {
     let source = ModelSource.apple
     let script: RoundScript
@@ -61,7 +57,6 @@ private struct LoopEngine: ModelProvider {
     func model(for descriptor: ModelDescriptor) -> any ChatModel { LoopModel(descriptor: descriptor, script: script) }
 }
 
-/// A model on the app's loop, which goes on from a saved run.
 private struct LoopModel: ChatModel {
     let descriptor: ModelDescriptor
     let script: RoundScript
@@ -78,7 +73,6 @@ private func storeURL() throws -> URL {
     return folder.appending(path: "chats.store")
 }
 
-/// One app launch on the store at `url`: the launch sweep, then a chat screen's view model on `threadID`.
 @MainActor
 private func launch(
     _ engine: any ModelProvider, url: URL, thread threadID: UUID?, runs: RunCount, approver: ToolApprovalCenter,
@@ -102,7 +96,6 @@ private func launch(
     return (vm, context)
 }
 
-/// A chat saved by a launch that was killed with `send_note` unfinished in its reply.
 @MainActor
 private func seed(_ url: URL, step: ToolStep, status: AgentRunStatus, rounds: [AgentSavedRound]) throws -> UUID {
     let context = ModelContext(try ModelContainer.anyRouter(storeURL: url))
@@ -125,7 +118,6 @@ private func seed(_ url: URL, step: ToolStep, status: AgentRunStatus, rounds: [A
     return thread.id
 }
 
-/// G4: a run that waits for approval survives the app being killed (agent design 1.3, evals E6 and E9).
 @MainActor
 struct AgentResumeChatTests {
     private let call = ToolCall(id: "c1", name: "send_note", argumentsJSON: "{}")
@@ -135,7 +127,6 @@ struct AgentResumeChatTests {
         try context.fetch(FetchDescriptor<AgentRunRecord>())
     }
 
-    /// E6: the next launch brings the card back on its step, and Allow runs the tool exactly once.
     @Test func aWaitingApprovalComesBackAfterARelaunchAndAllowRunsTheToolOnce() async throws {
         let url = try storeURL()
         let runs = RunCount()
@@ -155,7 +146,6 @@ struct AgentResumeChatTests {
         #expect(waiting.state.sideEffects == ["c1": .external])
         let threadID = try #require(before.vm.thread?.id)
         let replyID = try #require(before.vm.messages.last?.id)
-        // The app is killed: nothing more is saved, and the new process writes no reply yet.
         alive.value = false
         LiveReplies.shared.end(replyID)
 
@@ -176,7 +166,6 @@ struct AgentResumeChatTests {
         #expect(try storedRuns(after.context).isEmpty, "a run that ends is deleted")
     }
 
-    /// E9: an approved write with no result when the app closed never runs again, and its row asks the user to check.
     @Test func anApprovedWriteWithNoResultIsNotRunAgainAfterARelaunch() async throws {
         let url = try storeURL()
         let threadID = try seed(

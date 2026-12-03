@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// "Remember that" in a message, the reply's "Memory updated" row, Undo and Edit (agent design 2.3, E1 save half).
 @MainActor
 struct MemoryUpdateTests {
     @MainActor private struct Rig {

@@ -28,7 +28,6 @@ struct ChatViewModelTests {
         let registry: ModelRegistry
         let models: ModelStore
 
-        /// A second view model on the same thread, as when the thread is opened again.
         @MainActor func reopen() -> ChatViewModel {
             ChatViewModel(thread: vm.thread, context: context, registry: registry,
                           settings: AppSettings(defaults: testDefaults()), models: models)
@@ -176,7 +175,6 @@ struct ChatViewModelTests {
         await r.vm.send()?.value
         r.vm.input = "Second"
         await r.vm.send()?.value
-        // `orderedMessages` is what every send builds its history from.
         #expect(r.vm.thread?.orderedMessages.map(\.role) == [.user, .user], "an empty failed reply is not sent as an assistant turn")
         #expect(r.vm.messages.map(\.role) == [.user, .assistant, .user, .assistant], "but it stays in the chat")
     }
@@ -203,8 +201,6 @@ struct ChatViewModelTests {
         #expect(r.vm.messages.map(\.role) == [.user, .assistant])
         #expect(r.vm.messages.last?.content == "reply 2")
     }
-
-    // MARK: - Pick and change model
 
     @Test func switchingMidThreadKeepsHistoryAndTheNextReplyUsesTheNewModel() async throws {
         let r = try await rig(twoModels())
@@ -242,7 +238,7 @@ struct ChatViewModelTests {
     @Test func aPickBecomesTheDefaultForNewChatsButNotForOtherThreads() async throws {
         let r = try await rig(twoModels())
         r.vm.input = "first"
-        await r.vm.send()?.value // thread 1 uses a
+        await r.vm.send()?.value
         let other = ChatViewModel(thread: nil, context: r.context, registry: r.registry,
                                   settings: AppSettings(defaults: testDefaults()), models: r.models)
         other.choose(testModel(id: "b"))
@@ -287,8 +283,6 @@ struct ChatViewModelTests {
         #expect(r.engine.usedModels.values == ["a", "b"])
         #expect(r.vm.messages.last?.modelName == "b")
     }
-
-    // MARK: - Loading state and update batching
 
     @Test func textHeldForBatchingIsKeptWholeAndInOrderWhenAToolCallArrives() async throws {
         let call = ToolCall(id: "c", name: "web_search", argumentsJSON: "{}")
@@ -343,8 +337,6 @@ struct ChatViewModelTests {
         r.vm.stop()
         await task?.value
     }
-
-    // MARK: - Fallback notice
 
     private func threadWithModel(_ id: String, in r: Rig) -> ChatViewModel {
         let thread = ThreadRecord(title: "Old", modelID: id)

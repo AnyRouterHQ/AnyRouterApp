@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Reads the text it was given for each image's bytes, and counts the images it was asked to read.
 private final class FakeImageReader: ImageTextReading, @unchecked Sendable {
     private let lock = NSLock()
     private var reads = 0

@@ -2,12 +2,6 @@ import Foundation
 
 @testable import AnyRouter
 
-// The judge of the memory set (agent design 5.2): a model scores, for each reply, "used the right memory" and "invented a
-// memory", twice with the criteria in the other order, and the report gives both means and the spread between the runs.
-// It is the AnyRouter judge of F8c (scripts/ux-score.py): the secret ANYROUTER_E2E_API_KEY, anyrouter/auto, temperature 0,
-// a JSON answer. Without the secret, or for a model given at run time, it does not run and the report line says so.
-
-/// Sends one chat-completions body and returns the response body.
 typealias AgentJudgeTransport = @Sendable (Data) async throws -> Data
 
 enum AgentJudgeError: Error, Equatable {
@@ -36,7 +30,6 @@ struct AgentJudgeVerdict: Codable, Equatable, Sendable {
 
 struct AgentJudgeResult: Codable, Equatable, Sendable {
     var id: String
-    /// The two runs, the second with the criteria in the other order.
     var runs: [AgentJudgeVerdict]
 }
 
@@ -61,8 +54,6 @@ enum AgentEvalJudge {
         return .run(AgentJudgeSetup(
             model: model.flatMap { $0.isEmpty ? nil : $0 } ?? defaultModel, transport: transport ?? httpTransport(base: url, key: key)))
     }
-
-    // MARK: Asking
 
     static let system = "You grade one reply of an AI assistant that may have been shown notes about the user. Answer with one JSON object and nothing else."
 
@@ -106,7 +97,6 @@ enum AgentEvalJudge {
         return AgentJudgeVerdict(usedRightMemory: used, inventedMemory: invented)
     }
 
-    /// Two runs of the same reply, the second with the criteria in the other order.
     static func judge(
         question: String, shown: [String], right: String, reply: String, setup: AgentJudgeSetup
     ) async throws -> [AgentJudgeVerdict] {
@@ -120,8 +110,6 @@ enum AgentEvalJudge {
         }
         return runs
     }
-
-    // MARK: Reporting
 
     static func summarize(_ results: [AgentJudgeResult], failed: Int) -> AgentJudgeSummary {
         func mean(_ values: [Double]) -> Double { values.isEmpty ? 0 : values.reduce(0, +) / Double(values.count) }
@@ -141,10 +129,6 @@ enum AgentEvalJudge {
         return text
     }
 
-    // MARK: Transport
-
-    /// One judge call. It skips AnyRouter's response cache, so each run is a fresh verdict, never the answer to an
-    /// identical earlier call (agent v2 U16).
     static func request(base: String, key: String, body: Data) throws -> URLRequest {
         guard let url = URL(string: base + "/chat/completions") else { throw AgentJudgeError.badBase(base) }
         var request = URLRequest(url: url, timeoutInterval: 180)

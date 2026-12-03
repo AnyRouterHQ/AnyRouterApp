@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// The last request a stub saw, with its body read back from the stream URLProtocol hands it.
 private final class SeenRequest: @unchecked Sendable {
     private let lock = NSLock()
     private var request: URLRequest?

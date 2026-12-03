@@ -2,7 +2,6 @@ import Foundation
 import SwiftData
 @testable import AnyRouter
 
-/// Thread-safe flag the scripted engine flips when its stream is torn down.
 final class Flag: @unchecked Sendable {
     private let lock = NSLock()
     private var raw = false
@@ -18,7 +17,6 @@ final class Counter: @unchecked Sendable {
     func next() -> Int { lock.withLock { raw += 1; return raw } }
 }
 
-/// Thread-safe list of the model ids an engine was asked to stream with.
 final class ModelLog: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [String] = []
@@ -31,7 +29,6 @@ struct TestFailure: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// Records the executor of each stream call: nil, or the tool names.
 final class ToolsRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [[String]?] = []
@@ -39,7 +36,6 @@ final class ToolsRecorder: @unchecked Sendable {
     func record(_ tools: (any ToolHost)?) { lock.withLock { raw.append(tools?.specs.map(\.name)) } }
 }
 
-/// The text of the last message of every request an engine got.
 final class MessagesRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [String] = []
@@ -47,7 +43,6 @@ final class MessagesRecorder: @unchecked Sendable {
     func record(_ messages: [ModelMessage]) { lock.withLock { raw.append(messages.last?.content ?? "") } }
 }
 
-/// The system prompt of every call, in order (nil when none was sent).
 final class SystemPromptRecorder: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [String?] = []
@@ -55,7 +50,6 @@ final class SystemPromptRecorder: @unchecked Sendable {
     func record(_ system: String?) { lock.withLock { raw.append(system) } }
 }
 
-/// Tool host with fixed specs; never asked to run anything in these tests.
 struct StubToolHost: ToolHost {
     var specs: [ToolSpec] = [ToolSpec(name: "search", title: nil, description: "", schema: "{}", isReadOnly: true)]
     func execute(_ call: ToolCall) async -> ToolResult {
@@ -77,11 +71,8 @@ struct ScriptedEngine: ModelProvider {
     var hangs = false
     var terminated = Flag()
     var calls = Counter()
-    /// Model id of every call, in order.
     var usedModels = ModelLog()
-    /// When set, every call replies "reply N".
     var numberedReplies = false
-    /// Played after the text chunks, for example tool calls and results.
     var deltas: [ModelPart] = []
     var toolsSeen = ToolsRecorder()
     var messagesSeen = MessagesRecorder()
@@ -130,7 +121,6 @@ func testDefaults() -> UserDefaults {
     UserDefaults(suiteName: "anyrouter.tests.\(UUID().uuidString)")!
 }
 
-/// Polls the main actor until `condition` holds or the attempts run out.
 @MainActor
 func waitUntil(_ condition: () -> Bool) async -> Bool {
     for _ in 0..<500 {

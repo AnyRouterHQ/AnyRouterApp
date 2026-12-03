@@ -1,7 +1,5 @@
 import XCTest
 
-/// Picks each theme in Settings while the sheet stays open and attaches a screenshot after each,
-/// so a regression where the open sheet keeps the old theme is visible in the result bundle.
 @MainActor
 final class ThemeTests: XCTestCase {
     func testThemeChangesApplyInsideTheOpenSettingsSheet() {

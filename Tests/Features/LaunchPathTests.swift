@@ -27,14 +27,12 @@ private final class HeldStart: @unchecked Sendable {
         lock.withLock { starts.append(start) }
     }
 
-    /// Off the main thread, as the app's deferral runs it.
     func runOffMain() async {
         let held = lock.withLock { starts }
         await Task.detached { held.forEach { $0() } }.value
     }
 }
 
-/// Launch must not wait for the Keychain or for the Sentry SDK.
 @MainActor
 struct LaunchPathTests {
     private let dsn = "https://k@h.example.io/1"

@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// A chat's summary in memory when it loses focus (agent design 2.3, unit M6).
 @MainActor
 struct ChatSummaryChatTests {
     @MainActor private struct Rig {

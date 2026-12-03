@@ -1,7 +1,5 @@
 import XCTest
 
-/// Unit X1: a reply from the model on this device that could not answer offers "Ask a cloud model"; a notice names
-/// AnyRouter before the chat leaves the device, and the question then goes to a cloud model.
 @MainActor
 final class AskCloudTests: XCTestCase {
     func testATooLongDeviceReplyOffersACloudModelBehindANotice() {

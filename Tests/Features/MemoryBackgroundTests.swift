@@ -41,7 +41,6 @@ struct MemoryBackgroundTests {
         #expect(await waitUntil { unloaded.value })
     }
 
-    /// iPad: a second window in front still uses the model.
     @Test func aModelIsKeptWhileAnotherWindowIsActive() async {
         let unloaded = Flag()
         let memory = monitor(unloaded: unloaded)
@@ -64,7 +63,6 @@ struct MemoryBackgroundTests {
         #expect(await waitUntil { unloaded.value })
     }
 
-    /// A refresh that finds nothing new must not wake the views that watch the monitor.
     @Test func aRefreshWithNothingNewPublishesNothing() async {
         let memory = monitor(unloaded: Flag())
         let changed = Flag()

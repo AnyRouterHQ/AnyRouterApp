@@ -88,8 +88,6 @@ struct PresetOptionsTests {
         #expect(items.first?.options == nil)
     }
 
-    // MARK: Chat
-
     private func chat() async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         let registry = ModelRegistry()

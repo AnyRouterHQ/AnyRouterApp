@@ -44,7 +44,6 @@ struct RunBudgetLogicTests {
         #expect(once.flatMap { $0 }.map { $0.text.hasPrefix("[Result cleared") } == [true, false, false, false, false])
     }
 
-    /// Agent v2 U20: error results are cleared after every other old result; the newest three are still never cleared.
     @Test func errorResultsAreClearedLast() {
         let failed = RunBudgetLogic.Result(name: "fetch_url", argumentsJSON: "{}", text: "refused", isError: true)
         let rounds = [[failed, result("a")], [result("b")], [result("c"), result("d"), result("e")]]
@@ -66,8 +65,6 @@ struct RunBudgetLogicTests {
         #expect(cleared(9) == [true, true, false, false, false])
     }
 
-    /// Agent design 3.4: a cloud run clears only when the rounds do not fit, and then at least 8,000 tokens at once,
-    /// because each clearing breaks the provider's prompt cache from that point.
     @Test func aCloudRunClearsOnlyInLargeSteps() {
         let pages = (0..<5).map { result("r\($0)", text: String(repeating: "x", count: 5_000)) }
         let rounds = pages.map { [$0] }

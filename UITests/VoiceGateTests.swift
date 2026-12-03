@@ -1,8 +1,5 @@
 import XCTest
 
-/// Voice Mode's gate (the cover the voice button opens before a speech model is on the phone): it names the model and its
-/// download, and Not now closes it. The download itself is VoiceDownloadTests. When a speech model is already usable the
-/// voice button dictates at once and the test is skipped, as in ScreenshotTests.testVoiceModeGate.
 @MainActor
 final class VoiceGateTests: XCTestCase {
     func testTheGateNamesTheModelAndNotNowClosesIt() throws {

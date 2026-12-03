@@ -6,8 +6,6 @@ struct WhisperRulesTests {
         WhisperSegment(start: start, end: end, text: text)
     }
 
-    // MARK: Transcript
-
     @Test func allButTheLastTwoPhrasesAreConfirmedSoTheNextPassStartsAfterThem() {
         var transcript = WhisperTranscript()
         transcript.apply([seg(0, 2, " one"), seg(2, 4, " two"), seg(4, 6, " three"), seg(6, 8, " four")])
@@ -28,7 +26,6 @@ struct WhisperRulesTests {
         var transcript = WhisperTranscript()
         transcript.apply([seg(0, 2, "a"), seg(2, 4, "b"), seg(4, 6, "c")])
         #expect(transcript.confirmedEnd == 2)
-        // A pass that overlaps the confirmed phrase must not add it twice.
         transcript.apply([seg(0, 2, "a"), seg(2, 4, "b"), seg(4, 6, "c"), seg(6, 8, "d"), seg(8, 10, "e")])
         #expect(transcript.confirmed.map(\.text) == ["a", "b", "c"])
         #expect(transcript.text == "a b c d e")
@@ -52,8 +49,6 @@ struct WhisperRulesTests {
         transcript.apply([seg(0, 1, "<|startoftranscript|><|vi|> Xin chào<|endoftext|>"), seg(1, 2, "  <|nospeech|> ")], isFinal: true)
         #expect(transcript.text == "Xin chào")
     }
-
-    // MARK: Language
 
     @Test func detectionWaitsForEnoughSpeechAndHappensOnce() {
         var trigger = WhisperLanguageTrigger(forced: nil)
@@ -85,8 +80,6 @@ struct WhisperRulesTests {
         #expect(WhisperLanguages.whisperCode(for: .english) == "en")
     }
 
-    // MARK: Audio
-
     @Test func voicedSecondsCountsOnlyLoudBuffers() {
         let energy: [Float] = [0.0, 0.9, 0.8, 0.1]
         #expect(WhisperVoice.voicedSeconds(energy: energy, sampleCount: 64_000) == 2)
@@ -100,12 +93,9 @@ struct WhisperRulesTests {
         #expect(!WhisperPacing.shouldTranscribe(energy: loud, sampleCount: 24_000, transcribedSamples: 16_000))
         #expect(WhisperPacing.shouldTranscribe(energy: loud, sampleCount: 48_000, transcribedSamples: 16_000))
         #expect(!WhisperPacing.shouldTranscribe(energy: quiet, sampleCount: 48_000, transcribedSamples: 16_000))
-        // Speech earlier in the recording does not count for the new part.
         let spokeThenSilence = [Float](repeating: 0.9, count: 5) + [Float](repeating: 0.0, count: 15)
         #expect(!WhisperPacing.shouldTranscribe(energy: spokeThenSilence, sampleCount: 48_000, transcribedSamples: 16_000))
     }
-
-    // MARK: Errors
 
     @Test func failuresBecomeMessagesTheUserCanActOn() {
         #expect(WhisperFailure.map(VoiceError.microphoneDenied) == .microphoneDenied)

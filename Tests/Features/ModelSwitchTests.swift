@@ -46,8 +46,8 @@ struct ModelSwitchTests {
         await r.vm.send()?.value
         #expect(r.vm.messages.last?.content == "from apple")
 
-        r.vm.choose(cloudA) // from the pill or the sheet
-        #expect(r.vm.model?.id == cloudA.id) // the pill shows it at once
+        r.vm.choose(cloudA)
+        #expect(r.vm.model?.id == cloudA.id)
         r.vm.input = "second"
         await r.vm.send()?.value
 
@@ -55,7 +55,7 @@ struct ModelSwitchTests {
         #expect(r.cloud.usedModels.values == [cloudA.id])
         #expect(r.vm.messages.map(\.content) == ["first", "from apple", "second", "from cloud"])
         #expect(r.vm.thread?.modelID == cloudA.id)
-        #expect(r.reopen().model?.id == cloudA.id) // reopening the thread shows the new model
+        #expect(r.reopen().model?.id == cloudA.id)
         #expect(r.vm.modelChoiceCount == 2, "each pick gives one selection tap")
         #expect(r.reopen().modelChoiceCount == 0, "opening a thread with its own model is not a pick")
     }

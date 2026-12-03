@@ -6,8 +6,6 @@ import Testing
 private final class GroundingFixtureAnchor {}
 
 struct WebGroundingTests {
-    // MARK: Does the message need the web
-
     @Test func questionsAboutNowAndSearchRequestsNeedTheWeb() {
         let needs = [
             "What's the latest news about Swift 7?",
@@ -66,8 +64,6 @@ struct WebGroundingTests {
         #expect(!WebGrounding.appliesTo(.anyrouter))
     }
 
-    // MARK: Reading Exa's answer
-
     @Test func theRecordedExaAnswerGivesTitleUrlAndACappedSnippet() throws {
         let url = try #require(Bundle(for: GroundingFixtureAnchor.self).url(forResource: "exa-search", withExtension: "txt"))
         let raw = try String(contentsOf: url, encoding: .utf8)
@@ -104,8 +100,6 @@ struct WebGroundingTests {
         #expect(WebGrounding.parse("no results here").isEmpty)
         #expect(WebGrounding.parse("").isEmpty)
     }
-
-    // MARK: Context
 
     @Test func theContextHoldsTheTopThreeWithACitationInstruction() throws {
         let sources = (1...5).map { WebGrounding.Source(title: "Title \($0)", url: "https://e.example/\($0)", snippet: "snippet \($0)") }

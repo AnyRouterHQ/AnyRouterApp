@@ -2,17 +2,6 @@ import XCTest
 
 @testable import AnyRouter
 
-/// Agent v2 U15's keep-or-drop measurement. Opt in with `RUN_DEVICE_EVALS=1` (for xcodebuild:
-/// `TEST_RUNNER_RUN_DEVICE_EVALS=1`) on a device with Apple Intelligence, like `AgentEvalDeviceTests`. It skips everywhere
-/// else, with the reason, because the Simulator has no model assets.
-///
-/// A 3-turn chat runs 5 times with a kept session and 5 times with `reuses: false`, the two arms taking turns so that heat
-/// and background load favour neither. Each turn's time to the first token is recorded; turns 2 and 3 decide. The verdict
-/// is printed and recorded with `SmokeReport`; it never fails the test. If it says "drop", set
-/// `AppleFoundationEngine.reusesSessions` to `false`.
-///
-/// Both arms run without prewarm and without tools, so the only difference is the session. Prewarm has no arm here: it
-/// returns at once and its gain depends on how long the person types, which this loop does not imitate.
 final class AppleSessionDeviceTests: XCTestCase {
     private static let runs = 5
     private static let questions = ["Name a fruit.", "Name a color.", "Name an animal."]
@@ -26,7 +15,6 @@ final class AppleSessionDeviceTests: XCTestCase {
         }
     }
 
-    /// Milliseconds to the first text of each turn of a new 3-turn chat.
     private func chatTimes(model: ModelDescriptor, engine: AppleFoundationEngine, keeper: AppleSessionKeeper<AppleKeptSession>) async throws -> [Double] {
         let apple = AppleChatModel(descriptor: model, pcc: engine.pcc, sessions: keeper)
         var params = GenerationParams()

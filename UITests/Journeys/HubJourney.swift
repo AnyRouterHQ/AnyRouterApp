@@ -1,6 +1,5 @@
 import XCTest
 
-/// Manage models (hub): installed and downloading models, sort and filter menus, search narrows the list.
 @MainActor
 final class HubJourney: JourneyCase {
     private func card(_ app: XCUIApplication, _ text: String) -> XCUIElement {
@@ -11,7 +10,6 @@ final class HubJourney: JourneyCase {
         runPasses { app, _ in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             openSettings(app)
-            // The hub moved: Settings > Local Models > Browse all models.
             let local = button(app, containing: "Local Models")
             reveal(local, in: app)
             local.tap()
@@ -40,7 +38,6 @@ final class HubJourney: JourneyCase {
             app.buttons["hub.filter"].tap()
             sleep(1)
             step("hub-filter-menu")
-            // Tapping the menu button again closes the menu without touching a row.
             app.buttons["hub.filter"].tap()
             sleep(1)
 

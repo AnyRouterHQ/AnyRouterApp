@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Bold that CommonMark refuses next to punctuation (curly quotes, colons) used to show literal asterisks.
 struct MarkdownEmphasisTests {
     private func plain(_ markdown: String) -> String { ReplyAttributedText.make(markdown).string }
 

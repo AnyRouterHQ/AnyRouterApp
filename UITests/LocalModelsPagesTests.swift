@@ -1,7 +1,5 @@
 import XCTest
 
-/// Pages under Settings > Local Models that no other flow opens: the system model's page, and Advanced with the
-/// catalog sources (the shared catalog's page, the repo field). Nothing is downloaded or added.
 @MainActor
 final class LocalModelsPagesTests: XCTestCase {
     func testTheSystemModelPageSetsTheDefaultAndLinksToSampling() {

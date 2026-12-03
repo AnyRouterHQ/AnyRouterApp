@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Tab, sort and filter combinations of the AnyRouter tab, with a fixture of the server's usage order.
 struct CloudListLogicTests {
     private let models: [ModelDescriptor] = [
         cloudModel("anyrouter/auto", name: "AnyRouter Auto", input: 0, output: 0, billing: .free, created: 100),
@@ -16,7 +15,6 @@ struct CloudListLogicTests {
         cloudModel("vendor/nopricing", name: "No Pricing", input: nil, output: nil, created: nil),
     ]
 
-    // Server order: most used first. Models missing here sort after the ranked ones.
     private let rank: [String: Int] = [
         "openai/gpt-mini": 0, "anthropic/claude-sonnet": 1, "vendor/locked": 2, "google/gemini-flash": 3,
     ]
@@ -32,7 +30,7 @@ struct CloudListLogicTests {
 
     @Test func topUsageFollowsTheServerOrderWithPresetsAmongTheOthersAndUnusableLast() {
         #expect(names(.topUsage) == [
-            "GPT Mini", "Claude Sonnet", "Gemini Flash", // usable and ranked
+            "GPT Mini", "Claude Sonnet", "Gemini Flash",
             "AnyRouter Auto", "AnyRouter Free", "Freebie", "No Pricing", // usable, not ranked: A-Z, presets get no lead
             "Locked", // needs a key: after every usable model, still listed
         ])

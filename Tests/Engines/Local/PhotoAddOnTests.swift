@@ -32,8 +32,6 @@ struct PhotoAddOnTests {
         try JSONDecoder().decode(CatalogVision.self, from: Data(json.utf8))
     }
 
-    // MARK: Catalog
-
     @Test func theOptionalFlagIsReadAndKeptAndOldEntriesStayRequired() throws {
         let optional = try decodeVision(##"{"mmprojFile":"p.gguf","mmprojSize":5,"optional":true}"##)
         #expect(optional.isOptional == true)
@@ -79,8 +77,6 @@ struct PhotoAddOnTests {
         #expect(entries[1].vision?.isOptional == true)
     }
 
-    // MARK: Download
-
     @Test func theModelsOwnDownloadLeavesAnOptionalProjectorOutAndTheAddOnFetchesOnlyTheProjector() throws {
         let files = [
             HFFile(path: Self.weights, size: 1_000_000_000, sha256: "aa"),
@@ -111,8 +107,6 @@ struct PhotoAddOnTests {
         try storage.writeJob(record)
         #expect(storage.pendingJobs() == [record], "an interrupted add-on download is found again at launch")
     }
-
-    // MARK: Which projector is on disk
 
     @Test func theProjectorIsFoundInTheModelsDownloadOrAsTheAddOnAndOnlyWhileTheFileExists() throws {
         let storage = LocalModelStorage(root: makeTempDirectory())

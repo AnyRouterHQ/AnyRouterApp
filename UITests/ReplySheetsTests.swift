@@ -1,7 +1,5 @@
 import XCTest
 
-/// The sheets under a finished reply's footer: the sources list, the details of a reply, and the memories a reply used.
-/// Each opens from the footer row and closes again. Demo data; no page is opened in Safari.
 @MainActor
 final class ReplySheetsTests: XCTestCase {
     private func openChat(titled title: String, extra: [String] = []) -> XCUIApplication {

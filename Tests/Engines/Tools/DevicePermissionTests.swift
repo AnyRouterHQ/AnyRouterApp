@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// What iOS says about each kind, and how often the app asked it.
 private final class FakeDeviceSystem: DevicePermissionSystem, @unchecked Sendable {
     private let lock = NSLock()
     private var current: DevicePermission.Status
@@ -34,7 +33,6 @@ private final class FakeDeviceSystem: DevicePermissionSystem, @unchecked Sendabl
     }
 }
 
-/// The inline card: answers after `delay`, and only once `open` is set when it waits for the test.
 private final class FakeCard: ToolApproving, @unchecked Sendable {
     private let lock = NSLock()
     private let decision: ToolDecision
@@ -59,7 +57,6 @@ private final class FakeCard: ToolApproving, @unchecked Sendable {
     }
 }
 
-/// A tool that reads the calendar and counts its runs.
 private final class CalendarTool: BuiltInTool, @unchecked Sendable {
     let name = "read_calendar", title = "Calendar", summary = "", description = "", schema: JSONSchema = "{}"
     let permission: DevicePermission? = .calendar
@@ -144,7 +141,6 @@ struct DevicePermissionHostTests {
         let first = call("c1"), second = call("c2")
         async let one = host.execute(first)
         async let two = host.execute(second)
-        // Both calls reached the broker while the card is still up.
         for _ in 0..<1000 where system.statusReads < 2 { try? await Task.sleep(for: .milliseconds(5)) }
         #expect(system.statusReads == 2)
         card.open()

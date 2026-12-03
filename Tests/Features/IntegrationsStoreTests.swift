@@ -31,7 +31,6 @@ final class IntegrationsStoreTests: XCTestCase {
             XCTAssertEqual($0 as? IntegrationsLogic.URLProblem, .keychain)
         }
         XCTAssertTrue(store.customServers.isEmpty)
-        // A server without a token needs no Keychain write.
         XCTAssertNoThrow(try store.addServer(name: "open", urlString: "https://open.example.com/mcp", token: ""))
     }
 
@@ -82,7 +81,6 @@ final class IntegrationsStoreTests: XCTestCase {
         XCTAssertFalse(store.enabledTools.contains { $0.tool.name == "get_credits" })
         XCTAssertEqual(store.enabledTools.count, 4)
 
-        // A new store on the same defaults sees the switch and the server.
         let reopened = makeStore(defaults: defaults)
         XCTAssertEqual(reopened.customServers, [server])
         XCTAssertFalse(reopened.isEnabled(credits, on: server))
@@ -152,7 +150,6 @@ final class IntegrationsStoreTests: XCTestCase {
     }
 }
 
-/// Mutable token the store reads, like the Keychain.
 private final class TokenBox: @unchecked Sendable {
     private let lock = NSLock()
     private var current: String?

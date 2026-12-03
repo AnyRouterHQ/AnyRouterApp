@@ -8,7 +8,6 @@ struct ScrollFollowTests {
         #expect(!ScrollFollow.following(from: .tracking, to: .interacting, atBottom: true, was: true))
     }
 
-    /// The operator's bug: scrolled back to the bottom by hand, the list follows again, so the button goes away.
     @Test func settlingAtTheBottomAfterAGestureFollowsAgainAndHidesTheButton() {
         for old in [ScrollPhase.decelerating, .interacting, .tracking] {
             let following = ScrollFollow.following(from: old, to: .idle, atBottom: true, was: false)
@@ -33,7 +32,6 @@ struct ScrollFollowTests {
         #expect(ScrollFollow.settle(after: opened, lastQuestionID: question) == .bottom)
     }
 
-    /// The question is added before the stream starts: the list goes to it once, never to the end first.
     @Test func aSentQuestionSettlesBeforeItsStreamStarts() {
         let question = UUID()
         let sent = ScrollFollow.Event.messagesChanged(isStreaming: false, lastIsQuestion: true)

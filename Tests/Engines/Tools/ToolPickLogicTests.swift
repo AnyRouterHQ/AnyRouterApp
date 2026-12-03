@@ -10,7 +10,6 @@ struct ToolPickLogicTests {
         ToolSpec(name: name, title: nil, description: description, schema: "{}", isReadOnly: true)
     }
 
-    /// The built-in descriptions as the app ships them, and one plugin tool.
     private let candidates = [
         spec("current_date_time", "Get the current local date and time on this device. Call it without arguments unless the user names another time zone."),
         spec("calculator", "Evaluate an arithmetic expression. Supports + - * / % ^, parentheses, sqrt, abs, round, floor, ceil, ln, exp, and the constants pi and e."),
@@ -49,7 +48,6 @@ struct ToolPickLogicTests {
         cases.filter { item in shape(item.question).contains { $0.name == item.tool } }.count
     }
 
-    /// The picked four hold the right tool for at least 90% of the questions, and for more than today's fixed four.
     @Test func thePickHoldsTheRightToolForNineInTenQuestions() {
         let baseline = hits { _ in ToolProfile.compact.shaped(candidates) }
         let picked = hits { ToolProfile.compact.shaped(candidates, pick: .fresh(question: $0)) }

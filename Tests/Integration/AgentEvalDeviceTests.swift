@@ -53,9 +53,6 @@ final class AgentEvalDeviceTests: XCTestCase {
         XCTAssertEqual(result.cases.count, 10)
     }
 
-    /// Agent v2 U14: decoded over prompt for each turn of a 3-turn chat on an installed MLX model, as the GGUF smoke test
-    /// reads it. Turn 1 reads 1.00, since its session is new; turns 2 and 3 must read 0.35 or less, because the model goes
-    /// on in the session it kept. The same chat without a session id is the baseline: every turn reads 1.00.
     func testInstalledMLXModelKeepsItsSessionAcrossTheTurnsOfAChat() async throws {
         try requireOptIn()
         guard case .available = MLXEngine.availability else { throw XCTSkip("MLX needs a device with a GPU, not the Simulator.") }

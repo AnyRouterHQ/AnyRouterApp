@@ -2,12 +2,10 @@ import Foundation
 
 @testable import AnyRouter
 
-/// A canned HTTP response.
 struct StubResponse: Sendable {
     var status = 200
     var headers: [String: String] = ["Content-Type": "application/json"]
     var body: Data
-    /// When set, the answer is held back until the gate is released.
     var gate: StubGate?
 
     init(status: Int = 200, headers: [String: String] = ["Content-Type": "application/json"], body: String = "") {
@@ -51,7 +49,6 @@ final class StubGate: @unchecked Sendable {
     }
 }
 
-/// What the stub saw.
 struct RecordedRequest: Sendable {
     var method: String
     var headers: [String: String]
@@ -69,7 +66,6 @@ final class MCPStubProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) private static var handlers: [String: @Sendable (RecordedRequest) -> StubResponse] = [:]
     nonisolated(unsafe) private static var recorded: [String: [RecordedRequest]] = [:]
 
-    /// Registers a handler for a fresh host and returns the server URL.
     static func register(_ handler: @escaping @Sendable (RecordedRequest) -> StubResponse) -> URL {
         let host = "mcp-\(UUID().uuidString.lowercased()).test"
         lock.withLock { handlers[host] = handler }
@@ -136,13 +132,11 @@ final class MCPStubProtocol: URLProtocol, @unchecked Sendable {
     }
 }
 
-/// In-memory token store.
 final class FakeCredentialStore: MCPCredentialStoring, @unchecked Sendable {
     private let lock = NSLock()
     private var tokens: [String: String] = [:]
 
     func token(for serverID: String) -> String? { lock.withLock { tokens[serverID] } }
-    /// When set, `save` fails like a locked Keychain.
     var failsSaves = false
 
     func save(token: String, for serverID: String) -> Bool {
@@ -156,7 +150,6 @@ final class FakeCredentialStore: MCPCredentialStoring, @unchecked Sendable {
 }
 
 extension StubResponse {
-    /// The same JSON with trailing spaces, so a size cap has something to refuse.
     func withPadding(_ bytes: Int) -> StubResponse {
         var copy = self
         copy.body.append(Data(repeating: 0x20, count: bytes))
@@ -221,7 +214,6 @@ enum MCPFixtures {
         """
 }
 
-/// Standard handler: answers initialize, tools/list and tools/call with the fixtures above.
 func standardMCPHandler(
     sessionID: String? = "sess-1",
     toolCall: @escaping @Sendable (RecordedRequest) -> StubResponse = { MCPFixtures.reply(MCPFixtures.callText, to: $0) }

@@ -3,8 +3,6 @@ import Testing
 @testable import AnyRouter
 
 struct FamilyLogicTests {
-    // MARK: Builders
-
     private func entry(
         _ id: String, family: String? = "fam", name: String = "Fam", source: ModelSource = .gguf, params: String = "1B",
         size: Int64 = 1_000_000_000, fit: ModelFit = .fits, deprecated: Bool = false, released: String? = nil,
@@ -28,7 +26,6 @@ struct FamilyLogicTests {
             variants: variants)
     }
 
-    /// The bundled catalog's current families, with each size judged by `FitPlanner` over a device class.
     private func families(_ deviceClass: DeviceClass, _ kind: MemoryLimitKind) throws -> [LocalModelFamily] {
         let memory = deviceClass.memory(kind)
         let entries = try BundledCatalog.load().models.map { model -> LocalModelEntry in
@@ -47,8 +44,6 @@ struct FamilyLogicTests {
         }
         return FamilyLogic.families(from: entries)
     }
-
-    // MARK: Grouping
 
     @Test func entriesAreGroupedByFamilyInCatalogOrderAndDeprecatedOnesAreLeftOut() {
         let entries = [
@@ -88,8 +83,6 @@ struct FamilyLogicTests {
         #expect(!ids.contains("gemma-3") && !ids.contains("qwen-3") && !ids.contains("llama-3-2"))
     }
 
-    // MARK: Sizes
-
     @Test func parameterCountsReadAsBillions() {
         #expect(FamilyLogic.billions(of: "4B") == 4)
         #expect(FamilyLogic.billions(of: "E2B") == 2)
@@ -102,8 +95,6 @@ struct FamilyLogicTests {
         #expect(FamilyLogic.billions(of: nil) == nil)
     }
 
-    // MARK: Fit summary
-
     @Test func theFamilyRowSaysHowManySizesFit() {
         let fits = entry("1"), tight = entry("2", fit: .tight), big = entry("3", fit: .wontFit)
         #expect(FamilyLogic.fitSummary(family("f", variants: [fits, tight, big]), device: "iPhone") == "2 of 3 sizes fit")
@@ -113,8 +104,6 @@ struct FamilyLogicTests {
         #expect(FamilyLogic.fitSummary(family("f", variants: [entry("4", unavailable: "needs a GPU")]), device: "iPhone")
             == "No size fits this iPhone", "a size blocked for another reason does not count")
     }
-
-    // MARK: Recommended
 
     @Test func theBiggestSizeThatRunsWellIsRecommendedAndAFileThatOnlyFitsTightlyIsNot() {
         let small = entry("small", params: "2B", size: 1)
@@ -138,8 +127,6 @@ struct FamilyLogicTests {
         #expect(FamilyLogic.recommendedVariantID(in: family("f", variants: [blocked, ok])) == "ok")
     }
 
-    /// The real catalog on one device class: the recommended size of each family.
-    /// "none" when no size of the family runs well.
     private func recommended(_ deviceClass: DeviceClass, _ kind: MemoryLimitKind) throws -> [String: String] {
         let list = try families(deviceClass, kind)
         return Dictionary(uniqueKeysWithValues: list.map { family in
@@ -174,7 +161,6 @@ struct FamilyLogicTests {
         #expect(!entries.contains { $0.familyID == "gemma-4-heretic" })
     }
 
-    /// Both Inkling files are 26B GGUF. The recommendation has to name the file.
     @Test func inklingRecommendsTheFileThatRunsWell() throws {
         let models = try BundledCatalog.load().models.filter { $0.familyID == "inkling-2" }
         let smaller = try #require(models.first { $0.file?.contains("IQ1_S") == true })
@@ -215,8 +201,6 @@ struct FamilyLogicTests {
         return FamilyLogic.recommendedVariantID(in: family)
     }
 
-    // MARK: Short list
-
     @Test func theShortListHasTopPicksFirstThenTheBiggerModelAndHonorsTheLimit() {
         let pick = family("pick", badges: ["recommended"], variants: [entry("pick-2b", params: "2B", size: 2)])
         let big = family("big", variants: [entry("big-4b", params: "4B", size: 4)])
@@ -242,8 +226,6 @@ struct FamilyLogicTests {
         #expect(try lead(.gb12, .standard) == ["Gemma 4/E2B/gguf", "MiniCPM 5/2B/gguf", "Qwen 3.5/2B/gguf", "LFM 3 VL/2B/gguf", "LFM 3/1.7B/gguf"])
         #expect(try lead(.gb4, .standard).isEmpty)
     }
-
-    // MARK: Sort
 
     private var sample: [LocalModelFamily] {
         [
@@ -289,8 +271,6 @@ struct FamilyLogicTests {
         #expect(FamilySort.allCases.map(\.title) == ["Recommended", "Smallest", "Newest", "Name"])
         #expect(FamilySort.allCases.map(\.id) == ["recommended", "smallest", "newest", "name"])
     }
-
-    // MARK: Filter
 
     /// Browse lists every family: the estimate is a guess, so nothing is hidden until the person asks for "Fits this
     /// device".

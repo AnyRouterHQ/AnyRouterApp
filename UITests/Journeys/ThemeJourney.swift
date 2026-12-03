@@ -1,6 +1,5 @@
 import XCTest
 
-/// Theme: pick Dark in Settings, see it apply while the sheet is open, relaunch and see it persist; then Light.
 @MainActor
 final class ThemeJourney: JourneyCase {
     private func choose(_ theme: String, _ app: XCUIApplication) {

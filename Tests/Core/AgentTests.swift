@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// A model that plays one scripted round per request and keeps what each request carried.
 private final class ScriptedStep: ChatModel, @unchecked Sendable {
     let descriptor = testModel()
     let traits: ModelTraits
@@ -46,7 +45,6 @@ private final class ScriptedStep: ChatModel, @unchecked Sendable {
 
 private struct Failing: Error, Equatable {}
 
-/// A model whose request fails.
 private struct BrokenStep: ChatModel {
     let descriptor = testModel()
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
@@ -54,7 +52,6 @@ private struct BrokenStep: ChatModel {
     }
 }
 
-/// Answers `boom` with an error, `slow` after a long wait, `page` with `pageLength` characters, anything else with its arguments.
 private final class LoopHost: ToolHost, @unchecked Sendable {
     let specs = [ToolSpec(name: "look", title: nil, description: "", schema: "{}", isReadOnly: true)]
     var pageLength = 6_000
@@ -78,7 +75,6 @@ private final class LoopHost: ToolHost, @unchecked Sendable {
     }
 }
 
-/// Keeps what each run handed back when it ended.
 private final class EndHost: ToolHost, @unchecked Sendable {
     let specs = [ToolSpec(name: "look", title: nil, description: "", schema: "{}", isReadOnly: true)]
     private let lock = NSLock()
@@ -128,7 +124,6 @@ struct AgentTests {
         #expect(step.requests[1].rounds == [AgentRound(text: "Let me look. ", calls: [call("c1")], results: [result])])
     }
 
-    /// Agent v2 U5b: the host gets the rounds the last request sent and the answer, so the next turn sends the same bytes.
     @Test func aRunHandsItsHostTheRoundsItSentAndTheAnswer() async {
         let step = ScriptedStep([
             [.text("Let me look. "), .toolCall(call("c1")), .finish(reason: "tool_calls")],
@@ -145,7 +140,6 @@ struct AgentTests {
         #expect(plain.ended.isEmpty, "a reply without a tool round has nothing to send again")
     }
 
-    /// A reply sent with its run is parts in the order the run wrote them, and reads back as the same rounds.
     @Test func aReplySentWithItsRunReadsBackAsItsRounds() {
         let first = AgentRound(
             text: "Let me look. ", calls: [call("c1")], results: [ToolResult(callID: "c1", name: "look", text: "a", isError: false)])
@@ -268,7 +262,6 @@ struct AgentTests {
     }
 }
 
-/// A host that keeps the rounds the loop announces before running them, and the calls it ran.
 private final class RoundHost: ToolHost, @unchecked Sendable {
     let specs = [ToolSpec(name: "look", title: nil, description: "", schema: "{}", isReadOnly: true)]
     private let lock = NSLock()
@@ -288,7 +281,6 @@ private final class RoundHost: ToolHost, @unchecked Sendable {
     }
 }
 
-/// G4: a run that stopped for approval goes on from where it stopped (agent design 1.3).
 struct AgentResumeTests {
     @Test func everyRoundIsAnnouncedWithAllItsCallsBeforeTheFirstRuns() async {
         let step = ScriptedStep([
@@ -329,7 +321,6 @@ struct AgentResumeTests {
     }
 }
 
-/// A host whose one tool is the demo's note.
 private struct NoteHost: ToolHost {
     let specs = [ToolSpec(name: DemoSendNoteTool.toolName, title: nil, description: "", schema: "{}", isReadOnly: false)]
     func execute(_ call: ToolCall) async -> ToolResult {
@@ -337,7 +328,6 @@ private struct NoteHost: ToolHost {
     }
 }
 
-/// A host that repeats a line after the last result from round 3, as the chat's notes do.
 private struct RecitingHost: ToolHost {
     let specs = [ToolSpec(name: "look", title: nil, description: "", schema: "{}", isReadOnly: true)]
     func execute(_ call: ToolCall) async -> ToolResult {
@@ -346,7 +336,6 @@ private struct RecitingHost: ToolHost {
     func recitation() async -> String? { "Your notes" }
 }
 
-/// A model that says nothing of itself.
 private struct PlainModel: ChatModel {
     let descriptor = testModel()
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
@@ -354,7 +343,6 @@ private struct PlainModel: ChatModel {
     }
 }
 
-/// Puts the round's number in its system text and keeps results as the host gave them.
 private struct NumberingPreparer: StepPreparing {
     let request: ModelRequest
     func prepare(after rounds: [AgentRound], toolsOn: Bool) async -> (request: ModelRequest, rounds: [AgentRound]) {
@@ -369,7 +357,6 @@ private func done(_ id: String, _ text: String = "saw") -> ToolResult {
     ToolResult(callID: id, name: "look", text: text, isError: false)
 }
 
-/// Agent v2 K2a: the stop conditions replace each loop's own limits, and a run stops where it did before.
 struct AgentStopTests {
     @Test func eachConditionGivesTheMostToolRounds() {
         #expect(StopCondition.steps(3).maxRounds(AgentProgress(round: 0)) == 3)
@@ -402,7 +389,6 @@ struct AgentStopTests {
         #expect(host.calls.map(\.id) == ["a", "b"], "the calls of the round that reached it still run")
     }
 
-    /// The demo approval model keeps its two rounds: the note, then what it returned.
     @Test func theDemoApprovalModelProposesTheNoteThenSaysWhatItReturned() async {
         let model = DemoApprovalModel(base: DemoModel(descriptor: testModel()))
         #expect(model.traits.maxToolRounds == 2)
@@ -427,8 +413,6 @@ struct AgentStopTests {
     }
 }
 
-/// Agent v2 K2a: `ChatStepPreparer` shapes each round the way the loop did: the rounds as replies after the question, the
-/// recitation from round 3, tools off on the round that must answer, and a device model's results cut to what is left.
 struct ChatStepPreparerTests {
     private let question = ModelMessage(role: .user, content: "Look twice.")
 

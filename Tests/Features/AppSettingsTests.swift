@@ -36,7 +36,6 @@ struct AppSettingsTests {
         #expect(AppSettings(defaults: d).showKeyboardOnLaunch)
     }
 
-    /// Tools on this device's models start on; a person who turned them off keeps that, and the engines read the same answer.
     @Test func onDeviceToolsAreOnUntilTurnedOff() {
         let d = testDefaults()
         #expect(AppSettings(defaults: d).onDeviceTools)

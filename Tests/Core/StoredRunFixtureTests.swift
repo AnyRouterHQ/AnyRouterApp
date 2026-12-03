@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// A model on the app's loop that answers once and keeps each request.
 private final class AnsweringModel: ChatModel, @unchecked Sendable {
     let descriptor = testModel(id: "anyrouter/auto", source: .anyrouter)
     let traits = ModelTraits(maxToolRounds: 8)
@@ -21,7 +20,6 @@ private final class AnsweringModel: ChatModel, @unchecked Sendable {
     }
 }
 
-/// Runs `send_email`, the call the saved run waits on.
 private struct EmailHost: ToolHost {
     let specs = [ToolSpec(name: "send_email", title: nil, description: "", schema: "{}", sideEffect: .external)]
     func execute(_ call: ToolCall) async -> ToolResult {

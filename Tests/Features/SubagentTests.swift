@@ -13,8 +13,6 @@ struct SubagentTests {
 
     private let delegate = SubagentLogic.toolName
 
-    // MARK: Reading the delegation
-
     @Test func onlyADelegationIsASubagent() {
         #expect(SubagentLogic.make(step("1", "web_search")) == nil)
         #expect(SubagentLogic.isSubagent(step("1", delegate)))
@@ -57,8 +55,6 @@ struct SubagentTests {
         }
     }
 
-    // MARK: Heading
-
     @Test func theHeadingNamesTheSubagentAndCountsItsSteps() throws {
         func heading(_ count: Int) throws -> String {
             let children = (0..<count).map { step("c\($0)", "calculator") }
@@ -69,8 +65,6 @@ struct SubagentTests {
         #expect(try heading(1) == "Subagent · Research · 1 step")
         #expect(try heading(4) == "Subagent · Research · 4 steps")
     }
-
-    // MARK: In a reply
 
     @Test func subagentsAreCardsAfterTheToolsAndBeforeTheAnswer() {
         let search = step("s", "web_search", result: done("s", "web_search"))
@@ -93,8 +87,6 @@ struct SubagentTests {
             requestedName: nil, requestedID: nil, metadata: nil, steps: [sub]))
         #expect(footer.sources.map(\.host) == ["docs.example.com"])
     }
-
-    // MARK: Stored data
 
     @Test func aStepSavedBeforeSubagentsExistedStillDecodes() throws {
         let old = #"{"call":{"id":"1","name":"web_search","argumentsJSON":"{}"},"sourceID":"exa"}"#

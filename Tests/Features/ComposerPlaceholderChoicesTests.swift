@@ -2,8 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// A tap on a suggested fill replaces the selected blank, so the person does not delete and type. Only the built-in
-/// presets have fills, at most three each.
 @MainActor
 struct ComposerPlaceholderChoicesTests {
     @Test func aBlankHasUpToThreeFills() {
@@ -20,7 +18,6 @@ struct ComposerPlaceholderChoicesTests {
         #expect(ComposerPlaceholderChoices.choices(for: "explain-simply", placeholder: "[something else]").isEmpty)
     }
 
-    /// A fill must never make the composer offer a blank that the prompt does not have, or miss one it has.
     @Test func everyBlankOfABuiltInPromptHasFills() throws {
         let presets = try PresetStore.bundled(bundle: Bundle(for: PresetStore.self))
         var checked = 0
@@ -29,7 +26,6 @@ struct ComposerPlaceholderChoicesTests {
             var blank = ComposerSuggestionLogic.placeholderRange(in: text)
             while let range = blank {
                 let fills = ComposerPlaceholderChoices.choices(for: preset.id, placeholder: String(text[range]))
-                // The one blank the person must write themselves has no fill.
                 if preset.id != "write-professionally" {
                     #expect(!fills.isEmpty && fills.count <= 3, "\(preset.id) \(text[range])")
                 }

@@ -1,6 +1,5 @@
 import XCTest
 
-/// Settings > Memory: add an item, edit it, delete it. Demo data has no memories, so the page starts empty.
 @MainActor
 final class MemorySettingsTests: XCTestCase {
     private func button(_ app: XCUIApplication, _ text: String) -> XCUIElement {

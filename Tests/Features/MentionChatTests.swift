@@ -4,7 +4,6 @@ import Testing
 
 @testable import AnyRouter
 
-/// Records the tool context of every request, like the chat screen's tool closure would receive it.
 private final class ContextLog: @unchecked Sendable {
     private let lock = NSLock()
     private var raw: [ToolContext] = []
@@ -47,7 +46,6 @@ struct MentionChatTests {
         r.vm.addMention(exa)
         #expect(r.vm.input == "what is swift")
         #expect(r.vm.mentions == [exa])
-        // The same row twice is one chip.
         r.vm.addMention(exa)
         #expect(r.vm.mentions == [exa])
         r.vm.addMention(deepWiki)

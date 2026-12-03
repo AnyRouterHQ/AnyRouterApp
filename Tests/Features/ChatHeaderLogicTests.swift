@@ -1,7 +1,6 @@
 import Testing
 @testable import AnyRouter
 
-/// The top bar shows the chat's title once a reply exists, with the model name under it.
 struct ChatHeaderLogicTests {
     @Test func theTitleShowsOnlyOnceTheChatHasAReply() {
         #expect(ChatHeaderLogic.title("Weekend in Porto", hasReply: true) == "Weekend in Porto")

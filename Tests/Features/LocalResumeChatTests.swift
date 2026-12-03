@@ -3,7 +3,6 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-/// How many times the tool body itself ran.
 private final class LocalToolRuns: @unchecked Sendable {
     private let lock = NSLock()
     private var raw = 0
@@ -11,7 +10,6 @@ private final class LocalToolRuns: @unchecked Sendable {
     func add() { lock.withLock { raw += 1 } }
 }
 
-/// A tool that acts outside the app, so it asks every time.
 private struct LocalNoteTool: BuiltInTool {
     let runs: LocalToolRuns
     let name = "send_note"
@@ -27,7 +25,6 @@ private struct LocalNoteTool: BuiltInTool {
     }
 }
 
-/// The text a model writes for each generation, and the messages each generation was asked with.
 private final class LocalReplies: @unchecked Sendable {
     private let lock = NSLock()
     private var replies: [String]
@@ -49,7 +46,6 @@ private let resumeQwen = ModelDescriptor(
     id: "gguf/unsloth/Qwen3.5-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen 3.5 4B", contextLength: nil,
     capabilities: [.chat], sizeBytes: nil, isInstalled: true)
 
-/// A llama.cpp engine that only writes text. `TextToolsEngine` around it gives it the tool text the real model writes itself.
 private struct LocalTextEngine: ModelProvider {
     let source = ModelSource.gguf
     let script: LocalReplies
@@ -68,8 +64,6 @@ private struct LocalTextEngine: ModelProvider {
     }
 }
 
-/// G4 for a model on this device: a run that waits for approval survives the app being killed, on the same loop the
-/// AnyRouter engine uses (agent design 1.3, evals E6 and E9).
 @MainActor
 struct LocalResumeChatTests {
     private let call = ToolCall(id: "c1", name: "send_note", argumentsJSON: "{}")
@@ -81,7 +75,6 @@ struct LocalResumeChatTests {
         return folder.appending(path: "chats.store")
     }
 
-    /// One app launch on the store at `url`: the launch sweep, then a chat screen's view model on `threadID`.
     private func launch(
         replies: [String], url: URL, thread threadID: UUID?, runs: LocalToolRuns, approver: ToolApprovalCenter,
         save: @escaping (ModelContext) throws -> Void = { try $0.save() }
@@ -105,8 +98,6 @@ struct LocalResumeChatTests {
         return (vm, context, script)
     }
 
-    /// A first launch that asks for `send_note` and waits on its card, killed there; then a second launch on the same
-    /// store with the card back. The caller answers it.
     private func relaunchedOnTheWaitingCard(
         after answer: String, runs: LocalToolRuns
     ) async throws -> (vm: ChatViewModel, context: ModelContext, script: LocalReplies, center: ToolApprovalCenter, replyID: UUID) {
@@ -125,7 +116,6 @@ struct LocalResumeChatTests {
         #expect(waiting.state.sideEffects == ["c1": .external])
         let threadID = try #require(before.vm.thread?.id)
         let replyID = try #require(before.vm.messages.last?.id)
-        // The app is killed: nothing more is saved, and the new process writes no reply yet.
         alive.value = false
         LiveReplies.shared.end(replyID)
 

@@ -1,8 +1,5 @@
 import XCTest
 
-/// Coming back to the app keeps the open chat. "Start a new chat after" is Never by default; set to 1 minute it opens
-/// a new chat after that long away, also on a cold launch (iOS ended the app in the background). The demo long thread
-/// opens at launch, and `-ARDemoAwaySeconds` records the time away.
 @MainActor
 final class ResumeTests: XCTestCase {
     private func launch(awaySeconds: Int?, newChatAfter delay: String? = nil) -> XCUIApplication {
@@ -14,8 +11,6 @@ final class ResumeTests: XCTestCase {
         return app
     }
 
-    /// The operator's bug: switching to another app and back dropped the open chat for an empty one. More than the old
-    /// one-minute default away, the same chat must still be open.
     func testSwitchingAppsAndComingBackKeepsTheOpenChat() {
         let app = launch(awaySeconds: nil)
         let chat = app.descendants(matching: .any)["chat.content"]

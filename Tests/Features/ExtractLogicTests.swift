@@ -6,8 +6,6 @@ struct ExtractLogicTests {
     private let receipt = FieldSpec("Merchant")
     private let total = FieldSpec("Total", .money)
 
-    // MARK: presets
-
     @Test func theFivePresetsAreInOrderAndOnlyCustomStartsEmpty() {
         #expect(ExtractLogic.presets.map(\.id) == ["receipt", "bill", "invoice", "email", "custom"])
         for preset in ExtractLogic.presets where !preset.isCustom {
@@ -44,8 +42,6 @@ struct ExtractLogicTests {
         #expect(!ExtractLogic.canExtract(text: "a", fields: []))
     }
 
-    // MARK: text sent to the model
-
     @Test func aPhoneModelGetsLessOfTheDocumentThanTheCloud() {
         #expect(ExtractLogic.characterLimit(for: .apple) == 6_000)
         #expect(ExtractLogic.characterLimit(for: .gguf) == 6_000)
@@ -59,8 +55,6 @@ struct ExtractLogicTests {
         #expect(ExtractLogic.cutNote(limit: 6, total: 7) == "Only the first 6 of 7 characters are sent to this model.")
     }
 
-    // MARK: prompt
-
     @Test func thePromptListsEveryFieldWithItsKindAndHintThenTheDocument() {
         let prompt = ExtractLogic.prompt(
             fields: [receipt, FieldSpec("Date", .date, hint: "printed top right"), FieldSpec("Tip", .money, hint: "")],
@@ -72,8 +66,6 @@ struct ExtractLogicTests {
         #expect(prompt.contains("copy each quote exactly"))
         #expect(prompt.hasSuffix("Document:\nCAFE 12\nTotal 5.00"))
     }
-
-    // MARK: reply
 
     private func parse(_ reply: String, _ fields: [FieldSpec]? = nil, text: String = "CAFE 12\nTotal 5.00") throws -> [ExtractedField] {
         try ExtractLogic.parse(reply, fields: fields ?? [receipt, total], in: text)
@@ -140,8 +132,6 @@ struct ExtractLogicTests {
         #expect(ExtractError.noText.errorDescription == "There is no text to extract from.")
     }
 
-    // MARK: locate
-
     @Test func anExactQuoteGivesItsOffsets() {
         #expect(ExtractLogic.locate("B", in: "A B") == 2..<3)
         #expect(ExtractLogic.locate("  Total 5.00 \n", in: "CAFE 12\nTotal 5.00") == 8..<18)
@@ -171,8 +161,6 @@ struct ExtractLogicTests {
         #expect(ExtractLogic.locate("abc", in: "") == nil)
         #expect(ExtractLogic.locate("ABCD", in: "abc") == nil)
     }
-
-    // MARK: showing the source
 
     @Test func linesKnowWhereTheyStartEvenWithBlankLinesAndWindowsEndings() {
         let lines = ExtractLogic.lines(of: "ab\r\n\ncde")
@@ -205,8 +193,6 @@ struct ExtractLogicTests {
         let range = ExtractLogic.stringRange(1..<3, in: "abc")
         #expect(range.map { String("abc"[$0]) } == "bc")
     }
-
-    // MARK: results
 
     @Test func aRowSaysWhyItHasNoSourceAndNothingWhenItHasOne() {
         func field(_ value: String, _ source: Range<Int>?) -> ExtractedField {

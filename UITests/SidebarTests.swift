@@ -1,12 +1,10 @@
 import UIKit
 import XCTest
 
-/// The sidebar: an open drawer dims the chat beside it, the bottom bar, View all and Apps (demo data).
 @MainActor
 final class SidebarTests: XCTestCase {
     private func launch() -> XCUIApplication { .launchedOnDemoData(appearance: "light") }
 
-    /// Average of red, green and blue (0 black, 1 white) of the screen pixel at a point in window coordinates.
     private func brightness(_ app: XCUIApplication, x: CGFloat, y: CGFloat) throws -> CGFloat {
         let image = app.screenshot().image
         let cg = try XCTUnwrap(image.cgImage)
@@ -26,13 +24,11 @@ final class SidebarTests: XCTestCase {
         let height = app.windows.firstMatch.frame.height
         let shift = min(width - 64, 360)
         let heights: [CGFloat] = [0.3, 0.4, 0.5]
-        // A point in the chat's left margin, while the drawer is closed.
         let before = try heights.map { try brightness(app, x: width - 16 - shift, y: height * $0) }
 
         app.buttons["Menu"].tap()
         XCTAssertTrue(app.element("sidebar.header").waitForExistence(timeout: 5))
         sleep(1)
-        // The same point of the chat, now shifted into the strip beside the drawer.
         let after = try heights.map { try brightness(app, x: width - 16, y: height * $0) }
         for (was, now) in zip(before, after) {
             XCTAssertLessThan(now, was - 0.05, "the chat beside the drawer is dimmed")
@@ -73,7 +69,6 @@ final class SidebarTests: XCTestCase {
         let app = launch()
         let viewAll = app.buttons["sidebar.viewall"]
         app.revealSidebar(whenVisible: viewAll)
-        // The accessibility audit flagged a 20 pt target here: the 44 pt frame had been padded back to the text height.
         XCTAssertGreaterThanOrEqual(viewAll.frame.height, 44, "View all has a 44 pt target")
         XCTAssertGreaterThanOrEqual(viewAll.frame.width, 44, "View all has a 44 pt target")
         viewAll.tap()
@@ -81,8 +76,6 @@ final class SidebarTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Dinner with chickpeas")).firstMatch.waitForExistence(timeout: 5))
     }
 
-    /// The drawer reads as a compact list: 44 pt title-only chat rows, no tall gap before a section title, and a New chat button
-    /// no taller than the gear beside it (both were bigger, the operator called it out).
     func testRowsAreCompactAndBarButtonsMatch() {
         let app = launch()
         let gear = app.buttons["sidebar.settings"]
@@ -101,7 +94,6 @@ final class SidebarTests: XCTestCase {
         XCTAssertLessThan(recents.frame.midY - pinned.frame.midY, 56, "a section title follows the last row closely")
     }
 
-    /// The operator's layout: logo, name and a search icon on one 44 pt row, Apps as the first row under it.
     func testHeaderHoldsSearchAndAppsSitsUnderIt() {
         let app = launch()
         let row = app.buttons["sidebar-apps"]

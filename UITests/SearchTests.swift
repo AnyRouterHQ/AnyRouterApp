@@ -1,6 +1,5 @@
 import XCTest
 
-/// The full-screen chat search behind the sidebar's "Search chats" row (demo data).
 @MainActor
 final class SearchTests: XCTestCase {
     private func launch() -> XCUIApplication {
@@ -68,7 +67,6 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(app.searchFields.firstMatch.exists, "the search screen is still there after a scroll")
     }
 
-    /// Nor may a row's Rename alert, cancelled.
     func testRenameCancelledKeepsTheScreen() throws {
         let app = launch()
         try skipUnlessCompact(app)
@@ -97,7 +95,6 @@ final class SearchTests: XCTestCase {
         if app.windows.firstMatch.frame.width > 600 { throw XCTSkip("the close-on-search-end rule is iPhone only") }
     }
 
-    /// A PNG in the verify-ui evidence (SCREENSHOT_DIR/search): what one tap on Close did, as the app showed it.
     private func evidence(_ app: XCUIApplication, _ name: String) {
         guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
         let folder = URL(fileURLWithPath: dir).appendingPathComponent("search")

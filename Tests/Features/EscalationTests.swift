@@ -27,7 +27,6 @@ struct EscalationLogicTests {
     }
 }
 
-/// X1: a device reply that failed is asked again of a cloud model, only when the user says so.
 @MainActor
 struct EscalationChatTests {
     @Test func askACloudModelReplacesTheDeviceReplyWithTheCloudOne() async throws {

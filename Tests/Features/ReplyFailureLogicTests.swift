@@ -81,7 +81,6 @@ struct ReplyFailureLogicTests {
         #expect(fixed.detail == llama)
         #expect(ReplyFailureLogic.message(for: fixed.kind)
             == "This install is missing the memory capability Inkling needs. Re-sign with Increased Memory Limit or Extended Virtual Addressing (Diagnostics › Large address space shows it).")
-        // Signed, or a signature that cannot be read: today's message.
         #expect(ReplyFailureLogic.classify(error, hasMemoryEntitlement: true) == ReplyFailure(kind: .localLoadFailed, detail: llama))
         #expect(ReplyFailureLogic.classify(error) == ReplyFailure(kind: .localLoadFailed, detail: llama))
         // Another failure is never mistaken for it.
@@ -126,14 +125,11 @@ struct ReplyFailureLogicTests {
     }
 
     @Test func oneActionLeadsAndTheRestWaitBehindMore() {
-        // A device model that cannot load or fit asks a cloud model first; the old fixes move under More.
         #expect(ReplyFailureLogic.plan(for: .localLoadFailed, canRetry: true, canAskCloud: true)
             == .init(primary: .askCloudModel, more: [.openSettings, .retry]))
         #expect(ReplyFailureLogic.plan(for: .localOutOfMemory, canRetry: false, canAskCloud: true)
             == .init(primary: .askCloudModel, more: [.chooseModel]))
-        // Without a cloud option the fix leads, as before.
         #expect(ReplyFailureLogic.plan(for: .localLoadFailed, canRetry: true) == .init(primary: .openSettings, more: [.retry]))
-        // Busy and offline: Retry alone, nothing under More.
         #expect(ReplyFailureLogic.plan(for: .rateLimited, canRetry: true) == .init(primary: .retry, more: []))
         #expect(ReplyFailureLogic.plan(for: .offline, canRetry: true, canAskCloud: true) == .init(primary: .retry, more: []))
         // Too long a chat: shortening still leads; the cloud model is one tap away under More.

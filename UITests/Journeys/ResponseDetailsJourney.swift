@@ -1,7 +1,5 @@
 import XCTest
 
-/// Settings, Responses, "Show response details": the line under each reply (model, price, speed)
-/// is there by default, goes away when the toggle is off and stays away after a relaunch.
 @MainActor
 final class ResponseDetailsJourney: JourneyCase {
     private func send(_ text: String, _ app: XCUIApplication) {
@@ -35,7 +33,6 @@ final class ResponseDetailsJourney: JourneyCase {
     }
 
     func testResponseDetailsToggleShowsHidesAndPersists() {
-        // Large text is the pass that clipped this row. The other journeys already include it.
         runPasses { app, pass in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             send("Hello there", app)

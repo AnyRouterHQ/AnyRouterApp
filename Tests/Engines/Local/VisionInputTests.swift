@@ -17,8 +17,6 @@ struct VisionInputTests {
         ModelMessage(role: role, content: text, attachments: images)
     }
 
-    // MARK: Prompt
-
     @Test func theLastUserMessageGetsOneMarkerPerPhotoBeforeItsText() {
         let built = VisionInput.prompt(
             from: [message(.user, "what is this?", images: [photo("a.jpg"), photo("b.jpg")])], systemPrompt: "Be brief.")
@@ -27,7 +25,6 @@ struct VisionInputTests {
         #expect(built.messages[1].content == "\(VisionInput.defaultMarker)\n\(VisionInput.defaultMarker)\nwhat is this?")
     }
 
-    /// The photo message is the one a tool run names, else the last user message; one without photos sends none.
     @Test func thePhotoMessageIsTheNamedOneElseTheLastUserMessage() {
         let asked = message(.user, "what is this?", images: [photo("bike.jpg")])
         let results = message(.user, "Results: found")
@@ -80,8 +77,6 @@ struct VisionInputTests {
         #expect(!GGUFEngine.hasImages([]))
     }
 
-    // MARK: Projector files
-
     @Test func aProjectorIsRecognizedByName() {
         #expect(VisionInput.isProjector(path: "mmproj-F16.gguf"))
         #expect(VisionInput.isProjector(path: "sub/gemma-4-E2B-it-mmproj.gguf"))
@@ -104,8 +99,6 @@ struct VisionInputTests {
             try RepoFiles.downloadPlan(for: entry, files: [HFFile(path: "m-Q4.gguf", size: 4_000)])
         }
     }
-
-    // MARK: Scaling
 
     @Test func theImageSideComesFromTheCatalogWithinBounds() {
         #expect(VisionInput.imageSide(for: nil) == VisionInput.defaultImageSide)
@@ -148,8 +141,6 @@ struct VisionInputTests {
         #expect(GGUFError.imageUnreadable.errorDescription?.contains("photo") == true)
     }
 
-    // MARK: Photo identity (agent v2 U13)
-
     /// A tool run sends the same photo every round. The kept context reuses it only when its bytes, and so its id, are the
     /// same, even after the file is gone from the store.
     @Test func theSamePhotoGivesTheSameBytesAndIdEveryRound() throws {
@@ -186,9 +177,6 @@ struct VisionInputTests {
         #expect(throws: GGUFError.imageUnreadable) { try scaler.photos([one], side: 768, store: store) }
     }
 
-    // MARK: Memory
-
-    // The 2B-class dense model with a 0.2 GB projector, as in the catalog.
     private let small = ModelMemoryProfile(
         fileBytes: 1_000_000_000, fullKVBytesPerToken: 50_000, trainedContext: 32_768, activeFraction: nil,
         projectorBytes: 200_000_000)
@@ -226,8 +214,6 @@ struct VisionInputTests {
         entry.vision = nil
         #expect(entry.memoryProfile?.projectorBytes == 0)
     }
-
-    // MARK: Which sizes show vision
 
     private func install(_ entry: CatalogEntry, files: [String], in storage: LocalModelStorage) throws {
         for path in files {
@@ -283,8 +269,6 @@ struct VisionInputTests {
         #expect(!entries[1].capabilities.contains(.vision), "the MLX size has no projector")
         #expect(entries[1].capabilities.contains(tag: "mobile"))
     }
-
-    // MARK: Routing
 
     private func model(_ id: String, vision: Bool, installed: Bool = true) -> ModelDescriptor {
         ModelDescriptor(

@@ -1,6 +1,5 @@
 import XCTest
 
-/// A long press on a reply selects its words in place, with the system's Copy, instead of a separate Select Text sheet.
 @MainActor
 final class ReplySelectionTests: XCTestCase {
     func testALongPressOnAReplySelectsTextWithTheSystemCopy() {

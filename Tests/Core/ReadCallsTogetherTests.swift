@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Two read tools that each hold until both have started, and a write that notes whether every read had finished.
 private final class GatedHost: ToolHost, @unchecked Sendable {
     let specs = [
         ToolSpec(name: "read_a", title: nil, description: "", schema: "{}", sideEffect: .read),
@@ -45,7 +44,6 @@ private final class GatedHost: ToolHost, @unchecked Sendable {
     }
 }
 
-/// One round with two reads and a write, then the answer.
 private struct GatedModel: ChatModel {
     let descriptor = testModel()
     let traits = ModelTraits(maxToolRounds: 2)
@@ -61,7 +59,6 @@ private struct GatedModel: ChatModel {
     }
 }
 
-/// Agent v2 U24: the read calls of one round run at the same time; a write waits for them, and results keep their order.
 struct ReadCallsTogetherTests {
     @Test func twoReadsOverlapAndTheWriteWaits() async throws {
         let calls = [
@@ -81,7 +78,6 @@ struct ReadCallsTogetherTests {
         #expect(results.last?.callID == "c")
     }
 
-    /// The model reads the results in the order it asked for them, whichever read finished first.
     @Test func theNextRoundGetsTheResultsInTheCallsOrder() async throws {
         let calls = [
             ToolCall(id: "b", name: "read_b", argumentsJSON: "{}"),
@@ -94,7 +90,6 @@ struct ReadCallsTogetherTests {
     }
 }
 
-/// `GatedModel` that keeps the last request it got.
 private final class RecordingGatedModel: ChatModel, @unchecked Sendable {
     let descriptor = testModel()
     let traits = ModelTraits(maxToolRounds: 2)
