@@ -152,7 +152,7 @@ Controls/ Share/ widget and share                          MCP, Tools, Voice
                  extensions             catalog/           models.json, dev-models.json, decision-apps.json
 Tests/ UITests/  unit and UI tests      formal/            TLA+ model of the local model lifecycle
 scripts/         source-check, coverage, catalog, ux-score
-.github/workflows/  ci, screenshots, verify-ui, perf, model-smoke, llama-xcframework, device-ipa, testflight, ...
+.github/workflows/  ci, screenshots, verify-ui, perf, model-smoke, llama-xcframework, testflight, ...
 ```
 
 ## What the app does today
@@ -187,7 +187,7 @@ Decisions D25 and D27. `ReplyParts.make` builds the list from a message and `isS
 
 **Diagnostics and verification.** `Telemetry` boundary in Core, MetricKit store (newest 20), optional Sentry behind `SENTRY_DSN` with a Privacy opt-out, Settings > Diagnostics (memory and stall rows, main-thread watchdog, failures such as "No cloud models" with Retry). A TLA+ model of the model lifecycle (`formal/`) is checked by TLC in `verify-formal.yml`.
 
-**CI.** `ci.yml` builds and tests on the iOS Simulator and gates 100% lines on Core and on logic, stores, view models, the AnyRouter engine, the catalog and downloads (`scripts/coverage-gate.sh`). Other workflows: screenshots (iPhone and iPad, light and dark), verify-ui (accessibility audit journeys), perf, model-smoke (real GGUF through `GGUFEngine`, installer, downloads, Apple availability), ipad-ui, mac (unsigned Designed-for-iPad build, a compile check only), device-ipa (unsigned IPA after CI, docs/sideload.md), testflight (a `v0.1.*` tag only, D36), llama-xcframework, gitleaks (also bans the reference names), catalog. An iOS-only change needs no local build.
+**CI.** `ci.yml` builds and tests on the iOS Simulator and gates 100% lines on Core and on logic, stores, view models, the AnyRouter engine, the catalog and downloads (`scripts/coverage-gate.sh`). Other workflows: screenshots (iPhone and iPad, light and dark), verify-ui (accessibility audit journeys), perf, model-smoke (real GGUF through `GGUFEngine`, installer, downloads, Apple availability), ipad-ui, mac (unsigned Designed-for-iPad build, a compile check only), testflight (a `v0.1.*` tag only, D36), llama-xcframework, gitleaks (also bans the reference names), catalog. An iOS-only change needs no local build.
 
 ## Native UX & performance
 
@@ -288,7 +288,6 @@ Ids are stable. Delete a line when the task is done.
 - U9 Picker and Hub lists: lazy containers, sections cached in `ModelStore`, a 150 ms search debounce, per-card progress observation (M4).
 - U14 Accessibility: zero audit issues on the main screens. U25 Dynamic Type audit at the largest accessibility size on home, chat, picker and Settings.
 - U15 Thread search with a predicate fetch and debounce, once a measurement shows a need. U17 Deep links and an opt-in Spotlight index. U18 Chunked SSE read, only if M3 on the real SSE path shows it.
-- The second device IPA after CI is gone: `ci.yml` `device-build` packages the IPA from the compile it already did.
 
 **Voice**
 - V6b Later: Moonshine TTS voices for Vietnamese. V7 Later: Moonshine streaming STT; VieNeu-TTS through llama.cpp.
