@@ -962,8 +962,7 @@ final class ChatViewModel {
 
     private func noteAsking(_ request: ToolApprovalRequest, runID: UUID) {
         guard let run = liveRun(runID) else { return }
-        run.status = .awaitingApproval
-        run.node = .approve
+        run.enter(.awaitingApproval, at: .approve)
         run.state.sideEffects[request.call.id] = request.spec.sideEffect
         run.updatedAt = Date()
         try? save(context)
@@ -972,8 +971,7 @@ final class ChatViewModel {
     private func noteAnswer(_ request: ToolApprovalRequest, _ decision: ToolDecision, runID: UUID) {
         guard let run = liveRun(runID), let reply = thread?.messages.first(where: { $0.id == run.messageID }) else { return }
         reply.toolSteps = AgentRunLogic.approving(request.call, decision, in: reply.toolSteps)
-        run.status = .running
-        run.node = .act
+        run.enter(.running, at: .act)
         run.updatedAt = Date()
         try? save(context)
     }

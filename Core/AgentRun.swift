@@ -63,6 +63,12 @@ struct AgentSavedRound: Codable, Equatable, Sendable {
         set { stateData = try? JSONEncoder().encode(newValue) }
     }
 
+    /// Status and node always move together; the stored pairs are running/act and awaitingApproval/approve.
+    func enter(_ status: AgentRunStatus, at node: AgentNode) {
+        self.status = status
+        self.node = node
+    }
+
     /// An unknown raw value reads as finish, the node that runs nothing.
     var node: AgentNode {
         get { AgentNode(rawValue: nodeRaw) ?? .finish }

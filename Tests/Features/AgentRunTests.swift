@@ -34,6 +34,24 @@ struct AgentRunLogicTests {
         #expect(run.status == .interrupted)
         #expect(run.node == .finish)
     }
+
+    @Test func everyStoredNodeStillDecodes() {
+        let run = AgentRunRecord(threadID: UUID(), messageID: UUID(), modelID: "apple/foundation")
+        let stored = ["assemble", "compact", "generate", "act", "approve", "finish", "remember"]
+        #expect(AgentNode.allCases.map(\.rawValue) == stored, "a stored run keeps its node when the app updates")
+        for raw in stored {
+            run.nodeRaw = raw
+            #expect(run.node.rawValue == raw)
+        }
+    }
+
+    @Test func enteringSetsStatusAndNodeTogether() {
+        let run = AgentRunRecord(threadID: UUID(), messageID: UUID(), modelID: "apple/foundation")
+        run.enter(.awaitingApproval, at: .approve)
+        #expect(run.statusRaw == "awaitingApproval" && run.nodeRaw == "approve")
+        run.enter(.running, at: .act)
+        #expect(run.statusRaw == "running" && run.nodeRaw == "act")
+    }
 }
 
 @MainActor

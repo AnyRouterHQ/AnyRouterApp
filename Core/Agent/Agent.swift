@@ -73,7 +73,7 @@ struct StopCondition: Sendable {
     static let repeatedCall = StopCondition { $0.repeatedFailure ? $0.round + 1 : nil }
 }
 
-/// The app's one tool loop (PLAN D28, agent design 1.2 and 3.4, agent v2 K2a). It walks `AgentGraph`: asks the model for
+/// The app's one tool loop (PLAN D28, agent design 1.2 and 3.4, agent v2 K2a). It walks `AgentNode`s (assemble, generate, act): asks the model for
 /// one round at a time, runs the calls it proposes through the `ToolHost` inside a `ToolRunScope`, and calls no more
 /// tools once a `StopCondition` says so. It streams text and reasoning as they come, `.toolCall` before each call runs
 /// and `.toolResult` after it, then the metadata and the usage of all rounds, then `.finish`. A model that runs its
@@ -198,7 +198,7 @@ struct Agent: Sendable {
                 let prepared = await preparer.prepare(after: rounds, toolsOn: rounds.count < maxRounds)
                 step = prepared.request
                 sent = prepared.rounds
-                node = AgentGraph.next(node, on: .fits, round: rounds.count, maxRounds: maxRounds)
+                node = .generate
             case .generate:
                 proposed = AgentRound(text: "", calls: [], results: [])
                 var wrote: String?
@@ -218,7 +218,8 @@ struct Agent: Sendable {
                 try Task.checkCancellation()
                 if let wrote { proposed.text = wrote }
                 limit(AgentProgress(round: rounds.count, usage: usage))
-                node = AgentGraph.next(node, on: proposed.calls.isEmpty ? .noCalls : .calls, round: rounds.count, maxRounds: maxRounds)
+                // A round at or past `maxRounds` was asked with tools off, so calls it still proposes end the run.
+                node = proposed.calls.isEmpty || rounds.count >= maxRounds ? .finish : .act
                 if node == .act { await host?.willRun(proposed.text, calls: proposed.calls) }
             case .act:
                 guard let host else { break graph }
@@ -258,7 +259,7 @@ struct Agent: Sendable {
                 try Task.checkCancellation()
                 limit(AgentProgress(round: rounds.count, usage: usage, repeatedFailure: repeated))
                 rounds.append(preparer.finished(round, sent: sent))
-                node = AgentGraph.next(node, on: .resultsIn, round: rounds.count, maxRounds: maxRounds)
+                node = .assemble
             default:
                 // Compaction runs before the reply and approval inside the host, so the run never reaches these yet.
                 break graph
