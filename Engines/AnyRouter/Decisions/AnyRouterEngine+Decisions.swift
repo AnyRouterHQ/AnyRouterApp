@@ -9,7 +9,7 @@ extension AnyRouterEngine {
         http.timeoutInterval = 60
         http.setValue("application/json", forHTTPHeaderField: "Content-Type")
         http.setValue("application/json", forHTTPHeaderField: "Accept")
-        applyHeaders(&http, key: key)
+        config.applyHeaders(&http, key: key)
 
         let started = ContinuousClock.now
         let (data, response) = try await session.data(for: http)

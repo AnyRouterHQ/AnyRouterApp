@@ -3,11 +3,6 @@ import Foundation
 /// Turns a chat history into what the on-device model takes: instructions plus one prompt.
 /// Kept free of FoundationModels so it is testable anywhere.
 enum ApplePrompt {
-    struct Built: Equatable {
-        var instructions: String?
-        var prompt: String
-    }
-
     struct Turn: Hashable, Sendable {
         var isUser: Bool
         var text: String
@@ -30,11 +25,6 @@ enum ApplePrompt {
 
     enum Failure: Error, Equatable {
         case noUserMessage
-    }
-
-    static func build(_ prompt: ModelPrompt) throws -> Built {
-        let conversation = try split(prompt)
-        return Built(instructions: conversation.instructions, prompt: conversation.transcript)
     }
 
     static func split(_ prompt: ModelPrompt) throws -> Conversation {

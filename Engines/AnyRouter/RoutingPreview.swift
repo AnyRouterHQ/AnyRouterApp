@@ -9,12 +9,8 @@ struct RoutingMember: Identifiable, Hashable, Sendable {
     var contextLength: Int?
 }
 
-protocol RoutingPreviewSource: Sendable {
-    func members(of wireID: String) async throws -> [RoutingMember]
-}
-
 /// `GET /api/v1/models/<router>/routing-preview`: the live failover chain. Public, no key needed.
-struct AnyRouterRoutingPreview: RoutingPreviewSource {
+struct AnyRouterRoutingPreview: Sendable {
     var config: AnyRouterConfig = .standard
     var session: URLSession = .shared
 

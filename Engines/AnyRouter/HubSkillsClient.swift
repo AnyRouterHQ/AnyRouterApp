@@ -30,7 +30,7 @@ struct HubSkillsClient: Sendable {
         guard let key = tokens.token() else { throw AnyRouterError.signedOut }
         var request = URLRequest(url: config.baseURL.appending(path: "hubs/sync"), timeoutInterval: 20)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        AnyRouterEngine(tokens: tokens, config: config, session: session).applyHeaders(&request, key: key)
+        config.applyHeaders(&request, key: key)
         let (data, response) = try await session.data(for: request)
         let status = AnyRouterError.status(of: response)
         guard (200..<300).contains(status) else {

@@ -51,8 +51,6 @@ struct SSEParser {
 
 struct ChatChunkDecoder {
     private(set) var finishReason: String?
-    private(set) var isDone = false
-    private(set) var metadata: ResponseMetadata?
     private var usageSeen = false
 
     /// Tool calls arrive in fragments: the id and name once, the arguments in pieces, keyed by `index`.
@@ -80,7 +78,6 @@ struct ChatChunkDecoder {
     mutating func decode(_ payload: String) throws -> [ModelPart] {
         let trimmed = payload.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed == "[DONE]" {
-            isDone = true
             return [.finish(reason: finishReason)]
         }
         guard let data = trimmed.data(using: .utf8),
@@ -117,7 +114,6 @@ struct ChatChunkDecoder {
             usageSeen = true
         }
         if let raw = json["anyrouter_metadata"] as? [String: Any], let parsed = Self.metadata(from: raw) {
-            metadata = parsed
             deltas.append(.metadata(parsed))
             // Servers that only send the metadata still give token counts.
             if !usageSeen, let prompt = parsed.promptTokens, let completion = parsed.completionTokens {

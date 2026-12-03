@@ -58,7 +58,7 @@ struct AnyRouterOCRReader: ImageTextReading {
         http.timeoutInterval = 60
         http.setValue("application/json", forHTTPHeaderField: "Content-Type")
         http.setValue("application/json", forHTTPHeaderField: "Accept")
-        engine.applyHeaders(&http, key: key)
+        engine.config.applyHeaders(&http, key: key)
 
         let (data, response) = try await engine.session.data(for: http)
         let status = AnyRouterError.status(of: response)

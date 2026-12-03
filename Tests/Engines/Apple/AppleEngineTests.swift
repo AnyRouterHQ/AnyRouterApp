@@ -24,19 +24,20 @@ final class AppleEngineTests: XCTestCase {
     }
 
     func testSingleUserTurnIsSentAsIs() throws {
-        let built = try ApplePrompt.build(ModelPrompt(messages: [message(.user, " hi ")]))
-        XCTAssertEqual(built, ApplePrompt.Built(instructions: nil, prompt: "hi"))
+        let conversation = try ApplePrompt.split(ModelPrompt(messages: [message(.user, " hi ")]))
+        XCTAssertEqual(conversation, ApplePrompt.Conversation(instructions: nil, history: [], question: "hi"))
+        XCTAssertEqual(conversation.transcript, "hi")
     }
 
     func testSystemPromptAndSystemMessagesBecomeInstructions() throws {
-        let built = try ApplePrompt.build(
+        let built = try ApplePrompt.split(
             ModelPrompt(system: "Be brief.", messages: [message(.system, "Use English."), message(.user, "hi")]))
         XCTAssertEqual(built.instructions, "Be brief.\n\nUse English.")
     }
 
     func testHistoryIsReplayedAsTranscript() throws {
-        let built = try ApplePrompt.build(ModelPrompt(messages: [message(.user, "2+2?"), message(.assistant, "4"), message(.user, "and 3+3?")]))
-        XCTAssertEqual(built.prompt, "User: 2+2?\n\nAssistant: 4\n\nUser: and 3+3?")
+        let built = try ApplePrompt.split(ModelPrompt(messages: [message(.user, "2+2?"), message(.assistant, "4"), message(.user, "and 3+3?")]))
+        XCTAssertEqual(built.transcript, "User: 2+2?\n\nAssistant: 4\n\nUser: and 3+3?")
     }
 
     func testSplitKeepsTheHistoryApartFromTheQuestion() throws {
@@ -50,7 +51,7 @@ final class AppleEngineTests: XCTestCase {
     }
 
     func testRequiresTrailingUserMessage() {
-        XCTAssertThrowsError(try ApplePrompt.build(ModelPrompt(messages: [message(.assistant, "x")])))
-        XCTAssertThrowsError(try ApplePrompt.build(ModelPrompt(messages: [])))
+        XCTAssertThrowsError(try ApplePrompt.split(ModelPrompt(messages: [message(.assistant, "x")])))
+        XCTAssertThrowsError(try ApplePrompt.split(ModelPrompt(messages: [])))
     }
 }

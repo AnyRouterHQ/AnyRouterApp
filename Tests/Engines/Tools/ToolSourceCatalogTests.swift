@@ -54,7 +54,7 @@ struct ToolSourceCatalogTests {
             for pin in source.tools {
                 let schema = try #require(JSONValue.parse(pin.schema.json))
                 #expect(schema["type"]?.string == "object", "\(pin.name)")
-                #expect(pin.mcpTool.isReadOnly)
+                #expect(AnyRouterToolPolicy.isReadOnly(pin.mcpTool))
                 #expect(source.server?.skipsApproval(pin.mcpTool) == true, "\(pin.name) runs without a question")
                 #expect(pin.summary.count <= 80, "\(pin.name) stays short for a small model")
             }

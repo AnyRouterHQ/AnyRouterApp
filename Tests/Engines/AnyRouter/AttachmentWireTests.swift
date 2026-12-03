@@ -90,15 +90,15 @@ struct AttachmentWireTests {
 struct AttachmentOnDeviceTests {
     @Test func appleAndLocalModelsReadFilesAsTextInTheLastTurn() throws {
         let message = ModelMessage(role: .user, content: "Summarise", attachments: [sampleAttachment(text: "Pick up the keys.")])
-        let built = try ApplePrompt.build(ModelPrompt(messages: [message]))
-        #expect(built.prompt.contains("Summarise") && built.prompt.contains("[Attachment: notes.txt]") && built.prompt.contains("Pick up the keys."))
+        let built = try ApplePrompt.split(ModelPrompt(messages: [message]))
+        #expect(built.transcript.contains("Summarise") && built.transcript.contains("[Attachment: notes.txt]") && built.transcript.contains("Pick up the keys."))
         let local = PromptBuilder.promptMessages(from: [message], systemPrompt: nil)
         #expect(local.first?.content == AttachmentPrompt.text(for: message, sendsImages: false))
     }
 
     @Test func aPhotoReachesAnOnDeviceModelAsTheTextFoundInIt() throws {
         let photo = sampleAttachment(.image, name: "sign.jpg", text: "OPEN 9 TO 5", ocr: true)
-        let built = try ApplePrompt.build(ModelPrompt(messages: [ModelMessage(role: .user, content: "", attachments: [photo])]))
-        #expect(built.prompt.contains("OPEN 9 TO 5"))
+        let built = try ApplePrompt.split(ModelPrompt(messages: [ModelMessage(role: .user, content: "", attachments: [photo])]))
+        #expect(built.transcript.contains("OPEN 9 TO 5"))
     }
 }

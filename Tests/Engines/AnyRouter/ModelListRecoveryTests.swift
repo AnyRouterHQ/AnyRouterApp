@@ -16,7 +16,6 @@ struct ModelListRecoveryTests {
     @Test func aFreshlyRecordedCatalogReadsWithoutSkippingAnything() throws {
         let response = try JSONDecoder().decode(ModelsResponse.self, from: recorded())
         #expect(response.data.count == 12)
-        #expect(response.skipped == 0)
         let chat = response.descriptors(usable: true).map(\.id)
         #expect(chat.contains("anyrouter/anyrouter/auto"))
         #expect(chat.contains("anyrouter/openai/gpt-6.2-sol"))
@@ -37,7 +36,6 @@ struct ModelListRecoveryTests {
             """
         let response = try JSONDecoder().decode(ModelsResponse.self, from: Data(body.utf8))
         #expect(response.descriptors(usable: true).map(\.id) == ["anyrouter/openai/ok-1", "anyrouter/openai/ok-2"])
-        #expect(response.skipped == 4)
     }
 
     @Test func aCatalogWithoutADataListIsNotACatalog() {

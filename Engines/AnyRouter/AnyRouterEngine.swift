@@ -45,7 +45,7 @@ struct AnyRouterEngine: ModelProvider {
         var request = URLRequest(url: config.baseURL.appending(path: "models"))
         // The picker waits for this list; do not let a dead connection hold it for a minute.
         request.timeoutInterval = 15
-        applyHeaders(&request, key: key)
+        config.applyHeaders(&request, key: key)
         let (data, response) = try await session.data(for: request)
         let status = AnyRouterError.status(of: response)
         if status == 401, key != nil {
@@ -176,7 +176,7 @@ struct AnyRouterEngine: ModelProvider {
         request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes])
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        applyHeaders(&request, key: key)
+        config.applyHeaders(&request, key: key)
         return request
     }
 
@@ -246,15 +246,6 @@ struct AnyRouterEngine: ModelProvider {
     /// `anyrouter/<provider/model>` is our id; the API wants `<provider/model>`.
     static func wireModelID(_ id: String) -> String {
         id.hasPrefix("anyrouter/") ? String(id.dropFirst("anyrouter/".count)) : id
-    }
-
-    func applyHeaders(_ request: inout URLRequest, key: String?) {
-        if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
-        request.setValue(config.referer, forHTTPHeaderField: "HTTP-Referer")
-        request.setValue(config.clientName, forHTTPHeaderField: "X-AnyRouter-Title")
-        request.setValue(config.source, forHTTPHeaderField: "X-AnyRouter-Source")
-        request.setValue(config.version, forHTTPHeaderField: "X-AnyRouter-Version")
-        request.setValue(config.categories, forHTTPHeaderField: "X-AnyRouter-Categories")
     }
 }
 

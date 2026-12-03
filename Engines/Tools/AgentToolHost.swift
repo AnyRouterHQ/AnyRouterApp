@@ -160,7 +160,6 @@ struct AgentToolHost: ToolHost {
                 let answer = try await withDeadline(timeout) { try await tool.runOutput(arguments) }
                 var done = result(MCPToolHost.clip(answer.text), error: false)
                 done.costUSD = answer.costUSD
-                done.display = answer.display
                 return done
             } catch is CancellationError {
                 return result("The tool call was cancelled.", error: true)

@@ -72,12 +72,13 @@ struct ToolSource: Identifiable, Hashable, Sendable {
     var title: String
     var subtitle: String
     var icon: Icon
-    /// What the source needs from the user. `.none` means no account and no key; a token is never sent to such a server.
-    var auth: MCPServer.Auth
     var defaultState: DefaultState
     var recipient: ToolRecipient?
     var server: MCPServer?
     var tools: [PinnedTool] = []
+
+    /// What the source needs from the user. `.none` means no account and no key; a token is never sent to such a server.
+    var auth: MCPServer.Auth { server?.auth ?? MCPServer.Auth.none }
 
     var requiresSignIn: Bool { auth == .anyRouterSignIn }
 
@@ -94,12 +95,12 @@ enum ToolSourceCatalog {
     static let device = ToolSource(
         id: "device", group: .onDevice, title: "On this device",
         subtitle: "Date and time, calculator, web pages, attachments",
-        icon: .symbol("iphone"), auth: .none, defaultState: .on, recipient: nil, server: nil)
+        icon: .symbol("iphone"), defaultState: .on, recipient: nil, server: nil)
 
     static let exa = ToolSource(
         id: "exa", group: .web, title: "Exa",
         subtitle: "Search the web and read pages. No account needed.",
-        icon: .asset("Logo-exa"), auth: .none, defaultState: .searchFallback,
+        icon: .asset("Logo-exa"), defaultState: .searchFallback,
         recipient: ToolRecipient(name: "Exa", site: "exa.ai"),
         server: MCPServer(id: "exa", name: "Exa", url: URL(string: "https://mcp.exa.ai/mcp")!, auth: .none),
         tools: [
@@ -117,7 +118,7 @@ enum ToolSourceCatalog {
     static let deepWiki = ToolSource(
         id: "deepwiki", group: .web, title: "DeepWiki",
         subtitle: "Ask about public GitHub projects. No account needed.",
-        icon: .symbol("books.vertical"), auth: .none, defaultState: .on,
+        icon: .symbol("books.vertical"), defaultState: .on,
         recipient: ToolRecipient(name: "DeepWiki", site: "deepwiki.com"),
         server: MCPServer(id: "deepwiki", name: "DeepWiki", url: URL(string: "https://mcp.deepwiki.com/mcp")!, auth: .none),
         tools: [
@@ -141,7 +142,7 @@ enum ToolSourceCatalog {
     static let microsoftLearn = ToolSource(
         id: "mslearn", group: .web, title: "Microsoft Learn",
         subtitle: "Search Microsoft and Azure documentation. No account needed.",
-        icon: .asset("Logo-microsoft"), auth: .none, defaultState: .on,
+        icon: .asset("Logo-microsoft"), defaultState: .on,
         recipient: ToolRecipient(name: "Microsoft Learn", site: "learn.microsoft.com"),
         server: MCPServer(id: "mslearn", name: "Microsoft Learn", url: URL(string: "https://learn.microsoft.com/api/mcp")!, auth: .none),
         tools: [
@@ -164,7 +165,7 @@ enum ToolSourceCatalog {
     static let anyRouter = ToolSource(
         id: MCPServer.anyRouter.id, group: .anyRouter, title: "AnyRouter",
         subtitle: "Models, system status and web tools with your account",
-        icon: .asset("BrandMark"), auth: .anyRouterSignIn, defaultState: .on,
+        icon: .asset("BrandMark"), defaultState: .on,
         recipient: nil, server: .anyRouter)
 
     static let publicSources: [ToolSource] = [exa, deepWiki, microsoftLearn]
@@ -174,7 +175,7 @@ enum ToolSourceCatalog {
     static func custom(_ server: MCPServer) -> ToolSource {
         ToolSource(
             id: server.id, group: .custom, title: server.name, subtitle: server.url.host() ?? server.url.absoluteString,
-            icon: customIcon, auth: server.auth, defaultState: .on, recipient: nil, server: server)
+            icon: customIcon, defaultState: .on, recipient: nil, server: server)
     }
 
     static func isCurated(serverID: String) -> Bool {

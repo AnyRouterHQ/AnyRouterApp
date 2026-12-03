@@ -151,7 +151,6 @@ struct ModelsResponse: Decodable {
     }
 
     var data: [Item]
-    var skipped = 0
 
     /// Every entry as a descriptor, grouped by kind, in catalog order. `.other` is left out: an entry no rule recognises
     /// is never listed. `isInstalled` means usable now, so it follows the sign-in state.
@@ -180,17 +179,14 @@ struct ModelsResponse: Decodable {
     init(from decoder: Decoder) throws {
         var list = try decoder.container(keyedBy: CodingKeys.self).nestedUnkeyedContainer(forKey: .data)
         var items: [Item] = []
-        var unreadable = 0
         while !list.isAtEnd {
             if let item = try? list.decode(Item.self) {
                 items.append(item)
             } else {
-                unreadable += 1
                 _ = try? list.decode(Discarded.self)
             }
         }
         data = items
-        skipped = unreadable
     }
 
     struct LenientString: Decodable {

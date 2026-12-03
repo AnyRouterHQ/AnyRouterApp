@@ -49,7 +49,6 @@ final class SSEParserTests: XCTestCase {
     func testDeltasUsageAndDone() throws {
         let result = try decodeAll([stream])
         XCTAssertEqual(result.deltas, ["text:Hel", "text:lo", "usage:12/3", "done:stop"])
-        XCTAssertTrue(result.decoder.isDone)
     }
 
     /// The cache counts and the cost ride on the usage when the server sends them, and read 0 and nil when it does not
@@ -92,7 +91,6 @@ final class SSEParserTests: XCTestCase {
     func testFinalEventWithoutBlankLineIsFlushed() throws {
         let result = try decodeAll(["data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}"])
         XCTAssertEqual(result.deltas, ["text:hi"])
-        XCTAssertFalse(result.decoder.isDone)
     }
 
     func testErrorChunkThrowsItsMessage() {

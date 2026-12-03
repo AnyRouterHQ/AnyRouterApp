@@ -20,14 +20,13 @@ protocol BuiltInTool: Sendable {
     /// Device data the tool needs iOS to allow first. The host asks before the tool's deadline starts.
     var permission: DevicePermission? { get }
     func run(_ arguments: JSONValue) async throws -> String
-    /// The answer with what it cost and what the row shows; most tools give only text.
+    /// The answer with what it cost; most tools give only text.
     func runOutput(_ arguments: JSONValue) async throws -> BuiltInOutput
 }
 
 struct BuiltInOutput: Sendable {
     var text: String
     var costUSD: Decimal? = nil
-    var display: ToolDisplay? = nil
 }
 
 extension BuiltInTool {

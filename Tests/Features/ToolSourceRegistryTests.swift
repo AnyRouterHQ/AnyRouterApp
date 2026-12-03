@@ -281,7 +281,7 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertEqual(info.name, "exa-search-server")
         let tools = try await client.listTools()
         XCTAssertEqual(tools.map(\.name), ToolSourceCatalog.exa.tools.map(\.name))
-        XCTAssertTrue(tools.allSatisfy(\.isReadOnly))
+        XCTAssertTrue(tools.allSatisfy { AnyRouterToolPolicy.isReadOnly($0) })
         let search = try XCTUnwrap(tools.first)
         XCTAssertEqual(search.inputSchema["properties"]?["query"]?["type"]?.string, "string")
     }

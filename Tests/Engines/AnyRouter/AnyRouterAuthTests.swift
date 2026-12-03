@@ -272,6 +272,5 @@ struct SSEEdgeTests {
         var decoder = ChatChunkDecoder()
         _ = try decoder.decode(#"{"choices":[{"delta":{},"finish_reason":"length"}]}"#)
         #expect(try decoder.decode(" [DONE] ") == [.finish(reason: "length")])
-        #expect(decoder.isDone)
     }
 }

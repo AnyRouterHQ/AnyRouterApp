@@ -38,7 +38,7 @@ struct ArtifactsClient: Sendable {
         var items: [RemoteArtifact] = []
         var cursor: String?
         for _ in 0..<Self.maxPages {
-            let page = try await page(after: cursor, key: key, tokens: tokens)
+            let page = try await page(after: cursor, key: key)
             items += page.items
             cursor = page.nextCursor
             if cursor == nil { break }
@@ -46,12 +46,12 @@ struct ArtifactsClient: Sendable {
         return items
     }
 
-    private func page(after cursor: String?, key: String, tokens: any TokenStoring) async throws -> Page {
+    private func page(after cursor: String?, key: String) async throws -> Page {
         var query = [URLQueryItem(name: "limit", value: String(Self.pageSize))]
         if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
         var request = URLRequest(url: config.baseURL.appending(path: "artifacts").appending(queryItems: query), timeoutInterval: 20)
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        AnyRouterEngine(tokens: tokens, config: config, session: session).applyHeaders(&request, key: key)
+        config.applyHeaders(&request, key: key)
         let (data, response) = try await session.data(for: request)
         let status = AnyRouterError.status(of: response)
         guard (200..<300).contains(status) else {

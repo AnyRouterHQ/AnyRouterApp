@@ -82,15 +82,15 @@ final class MCPClientTests: XCTestCase {
 
         XCTAssertEqual(tools.map(\.name), ["list_models", "recommend_model", "get_credits", "get_system_status", "create_key"])
         let list = tools[0]
-        XCTAssertTrue(list.isReadOnly)
+        XCTAssertTrue(AnyRouterToolPolicy.isReadOnly(list))
         XCTAssertEqual(list.displayName, "List models")
         XCTAssertEqual(list.inputSchema["properties"]?["free_only"]?["type"]?.string, "boolean")
         XCTAssertEqual(tools[1].inputSchema["required"]?.array, [.string("task")])
-        XCTAssertFalse(tools[3].isReadOnly)
+        XCTAssertTrue(AnyRouterToolPolicy.isReadOnly(tools[3]), "no hint, so the name decides")
         XCTAssertNil(tools[3].description)
         let bare = try JSONDecoder().decode(MCPTool.self, from: Data(#"{"name":"ping"}"#.utf8))
         XCTAssertEqual(bare.inputSchema["type"]?.string, "object")
-        XCTAssertFalse(tools[4].isReadOnly)
+        XCTAssertFalse(AnyRouterToolPolicy.isReadOnly(tools[4]))
         XCTAssertEqual(tools[4].displayName, "Create key")
     }
 

@@ -12,6 +12,15 @@ struct AnyRouterConfig: Sendable {
     var version: String { Bundle.main.infoString("CFBundleShortVersionString", default: "0") }
 
     static let standard = AnyRouterConfig()
+
+    func applyHeaders(_ request: inout URLRequest, key: String?) {
+        if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        request.setValue(referer, forHTTPHeaderField: "HTTP-Referer")
+        request.setValue(clientName, forHTTPHeaderField: "X-AnyRouter-Title")
+        request.setValue(source, forHTTPHeaderField: "X-AnyRouter-Source")
+        request.setValue(version, forHTTPHeaderField: "X-AnyRouter-Version")
+        request.setValue(categories, forHTTPHeaderField: "X-AnyRouter-Categories")
+    }
 }
 
 enum AnyRouterError: LocalizedError, Equatable {

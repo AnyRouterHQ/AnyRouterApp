@@ -42,7 +42,6 @@ struct MCPTool: Identifiable, Hashable, Codable, Sendable {
     var annotations: Annotations?
 
     var id: String { name }
-    var isReadOnly: Bool { annotations?.readOnlyHint == true }
     var displayName: String { title ?? annotations?.title ?? name }
 
     init(
