@@ -8,11 +8,29 @@ final class ShellModel {
     var selectedThreadID: UUID?
     var isSidebarOpen = false
     var isSettingsPresented = false
-    var isHubPresented = false
-    var isAppsPresented = false
-    var isExtractPresented = false
-    var isArtifactsPresented = false
-    var isPaperPresented = false
+    /// The route sheet that is up. One value, so two route sheets can never be up together. Each `.sheet` in
+    /// `AppShell` still binds its own Bool, derived from this.
+    private(set) var routeSheet: Route?
+    var isHubPresented: Bool {
+        get { routeSheet == .hub }
+        set { setRouteSheet(.hub, presented: newValue) }
+    }
+    var isAppsPresented: Bool {
+        get { routeSheet == .apps }
+        set { setRouteSheet(.apps, presented: newValue) }
+    }
+    var isExtractPresented: Bool {
+        get { routeSheet == .extract }
+        set { setRouteSheet(.extract, presented: newValue) }
+    }
+    var isArtifactsPresented: Bool {
+        get { routeSheet == .artifacts }
+        set { setRouteSheet(.artifacts, presented: newValue) }
+    }
+    var isPaperPresented: Bool {
+        get { routeSheet == .paper }
+        set { setRouteSheet(.paper, presented: newValue) }
+    }
     private(set) var paperSeed: [Data] = []
     private(set) var extractSeed: ExtractSeed?
     private(set) var decisionDraft: String?
@@ -38,6 +56,14 @@ final class ShellModel {
         self.selectedThreadID = selectedThreadID
     }
 
+    private func setRouteSheet(_ route: Route, presented: Bool) {
+        if presented {
+            routeSheet = route
+        } else if routeSheet == route {
+            routeSheet = nil
+        }
+    }
+
     func toggleSidebar() { isSidebarOpen.toggle() }
 
     func requestSidebarToggle() { sidebarToggleRequest += 1 }
@@ -57,31 +83,19 @@ final class ShellModel {
 
     func newChat(closeSidebar: Bool) {
         selectedThreadID = nil
-        isHubPresented = false
-        isAppsPresented = false
-        isExtractPresented = false
-        isArtifactsPresented = false
-        isPaperPresented = false
+        routeSheet = nil
         if closeSidebar { isSidebarOpen = false }
     }
 
     func select(threadID: UUID, closeSidebar: Bool) {
         selectedThreadID = threadID
-        isHubPresented = false
-        isAppsPresented = false
-        isExtractPresented = false
-        isArtifactsPresented = false
-        isPaperPresented = false
+        routeSheet = nil
         if closeSidebar { isSidebarOpen = false }
     }
 
     func useTheApp() {
-        isHubPresented = false
+        routeSheet = nil
         isSettingsPresented = false
-        isAppsPresented = false
-        isExtractPresented = false
-        isArtifactsPresented = false
-        isPaperPresented = false
         isModelPickerPresented = false
         isSearchPresented = false
         openHubAfterPicker = false
@@ -100,11 +114,7 @@ final class ShellModel {
     }
 
     func open(_ route: Route, closeSidebar: Bool) {
-        isHubPresented = route == .hub
-        isAppsPresented = route == .apps
-        isExtractPresented = route == .extract
-        isArtifactsPresented = route == .artifacts
-        isPaperPresented = route == .paper
+        routeSheet = route == .chat ? nil : route
         if closeSidebar { isSidebarOpen = false }
     }
 

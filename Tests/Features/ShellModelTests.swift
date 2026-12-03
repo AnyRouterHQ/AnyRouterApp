@@ -132,6 +132,24 @@ struct ShellModelTests {
         #expect(!shell.isSidebarOpen)
     }
 
+    @Test func eachRouteSheetFlagReadsAndWritesTheOneSheetThatIsUp() {
+        let shell = ShellModel()
+        shell.isHubPresented = true
+        shell.isAppsPresented = true
+        #expect(shell.isAppsPresented && !shell.isHubPresented, "A second sheet replaces the first")
+        shell.isHubPresented = false
+        #expect(shell.isAppsPresented, "Closing a sheet that is not up leaves the one that is")
+        shell.isExtractPresented = true
+        shell.isArtifactsPresented = true
+        shell.isPaperPresented = true
+        #expect(shell.isPaperPresented && !shell.isExtractPresented && !shell.isArtifactsPresented && !shell.isAppsPresented)
+        shell.isPaperPresented = false
+        #expect(shell.routeSheet == nil)
+        shell.open(.hub, closeSidebar: false)
+        shell.open(.chat, closeSidebar: false)
+        #expect(shell.routeSheet == nil)
+    }
+
     @Test func settingsIsASheetNotARoute() {
         let shell = ShellModel()
         shell.isSidebarOpen = true
