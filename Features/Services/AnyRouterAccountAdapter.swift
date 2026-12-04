@@ -6,6 +6,7 @@ final class AnyRouterAccountAdapter: AccountService {
     private let auth: AnyRouterAuth
     private let loader: AccountSummaryLoader
     private let telemetry: any Telemetry
+    private let previews: ArtifactPreviewCache
     /// Where the last summary waits for the next launch. Never the token.
     @ObservationIgnored private let cache: UserDefaults?
     private(set) var summary: AccountSummary?
@@ -19,11 +20,13 @@ final class AnyRouterAccountAdapter: AccountService {
     }
 
     init(auth: AnyRouterAuth, loader: AccountSummaryLoader = AccountSummaryLoader(),
-         telemetry: any Telemetry = NoopTelemetry(), cache: UserDefaults? = nil) {
+         telemetry: any Telemetry = NoopTelemetry(), cache: UserDefaults? = nil,
+         previews: ArtifactPreviewCache = .shared) {
         self.auth = auth
         self.loader = loader
         self.telemetry = telemetry
         self.cache = cache
+        self.previews = previews
         if auth.isSignedIn, let data = cache?.data(forKey: Self.summaryCacheKey) {
             summary = try? JSONDecoder().decode(AccountSummary.self, from: data)
         }
@@ -50,6 +53,7 @@ final class AnyRouterAccountAdapter: AccountService {
     func signOut() async {
         await auth.signOut()
         forgetSummary()
+        previews.removeAll()
     }
 
     func forgetSummary() {

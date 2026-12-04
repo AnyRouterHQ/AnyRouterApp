@@ -29,10 +29,12 @@ enum ThreadActions {
     }
 
     /// Removes every thread; messages go with them (cascade). Every artifact on the device goes too; published ones still
-    /// exist on AnyRouter.
-    static func deleteAll(in context: ModelContext, files: AttachmentStore = .shared, artifacts: ArtifactFiles = .shared) {
+    /// exist on AnyRouter. The saved preview pages of private artifacts go too.
+    static func deleteAll(in context: ModelContext, files: AttachmentStore = .shared, artifacts: ArtifactFiles = .shared,
+                          previews: ArtifactPreviewCache = .shared) {
         files.deleteAll()
         artifacts.deleteAll()
+        previews.removeAll()
         try? context.delete(model: ArtifactRecord.self)
         try? context.delete(model: ThreadRecord.self)
     }

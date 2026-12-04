@@ -21,6 +21,11 @@ struct ArtifactPreviewCache: Sendable {
         return file
     }
 
+    /// Every saved page. They are the private pages of the signed-in account, so sign-out and Delete All remove them.
+    func removeAll() {
+        try? FileManager.default.removeItem(at: root)
+    }
+
     func store(_ data: Data, for id: String) {
         guard let folder = folder(of: id) else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

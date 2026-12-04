@@ -27,6 +27,16 @@ struct ArtifactPreviewCacheTests {
         #expect(!FileManager.default.fileExists(atPath: cache.root.path), "nothing was written")
     }
 
+    @Test func removeAllTakesEveryStoredPageAndIsSafeWhenThereIsNone() {
+        cache.removeAll()
+        cache.store(Data("a".utf8), for: "one")
+        cache.store(Data("b".utf8), for: "two")
+        cache.removeAll()
+        #expect(cache.page(of: "one") == nil)
+        #expect(cache.page(of: "two") == nil)
+        #expect(!FileManager.default.fileExists(atPath: cache.root.path))
+    }
+
     @Test func theSharedCacheIsInTheCachesFolder() {
         #expect(ArtifactPreviewCache.shared.root.path.hasPrefix(URL.cachesDirectory.path))
     }

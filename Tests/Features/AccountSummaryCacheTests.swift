@@ -67,6 +67,14 @@ struct AccountSummaryCacheTests {
         #expect(AnyRouterAccountAdapter(auth: signedIn(), cache: defaults).summary == nil)
     }
 
+    @Test func signingOutRemovesTheSavedPreviewPages() async throws {
+        let previews = ArtifactPreviewCache(root: makeTempDirectory().appending(path: "ArtifactPreviews"))
+        previews.store(Data("<p>private</p>".utf8), for: "k3Vx9TqLm2Ab7Zcd")
+        let adapter = AnyRouterAccountAdapter(auth: signedIn(), loader: loader(), cache: testDefaults(), previews: previews)
+        await adapter.signOut()
+        #expect(previews.page(of: "k3Vx9TqLm2Ab7Zcd") == nil)
+    }
+
     @Test func aRefusedKeyClearsTheCacheThroughTheSignedInChange() async throws {
         let defaults = testDefaults()
         let auth = signedIn()

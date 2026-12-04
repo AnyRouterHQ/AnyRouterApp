@@ -72,6 +72,14 @@ struct ThreadActionsTests {
         #expect(files.data(of: "index.html", in: artifact.localID) == nil)
     }
 
+    @Test func deleteAllConversationsRemovesTheSavedPreviewPages() throws {
+        let context = try context()
+        let previews = ArtifactPreviewCache(root: makeTempDirectory().appending(path: "ArtifactPreviews"))
+        previews.store(Data("<p>private</p>".utf8), for: "k3Vx9TqLm2Ab7Zcd")
+        ThreadActions.deleteAll(in: context, previews: previews)
+        #expect(previews.page(of: "k3Vx9TqLm2Ab7Zcd") == nil)
+    }
+
     @Test func deleteRemovesOnlyThatThread() throws {
         let context = try context()
         let a = ThreadRecord(title: "A"), b = ThreadRecord(title: "B")
