@@ -10,6 +10,15 @@ struct PaperPageView: View {
             .markdownTheme(.anyRouter(size: size))
             .markdownImageProvider(PaperFormulaProvider(size: size))
             .markdownInlineImageProvider(PaperInlineFormulaProvider(size: size))
+            .markdownBlockStyle(\.tableCell) { configuration in
+                // One element a cell, not selectable: a one-letter cell is too small a target to select (verify-ui
+                // 47245666224), and the Markdown view holds the text to copy.
+                configuration.label
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .accessibilityElement(children: .combine)
+                    .textSelection(.disabled)
+            }
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
