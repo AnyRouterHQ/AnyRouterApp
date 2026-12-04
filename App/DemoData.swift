@@ -300,6 +300,18 @@ enum DemoData {
         answer.toolSteps = [ToolStep(call: call, result: ToolResult(callID: call.id, name: call.name, text: text, isError: false))]
     }
 
+    /// The page a demo run shows for an artifact on AnyRouter: a `data:` address, so nothing is fetched.
+    static func artifactPreviewURL(_ id: String) -> URL {
+        let title = remoteArtifacts().first { $0.id == id }?.title ?? "Artifact"
+        let page = """
+            <!doctype html><html lang="en"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>body { font: -apple-system-body; margin: 24px; }</style></head>
+            <body><h1>\(title)</h1><p>Drawn by AnyRouter's viewer.</p></body></html>
+            """
+        return URL(string: "data:text/html;base64," + Data(page.utf8).base64EncodedString()) ?? URL(filePath: "/")
+    }
+
     static func remoteArtifacts() -> [RemoteArtifact] {
         let now = Date()
         return [

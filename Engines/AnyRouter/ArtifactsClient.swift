@@ -85,6 +85,30 @@ struct ArtifactsClient: Sendable {
         return try Self.parsePublished(data)
     }
 
+    /// `POST /artifacts/{id}/view`: the address where AnyRouter's own viewer draws the artifact, the one its web page
+    /// frames. The app's key goes in the header of this call only. A private artifact gets an address with a ten-minute
+    /// token of the server's own in its path; the app loads it and never logs or shares it. The route is not in the
+    /// public guide: it is read from the server's `view.post.ts`, which answers `{ "content_url", "expires_at", ... }`.
+    func view(id: String, tokens: any TokenStoring) async throws -> URL {
+        guard let key = tokens.token() else { throw AnyRouterError.signedOut }
+        let url = config.baseURL.appending(path: "artifacts").appending(path: id).appending(path: "view")
+        var request = URLRequest(url: url, timeoutInterval: 20)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        config.applyHeaders(&request, key: key)
+        let (data, response) = try await session.data(for: request)
+        try Self.check(response, data)
+        return try Self.parseView(data)
+    }
+
+    /// Only an https address is loaded.
+    static func parseView(_ data: Data) throws -> URL {
+        guard let root = try? JSONDecoder().decode(JSONValue.self, from: data), let text = root["content_url"]?.string,
+              let url = URL(string: text), url.scheme == "https", url.host != nil
+        else { throw AnyRouterError.badResponse }
+        return url
+    }
+
     private static func check(_ response: URLResponse, _ data: Data) throws {
         let status = AnyRouterError.status(of: response)
         guard (200..<300).contains(status) else {

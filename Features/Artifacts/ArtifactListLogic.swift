@@ -55,7 +55,7 @@ enum ArtifactListLogic {
         var onAnyRouter: [ArtifactListItem]
     }
 
-    enum Preview: Equatable, Sendable { case web, markdown, source }
+    enum Preview: Equatable, Sendable { case web, markdown, table, source, anyRouter }
 
     static func pageURL(remoteID: String) -> URL {
         AnyRouterConfig.standard.origin.appending(path: "a").appending(path: remoteID)
@@ -195,13 +195,34 @@ enum ArtifactListLogic {
         }
     }
 
-    /// A page and an SVG draw in a web view, the Markdown kinds as formatted text. Every other kind needs AnyRouter's
-    /// viewer to draw it, so the device shows its source.
-    static func preview(_ kind: ArtifactKind) -> Preview {
+    /// How the app draws an artifact when its row is tapped. From the files on the device: a page and an SVG in a web
+    /// view with no network, the Markdown kinds as formatted text, a sheet as a table, code as its source. A diagram, a
+    /// React component, a whiteboard, a design board and an animation need AnyRouter's viewer: it draws them once they
+    /// are published, and until then the device shows their source. An artifact with no files here is always drawn by
+    /// AnyRouter's viewer.
+    static func preview(_ item: ArtifactListItem) -> Preview {
+        guard item.localID != nil, let kind = item.kind else { return item.remoteID == nil ? .source : .anyRouter }
         switch kind {
-        case .page, .image: .web
-        case .markdown, .document, .slides: .markdown
-        case .diagram, .react, .sheet, .whiteboard, .design, .motion, .code: .source
+        case .page, .image: return .web
+        case .markdown, .document, .slides: return .markdown
+        case .sheet: return .table
+        case .code: return .source
+        case .diagram, .react, .whiteboard, .design, .motion: return item.remoteID == nil ? .source : .anyRouter
         }
+    }
+
+    /// View Source is offered when the files are on the device and the artifact is shown as something else.
+    static func hasSourceToggle(_ item: ArtifactListItem) -> Bool {
+        item.localID != nil && preview(item) != .source
+    }
+
+    /// Says what a device artifact shown as source is waiting for, or nil when source is all there is to show.
+    static func sourceNote(_ item: ArtifactListItem) -> String? {
+        item.kind != .code && item.remoteID == nil && preview(item) == .source ? "Publish it to see it drawn by AnyRouter." : nil
+    }
+
+    /// The first artifacts in the list that AnyRouter draws: their pages are fetched before a tap, so they open fast.
+    static func prefetchIDs(_ items: [ArtifactListItem], limit: Int = 3) -> [String] {
+        Array(items.filter { preview($0) == .anyRouter }.compactMap(\.remoteID).prefix(limit))
     }
 }

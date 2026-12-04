@@ -16,6 +16,7 @@ struct ArtifactsSheet: View {
 
 struct ArtifactsScreen: View {
     @Environment(AppState.self) private var app
+    @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var context
     @Query(sort: \ArtifactRecord.updatedAt, order: .reverse) private var records: [ArtifactRecord]
     @State private var remote = ArtifactListLogic.RemoteState.loading
@@ -48,6 +49,9 @@ struct ArtifactsScreen: View {
         .searchable(text: $query, prompt: "Search artifacts")
         .refreshable { await load() }
         .task(id: signedIn) { await load() }
+        .task(id: ArtifactListLogic.prefetchIDs(items)) {
+            for id in ArtifactListLogic.prefetchIDs(items) { _ = try? await app.loadArtifactPreview(id) }
+        }
         .navigationDestination(for: ArtifactListItem.self) { item in
             ArtifactViewer(item: item, record: records.first { $0.localID == item.localID })
         }
@@ -74,6 +78,23 @@ struct ArtifactsScreen: View {
             if let url = ArtifactListLogic.shareURL(item) {
                 ShareLink(item: url) { Label("Share Link", systemImage: "square.and.arrow.up") }
             }
+        }
+        .contextMenu {
+            if let url = item.url {
+                Link(destination: url) { Label("Open on AnyRouter", systemImage: "safari") }
+            }
+            if let url = ArtifactListLogic.shareURL(item) {
+                ShareLink(item: url) { Label("Share Link", systemImage: "square.and.arrow.up") }
+            }
+            if let id = item.localID, let title = ArtifactListLogic.deleteTitle(item) {
+                Button(role: .destructive) { delete(id) } label: { Label(title, systemImage: "trash") }
+            }
+        } preview: {
+            // A long press previews the artifact. The preview is its own window, so it is handed what the viewer reads.
+            ArtifactPreviewBody(item: item, record: records.first { $0.localID == item.localID })
+                .frame(idealWidth: 340, idealHeight: 460)
+                .environment(app)
+                .environment(settings)
         }
     }
 

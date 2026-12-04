@@ -24,16 +24,22 @@ struct ArtifactViewer: View {
     @State private var asksToPublish = false
     @State private var isPublishing = false
     @State private var publishError: String?
+    @State private var showsSource = false
+
+    /// The row as it is now: a publish from this screen gives the artifact its AnyRouter id after the row was made.
+    private var current: ArtifactListItem {
+        if let record, record.remoteID != item.remoteID { return ArtifactListLogic.item(record) }
+        return item
+    }
 
     var body: some View {
-        content
+        ArtifactPreviewBody(item: current, record: record, showsSource: showsSource)
             .navigationTitle(item.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // An artifact that is only on AnyRouter has this link as a row. An image, not a Label: the bar hides a
-                // Label's title and the accessibility audit reads that as clipped text. The link reads the record, so it
-                // shows as soon as a publish ends.
-                if let url = record?.url {
+                // An image, not a Label: the bar hides a Label's title and the accessibility audit reads that as clipped
+                // text.
+                if let url = current.url {
                     ToolbarItem(placement: .topBarTrailing) {
                         Link(destination: url) { Image(systemName: "safari") }
                             .accessibilityLabel("Open on AnyRouter")
@@ -54,6 +60,13 @@ struct ArtifactViewer: View {
                 if let shared = ArtifactListLogic.shareURL(item) ?? entryFile {
                     ToolbarItem(placement: .topBarTrailing) {
                         ShareLink(item: shared).accessibilityIdentifier("artifacts.share")
+                    }
+                }
+                if ArtifactListLogic.hasSourceToggle(current) {
+                    ToolbarItem(placement: .bottomBar) {
+                        Toggle("View Source", isOn: $showsSource)
+                            .toggleStyle(.button)
+                            .accessibilityIdentifier("artifacts.source")
                     }
                 }
             }
@@ -90,55 +103,70 @@ struct ArtifactViewer: View {
     private var entryFile: URL? {
         record.flatMap { ArtifactFiles.shared.url(of: $0.entryPath, in: $0.localID) }
     }
+}
 
-    private var entryText: String? {
-        record.flatMap { ArtifactFiles.shared.data(of: $0.entryPath, in: $0.localID) }.map { String(decoding: $0, as: UTF8.self) }
-    }
+/// What the viewer shows under its bar, and what a long press on a row previews: the artifact drawn the way
+/// `ArtifactListLogic.preview` says, or its source.
+struct ArtifactPreviewBody: View {
+    let item: ArtifactListItem
+    let record: ArtifactRecord?
+    var showsSource = false
 
-    @ViewBuilder
-    private var content: some View {
+    var body: some View {
         if let record {
-            if let file = entryFile, let text = entryText {
-                switch ArtifactListLogic.preview(record.kind) {
-                case .web:
-                    ArtifactWebView(file: file, folder: ArtifactFiles.shared.folder(of: record.localID))
-                case .markdown:
-                    ScrollView {
-                        MarkdownReply(text: text)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                    }
-                    .accessibilityIdentifier("artifacts.viewer.text")
-                case .source:
-                    ScrollView {
-                        Text(text)
-                            .font(.callout.monospaced())
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding()
-                    }
-                    .accessibilityIdentifier("artifacts.viewer.source")
-                }
+            if let file = ArtifactFiles.shared.url(of: record.entryPath, in: record.localID),
+               let data = ArtifactFiles.shared.data(of: record.entryPath, in: record.localID) {
+                local(record, file: file, data: data)
             } else {
                 ContentUnavailableView(
                     "Files Not Found", systemImage: "questionmark.folder",
                     description: Text("This artifact's files are no longer on this device."))
             }
-        } else {
-            Form {
-                LabeledContent("Kind", value: ArtifactListLogic.kindName(item.kind))
-                LabeledContent("Visibility", value: ArtifactListLogic.visibilityName(item))
-                LabeledContent("Updated", value: item.updatedAt.formatted(date: .abbreviated, time: .shortened))
-                if let url = item.url {
-                    Section {
-                        Link(destination: url) { Label("Open on AnyRouter", systemImage: "safari") }
-                            .accessibilityIdentifier("artifacts.open.row")
-                    } footer: {
-                        Text("This artifact is on AnyRouter only. Its page opens in your browser.")
-                    }
-                }
-            }
-            .accessibilityIdentifier("artifacts.viewer.remote")
+        } else if let remoteID = item.remoteID {
+            ArtifactRemoteView(remoteID: remoteID, waitingText: ArtifactListLogic.subtitle(item))
         }
+    }
+
+    @ViewBuilder
+    private func local(_ record: ArtifactRecord, file: URL, data: Data) -> some View {
+        let text = String(decoding: data, as: UTF8.self)
+        let mode: ArtifactListLogic.Preview = showsSource ? .source : ArtifactListLogic.preview(item)
+        switch mode {
+        case .web:
+            ArtifactWebView(file: file, folder: ArtifactFiles.shared.folder(of: record.localID))
+        case .markdown:
+            ScrollView {
+                MarkdownReply(text: text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+            }
+            .accessibilityIdentifier("artifacts.viewer.text")
+        case .table:
+            if let tables = ArtifactTableLogic.tabs(from: data) { ArtifactTableView(tables: tables) } else { source(text) }
+        case .anyRouter:
+            if let remoteID = item.remoteID {
+                ArtifactRemoteView(remoteID: remoteID, waitingText: ArtifactListLogic.subtitle(item))
+            } else {
+                source(text)
+            }
+        case .source:
+            source(text)
+        }
+    }
+
+    private func source(_ text: String) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if !showsSource, let note = ArtifactListLogic.sourceNote(item) {
+                    Text(note).font(.footnote).foregroundStyle(.secondary)
+                }
+                Text(text)
+                    .font(.callout.monospaced())
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding()
+        }
+        .accessibilityIdentifier("artifacts.viewer.source")
     }
 }

@@ -165,9 +165,55 @@ struct ArtifactListLogicTests {
         #expect(item(.remote("r1")).localID == nil && item(.remote("r1")).id == "r1" && item(.local(deviceID)).remoteID == nil)
     }
 
-    @Test func theDeviceDrawsPagesAndMarkdownAndShowsTheSourceOfTheRest() {
-        #expect(ArtifactKind.allCases.filter { ArtifactListLogic.preview($0) == .web } == [.page, .image])
-        #expect(ArtifactKind.allCases.filter { ArtifactListLogic.preview($0) == .markdown } == [.markdown, .slides, .document])
-        #expect(ArtifactKind.allCases.filter { ArtifactListLogic.preview($0) == .source }.count == 7)
+    private func row(_ origin: ArtifactListItem.Origin, _ kind: ArtifactKind?) -> ArtifactListItem {
+        ArtifactListItem(origin: origin, title: "T", kind: kind, updatedAt: base, visibility: nil)
+    }
+
+    /// One tap must show the artifact drawn, not its source, wherever something can draw it.
+    @Test func everyKindAndOriginHasOneWayToBeDrawn() {
+        let onDevice = ArtifactListItem.Origin.local(deviceID)
+        let published = ArtifactListItem.Origin.both(local: deviceID, remote: "r1")
+        let needsAnyRouter: [ArtifactKind] = [.diagram, .react, .whiteboard, .design, .motion]
+        for origin in [onDevice, published] {
+            for kind in [ArtifactKind.page, .image] { #expect(ArtifactListLogic.preview(row(origin, kind)) == .web) }
+            for kind in [ArtifactKind.markdown, .document, .slides] { #expect(ArtifactListLogic.preview(row(origin, kind)) == .markdown) }
+            #expect(ArtifactListLogic.preview(row(origin, .sheet)) == .table)
+            #expect(ArtifactListLogic.preview(row(origin, .code)) == .source, "code is its source")
+        }
+        for kind in needsAnyRouter {
+            #expect(ArtifactListLogic.preview(row(onDevice, kind)) == .source, "\(kind): nothing can draw it before it is published")
+            #expect(ArtifactListLogic.preview(row(published, kind)) == .anyRouter, "\(kind)")
+        }
+        for kind in ArtifactKind.allCases.map(Optional.some) + [nil] {
+            #expect(ArtifactListLogic.preview(row(.remote("r1"), kind)) == .anyRouter, "no files here: AnyRouter draws it")
+        }
+        #expect(ArtifactListLogic.preview(row(published, nil)) == .anyRouter)
+        #expect(ArtifactListLogic.preview(row(onDevice, nil)) == .source)
+    }
+
+    @Test func viewSourceIsOfferedOnlyWhereTheFilesAreAndSomethingElseShows() {
+        #expect(ArtifactListLogic.hasSourceToggle(row(.local(deviceID), .page)))
+        #expect(ArtifactListLogic.hasSourceToggle(row(.both(local: deviceID, remote: "r1"), .diagram)))
+        #expect(!ArtifactListLogic.hasSourceToggle(row(.local(deviceID), .code)), "it already shows the source")
+        #expect(!ArtifactListLogic.hasSourceToggle(row(.local(deviceID), .diagram)))
+        #expect(!ArtifactListLogic.hasSourceToggle(row(.remote("r1"), .page)), "no files to show")
+    }
+
+    @Test func aSourceOnlyArtifactSaysPublishingDrawsIt() {
+        #expect(ArtifactListLogic.sourceNote(row(.local(deviceID), .diagram)) == "Publish it to see it drawn by AnyRouter.")
+        #expect(ArtifactListLogic.sourceNote(row(.local(deviceID), .code)) == nil)
+        #expect(ArtifactListLogic.sourceNote(row(.local(deviceID), .markdown)) == nil)
+        #expect(ArtifactListLogic.sourceNote(row(.both(local: deviceID, remote: "r1"), .diagram)) == nil)
+    }
+
+    /// Only pages AnyRouter draws are fetched ahead, and only a few: a long list must not ask for every page.
+    @Test func theFirstFewArtifactsAnyRouterDrawsAreFetchedAhead() {
+        let items = [
+            row(.local(deviceID), .page), row(.remote("a"), .sheet), row(.both(local: publishedID, remote: "b"), .react),
+            row(.both(local: publishedID, remote: "c"), .markdown), row(.remote("d"), nil), row(.remote("e"), .page),
+        ]
+        #expect(ArtifactListLogic.prefetchIDs(items) == ["a", "b", "d"])
+        #expect(ArtifactListLogic.prefetchIDs(items, limit: 1) == ["a"])
+        #expect(ArtifactListLogic.prefetchIDs([row(.local(deviceID), .diagram)]).isEmpty)
     }
 }

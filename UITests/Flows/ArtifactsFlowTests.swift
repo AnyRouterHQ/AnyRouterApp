@@ -98,12 +98,14 @@ final class ArtifactsFlowTests: XCTestCase {
         app.goBack(from: "Lisbon in three days", to: "Artifacts")
 
         XCTAssertTrue(open(app, row: sheetRow, title: "Model price sheet"), "an AnyRouter artifact opens")
-        XCTAssertTrue(app.element("artifacts.open.row").waitForExistence(timeout: 5), "it links to its page on AnyRouter")
-        XCTAssertFalse(app.element("artifacts.open").exists, "the link is the row, not a second button in the bar")
+        XCTAssertTrue(app.element("artifacts.viewer.web").waitForExistence(timeout: 20), "AnyRouter's viewer draws it in the app")
+        let drawn = app.webViews.firstMatch.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Drawn by AnyRouter")).firstMatch
+        XCTAssertTrue(drawn.waitForExistence(timeout: 20), "the page shows without leaving the app")
+        XCTAssertEqual(app.state, .runningForeground, "the app did not hand the artifact to the browser")
+        XCTAssertTrue(app.element("artifacts.open").exists, "its page on AnyRouter is one tap away in the bar")
         shot("anyrouter-only")
-        // No clipped-text check here either: the audit reports the "Open on AnyRouter" row as clipped in both passes, and
-        // the screenshot shows it whole (verify-ui 47226958527).
-        audit(app, "AnyRouter artifact", [.hitRegion, .contrast, .dynamicType])
+        audit(app, "AnyRouter artifact")
     }
 
     func testAReplyCardOpensItsArtifactAndPublishAsksFirst() {
