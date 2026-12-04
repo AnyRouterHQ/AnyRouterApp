@@ -44,6 +44,19 @@ final class LauncherTapTests: XCTestCase {
         return ids
     }
 
+    /// What Settings > About > Diagnostics lists as main-thread stalls, read only when a check has failed (the app's own
+    /// watchdog keeps them), so a failure says whether the app hung on the tap.
+    private func stallReport(_ app: XCUIApplication) -> String {
+        app.showSettingsPage("About")
+        let link = app.listRow("Diagnostics")
+        guard link.waitForExistence(timeout: 20) else { return "no Diagnostics row" }
+        link.tap()
+        let list = app.element("diagnostics.list")
+        guard list.waitForExistence(timeout: 20) else { return "no Diagnostics list" }
+        let labels = list.staticTexts.allElementsBoundByIndex.map(\.label)
+        return "Diagnostics: " + (labels.drop { $0 != "Main-thread stalls" }.joined(separator: " | "))
+    }
+
     private func fieldText(_ field: XCUIElement) -> String { field.value as? String ?? "" }
 
     /// Taps one row and checks what the person sees: the prompt in the field, the field focused, the keyboard up and the
@@ -65,11 +78,11 @@ final class LauncherTapTests: XCTestCase {
 
         let filled = NSPredicate(format: "value != %@ AND value != ''", before)
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: filled, object: field)], timeout: 15),
-                       .completed, "\(id) at \(spot) put its prompt in the field (field says \"\(fieldText(field))\", \(since()))")
+                       .completed, "\(id) at \(spot) put its prompt in the field (field says \"\(fieldText(field))\", \(since()); \(stallReport(app)))")
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
         let filledAfter = since()
         XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 15), .completed,
-                       "\(id) at \(spot) left the field focused (filled \(filledAfter), gave up \(since()))")
+                       "\(id) at \(spot) left the field focused (filled \(filledAfter), gave up \(since()); \(stallReport(app)))")
         XCTAssertTrue(app.waitForKeyboard(present: true), "\(id) at \(spot) left the keyboard up")
         XCTAssertTrue(field.isHittable, "the filled field is on screen")
         let keyboard = app.keyboards.firstMatch
