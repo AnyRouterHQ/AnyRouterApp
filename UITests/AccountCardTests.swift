@@ -16,12 +16,13 @@ final class AccountCardTests: XCTestCase {
         let menu = app.buttons["account-menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "signed in, the card has its options menu")
         XCTAssertTrue(signIn.waitForNonExistence(timeout: 5), "the sign-in prompt is gone")
-        // App Review 5.1.1(v): an app that creates accounts lets the person delete theirs from inside it.
-        XCTAssertTrue(app.buttons["account.delete"].exists, "Settings offers Delete Account")
+        XCTAssertFalse(app.buttons["account.delete"].exists, "Delete Account is not a row on the card")
 
         menu.tap()
         let signOut = app.buttons["Sign out"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 5), "the menu offers Sign out")
+        // App Review 5.1.1(v): an app that creates accounts lets the person delete theirs from inside it.
+        XCTAssertTrue(app.buttons["account.delete"].exists, "the account menu offers Delete Account")
         signOut.tap()
         XCTAssertTrue(app.buttons["Sign in with AnyRouter"].waitForExistence(timeout: 10), "signing out brings the prompt back")
     }

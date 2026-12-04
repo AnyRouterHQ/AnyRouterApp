@@ -4,7 +4,7 @@ No account is needed: on first launch tap "Use local models only". On a device w
 
 Cloud models: tap "Log in to AnyRouter" (or Settings > Sign in with AnyRouter) and sign in with the demo account below. Before the first message to a cloud model the app asks once whether messages may go to AnyRouter and the model's provider (Settings > Privacy > Send messages to cloud models).
 
-Delete Account: Settings > account card > Delete Account. It opens the account deletion page on anyrouter.dev.
+Delete Account: Settings > account card > account options menu (…) > Delete Account. It opens the account deletion page on anyrouter.dev.
 
 Permissions: camera to attach a photo, microphone and speech recognition for dictation (recognized on the device). Photos use the system picker.
 
