@@ -146,7 +146,7 @@ struct PaperScreen: View {
                     .disabled(!DocumentScanner.isAvailable)
                     .accessibilityIdentifier("paper.scanner")
             } label: {
-                row("Choose a Photo, PDF or Scanner", "doc.badge.plus")
+                Label("Choose a Photo, PDF or Scanner", systemImage: "doc.badge.plus")
             }
             .accessibilityIdentifier("paper.source")
             if case .reading(let page, let total) = session.phase {
@@ -165,7 +165,7 @@ struct PaperScreen: View {
             }
             .accessibilityIdentifier("paper.reader")
             if session.canReadAgain {
-                Button { readAgain() } label: { row("Read Again", "arrow.clockwise") }
+                Button("Read Again", systemImage: "arrow.clockwise") { readAgain() }
                     .accessibilityIdentifier("paper.read-again")
             }
         } footer: {
@@ -210,15 +210,15 @@ struct PaperScreen: View {
 
     private var actionsSection: some View {
         Section {
-            Button { UIPasteboard.general.string = session.markdown } label: { row("Copy", "doc.on.doc") }
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = session.markdown }
                 .accessibilityIdentifier("paper.copy")
-            Button { saveArtifact() } label: {
-                row(isSaved ? "Saved to Artifacts" : "Save as Artifact", isSaved ? "checkmark" : "square.and.arrow.down")
+            Button(isSaved ? "Saved to Artifacts" : "Save as Artifact", systemImage: isSaved ? "checkmark" : "square.and.arrow.down") {
+                saveArtifact()
             }
             .disabled(isSaved)
             .accessibilityIdentifier("paper.save")
             ShareLink(item: PaperPDF(markdown: session.markdown, title: pageTitle), preview: SharePreview(pageTitle)) {
-                row("Export PDF", "doc.richtext")
+                Label("Export PDF", systemImage: "doc.richtext")
             }
             .accessibilityIdentifier("paper.pdf")
             Menu {
@@ -231,16 +231,10 @@ struct PaperScreen: View {
                 Button("Split This Bill", systemImage: "person.2") { send(preset: "split-bill") }
                     .accessibilityIdentifier("paper.send.split-bill")
             } label: {
-                row("Send to Chat", "paperplane")
+                Label("Send to Chat", systemImage: "paperplane")
             }
             .accessibilityIdentifier("paper.send")
         }
-    }
-
-    /// A row's label with its symbol left out of the accessibility element. With the symbol in, the element takes the
-    /// symbol's larger font and the audit reads the title as clipped (verify-ui 47245666224).
-    private func row(_ title: String, _ symbol: String) -> some View {
-        Label { Text(title) } icon: { Image(systemName: symbol).accessibilityHidden(true) }
     }
 
     private var modelPill: some View {
