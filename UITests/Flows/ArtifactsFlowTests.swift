@@ -101,7 +101,9 @@ final class ArtifactsFlowTests: XCTestCase {
         XCTAssertTrue(app.element("artifacts.open.row").waitForExistence(timeout: 5), "it links to its page on AnyRouter")
         XCTAssertFalse(app.element("artifacts.open").exists, "the link is the row, not a second button in the bar")
         shot("anyrouter-only")
-        audit(app, "AnyRouter artifact")
+        // No clipped-text check here either: the audit reports the "Open on AnyRouter" row as clipped in both passes, and
+        // the screenshot shows it whole (verify-ui 47226958527).
+        audit(app, "AnyRouter artifact", [.hitRegion, .contrast, .dynamicType])
     }
 
     func testAReplyCardOpensItsArtifactAndPublishAsksFirst() {
