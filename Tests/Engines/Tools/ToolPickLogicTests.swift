@@ -91,6 +91,21 @@ struct ToolPickLogicTests {
         #expect(ToolSidecar.apply(headline: "not-a-tool", to: names) == nil)
     }
 
+    /// Device tools D4 and D5: the photo and file tools are named `find_*`, so a web question never loads them and a
+    /// question about the user's own photos or saved files does.
+    @Test func thePhotoAndFileToolsAreLoadedByTheirOwnWords() {
+        let all = candidates + [
+            Self.spec("find_photos", "Find photos and videos in the user's photo library by date and kind."),
+            Self.spec("find_files", "Find files the chats saved in the app's workspace."),
+        ]
+        func picked(_ question: String) -> [String] { ToolPickLogic.pick(question, from: all, max: 4).map(\.name) }
+        #expect(picked("Find my screenshots from last week").contains("find_photos"))
+        #expect(picked("Tìm ảnh chụp tuần trước").contains("find_photos"))
+        #expect(picked("Do I have a file about my lease saved?").contains("find_files"))
+        #expect(!picked("Latest news about the Hanoi metro").contains { $0.hasPrefix("find_") })
+        #expect(picked("Tell me a short poem").isEmpty)
+    }
+
     /// Between compactions the chat keeps the names it picked, so the tool list a model reads does not change.
     @Test func aKeptPickListsTheSameToolsWhateverTheQuestion() {
         let kept = ["read_attachment", "ocr_image", "decide", "weather_forecast"]

@@ -23,6 +23,9 @@ enum ToolPickLogic {
         ("decide", ["classify", "judge", "positive", "negative", "sentiment", "spam", "decide", "category", "phân", "loại"]),
         ("weather", ["rain", "forecast", "weather", "temperature", "wind", "thời", "tiết", "mưa", "nắng", "gió"]),
         ("workspace", ["file", "folder", "workspace", "directory", "tệp", "thư"]),
+        ("photos", ["photo", "photos", "picture", "pictures", "screenshot", "screenshots", "selfie", "video", "videos", "album", "camera",
+                    "ảnh", "hình", "chụp"]),
+        ("find_files", ["file", "files", "folder", "saved", "document", "documents", "workspace", "tệp", "thư"]),
         ("eval", ["javascript", "script", "eval"]),
     ]
 

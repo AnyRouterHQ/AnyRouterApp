@@ -2,7 +2,7 @@ import Foundation
 
 /// Device data a built-in tool may use only after iOS allows the app (device tools D1).
 enum DevicePermission: String, Sendable, CaseIterable {
-    case calendar, reminders, contacts, photos, alarms
+    case calendar, reminders, contacts, photos, alarms, files
 
     enum Status: Sendable, Equatable {
         case notDetermined, granted, denied, restricted
@@ -21,6 +21,7 @@ enum DevicePermission: String, Sendable, CaseIterable {
         case .contacts: "use your contacts"
         case .photos: "use your photos"
         case .alarms: "set alarms"
+        case .files: "search the files your chats saved"
         }
     }
 }

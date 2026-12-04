@@ -252,6 +252,10 @@ struct ToolChainTests {
         #expect(ToolRowLogic.title(for: finished("alarm_list")) == "Checked alarms")
         #expect(ToolRowLogic.title(for: finished("alarm_cancel", #"{"id":"3f2a9c1b"}"#)) == "Cancelled an alarm")
         #expect(ToolRowLogic.title(for: running("alarm_cancel")) == "Cancelling an alarm")
+        #expect(ToolRowLogic.title(for: running("find_photos")) == "Looking through your photos")
+        #expect(ToolRowLogic.title(for: finished("find_photos")) == "Looked through your photos")
+        #expect(ToolRowLogic.title(for: running("find_files", #"{"query":"visa"}"#)) == "Searching your files for “visa”")
+        #expect(ToolRowLogic.title(for: finished("find_files")) == "Searched your files")
     }
 
     @Test func aPostLinkNamesItsAuthor() {

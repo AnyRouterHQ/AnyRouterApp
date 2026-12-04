@@ -94,7 +94,7 @@ struct ToolSource: Identifiable, Hashable, Sendable {
 enum ToolSourceCatalog {
     static let device = ToolSource(
         id: "device", group: .onDevice, title: "On this device",
-        subtitle: "Date and time, calculator, web pages, attachments",
+        subtitle: "Date and time, calculator, web pages, attachments, alarms, photos, files",
         icon: .symbol("iphone"), defaultState: .on, recipient: nil, server: nil)
 
     static let exa = ToolSource(
