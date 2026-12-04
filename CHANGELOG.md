@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.12](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.11...v0.1.12) (2026-12-04)
+
+
+### Bug Fixes
+
+* **auth:** a refused key also removes saved artifact pages ([9fdd96f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9fdd96fb2b8a59bf834c5ba0224a2b793922fd5c))
+* **core:** remove saved artifact preview pages on sign-out and Delete All ([7d440a6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/7d440a61e591f7c56945ed152b9028fe1b58b3a2))
+* **ui:** a Paper table cell is 44 points and keeps its padding ([320ceab](https://github.com/AnyRouterHQ/AnyRouterApp/commit/320ceab7494ccd92f999b43b8c1f41f2567866a9))
+
 ## [0.1.11](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.10...v0.1.11) (2026-12-04)
 
 
