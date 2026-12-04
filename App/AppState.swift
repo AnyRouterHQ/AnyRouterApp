@@ -76,7 +76,8 @@ final class AppState {
         tokens = tokenStore
         tools = ToolRegistry(
             integrations: integrations,
-            builtIns: ToolRegistry.standardBuiltIns() + AlarmTools(scheduler: AlarmKitScheduler(), log: DeviceAlarmLog()).all,
+            builtIns: ToolRegistry.standardBuiltIns() + AlarmTools(scheduler: AlarmKitScheduler(), log: DeviceAlarmLog()).all
+                + [FindPhotosTool(library: PhotoKitLibrary()), FindFilesTool()],
             publicSources: ToolSourceCatalog.publicSources,
             permissions: DevicePermissionBroker(system: SystemDevicePermissions()))
         if DemoData.isEnabled {

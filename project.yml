@@ -80,6 +80,8 @@ targets:
         ClerkPublishableKey: $(CLERK_PUBLISHABLE_KEY)
         ARGitCommit: $(AR_GIT_COMMIT)
         NSCameraUsageDescription: AnyRouter uses the camera to attach a photo to a message.
+        NSPhotoLibraryUsageDescription: AnyRouter looks up the date, size and kind of your photos when you ask it to find them. It never reads a picture.
+        NSAlarmKitUsageDescription: AnyRouter sets alarms on this device when you ask it to.
         NSMicrophoneUsageDescription: AnyRouter uses the microphone to turn your speech into text on this device.
         NSSpeechRecognitionUsageDescription: AnyRouter uses speech recognition to turn your speech into text. Recognition runs on this device.
         # `anyrouter://share` and `anyrouter://ask`: how the share extension asks the app to open.

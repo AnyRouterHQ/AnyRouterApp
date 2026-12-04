@@ -76,6 +76,11 @@ struct ToolLook {
             return ToolLook(running: "Handing", done: "Handed", object: "a task to a helper")
         case "propose_skill":
             return ToolLook(running: "Proposing", done: "Proposed", object: "a skill")
+        case "find_photos":
+            return ToolLook(running: "Looking through", done: "Looked through", object: "your photos")
+        case "find_files":
+            return ToolLook(
+                running: "Searching", done: "Searched", object: "your files", argument: Argument(key: "query", shape: .topic))
         case "alarm_set":
             return ToolLook(
                 running: "Setting", done: "Set", object: "an alarm", argument: Argument(key: "time", shape: .named("an alarm for")))

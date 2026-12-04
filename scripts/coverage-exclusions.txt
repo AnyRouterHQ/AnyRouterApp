@@ -7,6 +7,7 @@ Engines/AnyRouter/Auth/LoopbackCallback.swift # binds a real loopback network li
 Engines/Local/Downloads/DownloadDelegate.swift # background URLSession delegate; callbacks come from the system daemon
 Engines/Local/Downloads/ModelDownloadManager.swift # owns the background URLSession; covered by the model-smoke workflow
 Engines/Tools/Device/AlarmKitScheduler.swift # schedules real AlarmKit alarms; the Simulator cannot ring them, so AlarmToolsTests run on a fake
-Engines/Tools/Device/SystemDevicePermissions.swift # asks iOS for alarm access through AlarmManager; the system prompt needs a device
+Engines/Tools/Device/SystemDevicePermissions.swift # asks iOS for alarm and photo access; the system prompts need a device
+Engines/Tools/Device/PhotoKitLibrary.swift # reads the device's photo library, which the Simulator does not hold for tests; FindPhotosTool runs on a fake
 Engines/Voice/TTSKit/TTSKitBackend.swift # loads the Qwen3-TTS Core ML models and plays through AVAudioEngine; the models are a 1.1 GB download and need a device
 Engines/Voice/Whisper/WhisperKitBackend.swift # loads Core ML models and records from the microphone; neither exists on the Simulator
