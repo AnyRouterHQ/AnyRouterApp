@@ -69,6 +69,15 @@ extension Theme {
                 CodeBlockView(language: configuration.language, content: configuration.content)
                     .markdownMargin(top: 4, bottom: 12)
             }
+            .tableCell { configuration in
+                // Shared by chat replies and Paper pages. One element of at least 44 points, not selectable: the audit
+                // read a one-letter cell as a target too small to hit (verify-ui 47259616201).
+                configuration.label
+                    .padding(.horizontal, 12)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .textSelection(.disabled)
+            }
             .table { configuration in
                 ScrollView(.horizontal, showsIndicators: false) {
                     configuration.label

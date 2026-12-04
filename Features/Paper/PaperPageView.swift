@@ -7,15 +7,6 @@ struct PaperPageView: View {
 
     var body: some View {
         Markdown(PaperMathLogic.renderable(markdown))
-            // Before the theme, or the theme replaces it. A cell is one element of at least 44 points and is not
-            // selectable: the audit read a one-letter cell as a target too small to hit (verify-ui 47259616201).
-            .markdownBlockStyle(\.tableCell) { configuration in
-                configuration.label
-                    .padding(.horizontal, 12)
-                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
-                    .accessibilityElement(children: .combine)
-                    .textSelection(.disabled)
-            }
             .markdownTheme(.anyRouter(size: size))
             .markdownImageProvider(PaperFormulaProvider(size: size))
             .markdownInlineImageProvider(PaperInlineFormulaProvider(size: size))
