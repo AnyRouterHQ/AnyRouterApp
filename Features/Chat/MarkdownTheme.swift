@@ -3,10 +3,12 @@ import SwiftUI
 import UIKit
 
 extension Theme {
-    @MainActor static func anyRouter(size: CGFloat, font: ReplyFont = .system) -> Theme {
-        let key = ThemeKey(size: Int(size.rounded()), font: font)
+    /// `selectableCells: false` for Paper: there the audit read a selectable one-letter cell as a target too small to
+    /// hit (verify-ui 47259616201). Chat keeps table text selectable like the rest of a reply.
+    @MainActor static func anyRouter(size: CGFloat, font: ReplyFont = .system, selectableCells: Bool = true) -> Theme {
+        let key = ThemeKey(size: Int(size.rounded()), font: font, selectableCells: selectableCells)
         if let cached = themes[key] { return cached }
-        let theme = make(size: CGFloat(key.size), font: font)
+        let theme = make(size: CGFloat(key.size), font: font, selectableCells: selectableCells)
         themes[key] = theme
         return theme
     }
@@ -14,11 +16,12 @@ extension Theme {
     private struct ThemeKey: Hashable {
         let size: Int
         let font: ReplyFont
+        let selectableCells: Bool
     }
 
     @MainActor private static var themes: [ThemeKey: Theme] = [:]
 
-    @MainActor private static func make(size: CGFloat, font: ReplyFont) -> Theme {
+    @MainActor private static func make(size: CGFloat, font: ReplyFont, selectableCells: Bool) -> Theme {
         Theme()
             .text {
                 FontFamily(.system(font.design))
@@ -70,13 +73,12 @@ extension Theme {
                     .markdownMargin(top: 4, bottom: 12)
             }
             .tableCell { configuration in
-                // Shared by chat replies and Paper pages. One element of at least 44 points, not selectable: the audit
-                // read a one-letter cell as a target too small to hit (verify-ui 47259616201).
-                configuration.label
+                // Shared by chat replies and Paper pages: one element of at least 44 points.
+                let cell = configuration.label
                     .padding(.horizontal, 12)
                     .frame(minWidth: 44, minHeight: 44, alignment: .leading)
                     .accessibilityElement(children: .combine)
-                    .textSelection(.disabled)
+                if selectableCells { cell } else { cell.textSelection(.disabled) }
             }
             .table { configuration in
                 ScrollView(.horizontal, showsIndicators: false) {

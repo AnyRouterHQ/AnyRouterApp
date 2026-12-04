@@ -7,7 +7,7 @@ struct PaperPageView: View {
 
     var body: some View {
         Markdown(PaperMathLogic.renderable(markdown))
-            .markdownTheme(.anyRouter(size: size))
+            .markdownTheme(.anyRouter(size: size, selectableCells: false))
             .markdownImageProvider(PaperFormulaProvider(size: size))
             .markdownInlineImageProvider(PaperInlineFormulaProvider(size: size))
             .textSelection(.enabled)
