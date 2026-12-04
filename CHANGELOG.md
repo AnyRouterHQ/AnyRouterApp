@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.11](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.10...v0.1.11) (2026-12-04)
+
+
+### Features
+
+* **ui:** Delete Account moves into the account options menu ([25e715f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/25e715f9630b8de7d7d4ef6cd7bdfdf433892346))
+* **ui:** one tap draws any artifact in the app ([531bd34](https://github.com/AnyRouterHQ/AnyRouterApp/commit/531bd34cdaeab000cd7ba6e4d8a23807df9e3ee3))
+
+
+### Bug Fixes
+
+* **ui:** Paper table cells have room, and its rows read whole to the audit ([31de0f3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/31de0f3a5e68e19e2ab06f4988c9e99f751de1e0))
+
 ## [0.1.10](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.9...v0.1.10) (2026-12-03)
 
 
