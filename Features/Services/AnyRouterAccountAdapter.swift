@@ -52,13 +52,14 @@ final class AnyRouterAccountAdapter: AccountService {
 
     func signOut() async {
         await auth.signOut()
-        forgetSummary()
-        previews.removeAll()
+        forgetSignedInData()
     }
 
-    func forgetSummary() {
+    /// Every sign-out ends here, a refused key included, so a private artifact's saved page goes with the summary.
+    func forgetSignedInData() {
         summary = nil
         cache?.removeObject(forKey: Self.summaryCacheKey)
+        previews.removeAll()
     }
 
     func refreshSummary() async {
@@ -66,7 +67,7 @@ final class AnyRouterAccountAdapter: AccountService {
         // Off the main thread: a Keychain read can block for seconds on a cold boot.
         let stored = await Task.detached(priority: .userInitiated) { store.token() }.value
         guard let token = stored else {
-            forgetSummary()
+            forgetSignedInData()
             return
         }
         guard let loaded = await loader.load(token: token) else { return }

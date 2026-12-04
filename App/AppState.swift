@@ -169,7 +169,7 @@ final class AppState {
         auth.onSignedInChange = { [integrations, accountAdapter, modelStore] signedIn in
             _ = integrations.accountChanged(signedIn: signedIn)
             if !signedIn {
-                accountAdapter.forgetSummary()
+                accountAdapter.forgetSignedInData()
                 modelStore.forgetCloudList()
             }
         }

@@ -78,12 +78,15 @@ struct AccountSummaryCacheTests {
     @Test func aRefusedKeyClearsTheCacheThroughTheSignedInChange() async throws {
         let defaults = testDefaults()
         let auth = signedIn()
-        let adapter = AnyRouterAccountAdapter(auth: auth, loader: loader(), cache: defaults)
-        auth.onSignedInChange = { if !$0 { adapter.forgetSummary() } }
+        let previews = ArtifactPreviewCache(root: makeTempDirectory().appending(path: "ArtifactPreviews"))
+        let adapter = AnyRouterAccountAdapter(auth: auth, loader: loader(), cache: defaults, previews: previews)
+        auth.onSignedInChange = { if !$0 { adapter.forgetSignedInData() } }
         await adapter.refreshSummary()
+        previews.store(Data("<p>private</p>".utf8), for: "k3Vx9TqLm2Ab7Zcd")
         await auth.handleUnauthorized()
         #expect(adapter.summary == nil)
         #expect(defaults.data(forKey: AnyRouterAccountAdapter.summaryCacheKey) == nil)
+        #expect(previews.page(of: "k3Vx9TqLm2Ab7Zcd") == nil)
     }
 
     @Test func aSignedOutLaunchShowsNoCachedSummary() async throws {
