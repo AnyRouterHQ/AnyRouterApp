@@ -50,7 +50,8 @@ struct ModelLabel: View {
     var style: Style = .row
 
     @ScaledMetric(relativeTo: .body) private var rowSize: CGFloat = 22
-    @ScaledMetric(relativeTo: .footnote) private var inlineSize: CGFloat = 13
+    // 20 pt at the default size is the HIG minimum for a mark in a row (#91); it grows with Dynamic Type.
+    @ScaledMetric(relativeTo: .footnote) private var inlineSize: CGFloat = 20
     @Environment(\.dynamicTypeSize) private var typeSize
 
     init(name: String, brand: ModelBrand, style: Style = .row) {

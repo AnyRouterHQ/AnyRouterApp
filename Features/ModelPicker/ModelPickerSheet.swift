@@ -324,13 +324,19 @@ struct ModelPickerSheet: View {
         if !list.topPicks.isEmpty {
             Section("Top picks") { ForEach(list.topPicks) { modelButton($0) } }
         }
-        if !list.rest.isEmpty {
+        let split = CloudListLogic.splitFree(
+            list.rest, sort: sort, searching: !debouncedQuery.isEmpty, isShort: list.isShort)
+        if !split.free.isEmpty {
+            Section("Free") { ForEach(split.free) { modelButton($0) } }
+                .accessibilityIdentifier("model-picker.free")
+        }
+        if !split.others.isEmpty {
             Section {
-                ForEach(list.rest) { modelButton($0) }
+                ForEach(split.others) { modelButton($0) }
             } header: {
                 if list.isShort {
                     Text("Top this week")
-                } else if !list.topPicks.isEmpty || !list.starred.isEmpty {
+                } else if !list.topPicks.isEmpty || !list.starred.isEmpty || !split.free.isEmpty {
                     Text("All models")
                 }
             }

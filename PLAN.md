@@ -221,7 +221,7 @@ Ids are stable. Delete a line when the task is done.
 **Design Direction A** (iPhone is on tabs; what is left)
 - DA1 Thread: tinted bubble for the user, plain reply text, reasoning and tool calls folded into one activity line (taken from direction C by the artifact's recommendation), title menu with the model picker, no live cost counter while streaming.
 - DA2 Composer: three controls only (`+` menu with Photos, Camera, Files, Tools; message field; send or dictate), glass on the composer.
-- DA3 Model picker: segmented Cloud, On-device, Local scope, searchable, Free section above All.
+- DA3 Model picker: Free section above All is built. Left: A's three scopes (Cloud, On-device, Local) where the picker has two tabs (Local, AnyRouter).
 - DA4 Models tab as in A: "On this iPhone", "Downloading" with pause, "From Hugging Face" with the fit line. It shows `LocalModelsScreen` today.
 - DA5 Settings as the system Settings app: account row first, then short groups (Default Model, Tools, Model Storage; Appearance, Haptics; Privacy, Diagnostics, About). Tools list as one page of switches. Account page: credits, Add Credits, last-7-days chart, Plan, Provider Keys, Sign Out.
 - DA6 Chat list rows with a snippet line, and a `.searchable` field in place of the search button.

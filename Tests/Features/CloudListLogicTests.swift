@@ -93,6 +93,20 @@ struct CloudListLogicTests {
         #expect(list.rest.first?.displayName == "GPT Mini")
     }
 
+    @Test func freeModelsLeaveAllModelsOnlyWhenBrowsing() {
+        let rest = models.filter { $0.source == .anyrouter }
+        let split = CloudListLogic.splitFree(rest, sort: .topUsage, searching: false, isShort: false)
+        #expect(!split.free.isEmpty)
+        #expect(split.free.allSatisfy { $0.cloud?.pricing.isFree == true })
+        #expect(split.others.allSatisfy { $0.cloud?.pricing.isFree != true })
+        #expect(split.free.count + split.others.count == rest.count)
+        for (sort, searching, short) in [(PickerSort.free, false, false), (.topUsage, true, false), (.topUsage, false, true)] {
+            let kept = CloudListLogic.splitFree(rest, sort: sort, searching: searching, isShort: short)
+            #expect(kept.free.isEmpty)
+            #expect(kept.others.count == rest.count)
+        }
+    }
+
     @Test func searchingHidesTopPicks() {
         let list = CloudListLogic.arrange(
             models: models, query: "gpt", sort: .topUsage, usageRank: rank, showUnusable: true, picks: [models[0]])

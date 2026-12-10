@@ -12,11 +12,9 @@ enum HomeLogic {
         guard let model else { return noModelSubtitle }
         switch model.source {
         case .anyrouter:
-            return model.id.hasSuffix("/auto")
-                ? "Using AnyRouter · picks the best model"
-                : "Using AnyRouter · \(model.displayName)"
+            return model.id.hasSuffix("/auto") ? "Using AnyRouter · picks the best model" : "Using AnyRouter"
         case .apple: return "Using Apple Intelligence · on device"
-        case .gguf, .mlx: return "Using \(model.displayName) · on device"
+        case .gguf, .mlx: return "Runs on this device"
         }
     }
 }

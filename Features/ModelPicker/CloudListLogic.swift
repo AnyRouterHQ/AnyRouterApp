@@ -74,6 +74,15 @@ enum CloudListLogic {
         return CloudList(topPicks: topPicks, rest: candidates.filter { !shownIDs.contains($0.id) }, starred: starred)
     }
 
+    /// The free models of the "All models" rows, lifted into their own section above it (design Direction A, DA3).
+    /// Not while searching, in the short list, or when the sort already is Free: there it would only split one list.
+    static func splitFree(_ rest: [ModelDescriptor], sort: PickerSort, searching: Bool, isShort: Bool)
+        -> (free: [ModelDescriptor], others: [ModelDescriptor]) {
+        guard !searching, !isShort, sort != .free else { return ([], rest) }
+        let free = rest.filter { $0.cloud?.pricing.isFree == true }
+        return (free, rest.filter { $0.cloud?.pricing.isFree != true })
+    }
+
     /// The part of the list rules that does not depend on availability or sort. `needle` is already trimmed.
     static func isListed(_ model: ModelDescriptor, needle: String, filter: ModelFilter, prefs: CloudModelPrefs) -> Bool {
         let searching = !needle.isEmpty

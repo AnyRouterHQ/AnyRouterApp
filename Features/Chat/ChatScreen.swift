@@ -216,7 +216,6 @@ private struct ChatContent: View {
     @State private var probeGeometry = AnchorProbeGeometry()
     @State private var probeLastRow: CGFloat = 0
     @State private var probeEvents: [String] = []
-    @ScaledMetric(relativeTo: .subheadline) private var greetingLogoSize: CGFloat = 18
 
     var body: some View {
         Group {
@@ -267,7 +266,6 @@ private struct ChatContent: View {
         app.speaker.follow(messageID: last.id, text: last.content, isFinal: false, hub: app.voice)
     }
 
-    private var showsModelMark: Bool { tip == nil && chat.model != nil }
 
     /// With the keyboard up and the @ list open there is little room above the composer. The greeting then gives way
     /// (first the logo, then all of it) instead of pushing the composer under the keyboard.
@@ -305,23 +303,17 @@ private struct ChatContent: View {
             .accessibilityValue(tip ?? subtitle)
             .accessibilityHint("Shows a tip")
             .accessibilityIdentifier("home.greeting")
-            HStack(spacing: 6) {
-                if showsModelMark { Spacer(minLength: 0) }
-                if showsModelMark, let model = chat.model {
-                    ModelLogo(brand: ModelBrand.resolve(model), size: greetingLogoSize)
-                }
-                Text(tip ?? subtitle)
-                    .font(.subheadline)
-                    .multilineTextAlignment(showsModelMark ? .leading : .center)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: showsModelMark ? nil : .infinity)
-                if showsModelMark { Spacer(minLength: 0) }
-            }
-            .foregroundStyle(.secondary)
-            .contentTransition(.opacity)
-            .animation(.easeInOut(duration: 0.25), value: tip)
-            .accessibilityIdentifier("home.subtitle")
+            // The model is named once, in the title pill; this line says where the reply runs and shows no second logo.
+            Text(tip ?? subtitle)
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .lineLimit(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .foregroundStyle(.secondary)
+                .contentTransition(.opacity)
+                .animation(.easeInOut(duration: 0.25), value: tip)
+                .accessibilityIdentifier("home.subtitle")
             Spacer()
         }
     }

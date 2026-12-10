@@ -10,14 +10,16 @@ struct HomeTests {
                         capabilities: caps, sizeBytes: nil, isInstalled: true)
     }
 
-    @Test func subtitleNamesTheSelectedModel() {
+    @Test func subtitleSaysWhereItRunsAndNeverRepeatsTheModelName() {
         #expect(HomeLogic.subtitle(for: nil) == HomeLogic.noModelSubtitle)
         #expect(HomeLogic.subtitle(for: model("anyrouter/anyrouter/auto", .anyrouter, name: "Auto"))
             == "Using AnyRouter · picks the best model")
         #expect(HomeLogic.subtitle(for: model("anyrouter/openai/gpt-x", .anyrouter, name: "GPT X"))
-            == "Using AnyRouter · GPT X")
+            == "Using AnyRouter")
         #expect(HomeLogic.subtitle(for: model("apple/foundation", .apple)).contains("Apple Intelligence"))
-        #expect(HomeLogic.subtitle(for: model("mlx/x", .mlx, name: "Qwen3 1.7B")) == "Using Qwen3 1.7B · on device")
+        let local = HomeLogic.subtitle(for: model("mlx/x", .mlx, name: "Qwen3 1.7B"))
+        #expect(local == "Runs on this device")
+        #expect(!local.contains("Qwen3"))
     }
 
     @Test func thinkingOnlyForReasoningModels() {
