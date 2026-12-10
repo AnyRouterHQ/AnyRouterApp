@@ -240,7 +240,12 @@ private struct ChatContent: View {
             followReply()
         }
         .onChange(of: chat.messages.last?.content.count) { followReply() }
-        .onDisappear { app.speaker.stop() }
+        .onAppear { shell.isReplyStreaming = chat.isStreaming }
+        // Leaving the chat mid-stream (Back to the list) must not leave the flag set: it would keep ResumeLogic from starting a new chat.
+        .onDisappear {
+            app.speaker.stop()
+            shell.isReplyStreaming = false
+        }
         .confirmationDialog(EscalationLogic.noticeTitle, isPresented: $showsCloudNotice, titleVisibility: .visible) {
             if let cloud = chat.escalationModel {
                 Button(EscalationLogic.confirmTitle(for: cloud)) { chat.askCloudModel() }

@@ -25,11 +25,15 @@ struct SettingsScreen: View {
                     SettingsDestinationView(destination: destination)
                 }
         }
-        .onAppear {
-            guard let destination = shell.settingsDestination else { return }
-            shell.settingsDestination = nil
-            path = [destination]
-        }
+        .onAppear(perform: openRequestedDestination)
+        .onChange(of: shell.settingsDestination) { openRequestedDestination() }
+    }
+
+    /// The Settings tab stays alive between visits, so a request made while it is up is read here too.
+    private func openRequestedDestination() {
+        guard let destination = shell.settingsDestination else { return }
+        shell.settingsDestination = nil
+        path = [destination]
     }
 }
 

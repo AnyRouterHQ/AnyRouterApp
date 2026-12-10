@@ -24,6 +24,7 @@ struct AppShell: View {
         .sheet(isPresented: Bindable(shell).isPaperPresented) { PaperSheet().presentationSizing(.page) }
         .fullScreenCover(isPresented: searchBinding(whenRegular: false)) { ThreadSearchScreen() }
         .sheet(isPresented: searchBinding(whenRegular: true)) { ThreadSearchScreen().presentationSizing(.page) }
+        .onChange(of: isRegular, initial: true) { shell.hasSettingsTab = !isRegular }
         .onAppear { restoreSelection() }
         .onChange(of: shell.selectedThreadID) { _, id in storedThread = id?.uuidString ?? "" }
     }

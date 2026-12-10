@@ -13,6 +13,8 @@ final class ShellModel {
     var isChatOpen = true
     var isSidebarOpen = false
     var isSettingsPresented = false
+    /// The compact root has a Settings tab, so Settings opens there. Only the regular-width iPad window shows it as a sheet.
+    var hasSettingsTab = false
     /// The route sheet that is up. One value, so two route sheets can never be up together. Each `.sheet` in
     /// `AppShell` still binds its own Bool, derived from this.
     private(set) var routeSheet: Route?
@@ -53,7 +55,7 @@ final class ShellModel {
 
     func presentSettings(closeSidebar: Bool, destination: SettingsDestination? = nil) {
         settingsDestination = destination
-        isSettingsPresented = true
+        if hasSettingsTab { selectedTab = .settings } else { isSettingsPresented = true }
         if closeSidebar { isSidebarOpen = false }
     }
 

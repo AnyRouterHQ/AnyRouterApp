@@ -159,6 +159,15 @@ struct ShellModelTests {
         #expect(!shell.isHubPresented)
     }
 
+    @Test func withASettingsTabSettingsOpensTheTabNotASheet() {
+        let shell = ShellModel()
+        shell.hasSettingsTab = true
+        shell.presentSettings(closeSidebar: false, destination: .presets)
+        #expect(shell.selectedTab == .settings)
+        #expect(!shell.isSettingsPresented, "a sheet over the Settings tab would show Settings twice")
+        #expect(shell.settingsDestination == .presets)
+    }
+
     @Test func useTheAppClosesTheSheetsOverTheChat() {
         let shell = ShellModel()
         shell.isHubPresented = true
