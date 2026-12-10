@@ -41,7 +41,7 @@ The issue body (or the comment) has the line `apple-portal-crash-log: attached`.
 
 ## Screenshots
 
-A feedback row carries signed, short-lived screenshot urls. The run downloads them to `APPLE_PORTAL_SHOTS_DIR` (named `<id>-N.ext`) and the workflow uploads them as the `apple-portal-screenshots` artifact (7 days). The issue body, or one comment on an issue filed before this existed, gets the line `apple-portal-screenshots: N file(s) in workflow run …`. That line is the dedupe key. The urls are never written to an issue. Download the artifact with `gh run download <run> -n apple-portal-screenshots` and read the images. Screenshots can show tester content, so do not re-post them.
+A feedback row carries signed, short-lived screenshot urls. The run downloads them to `APPLE_PORTAL_SHOTS_DIR` (named `<id>-N.ext`) and the workflow encrypts them with age to the public recipient in `.github/apple-portal-shots.age-recipient` and uploads only `shots.tar.age` as the `apple-portal-screenshots` artifact (7 days). The repo is public, so a plain artifact would be world-readable. The issue body, or one comment on an issue filed before this existed, gets the line `apple-portal-screenshots: N file(s) in workflow run …`. That line is the dedupe key. The urls are never written to an issue. Run `scripts/decrypt-portal-shots.sh <run> <dir>` to download and decrypt it with the private key at `~/.config/anyrouter-app/apple-portal.key` (never commit or print it), then read the images. Screenshots can show tester content, so do not re-post them.
 
 ## When a crash comes in
 

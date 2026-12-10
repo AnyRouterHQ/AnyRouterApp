@@ -40,11 +40,28 @@ jobs:
           APPLE_PORTAL_SHOTS_DIR: ${{ runner.temp }}/apple-portal-shots
         run: python3 scripts/apple_portal.py --file-issues | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Keep the tester screenshots
+      # The repo is public, so an artifact is world-readable. Encrypt to the
+      # public recipient in .github/apple-portal-shots.age-recipient first; the
+      # private key lives only on the owner's machine (scripts/decrypt-portal-shots.sh).
+      - name: Encrypt the tester screenshots
+        id: seal
         if: ${{ always() }}
+        env:
+          SHOTS: ${{ runner.temp }}/apple-portal-shots
+          SEALED: ${{ runner.temp }}/apple-portal-sealed
+        run: |
+          if [ -z "$(ls -A "$SHOTS" 2>/dev/null)" ]; then exit 0; fi
+          sudo apt-get install -y -qq age
+          mkdir -p "$SEALED"
+          tar -C "$SHOTS" -cf - . | age -R .github/apple-portal-shots.age-recipient -o "$SEALED/shots.tar.age"
+          rm -rf "$SHOTS"
+          echo "sealed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the encrypted tester screenshots
+        if: ${{ always() && steps.seal.outputs.sealed == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: apple-portal-screenshots
-          path: ${{ runner.temp }}/apple-portal-shots
+          path: ${{ runner.temp }}/apple-portal-sealed
           retention-days: 7
-          if-no-files-found: ignore
+          if-no-files-found: error
