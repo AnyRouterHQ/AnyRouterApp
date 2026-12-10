@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,6 +31,9 @@ PRIVATE = {"tester", "firstname", "lastname", "contact"}
 CRASH_LOG_PATH = "/v1/betaFeedbackCrashSubmissions/{id}/crashLog"
 BUILD_PATH = "/v1/builds/{id}?include=preReleaseVersion&fields[builds]=version&fields[preReleaseVersions]=version"
 LOG_MARKER = "apple-portal-crash-log:"
+SHOT_MARKER = "apple-portal-screenshots:"
+SHOT_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/heic": "heic", "image/webp": "webp"}
+MAX_SHOT_BYTES = 15_000_000
 LOG_KEYS = (
     "Exception Type",
     "Exception Subtype",
@@ -101,8 +105,50 @@ def rows_from(payload: dict, kind: str) -> list:
             "id": str(item["id"]),
             "attributes": public_attributes(item.get("attributes") or {}),
             "build_id": build_id_of(item),
+            "shots": screenshot_urls(item.get("attributes") or {}),
         })
     return rows
+
+
+def screenshot_urls(attributes: dict) -> list:
+    """Signed https urls of a feedback's screenshots. They expire, so they are only downloaded, never written out."""
+    urls = []
+    for shot in attributes.get("screenshots") or []:
+        url = shot.get("url") if isinstance(shot, dict) else None
+        if isinstance(url, str) and url.startswith("https://"):
+            urls.append(url)
+    return urls
+
+
+def fetch(url: str) -> tuple:
+    with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 - https only, checked above
+        return response.headers.get_content_type(), response.read(MAX_SHOT_BYTES + 1)
+
+
+def download_shots(rows: list, directory: Path, get=fetch) -> list:
+    """Save each row's screenshots as <id>-<n>.<ext>. Sets row['saved']; returns notes for failures."""
+    notes = []
+    for row in rows:
+        row["saved"] = 0
+        for number, url in enumerate(row.get("shots") or [], 1):
+            try:
+                kind, data = get(url)
+            except Exception as error:  # a dead or expired link must not stop the run
+                notes.append(f"screenshot {row['id']} {type(error).__name__}")
+                continue
+            if kind not in SHOT_TYPES or not data or len(data) > MAX_SHOT_BYTES:
+                notes.append(f"screenshot {row['id']} unusable ({kind})")
+                continue
+            directory.mkdir(parents=True, exist_ok=True)
+            safe = re.sub(r"[^A-Za-z0-9_-]", "_", row["id"])
+            (directory / f"{safe}-{number}.{SHOT_TYPES[kind]}").write_bytes(data)
+            row["saved"] += 1
+    return notes
+
+
+def shot_line(row: dict, run_url: str) -> str:
+    where = f"workflow run {run_url}, artifact apple-portal-screenshots" if run_url else "the workflow run artifacts"
+    return f"{SHOT_MARKER} {row['saved']} file(s) in {where} (kept 7 days, files named {row['id']}-N)"
 
 
 def api_path(url: str) -> str:
@@ -315,7 +361,7 @@ def issues_by_id(issues: list) -> dict:
     return found
 
 
-def file_new(repo: str, rows: list, call, auth: str) -> tuple:
+def file_new(repo: str, rows: list, call, auth: str, run_url: str = "") -> tuple:
     """Open an issue per new id. Add the crash log once to a crash issue that lacks it."""
     filed = issues_by_id(filed_issues(repo))
     opened = []
@@ -324,13 +370,23 @@ def file_new(repo: str, rows: list, call, auth: str) -> tuple:
     for row in pending(rows, set(filed)):
         extra = crash_extra(call, auth, row) if row["kind"] == "crash" else None
         notes += extra["notes"] if extra else []
+        body = issue_body(row, extra)
+        if row.get("saved"):
+            body += "\n\n" + shot_line(row, run_url)
         gh_run(
             "issue", "create", "--repo", repo,
-            "--title", issue_title(row), "--body", issue_body(row, extra),
+            "--title", issue_title(row), "--body", body,
         )
         opened.append(row["id"])
     for row in rows:
         issue = filed.get(row["id"])
+        if issue is not None and row.get("saved") and SHOT_MARKER not in (issue.get("body") or ""):
+            if not any(SHOT_MARKER in text for text in issue_comments(repo, issue["number"])):
+                gh_run(
+                    "issue", "comment", str(issue["number"]), "--repo", repo,
+                    "--body", shot_line(row, run_url),
+                )
+                commented.append(row["id"])
         if issue is None or row["kind"] != "crash" or has_crash_log(issue.get("body") or ""):
             continue
         if any(has_crash_log(text) for text in issue_comments(repo, issue["number"])):
@@ -374,7 +430,12 @@ def main() -> int:
     print(report(rows, errors))
     if "--file-issues" in sys.argv:
         repo = os.environ.get("GITHUB_REPOSITORY") or "AnyRouterHQ/AnyRouterApp"
-        opened, commented, notes = file_new(repo, rows, call, auth)
+        run_id = os.environ.get("GITHUB_RUN_ID")
+        run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/actions/runs/{run_id}" if run_id else ""
+        shots_dir = os.environ.get("APPLE_PORTAL_SHOTS_DIR")
+        shot_notes = download_shots([r for r in rows if r.get("shots")], Path(shots_dir)) if shots_dir else []
+        opened, commented, notes = file_new(repo, rows, call, auth, run_url)
+        notes += shot_notes
         for note in notes:
             print(f"crash detail failed: {note}")
         print(f"opened {len(opened)}, added crash log to {len(commented)}")

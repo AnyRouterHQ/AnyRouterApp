@@ -39,6 +39,10 @@ A `crash` issue also carries the build (`GET /v1/builds/{id}` with its pre-relea
 
 The issue body (or the comment) has the line `apple-portal-crash-log: attached`. A crash issue filed before this existed, or filed while Apple had no log yet, gets the log as one comment on the next run, and only if neither the body nor a comment has that line. Running twice never comments twice. If Apple still has no log, the run prints `crash detail failed: …` and tries again the next day.
 
+## Screenshots
+
+A feedback row carries signed, short-lived screenshot urls. The run downloads them to `APPLE_PORTAL_SHOTS_DIR` (named `<id>-N.ext`) and the workflow uploads them as the `apple-portal-screenshots` artifact (7 days). The issue body, or one comment on an issue filed before this existed, gets the line `apple-portal-screenshots: N file(s) in workflow run …`. That line is the dedupe key. The urls are never written to an issue. Download the artifact with `gh run download <run> -n apple-portal-screenshots` and read the images. Screenshots can show tester content, so do not re-post them.
+
 ## When a crash comes in
 
 Read the issue. Match the stack to the current code. Fix the cause and add a test that fails if that cause comes back. The 0.1.2 TestFlight build crashes at launch when the download banner is on screen, because the banner was outside the shell environment (`RootView`, `DownloadProgressBanner`). A build after that fix does not need a second workaround.

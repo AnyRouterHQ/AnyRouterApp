@@ -272,6 +272,55 @@ class FileNewTests(unittest.TestCase):
         self.assertEqual(notes, ["crash log c1 404"])
 
 
+class ScreenshotTests(unittest.TestCase):
+    def test_only_https_urls_are_taken_and_they_stay_out_of_attributes(self):
+        payload = {"data": [{"id": "n1", "attributes": {"screenshots": [
+            {"url": "https://example.invalid/a"}, {"url": "http://x/b"}, {}]}}]}
+        row = portal.rows_from(payload, "feedback")[0]
+        self.assertEqual(row["shots"], ["https://example.invalid/a"])
+        self.assertNotIn("screenshots", row["attributes"])
+
+    def test_download_saves_files_and_a_dead_link_is_a_note(self):
+        import tempfile
+        rows = [{"id": "n/1", "shots": ["u1", "u2", "u3"]}]
+        replies = {"u1": ("image/png", b"png"), "u2": ("text/html", b"x")}
+
+        def get(url):
+            if url not in replies:
+                raise OSError("gone")
+            return replies[url]
+
+        with tempfile.TemporaryDirectory() as tmp:
+            notes = portal.download_shots(rows, Path(tmp), get)
+            self.assertEqual([p.name for p in Path(tmp).iterdir()], ["n_1-1.png"])
+        self.assertEqual(rows[0]["saved"], 1)
+        self.assertEqual(len(notes), 2)
+
+    def test_existing_issue_gets_one_screenshot_comment_and_never_a_second(self):
+        rows = [{"kind": "feedback", "id": "f1", "attributes": {}, "saved": 2}]
+        issues = [{"number": 90, "body": "apple-portal-id: f1\n"}]
+        created = []
+        with mock.patch.object(portal, "filed_issues", return_value=issues), \
+             mock.patch.object(portal, "issue_comments", return_value=[]), \
+             mock.patch.object(portal, "gh_run", side_effect=lambda *a: created.append(a)):
+            _, commented, _ = portal.file_new("o/r", rows, None, "t", "https://run")
+        self.assertEqual(commented, ["f1"])
+        self.assertIn("https://run", created[0][-1])
+        with mock.patch.object(portal, "filed_issues", return_value=issues), \
+             mock.patch.object(portal, "issue_comments", return_value=[created[0][-1]]), \
+             mock.patch.object(portal, "gh_run", side_effect=lambda *a: created.append(a)):
+            _, commented, _ = portal.file_new("o/r", rows, None, "t", "https://run")
+        self.assertEqual((commented, len(created)), ([], 1))
+
+    def test_a_new_issue_body_names_the_artifact(self):
+        rows = [{"kind": "feedback", "id": "f2", "attributes": {}, "saved": 1}]
+        created = []
+        with mock.patch.object(portal, "filed_issues", return_value=[]), \
+             mock.patch.object(portal, "gh_run", side_effect=lambda *a: created.append(a)):
+            portal.file_new("o/r", rows, None, "t", "https://run")
+        self.assertIn(portal.SHOT_MARKER, created[0][created[0].index("--body") + 1])
+
+
 class GhTests(unittest.TestCase):
     def test_filed_issues_and_comments_read_json_from_gh(self):
         with mock.patch.object(portal, "gh_output", return_value='[{"number": 1, "body": "b"}]') as out:

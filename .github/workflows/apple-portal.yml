@@ -36,4 +36,15 @@ jobs:
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          APPLE_PORTAL_SHOTS_DIR: ${{ runner.temp }}/apple-portal-shots
         run: python3 scripts/apple_portal.py --file-issues | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the tester screenshots
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-portal-screenshots
+          path: ${{ runner.temp }}/apple-portal-shots
+          retention-days: 7
+          if-no-files-found: ignore
