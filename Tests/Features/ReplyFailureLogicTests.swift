@@ -42,6 +42,8 @@ struct ReplyFailureLogicTests {
         #expect(ReplyFailureLogic.kind(ofText: "Insufficient credits") == .outOfCredits)
         #expect(ReplyFailureLogic.kind(ofText: "The request timed out.") == .timeout)
         #expect(ReplyFailureLogic.kind(ofText: "boom") == .unknown)
+        #expect(ReplyFailureLogic.kind(ofText: "The model's safety guardrails were triggered.") == .declined)
+        #expect(ReplyFailureLogic.plan(for: .declined, canRetry: true, canAskCloud: true) == .init(primary: .retry, more: [.askCloudModel]))
         #expect(kind(TestFailure(message: "upstream: rate limit hit")) == .rateLimited)
     }
 

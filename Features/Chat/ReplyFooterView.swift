@@ -77,8 +77,7 @@ struct ReplyFooterRow: View {
         HStack(spacing: 4) {
             if footer.summary.showsAppleLogo {
                 Image(systemName: "apple.logo")
-                    .font(.caption)
-                    .imageScale(.large)
+                    .font(.title3)
                     .accessibilityLabel(footer.summary.model == "Apple Cloud" ? "Apple Foundation, cloud" : "Apple Foundation")
             }
             if let text = footer.caption {

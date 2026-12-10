@@ -7,7 +7,7 @@ enum PaperReader: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .model: "A model"
+        case .model: "Model above"
         case .device: "This device"
         }
     }
@@ -129,10 +129,10 @@ enum PaperLogic {
                 + "Sign in, or download a vision model."
         }
         if model.source == .anyrouter {
-            return "The photo of the page is sent to AnyRouter and to the company that runs \(model.shortName). "
+            return "The photo of the page is sent to AnyRouter and to the company that runs the model above. "
                 + "It writes the page out again with its formulas."
         }
-        return "\(model.shortName) reads the page on this device and writes it out again with its formulas."
+        return "The model above reads the page on this device and writes it out again with its formulas."
     }
 
     static let artifactPath = "paper.md"

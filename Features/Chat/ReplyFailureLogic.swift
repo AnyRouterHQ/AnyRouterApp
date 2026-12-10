@@ -4,7 +4,7 @@ struct ReplyFailure: Codable, Equatable, Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case offline, timeout, signedOut, outOfCredits, rateLimited, modelUnavailable, contextTooLong
         case toolFailed, localOutOfMemory, localLoadFailed, localNeedsMemoryCapability, cancelled, unknown
-        case interrupted
+        case interrupted, declined
 
         /// A kind this build does not know (saved by a newer one) reads as unknown instead of failing the whole reply.
         init(from decoder: any Decoder) throws {
@@ -70,6 +70,7 @@ enum ReplyFailureLogic {
         case .cancelled: String(localized: "The reply stopped before it finished.")
         case .unknown: String(localized: "Something went wrong with this reply.")
         case .interrupted: String(localized: "The reply stopped when the app closed.")
+        case .declined: String(localized: "The model declined this message. Reword it, or ask another model.")
         }
     }
 
@@ -88,11 +89,12 @@ enum ReplyFailureLogic {
         case .cancelled: "stop.circle"
         case .unknown: "exclamationmark.triangle"
         case .interrupted: "arrow.clockwise.circle"
+        case .declined: "hand.raised"
         }
     }
 
     static func actions(for kind: ReplyFailure.Kind, canRetry: Bool, canAskCloud: Bool = false) -> [ReplyFailure.Action] {
-        let escalates = canAskCloud && [.contextTooLong, .localOutOfMemory, .localLoadFailed, .localNeedsMemoryCapability, .modelUnavailable].contains(kind)
+        let escalates = canAskCloud && [.contextTooLong, .localOutOfMemory, .localLoadFailed, .localNeedsMemoryCapability, .modelUnavailable, .declined].contains(kind)
         return fixes(for: kind, canRetry: canRetry) + (escalates ? [.askCloudModel] : [])
     }
 
@@ -115,7 +117,7 @@ enum ReplyFailureLogic {
         case .outOfCredits, .modelUnavailable, .localOutOfMemory: .chooseModel
         case .contextTooLong: .shortenChat
         case .localLoadFailed, .localNeedsMemoryCapability: .openSettings
-        case .offline, .timeout, .rateLimited, .toolFailed, .cancelled, .unknown, .interrupted: .retry
+        case .offline, .timeout, .rateLimited, .toolFailed, .cancelled, .unknown, .interrupted, .declined: .retry
         }
         guard canRetry else { return primary == .retry ? [] : [primary] }
         return primary == .retry ? [.retry] : [primary, .retry]
@@ -195,6 +197,7 @@ enum ReplyFailureLogic {
         if has("rate limit", "too many requests") { return .rateLimited }
         if has("credit", "insufficient balance", "payment required") { return .outOfCredits }
         if has("timed out", "timeout") { return .timeout }
+        if has("guardrail", "safety") { return .declined }
         return .unknown
     }
 }

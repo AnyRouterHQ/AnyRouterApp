@@ -99,14 +99,14 @@ struct PaperLogicTests {
         let none = PaperLogic.note(reader: .model, model: nil)
         #expect(none.contains("No model that reads images is ready") && none.contains("on this device"))
         let sent = PaperLogic.note(reader: .model, model: cloud)
-        #expect(sent.contains("sent to AnyRouter") && sent.contains(cloud.shortName))
+        #expect(sent.contains("sent to AnyRouter") && sent.contains("the model above") && !sent.contains(cloud.shortName))
         let kept = PaperLogic.note(reader: .model, model: local)
-        #expect(kept.contains("on this device") && kept.contains(local.shortName) && !kept.contains("AnyRouter"))
+        #expect(kept.contains("on this device") && kept.contains("The model above") && !kept.contains(local.shortName) && !kept.contains("AnyRouter"))
     }
 
     @Test func theReadersHaveTitlesAndAModelComesFirst() {
         #expect(PaperReader.allCases == [.model, .device])
-        #expect(PaperReader.allCases.map(\.title) == ["A model", "This device"])
+        #expect(PaperReader.allCases.map(\.title) == ["Model above", "This device"])
         #expect(PaperReader.allCases.map(\.id) == ["model", "device"])
         #expect(PaperError.unreadable.localizedDescription == "The page could not be read as an image.")
         #expect(PaperError.noText.localizedDescription == OCRLogic.noTextMessage)
