@@ -70,7 +70,11 @@ final class ClerkSigner: OAuthSigning {
 
     /// The Clerk session token. Account deletion and reply reports take only this, never the device key.
     func sessionToken() async throws -> String {
-        try await clerk.sessionToken()
+        // `hasSession` loads Clerk's saved client first; right after launch no session yet is not signed out yet.
+        guard await clerk.hasSession() else {
+            throw ClerkSignInFailure.message("The sign-in session has ended. Sign in again.")
+        }
+        return try await clerk.sessionToken()
     }
 
     func signOut() async {
