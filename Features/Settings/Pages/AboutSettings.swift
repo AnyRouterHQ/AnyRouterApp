@@ -2,12 +2,22 @@ import SwiftUI
 import UIKit
 
 struct AboutSettings: View {
+    static let supportURL = URL(string: "https://anyrouter.dev/ios#support")!
     @State private var versionTaps = 0
     @State private var copiedDiagnostics = false
 
     var body: some View {
         List {
             Section { versionRow }
+            Section {
+                Link(destination: Self.supportURL) {
+                    ListRow("Contact Support") { SettingsIcon(glyph: .symbol("questionmark.circle"), color: .blue) } accessory: { OutboundArrow() }
+                }
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier("about.support")
+            } footer: {
+                Text("Report a reply from its long-press menu. Reports are reviewed within 24 hours.")
+            }
             Section {
                 ForEach(SettingsDestination.aboutPages, id: \.self) { destination in
                     NavigationLink(value: destination) {

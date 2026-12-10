@@ -9,14 +9,12 @@ struct AccountCard: View {
     @State private var signInError: String?
     @State private var confirmsDelete = false
     @Environment(\.allowsPurchaseLinks) private var allowsPurchaseLinks
-    @Environment(\.openURL) private var openURL
+    @State private var deleting = false
+    @State private var deleteError: String?
 
     private static let manageURL = URL(string: "https://anyrouter.dev/dashboard")!
     /// Where the verification link is sent and resent from. The API has no resend call.
     private static let emailSettingsURL = URL(string: "https://anyrouter.dev/dashboard/settings")!
-    /// The account settings section that deletes the account. Deletion needs a signed-in web session, which the app's
-    /// key cannot stand in for (`DELETE /api/v1/me` takes a session only).
-    private static let deleteAccountURL = URL(string: "https://anyrouter.dev/dashboard/settings#danger")!
 
     var body: some View {
         Group {
@@ -102,10 +100,17 @@ struct AccountCard: View {
             .accessibilityIdentifier("account-menu")
         }
         .confirmationDialog("Delete your AnyRouter account?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("Continue on anyrouter.dev", role: .destructive) { openURL(Self.deleteAccountURL) }
+            Button("Delete Account", role: .destructive) { deleteAccount() }
+                .accessibilityIdentifier("account.delete.confirm")
         } message: {
-            Text("Your account, keys and credits are deleted on anyrouter.dev. Chats and models on this device stay until you delete them in Settings > Privacy.")
+            Text("Your account, keys and credits are deleted and you are signed out. This cannot be undone. Chats and models on this device stay until you delete them in Settings > Privacy.")
         }
+        .alert("Couldn't Delete Account", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(deleteError ?? "")
+        }
+        .disabled(deleting)
         if summary?.needsEmailVerification == true {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Verify your email", systemImage: "envelope.badge")
@@ -118,6 +123,20 @@ struct AccountCard: View {
             }
             .foregroundStyle(.primary)
             .accessibilityHint("Opens in Safari")
+        }
+    }
+
+    private func deleteAccount() {
+        deleting = true
+        Task {
+            do {
+                try await app.deleteAccount()
+                await app.account.signOut()
+                await models.refresh()
+            } catch {
+                deleteError = AccountClient.failureText(error, action: "delete your account")
+            }
+            deleting = false
         }
     }
 

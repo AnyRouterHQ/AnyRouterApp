@@ -15,6 +15,7 @@ struct MessageRow: View {
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var context
+    @State private var report = ReplyReportPrompt()
 
     init(message: MessageRecord, isStreamingThis: Bool, showsRegenerate: Bool,
          onRegenerate: @escaping () -> Void, showsDetails: Bool = true,
@@ -81,7 +82,8 @@ struct MessageRow: View {
             isReading: { state.speaker.speakingID == id },
             readAloud: { state.speaker.toggle(messageID: id, text: content, hub: state.voice) },
             copyReply: { UIPasteboard.general.string = content },
-            remember: remember)
+            remember: remember,
+            report: isStreamingThis ? nil : { [report] in report.asking = true })
     }
 
     private var assistantRow: some View {
@@ -108,6 +110,7 @@ struct MessageRow: View {
                             if !isStreamingThis {
                                 Button("Copy reply") { UIPasteboard.general.string = message.content }
                                 if showsRegenerate { Button("Regenerate", action: onRegenerate) }
+                                Button("Report reply") { report.asking = true }
                             }
                         }
                 case .file(let attachment), .image(let attachment):
@@ -155,6 +158,7 @@ struct MessageRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .reportReplyDialogs(report, modelID: message.modelID, metadata: message.metadata, send: app.reportReply)
         .onChange(of: isStreamingThis) { wasStreaming, isStreaming in
             guard let text = AccessibilityLogic.replyFinishedAnnouncement(
                 wasStreaming: wasStreaming, isStreaming: isStreaming, hasContent: !message.content.isEmpty,

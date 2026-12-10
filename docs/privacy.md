@@ -14,7 +14,7 @@ Before the first message to an AnyRouter cloud model, the app asks once: message
 
 ## Your account
 
-Delete your AnyRouter account from **Settings**, the account options menu, **Delete Account**. It opens the account settings page on anyrouter.dev, where the account, keys and credits are deleted. Chats on this device are deleted with **Settings, Privacy, Delete All Conversations**.
+Delete your AnyRouter account from **Settings**, the account options menu, **Delete Account**. After you confirm, the app deletes the account, keys and credits on AnyRouter and signs you out. Nothing happens on the web. Chats on this device are deleted with **Settings, Privacy, Delete All Conversations**.
 
 ## On the device only
 

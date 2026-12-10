@@ -56,6 +56,10 @@ final class AppState {
     /// The address where AnyRouter's viewer draws one of the user's artifacts, for the web view of the Artifacts screens.
     /// Never handed to a model or a tool.
     @ObservationIgnored var loadArtifactPreview: @Sendable (String) async throws -> URL = { _ in throw AnyRouterError.signedOut }
+    /// Sends a report on one assistant reply to AnyRouter (App Review 1.2). Never handed to a model or a tool.
+    @ObservationIgnored var reportReply: @Sendable (ReplyReport) async throws -> Void = { _ in throw AnyRouterError.signedOut }
+    /// Deletes the signed-in account on the server. The Account card signs out on the device after it returns.
+    @ObservationIgnored var deleteAccount: @Sendable () async throws -> Void = { throw AnyRouterError.signedOut }
     @ObservationIgnored var publishArtifact: @Sendable (ArtifactUpload) async throws -> PublishedArtifact = { _ in
         throw AnyRouterError.signedOut
     }
@@ -94,6 +98,8 @@ final class AppState {
             decisions = DecisionsStore(service: DemoDecisionsService(), models: demo.models)
             listArtifacts = { DemoData.remoteArtifacts() }
             publishArtifact = { _ in DemoData.publishedArtifact }
+            reportReply = { _ in }
+            deleteAccount = {}
             loadArtifactPreview = { DemoData.artifactPreviewURL($0) }
             return
         }
@@ -188,6 +194,8 @@ final class AppState {
         cloudOCR = { AnyRouterOCRReader(engine: anyRouter, filename: $0) }
         listArtifacts = { try await ArtifactsClient().list(tokens: tokenStore) }
         publishArtifact = { try await ArtifactsClient().publish($0, tokens: tokenStore) }
+        reportReply = { try await AccountClient().report($0, tokens: tokenStore) }
+        deleteAccount = { try await AccountClient().deleteAccount(tokens: tokenStore) }
         loadArtifactPreview = { try await ArtifactPreviewLoader().load($0, tokens: tokenStore) }
         account = accountAdapter
         let hubSignpost = Perf.signposter.beginInterval("launch.hub")

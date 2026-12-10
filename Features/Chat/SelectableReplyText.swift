@@ -27,6 +27,8 @@ struct ReplyMenuActions: Sendable {
     var readAloud: @MainActor @Sendable () -> Void
     var copyReply: @MainActor @Sendable () -> Void
     var remember: (@MainActor @Sendable (String) -> Void)?
+    /// Opens the report dialog for this reply (App Review 1.2). Nil for a reply that is still streaming.
+    var report: (@MainActor @Sendable () -> Void)?
 }
 
 private struct SelectableReplyText: UIViewRepresentable {
@@ -54,7 +56,14 @@ private struct SelectableReplyText: UIViewRepresentable {
                     MainActor.assumeIsolated { remember(selected) }
                 }, at: 0)
             }
-            return UIMenu(children: suggestedActions + [UIMenu(options: .displayInline, children: items)])
+            var groups = [UIMenu(options: .displayInline, children: items)]
+            if let report = menu.report {
+                let action = UIAction(title: "Report Reply", image: UIImage(systemName: "flag"), attributes: .destructive) { _ in
+                    MainActor.assumeIsolated { report() }
+                }
+                groups.append(UIMenu(options: .displayInline, children: [action]))
+            }
+            return UIMenu(children: suggestedActions + groups)
         }
     }
 
