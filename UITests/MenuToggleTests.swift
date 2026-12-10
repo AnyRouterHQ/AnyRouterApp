@@ -46,7 +46,7 @@ final class MenuToggleTests: XCTestCase {
 
     func testTheModelFiltersMenuInLocalModelsHasNoBlankRows() {
         let app = launch()
-        let gear = app.buttons["sidebar.settings"]
+        let gear = app.settingsEntry
         app.revealSidebar(whenVisible: gear)
         gear.tap()
         let models = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Local Models")).firstMatch

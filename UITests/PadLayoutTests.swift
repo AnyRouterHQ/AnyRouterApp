@@ -84,11 +84,11 @@ final class PadLayoutTests: XCTestCase {
     func testCompactWidthTakesThePhoneLayout() {
         // Split View and Slide Over cannot be scripted; -ARSizeClass compact gives the app the size class they give it.
         let app = launch(["-ARSizeClass", "compact"], orientation: .landscapeLeft)
-        XCTAssertTrue(app.buttons["Menu"].waitForExistence(timeout: 15), "compact width keeps the drawer button")
-        app.buttons["Menu"].tap()
-        // The header sits in the top bar; the bottom-bar compose button is not laid out the iPhone way under a forced size class.
-        XCTAssertTrue(element(app, "sidebar.header").waitForExistence(timeout: 8), "the drawer opens")
-        XCTAssertTrue(element(app, "main.container").exists, "the phone shell is on screen")
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "compact width takes the tab bar")
+        XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "the phone's four tabs are on screen")
+        XCTAssertFalse(element(app, "sidebar.header").exists, "no split view column")
+        app.tabBars.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 8), "the Settings tab opens")
     }
 
     func testChatColumnIsCappedAndCentered() {

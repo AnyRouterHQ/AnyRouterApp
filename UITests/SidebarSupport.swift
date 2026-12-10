@@ -1,9 +1,20 @@
+import UIKit
 import XCTest
 
 extension XCUIApplication {
     /// The system's sidebar button in a regular-width window (its label changes with the state, so match the word).
     var sidebarToggle: XCUIElement {
         buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "sidebar")).firstMatch
+    }
+
+    /// Where Apps is opened. iPhone: the Apps tab. iPad: the sidebar row.
+    var appsEntry: XCUIElement {
+        UIDevice.current.userInterfaceIdiom == .phone ? tabBars.buttons["Apps"] : buttons["sidebar-apps"]
+    }
+
+    /// Where Settings is opened. iPhone: the Settings tab. iPad: the gear in the sidebar.
+    var settingsEntry: XCUIElement {
+        UIDevice.current.userInterfaceIdiom == .phone ? tabBars.buttons["Settings"] : buttons["sidebar.settings"]
     }
 
     /// Whether the thread list is on screen. iPhone: the Chats tab shows the list, with its compose button. iPad: the

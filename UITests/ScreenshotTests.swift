@@ -58,31 +58,10 @@ final class ScreenshotTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// iPhone: the sidebar is a drawer behind the menu button. iPad: a column, open in landscape only.
+    /// iPhone: the Chats tab list, reached with Back from a chat. iPad: a column, open in landscape only.
     private func showSidebar(_ app: XCUIApplication) {
         app.revealSidebar(whenVisible: app.buttons["Settings"].firstMatch)
         logFrames(app)
-    }
-
-    /// With the drawer closed: is its gear still in the XCUITest tree, and where? (opacity 0 hides it on screen only)
-    private func logClosedDrawer(_ app: XCUIApplication) {
-        let gear = app.buttons["sidebar.settings"]
-        let text = "closed drawer: gear " + (gear.exists ? "IN the tree at " + NSCoder.string(for: gear.frame) : "not in the tree")
-            + ", main.container " + (app.descendants(matching: .any)["main.container"].exists ? NSCoder.string(for: app.descendants(matching: .any)["main.container"].frame) : "missing")
-        let attachment = XCTAttachment(string: text)
-        attachment.name = "closed-drawer"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
-        let url = URL(fileURLWithPath: dir).appendingPathComponent("frames.txt")
-        let entry = "[closed drawer]\n\(text)\n\n"
-        if let handle = try? FileHandle(forWritingTo: url) {
-            handle.seekToEndOfFile()
-            handle.write(Data(entry.utf8))
-            try? handle.close()
-        } else {
-            try? Data(entry.utf8).write(to: url)
-        }
     }
 
     /// Frames of the gear, the chat panel, its + button and the scrim with the sidebar open, written to frames.txt.
@@ -201,7 +180,6 @@ final class ScreenshotTests: XCTestCase {
     func testEmptyChat() {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
-            logClosedDrawer(app)
             // Nothing is copied in a demo run. The demo model takes tools, so the launcher follows the Task switch and lists
             // the task starters; the picture shows whichever rows the mode offers.
             XCTAssertFalse(app.waitForStarterIDs(timeout: 10).isEmpty, "an empty clipboard offers the starters")
@@ -848,7 +826,7 @@ final class ScreenshotTests: XCTestCase {
 
     private func openApps(_ app: XCUIApplication) {
         showSidebar(app)
-        tapRow(app.buttons["sidebar-apps"])
+        tapRow(app.appsEntry)
         XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["apps-tile-email-triage"].waitForExistence(timeout: 5))
     }

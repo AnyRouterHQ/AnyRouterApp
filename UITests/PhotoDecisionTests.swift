@@ -4,7 +4,7 @@ import XCTest
 final class PhotoDecisionTests: XCTestCase {
     private func openReceiptApp() -> XCUIApplication {
         let app = XCUIApplication.launchedOnDemoData(extra: ["-ARDemoDecisionPhoto", "YES"])
-        let row = app.buttons["sidebar-apps"]
+        let row = app.appsEntry
         app.revealSidebar(whenVisible: row)
         row.tap()
         let tile = app.buttons["apps-tile-receipt-sort"]

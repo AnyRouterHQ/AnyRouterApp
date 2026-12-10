@@ -6,7 +6,7 @@ final class AppsJourney: JourneyCase {
         runPasses { app, _ in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             openSidebar(app)
-            let row = app.buttons["sidebar-apps"]
+            let row = app.appsEntry
             reveal(row, in: app)
             row.tap()
             XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10), "Apps opens")

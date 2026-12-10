@@ -12,7 +12,7 @@ final class PaperTests: XCTestCase {
     }
 
     private func openPaper(_ app: XCUIApplication) {
-        let row = app.buttons["sidebar-apps"]
+        let row = app.appsEntry
         app.revealSidebar(whenVisible: row)
         row.tap()
         XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10))

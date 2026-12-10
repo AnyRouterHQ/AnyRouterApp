@@ -19,17 +19,17 @@ final class KeyboardTests: XCTestCase {
         return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 
-    func testOpeningTheDrawerHidesTheKeyboard() throws {
+    func testLeavingTheChatHidesTheKeyboard() throws {
         let app = launch()
-        try XCTSkipIf(!app.buttons["Menu"].waitForExistence(timeout: 10), "iPad layout: the sidebar is a column")
+        try XCTSkipIf(!app.navigationBars.buttons["Chats"].waitForExistence(timeout: 10), "iPad layout: the sidebar is a column")
         let input = element(app, "composer.input")
         XCTAssertTrue(input.waitForExistence(timeout: 10))
         input.tap()
         XCTAssertTrue(waitForKeyboard(app, present: true), "composer keyboard")
 
-        app.buttons["Menu"].tap()
-        XCTAssertTrue(element(app, "sidebar.header").waitForExistence(timeout: 5))
-        XCTAssertTrue(waitForKeyboard(app, present: false), "opening the drawer ends editing")
+        app.navigationBars.buttons["Chats"].tap()
+        XCTAssertTrue(app.buttons["sidebar.compose"].waitForExistence(timeout: 5), "the chat list is up")
+        XCTAssertTrue(waitForKeyboard(app, present: false), "going back to the list ends editing")
     }
 
     func testTapOutsideTheComposerHidesTheKeyboard() throws {

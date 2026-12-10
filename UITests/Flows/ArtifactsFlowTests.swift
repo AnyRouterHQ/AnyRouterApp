@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -13,8 +14,12 @@ final class ArtifactsFlowTests: XCTestCase {
     }
 
     private func openArtifacts(_ app: XCUIApplication) {
+        // iPhone lists Artifacts at the top of the Apps tab; iPad has its own sidebar row.
+        let apps = app.appsEntry
+        app.revealSidebar(whenVisible: apps)
+        if UIDevice.current.userInterfaceIdiom == .phone { apps.tap() }
         let row = app.buttons["sidebar-artifacts"]
-        app.revealSidebar(whenVisible: row)
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Artifacts row is listed")
         row.tap()
         XCTAssertTrue(app.navigationBars["Artifacts"].waitForExistence(timeout: 10), "Artifacts opens from the sidebar")
     }

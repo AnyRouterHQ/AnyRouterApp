@@ -32,10 +32,6 @@ final class ChromeTests: XCTestCase {
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         let opened = app.textViews.matching(NSPredicate(format: "value CONTAINS %@", "Key points")).firstMatch
         XCTAssertTrue(opened.waitForExistence(timeout: 10), "the seeded thread did not open")
-        let menu = app.buttons["Menu"]
-        let leading = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "exists == true AND frame.minX < 80"), object: menu)
-        XCTAssertEqual(XCTWaiter().wait(for: [leading], timeout: 10), .completed, "the drawer stayed open over New chat")
         let newChat = app.buttons["chat.new"]
         let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isHittable == true"), object: newChat)
         XCTAssertEqual(
@@ -43,15 +39,15 @@ final class ChromeTests: XCTestCase {
             "New chat never became tappable exists=\(newChat.exists) frame=\(newChat.frame)")
     }
 
-    func testTopBarHoldsOnlyTheSidebarTitleMoreAndNewChat() throws {
+    func testTopBarHoldsOnlyBackTitleMoreAndNewChat() throws {
         let app = launch()
-        try XCTSkipIf(!app.buttons["Menu"].waitForExistence(timeout: 15), "iPad layout: the system adds its own sidebar toggle")
+        try XCTSkipIf(!app.navigationBars.buttons["Chats"].waitForExistence(timeout: 15), "iPad layout: the system adds its own sidebar toggle")
         openSeededConversation(app)
         let bar = app.navigationBars.firstMatch
         XCTAssertTrue(bar.buttons["Model"].exists)
         // The glass group around "More" and "New chat" shows up as one unlabeled button; it is not a control of its own.
         let labels = bar.buttons.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }.sorted()
-        XCTAssertEqual(labels, ["Menu", "Model", "More", "New chat"], "the sidebar, the title, the more menu and new chat; nothing else")
+        XCTAssertEqual(labels, ["Chats", "Model", "More", "New chat"], "back to the list, the title, the more menu and new chat; nothing else")
     }
 
     func testStartScreenHidesNewChatButKeepsMore() {
@@ -61,9 +57,9 @@ final class ChromeTests: XCTestCase {
         XCTAssertTrue(newChat.waitForExistence(timeout: 15), "a conversation offers New chat at the top right")
         let banner = app.descendants(matching: .any)["download.banner"]
         XCTAssertTrue(banner.waitForExistence(timeout: 5), "demo keeps a download on screen")
-        let menu = app.buttons["Menu"]
-        if menu.exists {
-            XCTAssertGreaterThan(banner.frame.minY, menu.frame.maxY - 1, "the download sits under the top bar")
+        let back = app.navigationBars.buttons["Chats"]
+        if back.exists {
+            XCTAssertGreaterThan(banner.frame.minY, back.frame.maxY - 1, "the download sits under the top bar")
         }
         XCTAssertTrue(newChat.isHittable, "New chat is tappable while a download shows")
         newChat.tap()

@@ -1,47 +1,41 @@
 import UIKit
 import XCTest
 
+/// The chat list: the Chats tab on iPhone, the sidebar column on iPad.
 @MainActor
 final class SidebarTests: XCTestCase {
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
     private func launch() -> XCUIApplication { .launchedOnDemoData(appearance: "light") }
 
-    private func brightness(_ app: XCUIApplication, x: CGFloat, y: CGFloat) throws -> CGFloat {
-        let image = app.screenshot().image
-        let cg = try XCTUnwrap(image.cgImage)
-        var pixel = [UInt8](repeating: 0, count: 4)
-        let context = try XCTUnwrap(CGContext(
-            data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.draw(cg, in: CGRect(x: -x * image.scale, y: -(CGFloat(cg.height) - y * image.scale) , width: CGFloat(cg.width), height: CGFloat(cg.height)))
-        return (CGFloat(pixel[0]) + CGFloat(pixel[1]) + CGFloat(pixel[2])) / (3 * 255)
-    }
-
-    func testOpenDrawerDimsTheChatBesideIt() throws {
+    func testTabBarHoldsTheFourRootTabs() throws {
+        try XCTSkipUnless(isPhone, "iPad uses the split view")
         let app = launch()
-        try XCTSkipIf(!app.buttons["Menu"].waitForExistence(timeout: 15), "iPad layout: the sidebar is a column")
-        XCTAssertTrue(app.element("home.greeting").waitForExistence(timeout: 10))
-        let width = app.windows.firstMatch.frame.width
-        let height = app.windows.firstMatch.frame.height
-        let shift = min(width - 64, 360)
-        let heights: [CGFloat] = [0.3, 0.4, 0.5]
-        let before = try heights.map { try brightness(app, x: width - 16 - shift, y: height * $0) }
-
-        app.buttons["Menu"].tap()
-        XCTAssertTrue(app.element("sidebar.header").waitForExistence(timeout: 5))
-        sleep(1)
-        let after = try heights.map { try brightness(app, x: width - 16, y: height * $0) }
-        for (was, now) in zip(before, after) {
-            XCTAssertLessThan(now, was - 0.05, "the chat beside the drawer is dimmed")
+        let list = app.buttons["sidebar.compose"]
+        app.revealSidebar(whenVisible: list)
+        for tab in ["Chats", "Apps", "Models", "Settings"] {
+            XCTAssertTrue(app.tabBars.buttons[tab].exists, "the \(tab) tab is in the tab bar")
         }
-        XCTAssertEqual(app.searchFields.count, 0, "the sidebar has no inline search field")
+        XCTAssertEqual(app.searchFields.count, 0, "the list has no inline search field")
     }
 
-    func testSettingsButtonOpensSettings() {
+    func testSettingsEntryOpensSettings() {
         let app = launch()
-        let gear = app.buttons["sidebar.settings"]
-        app.revealSidebar(whenVisible: gear)
-        gear.tap()
+        let entry = app.settingsEntry
+        app.revealSidebar(whenVisible: entry)
+        entry.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+    }
+
+    func testOpeningSettingsFromTheTabLeavesNoSheetOnTop() throws {
+        try XCTSkipUnless(isPhone, "the Settings tab is the iPhone path")
+        let app = launch()
+        let entry = app.settingsEntry
+        app.revealSidebar(whenVisible: entry)
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.navigationBars.matching(identifier: "Settings").count, 1, "one Settings page, not a sheet over the tab")
+        XCTAssertTrue(app.tabBars.buttons["Settings"].isHittable, "the tab bar is still the root")
     }
 
     func testNewChatCreatesAThreadOnFirstSend() {
@@ -56,8 +50,7 @@ final class SidebarTests: XCTestCase {
         app.buttons["Send"].tap()
         XCTAssertTrue(app.buttons["Voice input"].waitForExistence(timeout: 20), "the reply finished")
 
-        let sidebar = app.element(UITestIDs.sidebarHeader)
-        if !sidebar.isHittable { app.revealSidebar(whenVisible: sidebar) }
+        app.revealSidebar(whenVisible: app.buttons["sidebar.compose"])
         // The title starts as the first message and the model may replace it after the reply (D30; demo data writes
         // "This is a demo reply"), so either name proves the chat is listed.
         let row = app.collectionViews.staticTexts.matching(
@@ -65,46 +58,33 @@ final class SidebarTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "the new chat is listed")
     }
 
-    func testViewAllOpensTheSearchWithEveryChat() {
+    func testSearchOpensWithEveryChat() {
         let app = launch()
-        let viewAll = app.buttons["sidebar.viewall"]
-        app.revealSidebar(whenVisible: viewAll)
-        XCTAssertGreaterThanOrEqual(viewAll.frame.height, 44, "View all has a 44 pt target")
-        XCTAssertGreaterThanOrEqual(viewAll.frame.width, 44, "View all has a 44 pt target")
-        viewAll.tap()
+        let search = app.buttons["sidebar.search"]
+        app.revealSidebar(whenVisible: search)
+        XCTAssertGreaterThanOrEqual(search.frame.height, 44, "Search has a 44 pt target")
+        XCTAssertGreaterThanOrEqual(search.frame.width, 44, "Search has a 44 pt target")
+        search.tap()
         XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Dinner with chickpeas")).firstMatch.waitForExistence(timeout: 5))
     }
 
-    func testRowsAreCompactAndBarButtonsMatch() {
+    func testRowsAreAtLeast44PointsAndSectionsAreListed() {
         let app = launch()
-        let gear = app.buttons["sidebar.settings"]
-        app.revealSidebar(whenVisible: gear)
         let compose = app.buttons["sidebar.compose"]
-        XCTAssertEqual(compose.frame.height, gear.frame.height, accuracy: 1, "New chat is as tall as the gear")
-        XCTAssertLessThanOrEqual(compose.frame.height, 48, "a 40 pt glass capsule in a 44 pt hit area")
+        app.revealSidebar(whenVisible: compose)
 
         let list = app.collectionViews.firstMatch
         let first = list.staticTexts["Explain Swift actors"], second = list.staticTexts["Switch models in a chat"]
         XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists, "the demo chats are listed")
-        XCTAssertEqual(second.frame.midY - first.frame.midY, 44, accuracy: 2, "chat rows are 44 pt")
-
-        let pinned = list.staticTexts["Trip ideas for Lisbon"], recents = list.staticTexts["Recents"]
-        XCTAssertTrue(pinned.exists && recents.exists)
-        XCTAssertLessThan(recents.frame.midY - pinned.frame.midY, 56, "a section title follows the last row closely")
+        XCTAssertGreaterThanOrEqual(second.frame.midY - first.frame.midY, 43, "chat rows are at least 44 pt")
+        XCTAssertTrue(list.staticTexts["Trip ideas for Lisbon"].exists && list.staticTexts["Recents"].exists, "Pinned and Recents are listed")
     }
 
-    func testHeaderHoldsSearchAndAppsSitsUnderIt() {
+    func testAppsEntryOpensApps() {
         let app = launch()
-        let row = app.buttons["sidebar-apps"]
+        let row = app.appsEntry
         app.revealSidebar(whenVisible: row)
-        let search = app.buttons["sidebar.search"]
-        let title = app.element("sidebar.header")
-        XCTAssertEqual(search.label, "Search chats")
-        XCTAssertGreaterThanOrEqual(search.frame.height, 44, "the search icon keeps a 44 pt target")
-        XCTAssertEqual(search.frame.midY, title.frame.midY, accuracy: 3, "the search icon sits on the title's row")
-        let gap = row.frame.minY - search.frame.maxY
-        XCTAssertTrue(gap >= 0 && gap <= 16, "Apps is the first row under the header, not a section of its own (gap \(gap))")
         row.tap()
         XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10))
     }

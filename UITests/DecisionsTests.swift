@@ -5,7 +5,7 @@ import XCTest
 final class DecisionsTests: XCTestCase {
     private func openApps(_ app: XCUIApplication) {
         // iPhone: the sidebar is a drawer behind the menu button. iPad: a column, open in landscape only.
-        let row = app.buttons["sidebar-apps"]
+        let row = app.appsEntry
         app.revealSidebar(whenVisible: row)
         row.tap()
         XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10))

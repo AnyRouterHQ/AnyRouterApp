@@ -24,7 +24,7 @@ extension XCUIApplication {
     }
 
     func showSettings() {
-        let gear = buttons["sidebar.settings"]
+        let gear = settingsEntry
         revealSidebar(whenVisible: gear)
         gear.tap()
         XCTAssertTrue(navigationBars["Settings"].waitForExistence(timeout: 10), "Settings opened")

@@ -31,7 +31,7 @@ final class ExtractTests: XCTestCase {
 
     func testTheAppsListOpensExtract() {
         let app = launch()
-        let row = app.buttons["sidebar-apps"]
+        let row = app.appsEntry
         app.revealSidebar(whenVisible: row)
         row.tap()
         XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10))
