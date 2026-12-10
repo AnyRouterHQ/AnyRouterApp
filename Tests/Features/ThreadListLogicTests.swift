@@ -53,4 +53,41 @@ struct ThreadListLogicTests {
         #expect(ThreadListLogic.renamed("  ").isEmpty)
         #expect(ThreadListLogic.renamed(" New ") == "New")
     }
+
+    @Test func theChatsTabListsEveryUnpinnedChatWhereTheSidebarStoppedAtTen() throws {
+        let c = try makeContext()
+        let all = (0..<15).map { thread(c, "chat \($0)", age: TimeInterval($0)) }
+        let sidebar = ThreadListLogic.sections(from: all)
+        let tab = ThreadListLogic.sections(from: all, recentLimit: nil)
+        #expect(sidebar.recent.count == ThreadListLogic.sidebarRecentLimit)
+        #expect(tab.recent.count == 15)
+    }
+
+    private var rowCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.locale = Locale(identifier: "en_GB")
+        return calendar
+    }
+
+    private func day(_ calendar: Calendar, _ d: Int, hour: Int = 9, minute: Int = 41) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: d, hour: hour, minute: minute))!
+    }
+
+    @Test func aChatRowShowsTheTimeToday() {
+        let calendar = rowCalendar
+        let label = ThreadListLogic.dateLabel(day(calendar, 10, hour: 9), now: day(calendar, 10, hour: 18), calendar: calendar)
+        #expect(label == "09:41")
+    }
+
+    @Test func aChatRowShowsYesterdayThenTheWeekdayThenTheDate() {
+        let calendar = rowCalendar
+        let now = day(calendar, 10)
+        let yesterday = ThreadListLogic.dateLabel(day(calendar, 9), now: now, calendar: calendar)
+        let weekday = ThreadListLogic.dateLabel(day(calendar, 7), now: now, calendar: calendar)
+        let older = ThreadListLogic.dateLabel(day(calendar, 3), now: now, calendar: calendar)
+        #expect(yesterday == "Yesterday")
+        #expect(weekday == "Mon")
+        #expect(older == "3 Dec")
+    }
 }

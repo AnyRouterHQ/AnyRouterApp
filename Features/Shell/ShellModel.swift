@@ -6,6 +6,11 @@ final class ShellModel {
     enum Route: Hashable, Sendable { case chat, hub, apps, extract, artifacts, paper }
 
     var selectedThreadID: UUID?
+    /// The compact root's selected tab. Choosing a chat, a new chat or a share brings the Chats tab back.
+    var selectedTab = RootTab.chats
+    /// The Chats tab shows the chat (true) or the chat list (false). It starts on the chat, so a launch and a return after
+    /// time away still open the restored or the fresh chat; Back goes to the list.
+    var isChatOpen = true
     var isSidebarOpen = false
     var isSettingsPresented = false
     /// The route sheet that is up. One value, so two route sheets can never be up together. Each `.sheet` in
@@ -83,12 +88,14 @@ final class ShellModel {
 
     func newChat(closeSidebar: Bool) {
         selectedThreadID = nil
+        showChat()
         routeSheet = nil
         if closeSidebar { isSidebarOpen = false }
     }
 
     func select(threadID: UUID, closeSidebar: Bool) {
         selectedThreadID = threadID
+        showChat()
         routeSheet = nil
         if closeSidebar { isSidebarOpen = false }
     }
@@ -168,8 +175,17 @@ final class ShellModel {
         isSearchPresented = false
     }
 
+    /// Archiving the open chat from the list must not push a new chat over that list.
     func threadArchived(_ id: UUID) {
-        if selectedThreadID == id { newChat(closeSidebar: false) }
+        guard selectedThreadID == id else { return }
+        let wasOpen = isChatOpen
+        newChat(closeSidebar: false)
+        isChatOpen = wasOpen
+    }
+
+    private func showChat() {
+        selectedTab = .chats
+        isChatOpen = true
     }
 
     func threadDeleted(_ id: UUID) {

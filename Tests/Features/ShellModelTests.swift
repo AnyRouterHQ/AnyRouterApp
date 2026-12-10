@@ -187,4 +187,38 @@ struct ShellModelTests {
         shell.threadDeleted(id)
         #expect(shell.selectedThreadID == nil)
     }
+
+    @Test func theCompactRootOpensOnTheChatsTabWithTheChatShown() {
+        let shell = ShellModel()
+        #expect(shell.selectedTab == .chats)
+        #expect(shell.isChatOpen)
+    }
+
+    @Test func choosingAChatOrANewChatBringsTheChatBackFromAnotherTabOrTheList() {
+        let shell = ShellModel()
+        shell.selectedTab = .settings
+        shell.isChatOpen = false
+        shell.select(threadID: UUID(), closeSidebar: false)
+        #expect(shell.selectedTab == .chats && shell.isChatOpen)
+        shell.selectedTab = .models
+        shell.isChatOpen = false
+        shell.newChat(closeSidebar: false)
+        #expect(shell.selectedTab == .chats && shell.isChatOpen)
+    }
+
+    @Test func archivingTheOpenChatFromTheListLeavesTheListShown() {
+        let shell = ShellModel()
+        let id = UUID()
+        shell.select(threadID: id, closeSidebar: false)
+        shell.isChatOpen = false
+        shell.threadArchived(id)
+        #expect(shell.selectedThreadID == nil)
+        #expect(!shell.isChatOpen)
+    }
+
+    @Test func everyTabHasATitleAndASymbol() {
+        let titles = RootTab.allCases.map(\.title)
+        #expect(titles == ["Chats", "Apps", "Models", "Settings"])
+        #expect(RootTab.allCases.allSatisfy { !$0.systemImage.isEmpty })
+    }
 }
