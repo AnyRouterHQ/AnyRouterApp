@@ -194,8 +194,9 @@ final class AppState {
         cloudOCR = { AnyRouterOCRReader(engine: anyRouter, filename: $0) }
         listArtifacts = { try await ArtifactsClient().list(tokens: tokenStore) }
         publishArtifact = { try await ArtifactsClient().publish($0, tokens: tokenStore) }
-        reportReply = { try await AccountClient().report($0, tokens: tokenStore) }
-        deleteAccount = { try await AccountClient().deleteAccount(tokens: tokenStore) }
+        let accountClient = AccountClient(sessionToken: { try await signer.sessionToken() })
+        reportReply = { try await accountClient.report($0, tokens: tokenStore) }
+        deleteAccount = { try await accountClient.deleteAccount(tokens: tokenStore) }
         loadArtifactPreview = { try await ArtifactPreviewLoader().load($0, tokens: tokenStore) }
         account = accountAdapter
         let hubSignpost = Perf.signposter.beginInterval("launch.hub")

@@ -29,13 +29,17 @@ struct ReplyReport: Equatable, Sendable {
     }
 }
 
-/// The account calls only the signed-in app key can make: `POST /me/report` and `DELETE /me`.
+/// The account calls that need the signed-in Clerk session: `POST /me/report` and `DELETE /me`. The server refuses
+/// every API key there, the device key included, so a leaked key cannot delete an account.
 struct AccountClient: Sendable {
+    /// No Clerk session stands behind the device key (a sign-in from an older build, or a session that ended), or the
+    /// server refused the one sent. Signing out and in again fixes both.
+    struct SessionNeeded: Error, Equatable {}
+
     var config: AnyRouterConfig = .standard
     var session: URLSession = .shared
-
-    /// The phrase `DELETE /me` needs from an app key, so a stray call cannot erase an account.
-    static let deleteConfirmation = "delete my account"
+    /// A fresh Clerk session token for the Bearer header.
+    var sessionToken: @Sendable () async throws -> String
 
     func report(_ report: ReplyReport, tokens: any TokenStoring) async throws {
         try await send(method: "POST", path: "me/report", body: Self.reportBody(report), tokens: tokens)
@@ -43,19 +47,26 @@ struct AccountClient: Sendable {
 
     /// Deletes the signed-in account on the server. The caller signs out on the device after it returns.
     func deleteAccount(tokens: any TokenStoring) async throws {
-        try await send(method: "DELETE", path: "me", body: Self.deleteBody(), tokens: tokens)
+        try await send(method: "DELETE", path: "me", body: nil, tokens: tokens)
     }
 
-    private func send(method: String, path: String, body: Data, tokens: any TokenStoring) async throws {
-        guard let key = tokens.token() else { throw AnyRouterError.signedOut }
+    private func send(method: String, path: String, body: Data?, tokens: any TokenStoring) async throws {
+        guard tokens.token() != nil else { throw AnyRouterError.signedOut }
+        let bearer: String
+        do {
+            bearer = try await sessionToken()
+        } catch is ClerkSignInFailure {
+            throw SessionNeeded()
+        }
         var request = URLRequest(url: config.baseURL.appending(path: path), timeoutInterval: 30)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        config.applyHeaders(&request, key: key)
+        config.applyHeaders(&request, key: bearer)
         request.httpBody = body
         let (data, response) = try await session.data(for: request)
         let status = AnyRouterError.status(of: response)
+        if status == 401 { throw SessionNeeded() }
         guard (200..<300).contains(status) else {
             throw AnyRouterError.http(status: status, message: AnyRouterError.message(from: data, status: status))
         }
@@ -67,14 +78,13 @@ struct AccountClient: Sendable {
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }
 
-    static func deleteBody() throws -> Data {
-        try JSONSerialization.data(withJSONObject: ["confirm": deleteConfirmation], options: [.sortedKeys])
-    }
-
     /// Plain words for a failed report or deletion. A signed-out device is told where else to reach support.
     static func failureText(_ error: any Error, action: String) -> String {
         if let known = error as? AnyRouterError, known == .signedOut {
             return "Sign in with AnyRouter to \(action), or contact support from Settings > About."
+        }
+        if error is SessionNeeded {
+            return "Sign out, then sign in again to \(action)."
         }
         return error.localizedDescription
     }

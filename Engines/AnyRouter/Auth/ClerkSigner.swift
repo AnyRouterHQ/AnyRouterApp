@@ -68,6 +68,11 @@ final class ClerkSigner: OAuthSigning {
         return try await mintKey()
     }
 
+    /// The Clerk session token. Account deletion and reply reports take only this, never the device key.
+    func sessionToken() async throws -> String {
+        try await clerk.sessionToken()
+    }
+
     func signOut() async {
         // A key from the browser sign-in has no hash, and without a session there is no Bearer to revoke with.
         if let hash = store.keyHash(), await clerk.hasSession() {

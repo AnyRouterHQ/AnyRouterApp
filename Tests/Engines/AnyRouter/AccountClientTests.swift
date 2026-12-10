@@ -16,9 +16,18 @@ struct AccountClientTests {
         func clear() {}
     }
 
-    private func run(status: Int, tokens: String? = "sk-ar-v1-app", _ call: (AccountClient, FixedTokens) async throws -> Void) async throws -> Seen {
+    private final class Calls: @unchecked Sendable {
+        var count = 0
+    }
+
+    private func run(
+        status: Int, tokens: String? = "sk-ar-v1-app", calls: Calls = Calls(),
+        sessionToken: @escaping @Sendable () async throws -> String = { "eyJ.session" },
+        _ call: (AccountClient, FixedTokens) async throws -> Void
+    ) async throws -> Seen {
         let seen = Seen()
         let api = StubbedAPI { request in
+            calls.count += 1
             seen.method = request.httpMethod
             seen.path = request.url?.path
             seen.auth = request.value(forHTTPHeaderField: "Authorization")
@@ -37,15 +46,16 @@ struct AccountClientTests {
             seen.body = (try? JSONSerialization.jsonObject(with: data)) as? [String: String]
             return .init(status: status, body: Data(#"{"error":{"message":"nope"}}"#.utf8))
         }
-        try await call(AccountClient(config: api.config, session: api.session), FixedTokens(value: tokens))
+        try await call(AccountClient(config: api.config, session: api.session, sessionToken: sessionToken), FixedTokens(value: tokens))
         return seen
     }
 
-    @Test func aReportSendsModelGenerationAndReasonWithTheKeyAndNoText() async throws {
+    @Test func aReportSendsModelGenerationAndReasonWithTheSessionAndNoText() async throws {
         let report = ReplyReport(modelID: "acme/m", generationID: "gen_1", reason: .unsafe)
         let seen = try await run(status: 201) { client, tokens in try await client.report(report, tokens: tokens) }
         #expect(seen.method == "POST" && seen.path == "/api/v1/me/report")
-        #expect(seen.auth == "Bearer sk-ar-v1-app")
+        // The server takes only a signed-in session here; the device key never goes on these calls.
+        #expect(seen.auth == "Bearer eyJ.session")
         #expect(seen.body == ["model_id": "acme/m", "generation_id": "gen_1", "reason": "unsafe"])
     }
 
@@ -54,10 +64,32 @@ struct AccountClientTests {
         #expect(String(decoding: body, as: UTF8.self) == #"{"model_id":"m","reason":"other"}"#)
     }
 
-    @Test func deletionSendsTheConfirmationPhrase() async throws {
+    @Test func deletionSendsTheSession() async throws {
         let seen = try await run(status: 200) { client, tokens in try await client.deleteAccount(tokens: tokens) }
         #expect(seen.method == "DELETE" && seen.path == "/api/v1/me")
-        #expect(seen.body == ["confirm": "delete my account"])
+        #expect(seen.auth == "Bearer eyJ.session")
+    }
+
+    @Test func noClerkSessionAsksToSignInAgainWithoutCallingTheServer() async throws {
+        // A key from an older build has no Clerk session behind it.
+        let calls = Calls()
+        await #expect(throws: AccountClient.SessionNeeded()) {
+            _ = try await run(status: 200, calls: calls, sessionToken: { throw ClerkSignInFailure.message("ended") }) { client, tokens in
+                try await client.deleteAccount(tokens: tokens)
+            }
+        }
+        let count = calls.count
+        #expect(count == 0)
+    }
+
+    @Test func aRefusedSessionAsksToSignInAgain() async throws {
+        await #expect(throws: AccountClient.SessionNeeded()) {
+            _ = try await run(status: 401) { client, tokens in
+                try await client.report(ReplyReport(modelID: "m", generationID: nil, reason: .other), tokens: tokens)
+            }
+        }
+        let text = AccountClient.failureText(AccountClient.SessionNeeded(), action: "delete your account")
+        #expect(text == "Sign out, then sign in again to delete your account.")
     }
 
     @Test func aRefusalIsAnErrorToShow() async throws {
