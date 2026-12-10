@@ -217,6 +217,18 @@ struct ClerkSignerTests {
         #expect(store.token() == "sk-ar-valid")
     }
 
+    @Test func theSessionTokenIsHandedOutWhileASessionLives() async throws {
+        let signer = ClerkSigner(clerk: FakeClerk(session: true), keys: FakeKeys(), store: store)
+        #expect(try await signer.sessionToken() == "clerk-jwt")
+    }
+
+    @Test func withoutASessionTheSessionTokenIsRefusedWithASignInAgainMessage() async {
+        let signer = ClerkSigner(clerk: FakeClerk(session: false), keys: FakeKeys(), store: store)
+        await #expect(throws: ClerkSignInFailure.message("The sign-in session has ended. Sign in again.")) {
+            try await signer.sessionToken()
+        }
+    }
+
     @Test func eachFailureReadsAsOneLine() {
         #expect(ClerkSignInFailure.cancelled.localizedDescription == "Sign-in was cancelled.")
         #expect(ClerkSignInFailure.message("AnyRouter returned no key.").localizedDescription == "AnyRouter returned no key.")
