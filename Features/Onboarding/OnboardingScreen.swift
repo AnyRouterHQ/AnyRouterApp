@@ -8,6 +8,7 @@ struct OnboardingScreen: View {
 
     @State private var authorizing = false
     @State private var failure: String?
+    @State private var showsSignIn = false
     @State private var showsLocalStep = false
 
     private var appleAvailable: Bool { models.models.contains { $0.source == .apple && $0.isInstalled } }
@@ -15,47 +16,95 @@ struct OnboardingScreen: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                Spacer()
-                VStack(spacing: 12) {
-                    ARLogoMark(size: 64).foregroundStyle(.primary).accessibilityHidden(true)
-                    Text("AnyRouter").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
-                    Text("One chat for models on your device and in the cloud.")
-                        .font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                }
-                Spacer()
-                VStack(spacing: 12) {
-                    if let failure {
-                        Text(failure).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
-                    }
-                    Button { signedIn ? finishWithCloud() : authorize(.signIn) } label: {
-                        Group {
-                            if authorizing {
-                                HStack(spacing: 8) { ProgressView(); Text("Opening AnyRouter…") }
-                            } else {
-                                Text("Log in to AnyRouter")
-                            }
-                        }
+            welcomePage
+                .padding(.horizontal, 24)
+                .padding(.bottom, 16)
+                .frame(maxWidth: Self.readableWidth)
+                .frame(maxWidth: .infinity)
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(isPresented: $showsSignIn) {
+                    signInPage
+                        .padding(.horizontal, 24)
+                        .padding(.bottom, 16)
+                        .frame(maxWidth: Self.readableWidth)
                         .frame(maxWidth: .infinity)
-                        .prominentLabel()
+                        .navigationDestination(isPresented: $showsLocalStep) { OnboardingLocalStep(onFinish: onFinish) }
+                }
+        }
+    }
+
+    /// One page, no carousel: what the app is, in three rows, and one button.
+    private var welcomePage: some View {
+        VStack(spacing: 0) {
+            Spacer()
+            VStack(spacing: 12) {
+                ARLogoMark(size: 64).foregroundStyle(.primary).accessibilityHidden(true)
+                Text("Welcome to AnyRouter").font(.largeTitle.bold()).multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(alignment: .leading, spacing: 24) {
+                ForEach(OnboardingLogic.welcomeRows, id: \.title) { row in
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(row.title).font(.headline)
+                            Text(row.detail).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: row.symbol).font(.title).foregroundStyle(.tint).frame(minWidth: 40)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(authorizing)
-                    .accessibilityIdentifier("onboarding.signIn")
-                    Button("Use local models only") { useOnDevice() }
-                        .buttonStyle(.borderless)
-                        .frame(minHeight: 44)
-                        .disabled(authorizing)
-                        .accessibilityIdentifier("onboarding.onDevice")
+                    .accessibilityElement(children: .combine)
                 }
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 16)
-            .frame(maxWidth: Self.readableWidth)
-            .frame(maxWidth: .infinity)
-            .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(isPresented: $showsLocalStep) { OnboardingLocalStep(onFinish: onFinish) }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 40)
+            Spacer()
+            VStack(spacing: 12) {
+                Text("You can start without an account.").font(.footnote).foregroundStyle(.secondary)
+                Button { showsSignIn = true } label: { Text("Continue").frame(maxWidth: .infinity).prominentLabel() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("onboarding.continue")
+            }
+        }
+    }
+
+    /// Sign-in is optional: the plain button starts the app on this device.
+    private var signInPage: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: "cloud").font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
+                Text("Sign in for cloud models").font(.title.bold()).accessibilityAddTraits(.isHeader)
+                Text("Sign-in opens a secure sheet. Your key is stored in the Keychain.")
+                    .font(.body).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 24)
+            Spacer()
+            VStack(spacing: 12) {
+                if let failure {
+                    Text(failure).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
+                }
+                Button { signedIn ? finishWithCloud() : authorize(.signIn) } label: {
+                    Group {
+                        if authorizing {
+                            HStack(spacing: 8) { ProgressView(); Text("Opening AnyRouter…") }
+                        } else {
+                            Text("Sign in with AnyRouter")
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .prominentLabel()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(authorizing)
+                .accessibilityIdentifier("onboarding.signIn")
+                Button("Use on-device only") { useOnDevice() }
+                    .buttonStyle(.borderless)
+                    .frame(minHeight: 44)
+                    .disabled(authorizing)
+                    .accessibilityIdentifier("onboarding.onDevice")
+            }
         }
     }
 

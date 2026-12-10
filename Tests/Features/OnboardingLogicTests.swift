@@ -78,4 +78,11 @@ struct OnboardingLogicTests {
         #expect(OnboardingLogic.modelID(for: .cloud, models: models, local: local) == "anyrouter/x/y")
         #expect(OnboardingLogic.modelID(for: .local, models: models, local: local) == "gguf/org/m/f.gguf")
     }
+
+    @Test func theWelcomePageNamesThreeEnginesInPlainWords() {
+        let rows = OnboardingLogic.welcomeRows
+        let titles = rows.map(\.title)
+        #expect(titles == ["Private on this device", "Cloud models", "One assistant with tools"])
+        #expect(rows.allSatisfy { !$0.symbol.isEmpty && !$0.detail.isEmpty })
+    }
 }

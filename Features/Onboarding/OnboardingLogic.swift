@@ -17,6 +17,22 @@ enum OnboardingLogic {
         return usable.min { ($0.descriptor.sizeBytes ?? .max) < ($1.descriptor.sizeBytes ?? .max) }
     }
 
+    struct WelcomeRow: Equatable, Sendable {
+        let symbol: String
+        let title: String
+        let detail: String
+    }
+
+    /// The three engines in plain words, one row each, on the welcome page.
+    static let welcomeRows = [
+        WelcomeRow(symbol: "iphone", title: "Private on this device",
+                   detail: "Apple Intelligence and downloaded models work offline."),
+        WelcomeRow(symbol: "cloud", title: "Cloud models",
+                   detail: "One sign-in for every provider. Free models included."),
+        WelcomeRow(symbol: "wrench.and.screwdriver", title: "One assistant with tools",
+                   detail: "It can search the web, read files and photos, and keep what it makes."),
+    ]
+
     enum OnDeviceRoute: Equatable { case chat(Choice), pickLocal }
 
     static func onDeviceRoute(appleAvailable: Bool) -> OnDeviceRoute {

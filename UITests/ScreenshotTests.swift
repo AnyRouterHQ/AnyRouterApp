@@ -150,8 +150,11 @@ final class ScreenshotTests: XCTestCase {
 
     func testOnboarding() {
         forEachAppearance(extra: ["-ARDemoOnboarding", "YES"]) { app, appearance in
-            XCTAssertTrue(app.buttons["onboarding.signIn"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.buttons["onboarding.continue"].waitForExistence(timeout: 15))
             capture("onboarding", appearance)
+            app.buttons["onboarding.continue"].tap()
+            XCTAssertTrue(app.buttons["onboarding.signIn"].waitForExistence(timeout: 15))
+            capture("onboarding-signin", appearance)
         }
     }
 
