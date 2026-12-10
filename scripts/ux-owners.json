@@ -55,7 +55,7 @@
    "match": "decisions",
    "lane": "unassigned",
    "files": [
-    "Features/Decisions/AppsScreen.swift",
+    "Features/Apps/AppsScreen.swift",
     "Features/Decisions/DecisionRunnerScreen.swift"
    ]
   },
