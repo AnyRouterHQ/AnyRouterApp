@@ -78,12 +78,17 @@ struct MessageRow: View {
                 try? MemoryStore(context: context).pin(selected, from: reply)
             }
         }
+        var reportReply: (@MainActor @Sendable () -> Void)?
+        if !isStreamingThis {
+            let prompt = report
+            reportReply = { prompt.asking = true }
+        }
         return ReplyMenuActions(
             isReading: { state.speaker.speakingID == id },
             readAloud: { state.speaker.toggle(messageID: id, text: content, hub: state.voice) },
             copyReply: { UIPasteboard.general.string = content },
             remember: remember,
-            report: isStreamingThis ? nil : { [report] in report.asking = true })
+            report: reportReply)
     }
 
     private var assistantRow: some View {
