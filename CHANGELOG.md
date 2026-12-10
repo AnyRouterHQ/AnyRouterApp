@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.13](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.12...v0.1.13) (2026-12-10)
+
+
+### Features
+
+* **anyrouter:** the cloud token estimate follows the provider's count (agent v2 U19) ([8f703dc](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8f703dc6d468b661247b10af72af627b236978e5))
+* **core:** identical read calls are answered from the earlier result (agent v2 U21) ([65d8294](https://github.com/AnyRouterHQ/AnyRouterApp/commit/65d8294433129d9097e9d1eb58b9c23bddbd3bb0))
+* **tools:** find photos by date and kind, and find saved files, behind a card (device tools D4, D5) ([15f1fb5](https://github.com/AnyRouterHQ/AnyRouterApp/commit/15f1fb53ddefceb917c123f17f8f9783e2f43ed7))
+* **tools:** set, list and cancel alarms on the phone (device tools D3) ([537a337](https://github.com/AnyRouterHQ/AnyRouterApp/commit/537a337100cd69658ded24da307c5d48a7f7fefe))
+
+
+### Bug Fixes
+
+* **ci:** point the UX owners map at the moved Apps screen ([e24f1a8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e24f1a86d7c39b5bb7a12d804a9707afb28b1ee3))
+* **local:** a local reply goes back to its model as the model wrote it (agent v2 K3b4) ([9b202da](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9b202dafa931b3921b3d8bd967cc09077900a561))
+* **ui:** table cells in chat replies have padding and a 44 point row ([fe640f2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/fe640f29101073385fec0673521c8ac7de8972d0))
+* **ui:** text in chat table cells stays selectable ([f01ba3d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f01ba3dbf386aa37c77ef59bda4c235154800797))
+
 ## [0.1.12](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.11...v0.1.12) (2026-12-04)
 
 
