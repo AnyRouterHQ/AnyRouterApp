@@ -216,7 +216,7 @@ private struct ChatContent: View {
     @State private var probeGeometry = AnchorProbeGeometry()
     @State private var probeLastRow: CGFloat = 0
     @State private var probeEvents: [String] = []
-    @ScaledMetric(relativeTo: .subheadline) private var greetingLogoSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .subheadline) private var greetingLogoSize: CGFloat = 18
 
     var body: some View {
         Group {
