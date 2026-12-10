@@ -138,21 +138,18 @@ class JourneyCase: XCTestCase {
         return isOnScreen(app, element)
     }
 
-    /// Whether the thread list is on screen. iPhone: the chat slides right by the drawer width, so the Menu button sits in
-    /// the right half; "Close sidebar" and the drawer's own views stay in the tree while it is closed, so they prove nothing.
-    /// iPad: the column's compose button is on screen.
+    /// Whether the thread list is on screen. iPhone: the Chats tab shows the list, with its compose button. iPad: the
+    /// column's compose button is on screen.
     func sidebarIsOpen(_ app: XCUIApplication) -> Bool {
-        let window = app.windows.firstMatch.frame
-        let menu = app.buttons["Menu"]
-        if menu.exists { return menu.frame.minX > window.width / 2 }
         let compose = app.buttons["sidebar.compose"]
         return compose.exists && isOnScreen(app, compose)
     }
 
     func openSidebar(_ app: XCUIApplication) {
         if sidebarIsOpen(app) { return }
-        if app.buttons["Menu"].waitForExistence(timeout: 10) {
-            app.buttons["Menu"].tap()
+        let back = app.navigationBars.buttons["Chats"]
+        if back.waitForExistence(timeout: 10) {
+            back.tap()
         } else {
             button(app, containing: "Sidebar").tap()
         }

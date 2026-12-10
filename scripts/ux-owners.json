@@ -38,6 +38,7 @@
    "match": "thread-list|^drawer/|search",
    "lane": "chat-search",
    "files": [
+    "Features/Threads/ChatListScreen.swift",
     "Features/Threads/ThreadSidebar.swift",
     "Features/Threads/ThreadSearchScreen.swift"
    ]

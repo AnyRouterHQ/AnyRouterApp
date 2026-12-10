@@ -2,6 +2,9 @@ import SwiftData
 import SwiftUI
 
 struct AppsSheet: View {
+    /// The sheet has a close button; the Apps tab does not, and lists Artifacts.
+    var isTab = false
+
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var app
@@ -11,9 +14,11 @@ struct AppsSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            AppsScreen(showsRecent: $showsRecent)
+            AppsScreen(showsRecent: $showsRecent, listsArtifacts: isTab)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                    if !isTab {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                    }
                 }
                 .navigationDestination(for: AppsRoute.self) { route in
                     switch route {
@@ -78,7 +83,10 @@ struct AppsScreen: View {
     @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context
     @Query(sort: \SavedDecisionApp.createdAt, order: .reverse) private var saved: [SavedDecisionApp]
+    @Environment(ShellModel.self) private var shell
     @Binding var showsRecent: Bool
+    /// The Apps tab carries the Artifacts row the chat drawer used to have.
+    var listsArtifacts = false
 
     var body: some View {
         let store = app.decisions
@@ -86,6 +94,15 @@ struct AppsScreen: View {
         List {
             if let error = store.appsError {
                 Section { ErrorLabel(error) }
+            }
+            if listsArtifacts {
+                Section {
+                    Button { shell.open(.artifacts, closeSidebar: false) } label: {
+                        Label("Artifacts", systemImage: "square.stack.3d.up").frame(minHeight: 44)
+                    }
+                    .foregroundStyle(.primary)
+                    .accessibilityIdentifier("sidebar-artifacts")
+                }
             }
             ForEach(AppsLogic.sections(bundled: store.apps, saved: saved.compactMap { $0.app })) { section in
                 Section(section.title) {

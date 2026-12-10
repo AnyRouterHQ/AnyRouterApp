@@ -13,4 +13,3 @@ Features/Chat/SourcesView.swift:1
 Features/Decisions/DecisionPhotoSection.swift:1
 Features/ModelPicker/ModelLabel.swift:1
 Features/Threads/ThreadMenuPreview.swift:1
-Features/Threads/ThreadSidebar.swift:1

@@ -1,9 +1,8 @@
 import SwiftData
 import SwiftUI
 
+/// The regular-width sidebar of the iPad split view. The iPhone lists chats in the Chats tab (`ChatListScreen`).
 struct ThreadSidebar: View {
-    let isDrawer: Bool
-
     @Environment(ShellModel.self) private var shell
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var rowHeight = ARTheme.controlSize
@@ -20,21 +19,11 @@ struct ThreadSidebar: View {
     private var selection: Binding<UUID?> {
         Binding(
             get: { shell.selectedThreadID },
-            set: { if let id = $0 { shell.select(threadID: id, closeSidebar: isDrawer) } }
+            set: { if let id = $0 { shell.select(threadID: id, closeSidebar: false) } }
         )
     }
 
     var body: some View {
-        // The iPad column already sits in a navigation context; the drawer needs its own. Its bar stays hidden:
-        // the title row below replaces it. The iPad column keeps its bar for the system sidebar toggle.
-        if isDrawer {
-            NavigationStack { content.toolbar(.hidden, for: .navigationBar) }
-        } else {
-            content
-        }
-    }
-
-    private var content: some View {
         List(selection: selection) {
             appsRow
             artifactsRow
@@ -124,7 +113,7 @@ struct ThreadSidebar: View {
     private var bottomBar: some View {
         GlassEffectContainer(spacing: 8) {
             HStack {
-                Button { shell.presentSettings(closeSidebar: isDrawer) } label: {
+                Button { shell.presentSettings(closeSidebar: false) } label: {
                     Image(systemName: "gearshape")
                         .font(.body.weight(.medium))
                         .frame(width: controlSize, height: controlSize)
@@ -134,7 +123,7 @@ struct ThreadSidebar: View {
                 .accessibilityLabel("Settings")
                 .accessibilityIdentifier("sidebar.settings")
                 Spacer()
-                Button { shell.newChat(closeSidebar: isDrawer) } label: { newChatLabel }
+                Button { shell.newChat(closeSidebar: false) } label: { newChatLabel }
                 .accessibilityIdentifier("sidebar.compose")
             }
             .buttonStyle(.plain)
@@ -167,7 +156,7 @@ struct ThreadSidebar: View {
     }
 
     private var appsRow: some View {
-        Button { shell.open(.apps, closeSidebar: isDrawer) } label: {
+        Button { shell.open(.apps, closeSidebar: false) } label: {
             Label("Apps", systemImage: "square.grid.2x2")
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: rowHeight)
@@ -178,7 +167,7 @@ struct ThreadSidebar: View {
     }
 
     private var artifactsRow: some View {
-        Button { shell.open(.artifacts, closeSidebar: isDrawer) } label: {
+        Button { shell.open(.artifacts, closeSidebar: false) } label: {
             Label("Artifacts", systemImage: "square.stack.3d.up")
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: rowHeight)
@@ -197,13 +186,6 @@ struct ThreadSidebar: View {
                 .frame(minHeight: rowHeight)
                 .rowInsets()
                 .tag(thread.id)
-                // A plain list does not mark the open chat on iPhone, so the drawer paints the system fill inside the row's
-                // margins; the iPad column keeps the list's own selection.
-                .listRowBackground(
-                    isDrawer && thread.id == shell.selectedThreadID
-                        ? Color(.quaternarySystemFill).clipShape(.rect(cornerRadius: 10, style: .continuous)).padding(.horizontal, 8)
-                        : nil
-                )
                 .threadActions(thread, editing: $editing)
         }
     }
@@ -222,7 +204,7 @@ private extension View {
         let t = ThreadRecord(title: title, isPinned: i == 0)
         container.mainContext.insert(t)
     }
-    return ThreadSidebar(isDrawer: true)
+    return ThreadSidebar()
         .environment(ShellModel())
         .modelContainer(container)
 }

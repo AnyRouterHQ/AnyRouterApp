@@ -1,13 +1,18 @@
 import SwiftUI
 
 struct HubSheet: View {
+    /// The sheet has a close button; the Models tab does not.
+    var showsClose = true
+
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             LocalModelsScreen()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                    if showsClose {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                    }
                 }
         }
     }

@@ -2,6 +2,9 @@ import SwiftData
 import SwiftUI
 
 struct SettingsScreen: View {
+    /// The sheet has a close button; the Settings tab does not.
+    var showsClose = true
+
     @Environment(\.dismiss) private var dismiss
     @Environment(ShellModel.self) private var shell
     @State private var path: [SettingsDestination] = []
@@ -10,10 +13,12 @@ struct SettingsScreen: View {
         NavigationStack(path: $path) {
             SettingsList()
                 .navigationTitle("Settings")
-                .navigationBarTitleDisplayMode(.inline)
+                .navigationBarTitleDisplayMode(showsClose ? .inline : .large)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(role: .close) { dismiss() }
+                    if showsClose {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(role: .close) { dismiss() }
+                        }
                     }
                 }
                 .navigationDestination(for: SettingsDestination.self) { destination in

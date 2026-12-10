@@ -24,8 +24,6 @@ struct AppShell: View {
         .sheet(isPresented: Bindable(shell).isPaperPresented) { PaperSheet().presentationSizing(.page) }
         .fullScreenCover(isPresented: searchBinding(whenRegular: false)) { ThreadSearchScreen() }
         .sheet(isPresented: searchBinding(whenRegular: true)) { ThreadSearchScreen().presentationSizing(.page) }
-        // Only the iPhone drawer uses `isSidebarOpen`. It starts closed whenever the window becomes compact.
-        .onChange(of: isRegular) { shell.isSidebarOpen = false }
         .onAppear { restoreSelection() }
         .onChange(of: shell.selectedThreadID) { _, id in storedThread = id?.uuidString ?? "" }
     }
@@ -62,7 +60,7 @@ private struct PadShell: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
-            ThreadSidebar(isDrawer: false)
+            ThreadSidebar()
                 .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 400)
         } detail: {
             Detail()
@@ -79,111 +77,60 @@ private struct PadShell: View {
     }
 }
 
+/// The compact root: four tabs, as in Messages and Settings. A chat hides the tab bar and Back returns to the list.
 private struct PhoneShell: View {
     @Environment(ShellModel.self) private var shell
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var screenWidth: CGFloat = 390
-    @State private var dragX: CGFloat = 0
-    @State private var tracking: Bool?
+    var body: some View {
+        TabView(selection: Bindable(shell).selectedTab) {
+            Tab(RootTab.chats.title, systemImage: RootTab.chats.systemImage, value: RootTab.chats) { ChatsTab() }
+            Tab(RootTab.apps.title, systemImage: RootTab.apps.systemImage, value: RootTab.apps) { AppsSheet(isTab: true) }
+            Tab(RootTab.models.title, systemImage: RootTab.models.systemImage, value: RootTab.models) { HubSheet(showsClose: false) }
+            Tab(RootTab.settings.title, systemImage: RootTab.settings.systemImage, value: RootTab.settings) {
+                SettingsScreen(showsClose: false)
+            }
+        }
+        // The keyboard command that toggles the sidebar flips between the chat and the list.
+        .onChange(of: shell.sidebarToggleRequest) {
+            shell.selectedTab = .chats
+            shell.isChatOpen.toggle()
+        }
+    }
+}
 
-    private var settle: Animation {
-        reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.35, dampingFraction: 0.86)
+private enum ChatRoute: Hashable { case chat }
+
+private struct ChatsTab: View {
+    @Environment(ShellModel.self) private var shell
+
+    /// The chat is pushed while `isChatOpen`, so a launch lands in the chat and Back lands on the list.
+    private var path: Binding<[ChatRoute]> {
+        Binding(get: { shell.isChatOpen ? [.chat] : [] }, set: { shell.isChatOpen = !$0.isEmpty })
     }
 
     var body: some View {
-        let width = DrawerLogic.width(forScreen: screenWidth)
-        let progress = DrawerLogic.progress(isOpen: shell.isSidebarOpen, drag: dragX, width: width)
-        // The container fills the screen, status bar and home indicator included. The chat and the
-        // sidebar are full-height siblings: the chat slides next to the sidebar and never covers it.
-        // Their navigation stacks apply the real safe area to their own content.
-        ZStack(alignment: .leading) {
-            Color(.systemBackground)
-            if reduceMotion {
-                chat(progress: progress)
-                sidebar(width: width).opacity(progress)
-            } else {
-                // Fully out of the tree while closed: accessibilityHidden alone left the List cells reachable.
-                sidebar(width: width).opacity(progress > 0.001 ? 1 : 0)
-                chat(progress: progress).offset(x: progress * width)
-            }
+        NavigationStack(path: path) {
+            ChatListScreen()
+                .navigationDestination(for: ChatRoute.self) { _ in
+                    ChatDestination().toolbar(.hidden, for: .tabBar)
+                }
         }
-        .ignoresSafeArea(.container)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
-        .contentShape(Rectangle())
-        .simultaneousGesture(drag(width: width))
-        .animation(settle, value: shell.isSidebarOpen)
-        .onChange(of: shell.isSidebarOpen) { _, open in if open { KeyboardDismissal.endEditing() } }
-        .onChange(of: shell.sidebarToggleRequest) { setOpen(!shell.isSidebarOpen) }
-    }
-
-    private func sidebar(width: CGFloat) -> some View {
-        ThreadSidebar(isDrawer: true)
-            .frame(width: width)
-            .frame(maxHeight: .infinity)
-            .allowsHitTesting(shell.isSidebarOpen)
-            .accessibilityHidden(!shell.isSidebarOpen)
-    }
-
-    private func chat(progress: CGFloat) -> some View {
-        Detail()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(.systemBackground))
-            .allowsHitTesting(!shell.isSidebarOpen)
-            .accessibilityHidden(shell.isSidebarOpen)
-            .clipShape(progress > 0.001 ? AnyShape(ConcentricRectangle()) : AnyShape(Rectangle()))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("main.container")
-            // The container's accessibility frame ignores the drawer offset (a run measured {0,62,402,778} with the drawer
-            // open), so it sat over the drawer's rows and gear in the tree. Out of the tree while the drawer is open.
-            .accessibilityHidden(shell.isSidebarOpen)
-            .overlay {
-                // Dims the chat beside the drawer (it follows the drag) and closes the drawer on a tap. The dim is
-                // the only edge between the two panes. It stays a plain black wash, also in dark mode, where it still
-                // reads darker. Reduce Motion keeps it: it is a static tint, not movement.
-                // A sibling of the container, not a child, so it stays reachable while the container is hidden.
-                Button { setOpen(false) } label: { Color.black.opacity(0.2 * progress).contentShape(.rect) }
-                    .buttonStyle(.plain)
-                    .allowsHitTesting(shell.isSidebarOpen)
-                    .accessibilityLabel("Close sidebar")
-                    .accessibilityHidden(!shell.isSidebarOpen)
-            }
-    }
-
-    private func drag(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 8)
-            .onChanged { value in
-                if tracking == nil {
-                    tracking = DrawerLogic.tracks(startX: value.startLocation.x, translation: value.translation,
-                                                  isOpen: shell.isSidebarOpen, width: width)
-                }
-                if tracking == true { dragX = value.translation.width }
-            }
-            .onEnded { value in
-                defer { tracking = nil }
-                guard tracking == true else { return }
-                let open = DrawerLogic.shouldOpen(isOpen: shell.isSidebarOpen, predictedEnd: value.predictedEndTranslation.width, width: width)
-                withAnimation(settle) {
-                    shell.isSidebarOpen = open
-                    dragX = 0
-                }
-            }
-    }
-
-    private func setOpen(_ open: Bool) {
-        withAnimation(settle) { shell.isSidebarOpen = open }
     }
 }
 
 private struct Detail: View {
     var body: some View {
-        NavigationStack {
-            // A bar under the navigation bar. An inset draws in the bar's space and covers Menu, the title and New chat.
-            ChatScreen()
-                .safeAreaBar(edge: .top, spacing: 0) { DownloadProgressBanner() }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("chat.detail")
+        NavigationStack { ChatDestination() }
+    }
+}
+
+private struct ChatDestination: View {
+    var body: some View {
+        // A bar under the navigation bar. An inset draws in the bar's space and covers Back, the title and New chat.
+        ChatScreen()
+            .safeAreaBar(edge: .top, spacing: 0) { DownloadProgressBanner() }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("chat.detail")
     }
 }
