@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Fill the App Store listing of the next 0.1.x version from AppStore/, up to "ready to submit".
 
-It never submits for review. Dry run unless APPLY=1: it reads every field first and prints what it would change.
+It submits for review only when SUBMIT=1 (the workflow's `submit` input), after the fill and a preflight. Dry run
+unless APPLY=1: it reads every field first and prints what it would change; SUBMIT=1 without APPLY=1 only runs the checks.
+It never answers a declaration, agreement, export compliance, age rating or trader question, never changes the price and
+never cancels a submission: whatever blocks a submission prints a BLOCKED line and exits 1.
 Secrets (the API key, the review contact phone, the demo account) come from the environment and are never printed.
 """
 
@@ -25,6 +28,19 @@ DISPLAYS = {
     "ipad": ("APP_IPAD_PRO_3GEN_129", {(2064, 2752), (2048, 2732)}),
 }
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
+# A version in one of these states is with Apple; a review submission also holds the version after a rejection.
+IN_FLIGHT = {"WAITING_FOR_REVIEW", "IN_REVIEW"}
+SUBMISSION_BUSY = {"WAITING_FOR_REVIEW", "IN_REVIEW", "UNRESOLVED_ISSUES"}
+# Words in an App Store Connect error that say which question the owner still has to answer. The text is always printed too.
+BLOCK_REASONS = (
+    ("agreement", "an agreement or terms are not accepted"),
+    ("terms", "an agreement or terms are not accepted"),
+    ("trader", "EU DSA trader status is missing"),
+    ("digital services", "EU DSA trader status is missing"),
+    ("privacy", "App Privacy is not published"),
+    ("encryption", "export compliance is not answered"),
+    ("export compliance", "export compliance is not answered"),
+)
 # Age rating fields that may stay empty: a developer info page, Korea's GRAC number, and a follow-up to socialMedia.
 OPTIONAL_RATING = {"developerAgeRatingInfoUrl", "gracRatingClassificationNumber", "socialMediaAgeRestricted", "kidsAgeBand",
                    "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride"}
@@ -32,7 +48,7 @@ SECRET = {"demoAccountPassword", "demoAccountName", "contactPhone", "contactEmai
 MANUAL_STEPS = """Left for the App Store Connect website (no API for these):
 - App Privacy: answer as in docs/app-store.md, "App Privacy".
 - Pricing and Availability: untick "Make this app available" on Mac and on Apple Vision Pro.
-- Then press "Add for Review" yourself when the listing looks right. This script never submits."""
+- Then press "Add for Review" yourself when the listing looks right, or run this again with submit ticked."""
 
 
 def load_client():
@@ -238,15 +254,19 @@ def fill_version(store: Store, version_row: dict, cfg: dict, text: dict):
         "description, keywords, promo text and URLs")
 
 
+def newest_valid_build(store: Store, version: str):
+    builds = store.get(f"/v1/builds?filter[app]={store.app}&filter[preReleaseVersion.version]={version}"
+                       f"&filter[processingState]=VALID&sort=-uploadedDate&limit=1") or []
+    return builds[0] if builds else None
+
+
 def attach_build(store: Store, version_row: dict, version: str):
     """The App Store listing shows the app icon once a build is attached to the version."""
     current = store.get(f"/v1/appStoreVersions/{version_row['id']}/build")
-    builds = store.get(f"/v1/builds?filter[app]={store.app}&filter[preReleaseVersion.version]={version}"
-                       f"&filter[processingState]=VALID&sort=-uploadedDate&limit=1") or []
-    if not builds:
+    newest = newest_valid_build(store, version)
+    if not newest:
         store.problems.append(f"build: no valid TestFlight build for {version} yet; merge the release pull request, then run this again")
         return
-    newest = builds[0]
     if current and current.get("id") == newest["id"]:
         print(f"build: {newest['attributes'].get('version')} already attached")
         return
@@ -387,15 +407,130 @@ def fill_screenshots(store: Store, loc: dict):
             upload_set(store, loc["id"], display, files)
 
 
+def failure_text(data) -> str:
+    """Every error App Store Connect returned, whole, with the errors nested under meta.associatedErrors."""
+    found = []
+
+    def collect(errors):
+        for error in errors or []:
+            parts = [error.get("code"), error.get("title"), error.get("detail")]
+            found.append(": ".join(str(p) for p in parts if p))
+            for nested in ((error.get("meta") or {}).get("associatedErrors") or {}).values():
+                collect(nested)
+    collect((data or {}).get("errors"))
+    return " | ".join(found) or "no error text"
+
+
+def block_reason(code: int, data) -> str:
+    """The question the owner has to answer, named from the error text; empty when the text names none."""
+    text = failure_text(data).lower()
+    for word, reason in BLOCK_REASONS:
+        if word in text:
+            return reason
+    return "state error" if code == 409 else ""
+
+
+def blocked(message: str) -> int:
+    print(f"BLOCKED: {message}")
+    return 1
+
+
+def in_flight(store: Store, version: str, rows: list = None) -> tuple:
+    """Whether a review is already under way: ("clear" | "done" | "blocked", the line to print). Never cancels anything."""
+    rows = rows if rows is not None else store.get(f"/v1/apps/{store.app}/appStoreVersions?filter[platform]=IOS&limit=20") or []
+    for row in rows:
+        attrs = row["attributes"]
+        state = attrs.get("appStoreState") or attrs.get("appVersionState")
+        if state not in IN_FLIGHT:
+            continue
+        if attrs.get("versionString") != version:
+            return "blocked", f"in flight: version {attrs.get('versionString')} is {state}; wait for the review, this script never cancels one"
+        attached = store.get(f"/v1/appStoreVersions/{row['id']}/build")
+        newest = newest_valid_build(store, version)
+        if attached and newest and attached["id"] == newest["id"]:
+            return "done", f"version {version} is {state} with build {attached['attributes'].get('version')}; nothing to submit"
+        return "blocked", f"in flight: version {version} is {state} with another build; this script never cancels a review"
+    busy = store.get(f"/v1/reviewSubmissions?filter[app]={store.app}&filter[platform]=IOS"
+                     f"&filter[state]={','.join(sorted(SUBMISSION_BUSY))}&limit=5") or []
+    if busy:
+        return "blocked", f"in flight: review submission {busy[0]['id']} is {busy[0]['attributes'].get('state')}"
+    return "clear", ""
+
+
+def preflight(store: Store, version_row, version: str) -> list:
+    """What stops a submission, from reads only. App Privacy and the DSA trader status have no read API: those, and any
+    agreement, come back as errors from the submit calls, and are named there."""
+    if not version_row:
+        return ["there is no editable version yet; run with apply first"]
+    reasons = list(store.problems)
+    build = store.get(f"/v1/appStoreVersions/{version_row['id']}/build") or newest_valid_build(store, version)
+    if not build:
+        reasons.append(f"no valid build of {version} is attached")
+    elif build["attributes"].get("usesNonExemptEncryption") is None:
+        reasons.append(f"export compliance: usesNonExemptEncryption is not set on build {build['attributes'].get('version')}; "
+                       "answer it in App Store Connect, this script never does")
+    return reasons
+
+
+def open_submission(store: Store) -> tuple:
+    """(submission, None): the one waiting in Ready for Review, or a new one. (None, (code, body)) when it was refused."""
+    found = store.get(f"/v1/reviewSubmissions?filter[app]={store.app}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5")
+    if found:
+        return found[0], None
+    code, data = store.client.call(store.auth, "POST", "/v1/reviewSubmissions", {"data": {"type": "reviewSubmissions",
+        "attributes": {"platform": "IOS"}, "relationships": {"app": {"data": {"type": "apps", "id": store.app}}}}})
+    if code not in {200, 201}:
+        return None, (code, data)
+    return data["data"], None
+
+
+def submit(store: Store, version_row, version: str) -> int:
+    """Submit the editable version with the build it has, once the preflight is clean. Returns the exit code."""
+    reasons = preflight(store, version_row, version)
+    if reasons:
+        return blocked("; ".join(reasons))
+    if not store.apply:
+        print(f"would submit version {version} for review (ticked apply as well to do it)")
+        return 0
+    sub, refused = open_submission(store)
+    if sub is None:
+        code, data = refused
+        return blocked(f"{block_reason(code, data) or 'review submission refused'} (POST reviewSubmissions {code}): {failure_text(data)}")
+    items = store.get(f"/v1/reviewSubmissions/{sub['id']}/items?limit=20") or []
+    held = [(((i.get("relationships") or {}).get("appStoreVersion") or {}).get("data") or {}).get("id") for i in items]
+    if any(item != version_row["id"] for item in held):
+        return blocked(f"in flight: review submission {sub['id']} already holds other items; this script never changes them")
+    if not held:
+        code, data = store.client.call(store.auth, "POST", "/v1/reviewSubmissionItems", {"data": {"type": "reviewSubmissionItems",
+            "relationships": {"reviewSubmission": {"data": {"type": "reviewSubmissions", "id": sub["id"]}},
+                              "appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_row["id"]}}}}})
+        if code not in {200, 201}:
+            return blocked(f"{block_reason(code, data) or 'review item refused'} (POST reviewSubmissionItems {code}): {failure_text(data)}")
+    code, data = store.client.call(store.auth, "PATCH", f"/v1/reviewSubmissions/{sub['id']}", {"data": {
+        "type": "reviewSubmissions", "id": sub["id"], "attributes": {"submitted": True}}})
+    if code != 200:
+        return blocked(f"{block_reason(code, data) or 'submission refused'} (PATCH reviewSubmissions {code}): {failure_text(data)}")
+    print(f"submitted version {version} for review ({sub['id']}); App Store Connect shows it as Waiting for Review")
+    return 0
+
+
 def main() -> int:
     client = load_client()
     apply = os.environ.get("APPLY") == "1"
+    submitting = os.environ.get("SUBMIT") == "1"
     version = marketing_version((ROOT / "Config" / "Base.xcconfig").read_text(encoding="utf-8"))
     cfg = json.loads((STORE / "app.json").read_text(encoding="utf-8"))
     text = listing_text()
     auth = client.token(os.environ["ASC_KEY_PATH"], os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"])
     store = Store(client, auth, apply)
     print(f"{'Applying' if apply else 'Dry run'} for version {version}")
+    if submitting:
+        status, line = in_flight(store, version)
+        if status == "done":
+            print(line)
+            return 0
+        if status == "blocked":
+            return blocked(line)
     fill_app(store, cfg)
     fill_app_info(store, cfg, text)
     fill_price(store)
@@ -413,7 +548,7 @@ def main() -> int:
         print("\nStill to do:")
         for problem in store.problems:
             print(f"- {problem}")
-    return 0
+    return submit(store, version_row, version) if submitting else 0
 
 
 if __name__ == "__main__":

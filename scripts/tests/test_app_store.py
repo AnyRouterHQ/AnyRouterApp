@@ -1,6 +1,8 @@
 """The App Store fill script keeps the version on 0.1.x, keeps secrets out of its log, and picks the right screenshots."""
 
+import contextlib
 import importlib.util
+import io
 import unittest
 from pathlib import Path
 
@@ -92,6 +94,203 @@ class AppStoreTests(unittest.TestCase):
 
     def test_created_resources_use_local_ids(self):
         self.assertEqual(store.ref("price"), "$" + "{price}")
+
+
+class FakeClient:
+    """Answers by (method, path prefix) and records every call, so a test can prove nothing was written."""
+
+    APP_ID = "app1"
+
+    def __init__(self, routes):
+        self.routes = routes
+        self.calls = []
+
+    def call(self, auth, method, path, body=None):
+        self.calls.append((method, path, body))
+        for (verb, prefix), reply in self.routes.items():
+            if verb == method and path.startswith(prefix):
+                return reply
+        return 404, {}
+
+    @property
+    def writes(self):
+        return [c for c in self.calls if c[0] != "GET"]
+
+
+def ok(data):
+    return 200, {"data": data}
+
+
+def version_row(vid="v1", state="PREPARE_FOR_SUBMISSION", string="0.1.7"):
+    return {"id": vid, "attributes": {"versionString": string, "appStoreState": state}}
+
+
+def build_row(bid="b1", number="42", encryption=False):
+    return {"id": bid, "attributes": {"version": number, "usesNonExemptEncryption": encryption}}
+
+
+def ready_routes(more=None):
+    routes = {
+        ("GET", "/v1/apps/app1/appStoreVersions"): ok([version_row()]),
+        ("GET", "/v1/reviewSubmissions?"): ok([]),
+        ("GET", "/v1/appStoreVersions/v1/build"): ok(build_row()),
+        ("GET", "/v1/builds?"): ok([build_row()]),
+    }
+    routes.update(more or {})
+    return routes
+
+
+def make_store(routes, apply=True):
+    client = FakeClient(routes)
+    return store.Store(client, "token", apply), client
+
+
+class SubmitTests(unittest.TestCase):
+    def run_submit(self, routes, apply=True, problems=None, row="default"):
+        shop, client = make_store(routes, apply)
+        shop.problems.extend(problems or [])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = store.submit(shop, version_row() if row == "default" else row, "0.1.7")
+        self.printed = out.getvalue()
+        return code, client
+
+    def test_a_version_already_with_apple_and_the_same_build_is_done(self):
+        shop, client = make_store(ready_routes({
+            ("GET", "/v1/apps/app1/appStoreVersions"): ok([version_row(state="IN_REVIEW")])}))
+        status, line = store.in_flight(shop, "0.1.7")
+        self.assertEqual(status, "done")
+        self.assertIn("nothing to submit", line)
+        self.assertEqual(client.writes, [])
+
+    def test_the_same_version_in_review_with_another_build_is_blocked(self):
+        shop, _ = make_store(ready_routes({
+            ("GET", "/v1/apps/app1/appStoreVersions"): ok([version_row(state="WAITING_FOR_REVIEW")]),
+            ("GET", "/v1/builds?"): ok([build_row("b2", "43")])}))
+        status, line = store.in_flight(shop, "0.1.7")
+        self.assertEqual(status, "blocked")
+        self.assertIn("in flight", line)
+
+    def test_another_version_in_review_is_blocked_and_never_cancelled(self):
+        shop, client = make_store(ready_routes({
+            ("GET", "/v1/apps/app1/appStoreVersions"): ok([version_row("v0", "IN_REVIEW", "0.1.6"), version_row()])}))
+        status, line = store.in_flight(shop, "0.1.7")
+        self.assertEqual(status, "blocked")
+        self.assertIn("0.1.6", line)
+        self.assertEqual(client.writes, [])
+
+    def test_a_submission_with_unresolved_issues_counts_as_in_flight(self):
+        shop, _ = make_store(ready_routes({
+            ("GET", "/v1/reviewSubmissions?"): ok([{"id": "s9", "attributes": {"state": "UNRESOLVED_ISSUES"}}])}))
+        self.assertEqual(store.in_flight(shop, "0.1.7")[0], "blocked")
+
+    def test_nothing_in_flight_is_clear(self):
+        shop, _ = make_store(ready_routes())
+        self.assertEqual(store.in_flight(shop, "0.1.7"), ("clear", ""))
+
+    def test_an_unset_export_compliance_answer_blocks_without_a_write(self):
+        code, client = self.run_submit(ready_routes({
+            ("GET", "/v1/appStoreVersions/v1/build"): ok(build_row(encryption=None))}))
+        self.assertEqual(code, 1)
+        self.assertEqual(client.writes, [])
+
+    def test_a_no_to_encryption_is_an_answer_not_a_blocker(self):
+        code, client = self.run_submit(ready_routes({
+            ("GET", "/v1/appStoreVersions/v1/build"): ok(build_row(encryption=False)),
+            ("POST", "/v1/reviewSubmissions"): (201, {"data": {"id": "s1"}}),
+            ("GET", "/v1/reviewSubmissions/s1/items"): ok([]),
+            ("POST", "/v1/reviewSubmissionItems"): (201, {"data": {"id": "i1"}}),
+            ("PATCH", "/v1/reviewSubmissions/s1"): ok({"id": "s1"})}))
+        self.assertEqual(code, 0)
+
+    def test_open_items_from_the_fill_block_without_a_write(self):
+        code, client = self.run_submit(ready_routes(), problems=["review: contactPhone is empty"])
+        self.assertEqual(code, 1)
+        self.assertEqual(client.writes, [])
+
+    def test_no_editable_version_blocks(self):
+        code, client = self.run_submit(ready_routes(), row=None)
+        self.assertEqual(code, 1)
+        self.assertEqual(client.writes, [])
+
+    def test_a_dry_run_checks_and_writes_nothing(self):
+        code, client = self.run_submit(ready_routes(), apply=False)
+        self.assertEqual(code, 0)
+        self.assertEqual(client.writes, [])
+
+    def test_a_new_submission_gets_the_version_then_is_submitted(self):
+        code, client = self.run_submit(ready_routes({
+            ("POST", "/v1/reviewSubmissions"): (201, {"data": {"id": "s1"}}),
+            ("GET", "/v1/reviewSubmissions/s1/items"): ok([]),
+            ("POST", "/v1/reviewSubmissionItems"): (201, {"data": {"id": "i1"}}),
+            ("PATCH", "/v1/reviewSubmissions/s1"): ok({"id": "s1"})}))
+        self.assertEqual(code, 0)
+        self.assertEqual([(m, p) for m, p, _ in client.writes],
+                         [("POST", "/v1/reviewSubmissions"), ("POST", "/v1/reviewSubmissionItems"),
+                          ("PATCH", "/v1/reviewSubmissions/s1")])
+        item = client.writes[1][2]["data"]["relationships"]["appStoreVersion"]["data"]
+        self.assertEqual(item, {"type": "appStoreVersions", "id": "v1"})
+        self.assertEqual(client.writes[2][2]["data"]["attributes"], {"submitted": True})
+
+    def test_a_ready_submission_is_reused_and_a_held_version_is_not_added_twice(self):
+        held = {"relationships": {"appStoreVersion": {"data": {"id": "v1"}}}}
+        code, client = self.run_submit(ready_routes({
+            ("GET", "/v1/reviewSubmissions?"): ok([{"id": "s5", "attributes": {"state": "READY_FOR_REVIEW"}}]),
+            ("GET", "/v1/reviewSubmissions/s5/items"): ok([held]),
+            ("PATCH", "/v1/reviewSubmissions/s5"): ok({"id": "s5"})}))
+        self.assertEqual(code, 0)
+        self.assertEqual([(m, p) for m, p, _ in client.writes], [("PATCH", "/v1/reviewSubmissions/s5")])
+
+    def test_a_submission_holding_something_else_is_left_alone(self):
+        other = {"relationships": {"appStoreVersion": {"data": {"id": "v0"}}}}
+        code, client = self.run_submit(ready_routes({
+            ("GET", "/v1/reviewSubmissions?"): ok([{"id": "s5", "attributes": {"state": "READY_FOR_REVIEW"}}]),
+            ("GET", "/v1/reviewSubmissions/s5/items"): ok([other])}))
+        self.assertEqual(code, 1)
+        self.assertEqual(client.writes, [])
+
+    def refused(self, verb, path, code, errors, capture):
+        routes = ready_routes({
+            ("POST", "/v1/reviewSubmissions"): (201, {"data": {"id": "s1"}}),
+            ("GET", "/v1/reviewSubmissions/s1/items"): ok([]),
+            ("POST", "/v1/reviewSubmissionItems"): (201, {"data": {"id": "i1"}}),
+            ("PATCH", "/v1/reviewSubmissions/s1"): ok({"id": "s1"}),
+            (verb, path): (code, {"errors": errors})})
+        result, client = self.run_submit(routes)
+        capture.append(self.printed)
+        return result, client
+
+    def test_an_agreement_error_blocks_and_prints_its_text_whole(self):
+        text = "x" * 400 + " You must accept the latest Paid Apps Agreement."
+        out = []
+        code, client = self.refused("POST", "/v1/reviewSubmissions", 403, [{"code": "FORBIDDEN", "detail": text}], out)
+        self.assertEqual(code, 1)
+        self.assertIn("BLOCKED: an agreement or terms are not accepted", out[0])
+        self.assertIn(text, out[0])
+        self.assertEqual([m for m, _, _ in client.writes], ["POST"])
+
+    def test_an_item_error_names_the_dsa_trader_and_nested_privacy_answers(self):
+        out = []
+        errors = [{"code": "STATE_ERROR", "title": "Cannot submit", "detail": "The app needs trader status."}]
+        code, _ = self.refused("POST", "/v1/reviewSubmissionItems", 409, errors, out)
+        self.assertEqual(code, 1)
+        self.assertIn("BLOCKED: EU DSA trader status is missing", out[0])
+        nested = [{"code": "STATE_ERROR", "detail": "Outer", "meta": {"associatedErrors": {
+            "/v1/apps/app1/appPrivacy": [{"code": "STATE_ERROR.PRIVACY", "detail": "App Privacy is not published."}]}}}]
+        out = []
+        code, client = self.refused("PATCH", "/v1/reviewSubmissions/s1", 409, nested, out)
+        self.assertEqual(code, 1)
+        self.assertIn("BLOCKED: App Privacy is not published", out[0])
+        self.assertIn("App Privacy is not published.", out[0])
+        self.assertNotIn("submitted version", out[0])
+
+    def test_any_other_state_error_is_blocked_with_its_detail_verbatim(self):
+        out = []
+        errors = [{"code": "STATE_ERROR", "detail": "The version is not ready: \"icon\" is missing."}]
+        code, _ = self.refused("PATCH", "/v1/reviewSubmissions/s1", 409, errors, out)
+        self.assertEqual(code, 1)
+        self.assertIn("BLOCKED: state error", out[0])
+        self.assertIn('The version is not ready: "icon" is missing.', out[0])
+
 
 
 if __name__ == "__main__":

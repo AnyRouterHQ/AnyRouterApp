@@ -2,12 +2,17 @@ name: App Store listing
 
 # Fills the App Store listing of the current 0.1.x version from AppStore/ (scripts/app_store.py): name, subtitle,
 # description, keywords, URLs, categories, age rating, price, availability, review notes, the newest valid build and
-# the screenshots. A dry run unless "apply" is ticked. It never submits for review. docs/app-store.md has the steps.
+# the screenshots. A dry run unless "apply" is ticked. It submits for review only when "submit" is ticked as well, after
+# a preflight, and it never answers a declaration or agreement for the owner. docs/app-store.md has the steps.
 on:
   workflow_dispatch:
     inputs:
       apply:
         description: "Write the changes (unticked: only print what would change)"
+        type: boolean
+        default: false
+      submit:
+        description: "Submit the version for review after the fill (with apply unticked: only run the checks). Stops with BLOCKED when anything is open"
         type: boolean
         default: false
       screenshots_run:
@@ -45,6 +50,7 @@ jobs:
       - name: Fill the listing
         env:
           APPLY: ${{ inputs.apply && '1' || '0' }}
+          SUBMIT: ${{ inputs.submit && '1' || '0' }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
@@ -55,8 +61,10 @@ jobs:
           ASC_REVIEW_DEMO_USER: ${{ secrets.ASC_REVIEW_DEMO_USER }}
           ASC_REVIEW_DEMO_PASSWORD: ${{ secrets.ASC_REVIEW_DEMO_PASSWORD }}
         run: |
+          # A default shell has no pipefail, and a BLOCKED submit must fail the job, not tee's exit code.
+          set -o pipefail
           umask 077
           key="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$key"' EXIT
           printf '%s' "$ASC_KEY_P8_BASE64" | base64 -d > "$key"
           ASC_KEY_PATH="$key" python3 -I scripts/app_store.py | tee -a "$GITHUB_STEP_SUMMARY"
-          rm -f "$key"

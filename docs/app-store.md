@@ -1,7 +1,7 @@
 # App Store listing
 
 The listing text lives in `AppStore/`. `scripts/app_store.py` writes it to App Store Connect through the API key the
-TestFlight workflow already uses. It stops at "ready to submit": a person presses **Add for Review**. The version stays
+TestFlight workflow already uses. It stops at "ready to submit" unless the `submit` input is ticked. The version stays
 on `0.1.x` (D36, D37); the script refuses anything else.
 
 ## Run it
@@ -58,4 +58,4 @@ in Apple Developer, create a Services ID and a Sign in with Apple key for anyrou
 Authentication › Social connections › Apple, turn it on for production with that Services ID, Team ID, Key ID and key.
 The app needs no change: it signs in through the web page.
 
-**Submit.** Open the version, check the listing, press **Add for Review**, then **Submit**.
+**Submit.** Open the version, check the listing, press **Add for Review**, then **Submit**. Or run `gh workflow run app-store.yml -f apply=true -f submit=true` (with `apply` unticked it only runs the checks). It first stops when a review is already under way (the same version with the same build: it says so and passes; anything else in flight prints `BLOCKED: in flight`; it never cancels a review). It then refuses, with a `BLOCKED` line and a failed job, when the build has no export compliance answer, the fill left an item open, or App Store Connect answers the submit with an agreement, EU DSA trader status, App Privacy or other state error (its text is printed whole). It never answers a declaration, agreement, export compliance, age rating or trader question and never changes the price. Those answers stay with the owner in App Store Connect.
