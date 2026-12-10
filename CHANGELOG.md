@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.1.14](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.13...v0.1.14) (2026-12-10)
+
+
+### Features
+
+* **account:** delete the account and report a reply inside the app ([2834515](https://github.com/AnyRouterHQ/AnyRouterApp/commit/283451581500547a50b54f90d2888eb3c3608320))
+* **portal:** download tester screenshots as a run artifact and note them on the issue ([a8c9f10](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a8c9f103d79385449557fc85f1cc187256fc5949))
+* **ui:** add the root tabs and the chat row date to the shell model ([9c3f4bf](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9c3f4bff1a48f293d1fe7b6d4f7d951df767b8ff))
+* **ui:** onboarding is a welcome page and an optional sign-in page ([c8fc578](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c8fc57867f039362ee7f9aa3ebc67b90e2bd470e))
+* **ui:** the iPhone root is a tab bar with Chats, Apps, Models and Settings ([07cfaf1](https://github.com/AnyRouterHQ/AnyRouterApp/commit/07cfaf1733cca16e11eec32ae4536007cc0b6297))
+
+
+### Bug Fixes
+
+* **account:** delete the account and report a reply with the Clerk session ([027f372](https://github.com/AnyRouterHQ/AnyRouterApp/commit/027f3727d45e9622e21deb6a1356678b62ab4f25))
+* **auth:** load the Clerk session before handing out its token ([73c8131](https://github.com/AnyRouterHQ/AnyRouterApp/commit/73c81311cc8fc71b9ae6f8ca81e33372effb03de))
+* **chat:** build the report action outside the ReplyMenuActions call ([fb14752](https://github.com/AnyRouterHQ/AnyRouterApp/commit/fb14752efcd8cb53232f7176e84552ab34279a95))
+* **portal:** encrypt tester screenshots before upload so the public repo never serves them ([fafaf46](https://github.com/AnyRouterHQ/AnyRouterApp/commit/fafaf46c40174e548bacd17d1aad46b8f93c486c))
+* **ui:** Paper names the model once, a guardrail refusal reads as declined, the footer Apple logo matches the icons ([2eab082](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2eab082643d1a75a8d9f428385354ad77963a92e))
+* **ui:** Settings opens the tab on iPhone, and leaving a chat clears the streaming flag ([24b0905](https://github.com/AnyRouterHQ/AnyRouterApp/commit/24b0905861d95fb772d3bd118254866e117ae6ae))
+* **ui:** the Apple logo in a reply footer and the empty chat is larger ([865a5dd](https://github.com/AnyRouterHQ/AnyRouterApp/commit/865a5dd5581a6a98b1720d917a836f9b9fc8839a))
+* **ui:** the model is named once on a new chat, the picker gets a Free section, inline logos are 20 pt ([f7d6390](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f7d6390c1e105c6e3b7cc28d2fbec135ce5bba86))
+
 ## [0.1.13](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.12...v0.1.13) (2026-12-10)
 
 
