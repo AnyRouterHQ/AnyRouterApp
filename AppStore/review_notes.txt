@@ -1,11 +1,17 @@
-AnyRouter is a chat app. It runs Apple Intelligence on the device, downloads open models to run on the device, and, after an optional sign-in, uses AnyRouter cloud models.
+AnyRouter is a chat app. It runs Apple Intelligence on the device, downloads open-weight models to run on the device (data files run by the bundled llama.cpp and MLX runtimes; the app downloads no executable code), and, after an optional sign-in, uses AnyRouter cloud models.
 
-No account is needed: on first launch tap "Use local models only". On a device with Apple Intelligence turned on, chat works right away. Without it, the app offers one small model to download and then chats offline.
+Sign-in is optional. No account is needed: on first launch tap "Use local models only". On a device with Apple Intelligence turned on, chat works right away. Without it, the app offers one small model to download and then chats offline.
 
-Cloud models: tap "Log in to AnyRouter" (or Settings > Sign in with AnyRouter) and sign in with the demo account below. Before the first message to a cloud model the app asks once whether messages may go to AnyRouter and the model's provider (Settings > Privacy > Send messages to cloud models).
+Cloud models: tap "Log in to AnyRouter" (or Settings > Sign in with AnyRouter) and sign in with the demo account below (email and password, no code). The demo account has credits. Before the first message to a cloud model the app asks once whether messages may go to AnyRouter and the model's provider (Settings > Privacy > Send messages to cloud models).
 
-Delete Account: Settings > account card > account options menu (…) > Delete Account. It opens the account deletion page on anyrouter.dev.
+Key features: new chat and model choice from the chat screen, the sidebar for chat history and settings, the Apps button for decisions and Extract, the attach (+) button for photos and files, the microphone button for dictation, and Settings > Models for on-device models.
+
+Delete Account: Settings > account card > account options menu (...) > Delete Account > Continue. It opens the account deletion page on anyrouter.dev, where the account, keys and credits are deleted in one step.
+
+Payments: there are no in-app purchases. AnyRouter credits are bought only on the web at anyrouter.dev. A link to the web dashboard appears on the United States storefront only; no other storefront shows any purchase link.
+
+Content safety: cloud model replies are filtered by the model providers and governed by https://anyrouter.dev/terms. Support and report contact: https://anyrouter.dev/ios#support.
 
 Permissions: camera to attach a photo, microphone and speech recognition for dictation (recognized on the device). Photos use the system picker.
 
-There are no in-app purchases. The app does not link to any purchase page outside the United States storefront.
+Open source (Apache 2.0): https://github.com/AnyRouterHQ/AnyRouterApp. Export compliance: only standard HTTPS.

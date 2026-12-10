@@ -10,7 +10,7 @@
   "privacyPolicyUrl": "https://anyrouter.dev/privacy",
   "price": "free",
   "ageRating": {
-    "_comment": "Answers for an open-ended AI chat app with no user-to-user messaging and no in-app browser. Keys App Store Connect does not know are reported and skipped.",
+    "_comment": "Answers for an open-ended AI chat app with no user-to-user messaging. Web search and a page-reader tool fetch arbitrary pages, so unrestricted web access is declared (16+). Keys App Store Connect does not know are reported and skipped.",
     "alcoholTobaccoOrDrugUseOrReferences": "INFREQUENT_OR_MILD",
     "contests": "NONE",
     "gamblingSimulated": "NONE",
@@ -26,7 +26,7 @@
     "violenceRealisticProlongedGraphicOrSadistic": "NONE",
     "gambling": false,
     "lootBox": false,
-    "unrestrictedWebAccess": false,
+    "unrestrictedWebAccess": true,
     "messagingAndChat": false,
     "userGeneratedContent": false,
     "advertising": false,
