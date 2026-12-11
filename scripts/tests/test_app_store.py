@@ -78,7 +78,7 @@ class AppStoreTests(unittest.TestCase):
         self.assertTrue(wanted["demoAccountRequired"])
         wanted, missing = store.review_fields({}, {}, "notes")
         self.assertFalse(wanted["demoAccountRequired"])
-        self.assertIn("demo account", missing)
+        self.assertNotIn("demo account", missing)  # sign-in is optional, so no demo account never blocks a submission
 
     def test_the_account_holder_fills_name_and_email_only(self):
         users = [{"attributes": {"roles": ["DEVELOPER"], "firstName": "Dev", "username": "dev@example.com"}},

@@ -286,8 +286,7 @@ def review_fields(env: dict, beta: dict, notes: str) -> tuple:
     if user and password:
         wanted.update({"demoAccountRequired": True, "demoAccountName": user, "demoAccountPassword": password})
     else:
-        wanted["demoAccountRequired"] = False
-        missing.append("demo account")
+        wanted["demoAccountRequired"] = False  # sign-in is optional: the app chats on the device with no account
     return wanted, missing
 
 

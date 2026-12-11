@@ -24,7 +24,7 @@ Repository secrets, never committed. The review contact falls back to the TestFl
 | Secret | What |
 |---|---|
 | `ASC_REVIEW_FIRST_NAME`, `ASC_REVIEW_LAST_NAME`, `ASC_REVIEW_EMAIL`, `ASC_REVIEW_PHONE` | Who App Review calls |
-| `ASC_REVIEW_DEMO_USER`, `ASC_REVIEW_DEMO_PASSWORD` | An AnyRouter account that signs in with email and password, no email code, with some credits |
+| `ASC_REVIEW_DEMO_USER`, `ASC_REVIEW_DEMO_PASSWORD` | Optional. An AnyRouter account that signs in with email and password, no email code, with some credits. Without them the review runs on device models only (sign-in is optional) |
 
 ```bash
 gh secret set ASC_REVIEW_PHONE --body "+1 555 0100"
