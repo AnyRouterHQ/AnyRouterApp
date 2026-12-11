@@ -329,6 +329,26 @@ class AvailabilityTests(unittest.TestCase):
                      for item in body["included"]}
         self.assertEqual(available, {"CHN": False, "USA": True})
 
+class PriceTests(unittest.TestCase):
+    """A schedule with no price in it still blocks review (APP_PRICING_REQUIRED), so only a schedule with a price counts."""
+
+    def run_fill(self, schedule):
+        client = FakeClient({
+            ("GET", "/v1/apps/app1/appPriceSchedule"): ok(schedule),
+            ("GET", "/v1/apps/app1/appPricePoints"): ok([{"id": "pp0", "attributes": {"customerPrice": "0.0"}}]),
+            ("POST", "/v1/appPriceSchedules"): ok({}),
+        })
+        with contextlib.redirect_stdout(io.StringIO()):
+            store.fill_price(store.Store(client, "token", True))
+        return client.writes
+
+    def test_an_empty_schedule_gets_the_free_price(self):
+        writes = self.run_fill({"id": "s1", "relationships": {"manualPrices": {"data": []}}})
+        self.assertEqual([(w[0], w[1]) for w in writes], [("POST", "/v1/appPriceSchedules")])
+
+    def test_a_schedule_with_a_price_is_left_alone(self):
+        self.assertEqual(self.run_fill({"id": "s1", "relationships": {"manualPrices": {"data": [{"type": "appPrices", "id": "p1"}]}}}), [])
+
 
 if __name__ == "__main__":
     unittest.main()

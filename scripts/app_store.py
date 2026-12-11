@@ -316,7 +316,8 @@ def fill_review(store: Store, version_row: dict):
 
 
 def fill_price(store: Store):
-    if store.get(f"/v1/apps/{store.app}/appPriceSchedule"):
+    schedule = store.get(f"/v1/apps/{store.app}/appPriceSchedule?include=manualPrices") or {}
+    if ((schedule.get("relationships") or {}).get("manualPrices") or {}).get("data"):
         print("price: a price schedule is already set")
         return
     points = store.get(f"/v1/apps/{store.app}/appPricePoints?filter[territory]=USA&limit=200") or []
