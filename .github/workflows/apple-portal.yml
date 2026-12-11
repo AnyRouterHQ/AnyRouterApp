@@ -59,7 +59,7 @@ jobs:
 
       - name: Keep the encrypted tester screenshots
         if: ${{ always() && steps.seal.outputs.sealed == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: apple-portal-screenshots
           path: ${{ runner.temp }}/apple-portal-sealed
