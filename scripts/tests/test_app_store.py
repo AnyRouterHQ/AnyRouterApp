@@ -291,6 +291,43 @@ class SubmitTests(unittest.TestCase):
         self.assertIn("BLOCKED: state error", out[0])
         self.assertIn('The version is not ready: "icon" is missing.', out[0])
 
+class AvailabilityTests(unittest.TestCase):
+    """The owner keeps the app out of some territories (China); every run must hold that, not reopen it."""
+
+    def territory(self, tid, code, available):
+        return {"id": tid, "attributes": {"available": available},
+                "relationships": {"territory": {"data": {"type": "territories", "id": code}}}}
+
+    def run_fill(self, rows):
+        client = FakeClient({
+            ("GET", "/v1/apps/app1/appAvailabilityV2"): ok({"id": "av1"}),
+            ("GET", "/v2/appAvailabilities/av1/territoryAvailabilities"): ok(rows),
+            ("PATCH", "/v1/territoryAvailabilities/"): ok({}),
+        })
+        with contextlib.redirect_stdout(io.StringIO()):
+            store.fill_availability(store.Store(client, "token", True), frozenset({"CHN"}))
+        return client.writes
+
+    def test_existing_availability_turns_off_an_excluded_territory(self):
+        writes = self.run_fill([self.territory("ta1", "CHN", True), self.territory("ta2", "USA", True)])
+        self.assertEqual(writes, [("PATCH", "/v1/territoryAvailabilities/ta1",
+                                   {"data": {"type": "territoryAvailabilities", "id": "ta1",
+                                             "attributes": {"available": False}}})])
+
+    def test_already_excluded_territory_writes_nothing(self):
+        self.assertEqual(self.run_fill([self.territory("ta1", "CHN", False), self.territory("ta2", "USA", True)]), [])
+
+    def test_new_availability_leaves_excluded_territories_out(self):
+        client = FakeClient({
+            ("GET", "/v1/territories"): ok([{"id": "CHN"}, {"id": "USA"}]),
+            ("POST", "/v2/appAvailabilities"): ok({}),
+        })
+        with contextlib.redirect_stdout(io.StringIO()):
+            store.fill_availability(store.Store(client, "token", True), frozenset({"CHN"}))
+        body = client.writes[0][2]
+        available = {item["relationships"]["territory"]["data"]["id"]: item["attributes"]["available"]
+                     for item in body["included"]}
+        self.assertEqual(available, {"CHN": False, "USA": True})
 
 
 if __name__ == "__main__":

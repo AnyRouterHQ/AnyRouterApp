@@ -9,6 +9,9 @@
   "marketingUrl": "https://anyrouter.dev/ios",
   "privacyPolicyUrl": "https://anyrouter.dev/privacy",
   "price": "free",
+  "excludedTerritories": [
+    "CHN"
+  ],
   "ageRating": {
     "_comment": "Answers for an open-ended AI chat app with no user-to-user messaging. Web search and a page-reader tool fetch arbitrary pages, so unrestricted web access is declared (16+). Keys App Store Connect does not know are reported and skipped.",
     "alcoholTobaccoOrDrugUseOrReferences": "INFREQUENT_OR_MILD",

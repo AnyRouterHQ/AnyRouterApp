@@ -334,8 +334,14 @@ def fill_price(store: Store):
     }, "price: no charge in every territory")
 
 
-def fill_availability(store: Store):
-    if store.get(f"/v1/apps/{store.app}/appAvailabilityV2"):
+def fill_availability(store: Store, excluded: frozenset = frozenset()):
+    current = store.get(f"/v1/apps/{store.app}/appAvailabilityV2")
+    if current:
+        rows = store.get(f"/v2/appAvailabilities/{current['id']}/territoryAvailabilities?include=territory&limit=200") or []
+        for row in rows:
+            territory = (((row.get("relationships") or {}).get("territory") or {}).get("data") or {}).get("id")
+            if territory in excluded:
+                store.patch("territoryAvailabilities", row, {"available": False}, f"availability: {territory}")
         print("availability: already set")
         return
     ids = [t["id"] for t in store.get("/v1/territories?limit=200") or []]
@@ -343,9 +349,9 @@ def fill_availability(store: Store):
         "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
             "app": {"data": {"type": "apps", "id": store.app}},
             "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": ref(t)} for t in ids]}}},
-        "included": [{"type": "territoryAvailabilities", "id": ref(t), "attributes": {"available": True},
+        "included": [{"type": "territoryAvailabilities", "id": ref(t), "attributes": {"available": t not in excluded},
                       "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in ids],
-    }, f"availability: {len(ids)} territories")
+    }, f"availability: {len(ids) - len(excluded & set(ids))} of {len(ids)} territories")
 
 
 def upload_set(store: Store, loc_id: str, display: str, files: list):
@@ -533,7 +539,7 @@ def main() -> int:
     fill_app(store, cfg)
     fill_app_info(store, cfg, text)
     fill_price(store)
-    fill_availability(store)
+    fill_availability(store, frozenset(cfg.get("excludedTerritories", [])))
     version_row = find_version(store, version)
     if version_row:
         loc = fill_version(store, version_row, cfg, text)

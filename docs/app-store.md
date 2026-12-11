@@ -13,7 +13,7 @@ on `0.1.x` (D36, D37); the script refuses anything else.
 3. Apply: `gh workflow run app-store.yml -f apply=true -f screenshots_run=<run id>`.
 
 It fills: content rights, categories (Productivity, Developer Tools), name, subtitle, privacy policy URL, age rating,
-price (no charge), availability (every territory), the version's description, keywords, promotional text, support and
+price (no charge), availability (every territory except those in `excludedTerritories` in `AppStore/app.json`: China), the version's description, keywords, promotional text, support and
 marketing URLs, copyright, manual release, review contact and notes, demo account, the newest valid build of the version
 (the app icon in App Store Connect comes from that build), and the screenshots.
 
