@@ -677,6 +677,57 @@
           },
           "createdAt": "2026-12-12",
           "updatedAt": "2026-12-12"
+        },
+        {
+          "repo": "ibm-granite/granite-4.2-8b-GGUF",
+          "engine": "gguf",
+          "file": "granite-4.2-8b-Q4_K_M.gguf",
+          "params": "8B",
+          "quant": "Q4_K_M",
+          "sizeBytes": 5347917952,
+          "contextLength": 131072,
+          "license": "apache-2.0",
+          "revision": "40810e10af3567962da08f06a982d795f4238bd5",
+          "sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+          "memory": {
+            "fullKVBytesPerToken": 163840,
+            "lazyWeightBytes": 231211008
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "id": "lfm-2-5",
+      "name": "LFM2.5",
+      "publisher": "Liquid AI",
+      "line": "lfm",
+      "logo": "liquid",
+      "summary": "Liquid AI on-device model. Very fast for its quality.",
+      "website": "https://www.liquid.ai",
+      "tags": [],
+      "badges": [],
+      "status": "current",
+      "order": 10,
+      "variants": [
+        {
+          "repo": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+          "engine": "gguf",
+          "file": "LFM2.5-8B-A1B-Q4_K_M.gguf",
+          "params": "8B-A1B",
+          "quant": "Q4_K_M",
+          "sizeBytes": 5155564768,
+          "contextLength": 128000,
+          "license": "other",
+          "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+          "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+          "memory": {
+            "fullKVBytesPerToken": 12288,
+            "activeFraction": 0.177
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
         }
       ]
     }
