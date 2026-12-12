@@ -222,7 +222,7 @@ struct FamilyLogicTests {
         }
         #expect(try lead(.gb4, .increased) == ["LFM 3 VL/2B/gguf", "LFM 3/1.7B/gguf", "Qwen 3.5/0.8B/gguf"])
         #expect(try lead(.gb6, .increased) == ["Gemma 4/E2B/gguf", "MiniCPM 5/2B/gguf", "Qwen 3.5/2B/gguf", "LFM 3 VL/2B/gguf", "LFM 3/1.7B/gguf"])
-        #expect(try lead(.gb8, .increased) == ["Gemma 4/E4B/gguf", "Qwen 3.5/4B/gguf", "MiniCPM 5/2B/gguf", "LFM 3 VL/2B/gguf", "LFM 3/1.7B/gguf"])
+        #expect(try lead(.gb8, .increased) == ["Gemma 4/E4B/gguf", "Qwen 3.5/4B/gguf", "Granite 4.2/3B/gguf", "MiniCPM 5/2B/gguf", "LFM 3 VL/2B/gguf"])
         #expect(try lead(.gb12, .standard) == ["Gemma 4/E2B/gguf", "MiniCPM 5/2B/gguf", "Qwen 3.5/2B/gguf", "LFM 3 VL/2B/gguf", "LFM 3/1.7B/gguf"])
         #expect(try lead(.gb4, .standard).isEmpty)
     }
