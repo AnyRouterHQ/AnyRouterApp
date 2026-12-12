@@ -32,4 +32,5 @@ Preconditions:
 - The theme journey assumes the CI simulator starts in light appearance. If not, its first assertion fails and says so.
 - Do not pass `-ARAppearance` on a relaunch that tests persistence. It overrides the stored theme.
 - The Version row in About hides a diagnostics copy after 7 taps. It writes to the pasteboard and is not automated.
-- The Settings tab is one page with no `Close` button (flow `SidebarTests`). The iPad sheet has one. After a toggle, the `response-details` journey returns with the `Chats` tab, which still holds the open chat. That fix is not run yet.
+- The Settings tab is one page with no `Close` button (flow `SidebarTests`). The iPad sheet has one.
+- On iPhone `openSettings` first pops the open chat (Back to the list, where the tab bar is). The `response-details` journey therefore reopens its chat from the Chats tab after each toggle. That change is pushed and not run yet.

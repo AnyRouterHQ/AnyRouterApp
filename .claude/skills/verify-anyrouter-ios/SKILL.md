@@ -50,6 +50,7 @@ The harness is `JourneyCase` (`UITests/Journeys/JourneySupport.swift`) for journ
 - Prefer ids and labels. Stable labels: `Model` (value is the selected model), `Add` (the + menu), `Send`, `Stop`, `Voice input`, `Settings`, `New chat`, `Chats` (back). Grep `accessibilityIdentifier` in `Features/` for ids. When one is missing, add it in the app in the same commit as the test.
 - Demo launch arguments (full list in the header of `App/DemoData.swift`): `-ARDemoData YES` (required), `-ARDemoSignedOut YES`, `-ARDemoOnboarding YES`, `-ARAppearance light|dark`, `-ARDemoKeepSettings YES` (keep settings across a relaunch), `-ARDemoParts YES`, `-ARDemoTools YES`, `-ARDemoSources YES`, `-ARDemoMemories YES`, `-ARDemoArtifactChat YES`, `-ARDemoAttachFile YES`, `-ARDemoFail rateLimited` with `-ARDemoStore fresh|keep`, `-ARDemoStream 1000@20`, `-ARDemoApproval YES`, `-ARDemoDecisionPhoto YES`.
 - The iPhone Chats list stays in the accessibility tree while a chat is open, so `exists` is not "visible". Use `isOnScreen` or `waitHittable`.
+- `openSidebar` and `openSettings` pop the open chat on iPhone, because the tab bar is hidden inside a chat. A journey that must come back to the same chat reopens it from the Chats list, then waits for its reply text before it asserts anything.
 - New journey: extend `JourneyCase`, add a `case` and the id to the description in `.github/workflows/verify-ui.yml`, add a feature file. File and type names must be unique in the repo (`scripts/source-check.sh`).
 
 ## Evidence
