@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.15](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.14...v0.1.15) (2026-12-12)
+
+
+### Features
+
+* **app-store:** keep the app out of territories listed in app.json ([d3b094e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d3b094ee078e8695b812106b4d66e765212a544e))
+* **catalog:** add Granite 4.2, Nanbeige 4.3, Gemma 4 12B, LFM2.5 8B-A1B and three MLX builds to the dev catalog ([daafbdd](https://github.com/AnyRouterHQ/AnyRouterApp/commit/daafbddfc946d53d62ab911a7ced218212817d9e))
+* **local:** promote Granite 4.2 3B to the shipped catalog ([5ac091f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5ac091f77e7db0683bd6075043aac6bfd1f9aedc))
+
+
+### Bug Fixes
+
+* **app-store:** treat a price schedule with no price as unset ([d0f8533](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d0f8533b5e1dff7187077aef8aa425c66573ead5))
+* **ci:** let App Store submission go without a demo account ([2eba935](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2eba9358394fa08dd6073cd14b23eb085cdd9c53))
+* **ci:** the journeys target builds again ([2c2fec8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2c2fec8b8ee5b235de909b8fd69835e1f4820081))
+* **ui:** count the chat row date from the given now, not the system clock ([41dc1a6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/41dc1a648c4446672504ae9716cd72a110cbc851))
+
 ## [0.1.14](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.13...v0.1.14) (2026-12-10)
 
 
