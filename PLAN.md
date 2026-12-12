@@ -249,6 +249,7 @@ Ids are stable. Delete a line when the task is done.
 - F17 Engines read `ThreadRecord.thinkingEnabled` (chat template switch for Qwen3 and Gemma 4, AnyRouter `reasoning` option).
 - S2 Core inference types with defaults and `validated(for:)`: `FlashAttention`, `KVCacheScheme`, `SpeculativeMode`, `ContextPolicy`, `InferenceSettings`.
 - S3 Catalog: Ministral 3 3B Instruct, Phi-4-mini-instruct, Qwen3.5 4B, with golden prompt tests per family.
+- S3b Qwen4 on device (checked 2026-12-12): the only official Qwen4 is Qwen4-35B-A3B (smallest GGUF 21 GB, MLX 4-bit and up larger), too big for a phone, and its arch needs a llama.cpp newer than b12811 (`qwen4exp` changes landed 12-03 to 12-10, b12811 is 11-27). The phone demos stream expert weights from storage with their own runtime (TensorFold `.tffp6`), not GGUF or MLX. Add a Qwen4 entry only when Qwen ships a small build (4B to 9B) or an xcframework bump (`llama-xcframework.yml`, then `Package.swift`, then model-smoke) is paired with a streaming engine.
 - S4 Benchmark runner in Core, Settings > Developer screen, JSON export (same prompts, greedy, cold and warm, 5 runs, thermal state).
 - S5 GGUF flash attention and KV type (q8_0, q4_0) from `InferenceSettings`; quantized V needs flash attention on.
 - S6 `ReasoningTracker` state machine and `.strip` history policy with tests for tags split across chunks.
