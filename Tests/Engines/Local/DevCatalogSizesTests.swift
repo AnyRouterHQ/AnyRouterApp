@@ -24,7 +24,7 @@ struct DevCatalogSizesTests {
     ]
 
     private func developmentModels() throws -> [CatalogEntry] {
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("catalog/dev-models.json"))
         return try CatalogDocument.decode(data).models
     }
