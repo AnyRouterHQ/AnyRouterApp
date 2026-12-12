@@ -12,9 +12,17 @@ final class AppsJourney: JourneyCase {
             reveal(row, in: app)
             row.tap()
             XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10), "Apps opens")
-            XCTAssertTrue(app.buttons["apps-tile-email-triage"].waitForExistence(timeout: 5), "tiles are listed")
             step("apps-list")
             audit(app, "apps")
+            // The list builds its rows as they scroll in, and at large text the Decide section starts below the first screen.
+            let tile = app.buttons["apps-tile-email-triage"]
+            var swipes = 0
+            while !tile.exists && swipes < 8 {
+                app.swipeUp()
+                swipes += 1
+            }
+            XCTAssertTrue(tile.waitForExistence(timeout: 5), "tiles are listed")
+            step("apps-decide-tiles")
         }
     }
 }
