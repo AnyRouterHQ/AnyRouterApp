@@ -24,11 +24,16 @@ final class ResponseDetailsJourney: JourneyCase {
         XCTAssertEqual(XCTWaiter().wait(for: [expected], timeout: 5), .completed, "toggle did not change")
         step("toggle-\(on ? "on" : "off")")
         audit(app, "response-customization")
-        // "Close" belongs to the Settings root; this page is pushed on top of it, so go back first.
+        // This page is pushed on top of the Settings root, so go back first. The iPad sheet has Close; the iPhone Settings tab
+        // does not, so go back to the Chats tab, which still holds the open chat.
         let back = app.buttons["BackButton"]
         if back.exists { back.tap() }
-        XCTAssertTrue(app.buttons["Close"].waitForExistence(timeout: 5), "Settings root shows Close")
-        app.buttons["Close"].tap()
+        let close = app.buttons["Close"]
+        if close.waitForExistence(timeout: 3) {
+            close.tap()
+        } else {
+            app.tabBars.buttons["Chats"].tap()
+        }
         sleep(1)
     }
 
