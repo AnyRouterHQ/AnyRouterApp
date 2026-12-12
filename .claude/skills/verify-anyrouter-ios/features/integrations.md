@@ -1,27 +1,29 @@
 # Integrations
 
-Settings page listing MCP servers and their tools, with a per-tool toggle, connection status, and an Add server sheet.
+The Settings page for tools: a switch per tool source (on-device, web sources such as DeepWiki, the signed-in AnyRouter tools), a detail page per source with its tools, and Add MCP server.
 
 ## Sub-features
 
-- `integrations-list` servers and connection status.
-- `integrations-tool-toggle` enabling or disabling a tool, persisted.
-- `integrations-add` add a custom server by URL and token.
+- `integrations-source` a source switch (`tools.source.<id>`) flips and persists; `tools.detail.<id>` opens the source's tool list.
+- `integrations-add` Add MCP server opens a sheet; Add stays disabled until the address field (`mcp.add.url`) has text; Cancel closes it.
+- `integrations-signed-out` signed out, the page says to sign in to use those tools.
 
 ## How to get to it (user POV)
 
-- Settings, then `Integrations`.
+- Settings, `Integrations`.
 
 ## Driving it with the journeys harness
 
 Preconditions:
 
-- Not automated. Demo data has no MCP servers, and the store talks to the network.
+- Demo launch. No journey drives this page. Flow `IntegrationsSettingsTests` does.
 
-- **Needed to automate.** A fake integrations store in `DemoData` with one connected server and three tools, then a journey that flips a tool toggle and proves the effect after a relaunch (`-ARDemoKeepSettings YES`).
-- **Status.** Report as not covered.
+- **Source.** Open Integrations. `tools.source.deepwiki` and `tools.source.device` exist. Tap `tools.detail.deepwiki`: the navigation bar `DeepWiki` shows and a label containing "Ask about a repository" exists. Go back and flip `tools.source.deepwiki`: its value changes.
+- **Add server.** Scroll to `Add MCP server` and tap it. `Add` is disabled. Type `https://example.com/mcp` in `mcp.add.url`: `Add` is enabled. `Cancel` closes the sheet.
+- **Proof.** Flow result lines only. The flow saves no screenshots.
 
 ## Gotchas
 
-- Toggling a tool needs a connected server; signed-out shows "Sign in with AnyRouter in Settings to use these tools".
-- The tool toggle id does not exist yet; add `.accessibilityIdentifier("integration-tool-<name>")` in `toolRow` with the journey.
+- Demo data has no connected MCP server, so no real tool call runs and no server status is shown. A source's tools can be listed without a connection.
+- The switch proof here is the value flipping. It is not proven to persist across a relaunch.
+- A custom server's token goes to the Keychain, which is not exercised on the Simulator build.

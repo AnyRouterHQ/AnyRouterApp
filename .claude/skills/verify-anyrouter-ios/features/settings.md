@@ -1,19 +1,19 @@
 # Settings
 
-A sheet with a navigation stack: account card, grouped pages (Models, Chat, Appearance, About), a "Show keyboard on launch" toggle and a Delete conversation history action. Theme is chosen on its own page.
+The Settings tab on iPhone (a sheet from the sidebar gear on iPad): an account card, then grouped pages. Models: Local Models, AnyRouter Models. Chat: Responses, Presets, Memory, Skills, Integrations, Chat Behavior. App: Shortcuts & Controls, Theme, Privacy, About. Diagnostics, Terms and Licenses sit under About.
 
 ## Sub-features
 
-- `settings-drill` opens pages (Inference, Privacy, Licenses, Manage models) and goes back.
-- `settings-keyboard-toggle` "Show keyboard on launch" persists and focuses the composer at launch.
-- `settings-theme` Light, Dark and System apply live while the sheet is open and persist after relaunch.
-- `settings-account` account card for signed-in and signed-out states (screenshot only, see ScreenshotTests).
-- `settings-response-details` Response Customization, "Show response details" toggle (`settings-show-response-details`): the line under each reply (`response-details`) shows by default, hides when off and stays hidden after a relaunch (journey `response-details`).
-- `settings-delete-history` confirmation dialog (not automated).
+- `settings-drill` a row opens its page; the navigation bar title matches the row; Back (`BackButton`) returns.
+- `settings-keyboard-toggle` Chat Behavior, "Show keyboard on launch" (`settings-show-keyboard`) persists and focuses the composer at launch.
+- `settings-theme` Theme page: Light, Dark, System apply live and persist after a relaunch.
+- `settings-response-details` Responses, "Show response details" (`settings-show-response-details`) shows or hides the line (`response-details`) under each reply; it survives a relaunch.
+- `settings-account` the account card for signed-in and signed-out states (see account.md).
+- `settings-privacy` Privacy holds Delete All Conversations (`privacy.deleteAll`, flow `PrivacyTests`).
 
 ## How to get to it (user POV)
 
-- Open the sidebar and tap the gear button labeled `Settings`.
+- iPhone: the `Settings` tab. iPad: the gear `sidebar.settings` in the sidebar.
 
 ## Driving it with the journeys harness
 
@@ -21,13 +21,15 @@ Preconditions:
 
 - Demo launch. Relaunches pass `-ARDemoKeepSettings YES`.
 
-- **Drill down.** Tap a row (`Inference`, `Privacy`); the navigation bar title matches; tap the back button; `Settings` is shown again.
-- **Toggle.** Reveal the switch `settings-show-keyboard`, tap it; its value becomes `1`. Terminate, relaunch with keep-settings: `app.keyboards` is non-empty at launch. Turn it off, relaunch: no keyboard.
-- **Theme.** Settings, `Theme`, tap `Dark`. The screen mean brightness drops below 0.35 while the sheet is still open. Relaunch with keep-settings: still dark. Repeat with `Light` (above 0.6).
-- **Proof.** Journeys `settings` (light and dark passes) and `theme` (single pass). Look at `page-*`, `keyboard-toggle-*`, `relaunch-*` and `picked-*` screenshots.
+- **Open.** `openSettings(app)`. The navigation bar `Settings` shows.
+- **Drill down.** Tap a row (`Chat Behavior`, `Privacy`). The navigation bar title matches. Tap `BackButton`; `Settings` shows again.
+- **Toggle.** Reveal `settings-show-keyboard` and flip it; its value becomes `1`. Terminate and relaunch with keep-settings: `app.keyboards` is non-empty at launch. Turn it off and relaunch: no keyboard.
+- **Theme.** Settings, `Theme`, tap `Dark`. Mean screen brightness drops below 0.35 while Settings is open. Relaunch with keep-settings: still dark. Repeat with `Light` (above 0.6).
+- **Proof.** Journeys `settings` (light and dark passes; a large-text pass of the root), `theme` (one pass), `response-details` (three passes). Look at `page-*`, `keyboard-toggle-*`, `relaunch-*`, `picked-*`, `toggle-*`.
 
 ## Gotchas
 
-- The theme journey assumes the CI simulator is in light system appearance; if it is not, its first assertion fails and says so.
-- Do not pass `-ARAppearance` on a relaunch that tests persistence; it overrides the stored theme.
-- The Version row hides a diagnostics copy after 7 taps; it writes to the pasteboard and is not automated.
+- The theme journey assumes the CI simulator starts in light appearance. If not, its first assertion fails and says so.
+- Do not pass `-ARAppearance` on a relaunch that tests persistence. It overrides the stored theme.
+- The Version row in About hides a diagnostics copy after 7 taps. It writes to the pasteboard and is not automated.
+- The Settings tab is one page with no `Close` button (flow `SidebarTests`). The iPad sheet has one. After a toggle, the `response-details` journey returns with the `Chats` tab, which still holds the open chat. That fix is not run yet.

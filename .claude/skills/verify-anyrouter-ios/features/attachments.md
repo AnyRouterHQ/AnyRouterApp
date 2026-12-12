@@ -1,25 +1,29 @@
 # Attachments
 
-The Add button in the composer opens a menu with photo, camera and file items. They are visible but disabled under a "Coming soon" section.
+What goes into a message besides text. The composer's `Add` menu offers Photos, Camera and Files. A staged file shows as a chip above the field and enables Send without any typing. A photo in a reply opens a zoomable viewer.
 
 ## Sub-features
 
-- `attach-menu` the Add menu opens and shows the disabled items.
+- `attach-menu` `Add` opens a menu with `composer.add-photos`, `composer.add-camera`, `composer.add-files`, `composer.presets`, and Tools where the model takes tools.
+- `attach-chip` a staged file shows `attachment-chip.<filename>` with a `Remove <filename>` button.
+- `attach-viewer` a photo in a message (`attachment.<filename>`) opens `image-viewer`; `Close` returns (flow `ReplyPartsTests`).
 
 ## How to get to it (user POV)
 
-- Tap the round button labeled `Add` next to the composer.
+- Tap `Add` next to the composer and choose Photos, Camera or Files.
+- Share a photo or file to the app from another app (Share extension, not reachable here).
 
 ## Driving it with the journeys harness
 
 Preconditions:
 
-- Demo launch.
+- Demo launch. `-ARDemoAttachFile YES` stages `notes.txt`.
 
-- **Menu.** Tap `Add`. Buttons `Attach photo`, `Take photo`, `Attach file` exist and are not enabled. A model with the reasoning capability also shows the `Enable thinking` toggle.
-- **Status.** The feature is not built, so there is no journey. Verify only that the surface stays and stays disabled.
+- **Menu.** Flow `ChromeTests`: tap `Add`. `composer.add-photos` and `composer.add-files` exist. `composer.add-camera` exists and is disabled.
+- **Chip.** Flow `AttachmentTests`: `attachment-chip.notes.txt` appears, `Send` is enabled with no text. Tap `Remove notes.txt`: the chip goes.
+- **Proof.** Flow result lines only. No journey and no screenshots.
 
 ## Gotchas
 
-- Demo models do not advertise the reasoning capability, so the thinking toggle does not appear in demo data.
-- Do not describe attachments as working.
+- The Simulator has no camera, so Camera is disabled and the live camera screens (`camera.*`) are not driven. The photo picker and file importer are system UI and are not driven either. Only the staged-file path is.
+- Opening a photo needs the `Reply parts` chat (`-ARDemoParts YES`). See reply-parts.md.

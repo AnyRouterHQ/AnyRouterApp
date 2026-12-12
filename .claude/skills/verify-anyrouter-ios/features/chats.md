@@ -1,36 +1,36 @@
-# Sidebar
+# Chats
 
-The thread list: the app name and logo, a Search chats row, pinned and recent chats with View all, a More section (Decisions), and a bottom bar with a round Settings (gear) button and New chat.
+The thread list. iPhone: the Chats tab, a plain list of Pinned and Recents with a search button and a compose button. iPad: the sidebar column with the same rows.
 
 ## Sub-features
 
-- `sidebar-open` opens from `Menu` on iPhone.
-- `sidebar-search` the `sidebar.search` button opens a full-screen search (`search.close` dismisses it) with the keyboard up; typing filters.
-- `sidebar-viewall` the `sidebar.viewall` button on Recents opens the same search with every chat listed.
-- `sidebar-decisions` the Decisions row under More opens the Decisions sheet.
-- `sidebar-select` picking a thread closes the drawer and shows that chat.
-- `sidebar-new-chat` starts a blank chat.
-- `sidebar-swipe` swipe or long-press offers Delete, Pin and Rename (not automated).
+- `chats-list` Pinned and Recents sections; rows are at least 44 pt tall and show a date.
+- `chats-search` `sidebar.search` opens a full-screen search with the keyboard up; typing filters; `Close` returns. View all ends with Archived chats (`search.archived`).
+- `chats-open` tapping a row pushes the chat; `Chats` (the back button) returns to the list.
+- `chats-new` `sidebar.compose` starts a blank chat; the chat is listed after its first send.
+- `chats-menu` long-press a row for Pin, Rename, Share, Archive, Delete (`thread.menu.<id>`); Delete asks first.
 
 ## How to get to it (user POV)
 
-- Choose `Menu` in the chat toolbar (iPhone) or use the always-open column (iPad).
+- Launch the app, then choose `Chats` in the tab bar, or press Back (`Chats`) inside a chat.
+- iPad: the column is open in landscape and tucked away in portrait (system sidebar toggle).
 
 ## Driving it with the journeys harness
 
 Preconditions:
 
-- Demo launch.
+- Demo launch. `-ARDemoNoPins YES` removes the pinned chat.
 
-- **Open.** Tap `Menu`. The `Search chats` row appears (there is no inline search field); `Explain Swift actors` and the pinned `Trip ideas for Lisbon` are listed.
-- **Search.** Tap `sidebar.search`. A full-screen search opens with the keyboard already up; type `swift`. `Trip ideas for Lisbon` leaves the list, `Explain Swift actors` stays.
-- **Select.** Tap the `Explain Swift actors` result. The search and drawer close and the static text `Key points:` is visible.
-- **New chat.** Tap `New chat`. `home.greeting` is shown.
-- **Proof.** Screenshots `drawer-open`, `search-open`, `search-filtered`, `thread-opened`, `new-chat-home`. Journey: `drawer`.
+- **Open the list.** `openSidebar(app)`. `sidebar.compose` is on screen; `Explain Swift actors` and the pinned `Trip ideas for Lisbon` are listed.
+- **Search.** Tap `sidebar.search`. The search field `Search chats` is focused. Type `swift`: `Trip ideas for Lisbon` leaves, `Explain Swift actors` stays.
+- **Open a chat.** Tap the `Explain Swift actors` result. The reply text `Key points:` is visible.
+- **New chat.** Tap `New chat` (`chat.new` inside a chat). `home.greeting` shows.
+- **Menu.** Flow `ThreadActionsTests`: long-press `Dinner with chickpeas`; Pin becomes Unpin, Rename shows the new name, Delete asks and Cancel keeps it. `ThreadMenuTests`: Archive moves it to Archived chats.
+- **Proof.** Journey `drawer` (the name is from the old drawer): screenshots `drawer-open`, `search-open`, `search-filtered`, `thread-opened`, `new-chat-home`.
 
 ## Gotchas
 
-- Two buttons are named `New chat` while the drawer is open (sidebar bottom bar and chat toolbar); the journey taps it after the drawer closed.
-- The chat beside the open drawer is dimmed (black at 0.2, following the drag), with no separator line. The `Close sidebar` button is that dim layer and closes the drawer on tap.
-- On iPad the toggle is the system sidebar button, not `Menu`.
-- Rename, pin and delete use swipe actions and context menus and are not covered yet.
+- The journey id `drawer` and `openSidebar` now mean the Chats list. There is no drawer or dim layer on iPhone.
+- While a chat is open, the list's buttons stay in the tree behind it. Test position, not `exists`.
+- The row is a button whose label is the title. Match labels, not the static text, when tapping.
+- The chat's top bar holds only Back, the model title, More and New chat (flow `ChromeTests`). The start screen hides New chat.

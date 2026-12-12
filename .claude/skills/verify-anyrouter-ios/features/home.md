@@ -1,32 +1,33 @@
 # Home
 
-The empty chat a user sees on a new chat: logo, greeting, a subtitle naming the active model, and a row of prompt-preset chips above the composer.
+The empty chat a user sees on a new chat: logo, greeting, a subtitle naming the model, a short list of starter rows and a Chat / Task switch above the composer.
 
 ## Sub-features
 
-- `home-greeting` shows "What can I help with?" and the logo; it is a button (`home.greeting`).
+- `home-greeting` the greeting is a button (`home.greeting`).
 - `home-tip` tapping the greeting swaps the subtitle (`home.subtitle`) for a tip.
 - `home-subtitle` names the active model, for example "Using Apple Intelligence · on device".
-- `home-presets` shows preset chips; tapping one fills the composer, long-press offers "Send now"; the shuffle button reorders them.
+- `home-starters` at most three rows (`composer.suggestion.preset.<id>`), then a More row (`composer.suggestion.more`). Tapping a row fills the composer and focuses it.
+- `home-mode` the Chat / Task switch (`composer.mode`) changes which starters show.
 
 ## How to get to it (user POV)
 
-- Launch the app.
-- Choose `New chat` from the chat toolbar or the sidebar.
+- Launch the app with no chat to restore. A relaunch can reopen the last chat instead (flow `ResumeTests`).
+- Choose `New chat` (`sidebar.compose` on the Chats list, `chat.new` inside a chat).
 
 ## Driving it with the journeys harness
 
 Preconditions:
 
-- Demo launch, no thread selected.
+- Demo launch. No chat selected.
 
-- **Greeting.** Wait for the element `home.greeting`. The composer shows the prompt `Ask anything`.
-- **Tip.** Tap `home.greeting`; the label of `home.subtitle` changes.
-- **Presets.** Tap the button labeled `Shuffle presets`; the chips change. Tapping a chip puts its prompt in the composer (`composer.input`).
-- **Proof.** `step("home")` then `audit(app, "home")`, in all three passes. Journey: `composer` (first step).
+- **Greeting.** Wait for `home.greeting`. The composer (`composer.input`) is on screen.
+- **Tip.** Tap `home.greeting`. The label of `home.subtitle` changes.
+- **Starters.** Flow `LauncherTapTests`: every starter row, tapped in the middle and near each edge, leaves the full prompt in the field, the field focused, the keyboard up and nothing sent. It runs in both modes. `selectMode("Task")` or `"Chat"` taps the switch.
+- **Proof.** Journey `composer`, steps `home` and `home-tip`, then `audit(app, "home")`, in all three passes.
 
 ## Gotchas
 
-- The tip tap is hidden (not announced as a button, hint "Shows a tip"); the composer journey covers it.
-- The chips are a horizontal scroll row; at large text they clip at the right edge by design. Judge from the screenshot.
-- The shuffle order depends on the day seed, so assert the chips changed, not which ones appear.
+- Demo data launches in Task mode, because the demo model takes tools. The starters differ by mode, so assert that rows exist and follow the switch, not which ids appear.
+- The tip tap is not announced as a button (hint "Shows a tip"). Only the composer journey covers it.
+- The starters are a plain list, not chips. Chips (`composer.suggestion.*`) appear only inside a chat, above the field.
