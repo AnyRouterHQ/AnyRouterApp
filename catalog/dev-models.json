@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-12-12",
   "families": [
     {
       "id": "gemma-4",
@@ -161,6 +161,30 @@
           },
           "createdAt": "2026-11-29",
           "updatedAt": "2026-12-01"
+        },
+        {
+          "repo": "google/gemma-4-12B-it-qat-q4_0-gguf",
+          "engine": "gguf",
+          "file": "gemma-4-12b-it-qat-q4_0.gguf",
+          "params": "12B",
+          "quant": "Q4_0 (QAT)",
+          "sizeBytes": 6975879296,
+          "contextLength": 262144,
+          "license": "apache-2.0",
+          "revision": "29d097773436b69ff9feafd636ab4cf873786537",
+          "sha256": "93567e57a8fe10b23569b9d9ec38cd005deedf71e29477c421a4b83f418a538b",
+          "vision": {
+            "mmprojFile": "mmproj-gemma-4-12b-it-qat-q4_0.gguf",
+            "mmprojSize": 175115616,
+            "imageSide": 896
+          },
+          "memory": {
+            "fullKVBytesPerToken": 16384,
+            "windowKVBytesPerToken": 327680,
+            "windowTokens": 1024
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
         }
       ]
     },
@@ -250,6 +274,34 @@
           },
           "createdAt": "2026-11-26",
           "updatedAt": "2026-11-26"
+        },
+        {
+          "repo": "mlx-community/Qwen3.5-2B-4bit",
+          "engine": "mlx",
+          "params": "2B",
+          "quant": "4-bit",
+          "sizeBytes": 1749079691,
+          "license": "apache-2.0",
+          "revision": "674aaa7240b91e8012fcad5d791b7dfe5ba90207",
+          "memory": {
+            "fullKVBytesPerToken": 49152
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
+        },
+        {
+          "repo": "mlx-community/Qwen3.5-4B-MLX-4bit",
+          "engine": "mlx",
+          "params": "4B",
+          "quant": "4-bit",
+          "sizeBytes": 3061129077,
+          "license": "apache-2.0",
+          "revision": "32f3e8ecf65426fc3306969496342d504bfa13f3",
+          "memory": {
+            "fullKVBytesPerToken": 131072
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
         }
       ]
     },
@@ -527,6 +579,22 @@
           },
           "createdAt": "2026-11-28",
           "updatedAt": "2026-11-28"
+        },
+        {
+          "repo": "LiquidAI/LFM3-1.7B-MLX-4bit",
+          "engine": "mlx",
+          "params": "1.7B",
+          "quant": "4-bit",
+          "sizeBytes": 991059565,
+          "license": "other",
+          "revision": "91f34088d6946482cbcae11b85d4657093618c34",
+          "memory": {
+            "fullKVBytesPerToken": 38912,
+            "windowKVBytesPerToken": 10240,
+            "windowTokens": 256
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
         }
       ]
     },
@@ -605,6 +673,24 @@
           },
           "createdAt": "2026-11-26",
           "updatedAt": "2026-11-26"
+        },
+        {
+          "repo": "LiquidAI/LFM2.5-8B-A1B-GGUF",
+          "engine": "gguf",
+          "file": "LFM2.5-8B-A1B-Q4_K_M.gguf",
+          "params": "8B-A1B",
+          "quant": "Q4_K_M",
+          "sizeBytes": 5155564768,
+          "contextLength": 128000,
+          "license": "other",
+          "revision": "49c14831707011e64d70b2ebd8462ba08d608434",
+          "sha256": "4923ec14f06b968b74d663e5949867d2d9c3bf13a20b8be1a9f9af39989b2bb0",
+          "memory": {
+            "fullKVBytesPerToken": 12288,
+            "activeFraction": 0.177
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
         }
       ]
     },
@@ -892,6 +978,101 @@
           },
           "createdAt": "2026-11-28",
           "updatedAt": "2026-11-28"
+        }
+      ]
+    },
+    {
+      "id": "granite-4-2",
+      "name": "Granite 4.2",
+      "publisher": "IBM",
+      "line": "granite",
+      "logo": "ibm",
+      "summary": "IBM open models for chat, reasoning and code. Apache 2.0.",
+      "website": "https://huggingface.co/ibm-granite",
+      "tags": [
+        "thinking",
+        "multilingual"
+      ],
+      "badges": [],
+      "status": "current",
+      "order": 13,
+      "variants": [
+        {
+          "repo": "ibm-granite/granite-4.2-3b-GGUF",
+          "engine": "gguf",
+          "file": "granite-4.2-3b-Q4_K_M.gguf",
+          "params": "3B",
+          "quant": "Q4_K_M",
+          "sizeBytes": 2244011552,
+          "contextLength": 131072,
+          "license": "apache-2.0",
+          "revision": "c40945d71cd90f249a56985e8155551a9188dc30",
+          "sha256": "e0406663965846ae22a403456eb826ccce5f450840491f71952f18a7cb78e7d5",
+          "memory": {
+            "fullKVBytesPerToken": 81920,
+            "lazyWeightBytes": 144506880
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
+        },
+        {
+          "repo": "ibm-granite/granite-4.2-8b-GGUF",
+          "engine": "gguf",
+          "file": "granite-4.2-8b-Q4_K_M.gguf",
+          "params": "8B",
+          "quant": "Q4_K_M",
+          "sizeBytes": 5347917952,
+          "contextLength": 131072,
+          "license": "apache-2.0",
+          "revision": "40810e10af3567962da08f06a982d795f4238bd5",
+          "sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+          "memory": {
+            "fullKVBytesPerToken": 163840,
+            "lazyWeightBytes": 231211008
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
+        }
+      ]
+    },
+    {
+      "id": "nanbeige-4-3",
+      "name": "Nanbeige 4.3",
+      "publisher": "Nanbeige",
+      "line": "nanbeige",
+      "logo": "nanbeige",
+      "summary": "A small reasoning model for English and Chinese.",
+      "website": "https://huggingface.co/Nanbeige",
+      "tags": [
+        "thinking",
+        "multilingual"
+      ],
+      "badges": [],
+      "status": "current",
+      "order": 14,
+      "variants": [
+        {
+          "repo": "Nanbeige/Nanbeige4.3-3B-GGUF",
+          "engine": "gguf",
+          "file": "Nanbeige4.3-3B-Q4_K_M.gguf",
+          "params": "3B",
+          "quant": "Q4_K_M",
+          "sizeBytes": 2793675360,
+          "contextLength": 524288,
+          "license": "apache-2.0",
+          "revision": "fe50591c889c2beeb957f0bc39a9bec23783846f",
+          "sha256": "13e6af49c47760a4f05cb438ca6d0828ff351f937e9f3fd78ae87a54b23c67d8",
+          "sampling": {
+            "temperature": 0.6,
+            "topP": 0.95,
+            "topK": 20
+          },
+          "memory": {
+            "fullKVBytesPerToken": 90112,
+            "lazyWeightBytes": 418682880
+          },
+          "createdAt": "2026-12-12",
+          "updatedAt": "2026-12-12"
         }
       ]
     }
