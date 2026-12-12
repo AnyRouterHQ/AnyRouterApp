@@ -23,15 +23,13 @@ enum ThreadListLogic {
         formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
         formatter.locale = calendar.locale
-        if calendar.isDate(date, inSameDayAs: now) {
-            formatter.setLocalizedDateFormatFromTemplate("jm")
-        } else if calendar.isDateInYesterday(date) {
-            return String(localized: "Yesterday")
-        } else if let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day,
-                  days > 0, days < 7 {
-            formatter.setLocalizedDateFormatFromTemplate("EEE")
-        } else {
-            formatter.setLocalizedDateFormatFromTemplate("dMMM")
+        // Count days from `now`, not the system clock, which `isDateInYesterday` reads.
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day!
+        switch days {
+        case 0: formatter.setLocalizedDateFormatFromTemplate("jm")
+        case 1: return String(localized: "Yesterday")
+        case 2..<7: formatter.setLocalizedDateFormatFromTemplate("EEE")
+        default: formatter.setLocalizedDateFormatFromTemplate("dMMM")
         }
         return formatter.string(from: date)
     }

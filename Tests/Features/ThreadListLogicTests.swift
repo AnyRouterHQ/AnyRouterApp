@@ -90,4 +90,12 @@ struct ThreadListLogicTests {
         #expect(weekday == "Mon")
         #expect(older == "3 Dec")
     }
+
+    @Test func aChatRowCountsDaysFromTheGivenNowNotTheSystemClock() {
+        let calendar = rowCalendar
+        let now = day(calendar, 10)
+        #expect(ThreadListLogic.dateLabel(day(calendar, 4), now: now, calendar: calendar) == "Fri")
+        #expect(ThreadListLogic.dateLabel(day(calendar, 3), now: now, calendar: calendar) == "3 Dec")
+        #expect(ThreadListLogic.dateLabel(day(calendar, 11), now: now, calendar: calendar) == "11 Dec", "a future date is not a weekday")
+    }
 }
