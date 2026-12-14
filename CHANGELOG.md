@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.16](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.15...v0.1.16) (2026-12-14)
+
+
+### Features
+
+* **local:** add Minico M2 1.7B to the model catalog ([3d03699](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3d03699c66c5026cf1e678e8e9bbe033ece6fee0))
+
+
+### Bug Fixes
+
+* **local:** read a prompt's open think tag as reasoning and keep the reply prefix ([773056b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/773056b6f6c6f629c0c16eaafd8ef29905e8d88e))
+* **local:** start Minico M2 in the dev catalog until model-smoke passes ([86d67c0](https://github.com/AnyRouterHQ/AnyRouterApp/commit/86d67c09ffaa7954616e4a9a6c55b81dc64a0d17))
+* **tests:** restore the Qwen test doc comment cut by the Minico test ([c5dc72e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c5dc72e5f29a26929b69d080003c76057a721279))
+
 ## [0.1.15](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.14...v0.1.15) (2026-12-12)
 
 
