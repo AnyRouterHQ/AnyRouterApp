@@ -275,7 +275,7 @@ struct AppendOnlyPromptTests {
         #expect(plain.contains("<|im_start|>assistant\n<think></think>It is 4."))
     }
 
- and writes a past reply without it,
+    /// Qwen's own template, with thinking off, opens a reply with an empty think block and writes a past reply without it,
     /// so its next request splits from the request before plus the answer right after the reply header. A hybrid model
     /// cannot trim there and reads the whole prompt again. The app writes the past reply after the block, as the model
     /// wrote it, and the next request is a pure append (agent v2 K3b2).
