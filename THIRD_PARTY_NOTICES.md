@@ -41,3 +41,5 @@ Spoken replies with a downloaded neural voice use TTSKit from argmax-oss-swift (
 ## Clerk iOS SDK
 
 Sign-in uses ClerkKit and ClerkKitUI from clerk-ios (https://github.com/clerk/clerk-ios), MIT License, Copyright (c) 2023 Clerk. ClerkKitUI links Nuke (https://github.com/kean/Nuke), MIT License, Copyright (c) 2015-2026 Alexander Grebenyuk, and PhoneNumberKit (https://github.com/PhoneNumberKit/PhoneNumberKit), MIT License, Copyright (c) 2018 Roy Marmelstein and Copyright (c) 2026 Bruno Guidolim and contributors.
+
+Minico M2 (Mincofficial, https://huggingface.co/Mincofficial/Minico-M2-1.7B-GGUF) is a model in the in-app catalog, fine-tuned from LiquidAI/LFM3-1.7B and released under the LFM Open License v1.0. The app downloads it from Hugging Face on request and does not bundle it. Its LICENSE and MODIFICATIONS.md notices are in the model repository. Companies with USD 10M or more in annual revenue cannot use it commercially.
