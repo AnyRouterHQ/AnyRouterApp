@@ -101,6 +101,18 @@ enum InklingFormatter {
     }
 }
 
+extension PromptBuilder {
+    /// The reasoning tag a prompt leaves open (`<think>`, with any whitespace after it), as the start of the reply. Nil when
+    /// the prompt does not end inside a reasoning block. A model that is asked to reason from the prompt on never writes
+    /// the tag itself, so the engine writes it first and the reply reads like any other that thinks (`ReasoningSplitter`).
+    static func openedReasoning(in prompt: String) -> String? {
+        guard let tag = prompt.range(of: ReasoningSplitter.open, options: .backwards),
+              prompt[tag.upperBound...].allSatisfy(\.isWhitespace)
+        else { return nil }
+        return String(prompt[tag.lowerBound...])
+    }
+}
+
 /// Writes `<think>` and `</think>` around a reasoning span that a model marks with special tokens, which print as
 /// nothing: the open token starts it, the next close token ends it. The reasoning row then reads it like any other.
 struct ThinkingSpanTagger {

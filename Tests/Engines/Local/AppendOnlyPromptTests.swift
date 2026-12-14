@@ -247,7 +247,35 @@ struct AppendOnlyPromptTests {
         }
     }
 
-    /// Qwen's own template, with thinking off, opens a reply with an empty think block and writes a past reply without it,
+    /// Minico M2's prompt always ends inside an open `<think>`, and its history writes a past reply after `<think></think>`.
+    /// The engine writes the open tag first, so the reply splits into reasoning and answer, and the saved text goes back
+    /// after the opening the model was given: the next request is the request before plus the reply, a pure append.
+    @Test func anOpenThinkBlockInThePromptIsReasoningAndThePrefixSurvives() throws {
+        let template = try #require(JinjaChatTemplate(source: templateFixture("minico-chat-template")))
+        let chat = Chats.make()
+        let asked = try #require(template.renderAsWritten(Chats.messages(chat, 1), bos: nil, eos: nil))
+        #expect(asked.hasSuffix("<|im_start|>assistant\n<think>"))
+        #expect(PromptBuilder.openedReasoning(in: asked) == "<think>")
+        #expect(PromptBuilder.openedReasoning(in: "<think>\n") == "<think>\n")
+        #expect(PromptBuilder.openedReasoning(in: "<|im_start|>assistant\n<think>\n\n</think>\n\n") == nil)
+        // What the engine streams: the tag the prompt left open, then what the model wrote.
+        let streamed = "<think>Two plus two.</think>It is 4."
+        var splitter = ReasoningSplitter()
+        let split = splitter.feed(streamed)
+        #expect(split.reasoning == "Two plus two." && split.text == "It is 4.")
+        var reply = ModelMessage(role: .assistant, content: ReasoningSplitter.answer(streamed))
+        reply.written = streamed
+        var again = Chats.make()
+        again[1] = reply
+        let sent = asked + String(streamed.dropFirst("<think>".count)) + "<|im_end|>\n"
+        let next = try #require(template.renderAsWritten(Chats.messages(again, 3), bos: nil, eos: nil))
+        #expect(isPrefix(sent, of: next), "splits at byte \(commonBytes(sent, next)) of \(sent.utf8.count)")
+        // A past reply with no written text keeps the template's own closed block.
+        let plain = try #require(template.renderAsWritten(Chats.messages(chat, 3), bos: nil, eos: nil))
+        #expect(plain.contains("<|im_start|>assistant\n<think></think>It is 4."))
+    }
+
+ and writes a past reply without it,
     /// so its next request splits from the request before plus the answer right after the reply header. A hybrid model
     /// cannot trim there and reads the whole prompt again. The app writes the past reply after the block, as the model
     /// wrote it, and the next request is a pure append (agent v2 K3b2).

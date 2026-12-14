@@ -12,7 +12,7 @@ struct ReasoningSplitter: Equatable {
     }
 
     private enum State { case start, thinking, answer }
-    private static let open = "<think>"
+    static let open = "<think>"
     private static let close = "</think>"
 
     private var state = State.start

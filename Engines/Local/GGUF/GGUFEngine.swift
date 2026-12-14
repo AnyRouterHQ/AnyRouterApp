@@ -162,8 +162,10 @@ final class GGUFEngine: ModelProvider {
             throw GGUFError.promptTooLong(tokens: needed, limit: budget)
         }
         let scaled = try photos.photos(built.images, side: input.side, store: store)
+        let text = llama.formatPrompt(fitted)
         let prepared = try llama.prepareImages(
-            text: llama.formatPrompt(fitted), images: scaled, projectorPath: input.projectorPath, contextCap: contextCap)
+            text: text, images: scaled, projectorPath: input.projectorPath, contextCap: contextCap)
+        if let opened = PromptBuilder.openedReasoning(in: text) { emit(opened) }
         return try llama.generate(
             images: prepared, params: params, sampling: sampling, isCancelled: { Task.isCancelled },
             onStep: trace?.onStep, emit: emit)
@@ -182,7 +184,9 @@ final class GGUFEngine: ModelProvider {
             let needed = try llama.tokenize(llama.formatPrompt(all)).count
             throw GGUFError.promptTooLong(tokens: needed, limit: budget)
         }
-        let tokens = try llama.tokenize(llama.formatPrompt(fitted))
+        let text = llama.formatPrompt(fitted)
+        let tokens = try llama.tokenize(text)
+        if let opened = PromptBuilder.openedReasoning(in: text) { emit(opened) }
         return try llama.generate(
             promptTokens: tokens, params: params, sampling: sampling, isCancelled: { Task.isCancelled },
             onStep: trace?.onStep, emit: emit)

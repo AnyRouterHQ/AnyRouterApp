@@ -1,0 +1,38 @@
+{#- A short template in the Minico M2 chat format, written for this test. It keeps what decides the bytes: the effort line
+    first in the system turn, a past reply written after an empty think block, and a generation prompt that opens
+    <think> and never closes it, whatever enable_thinking says. -#}
+{%- set _effort = "high" -%}
+{%- if enable_thinking is defined and enable_thinking is not none and not enable_thinking and reasoning_effort is not defined -%}{%- set _effort = "low" -%}{%- endif -%}
+{{- bos_token -}}
+{%- set ns = namespace(system_prompt="", last_user_index=-1) -%}
+{%- if messages and messages[0]["role"] in ["system", "developer"] -%}
+    {%- if messages[0].get("content") -%}
+        {%- set ns.system_prompt = messages[0]["content"] -%}
+    {%- endif -%}
+    {%- set messages = messages[1:] -%}
+{%- endif -%}
+{%- set ns.system_prompt = "Reasoning effort: " + _effort + (("\n\n" + ns.system_prompt) if ns.system_prompt else "") -%}
+{{- "<|im_start|>system\n" + ns.system_prompt + "<|im_end|>\n" -}}
+{%- for message in messages -%}
+    {%- if message["role"] == "user" -%}
+        {%- set ns.last_user_index = loop.index0 -%}
+    {%- endif -%}
+{%- endfor -%}
+{%- for message in messages -%}
+    {{- "<|im_start|>" + message.role + "\n" -}}
+    {%- if message.role == "assistant" -%}
+        {%- generation -%}
+        {%- set content = message.get("content") or "" -%}
+        {%- if "</think>" not in content -%}
+            {%- set content = "<think></think>" + content -%}
+        {%- endif -%}
+        {{- content + "<|im_end|>\n" -}}
+        {%- endgeneration -%}
+    {%- else -%}
+        {{- message["content"] + "<|im_end|>\n" -}}
+    {%- endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+    {{- "<|im_start|>assistant\n" -}}
+    {{- "<think>" -}}
+{%- endif -%}

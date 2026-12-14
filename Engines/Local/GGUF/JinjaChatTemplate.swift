@@ -9,7 +9,15 @@ struct JinjaChatTemplate: @unchecked Sendable {
     /// The header the template writes before a past reply, and the longer text its generation prompt opens a reply with.
     /// Nil when the two are the same, as in most templates. Qwen3 and Qwen3.5 with thinking off open a reply with an empty
     /// think block and write a past reply without it.
-    private let replyHead: (past: [UInt8], opened: [UInt8])?
+    private let replyHead: ReplyHead?
+
+    /// `opensLonger`: the prompt's opening is the past header plus more (Qwen3, LFM 3). Otherwise the two differ in
+    /// another way: Minico M2 writes a past reply after `<think></think>` and opens a reply with `<think>` alone.
+    private struct ReplyHead {
+        let past: [UInt8]
+        let opened: [UInt8]
+        var opensLonger: Bool { opened.count > past.count && opened.starts(with: past) }
+    }
 
     /// Nil when the template does not compile (syntax this engine does not support).
     init?(source: String) {
@@ -41,14 +49,31 @@ struct JinjaChatTemplate: @unchecked Sendable {
         }
         if !markers.isEmpty, let rendered = withOpenedHeads(marked, bos: bos, eos: eos, addGenerationPrompt: addGenerationPrompt),
             markers.allSatisfy({ rendered.components(separatedBy: $0.marker).count == 2 }) {
-            return markers.reduce(rendered) { $0.replacingOccurrences(of: $1.marker, with: $1.text) }
+            return markers.reduce(rendered) { substitute($1.marker, with: $1.text, in: $0) }
         }
         return withOpenedHeads(messages, bos: bos, eos: eos, addGenerationPrompt: addGenerationPrompt)
     }
 
+    /// Puts a written reply where its marker is. When the prompt opens a reasoning block that the template writes closed
+    /// before a past reply (Minico M2: `<think>` against `<think></think>`), the reply goes back after the opening the
+    /// model was given, not after the closed block. The text the app saved already starts with the tag the prompt left
+    /// open, so that tag is not written twice.
+    private func substitute(_ marker: String, with text: String, in rendered: String) -> String {
+        guard let replyHead, !replyHead.opensLonger else {
+            return rendered.replacingOccurrences(of: marker, with: text)
+        }
+        let past = String(decoding: replyHead.past, as: UTF8.self) + marker
+        guard rendered.components(separatedBy: past).count == 2 else {
+            return rendered.replacingOccurrences(of: marker, with: text)
+        }
+        var opened = String(decoding: replyHead.opened, as: UTF8.self)
+        if let tail = PromptBuilder.openedReasoning(in: opened), text.hasPrefix(tail) { opened.removeLast(tail.count) }
+        return rendered.replacingOccurrences(of: past, with: opened + text)
+    }
+
     private func withOpenedHeads(_ messages: [PromptMessage], bos: String?, eos: String?, addGenerationPrompt: Bool) -> String? {
         guard let whole = render(messages, bos: bos, eos: eos, addGenerationPrompt: addGenerationPrompt) else { return nil }
-        guard let replyHead else { return whole }
+        guard let replyHead, replyHead.opensLonger else { return whole }
         let text = Array(whole.utf8)
         var written: [UInt8] = []
         var copied = 0
@@ -92,7 +117,7 @@ struct JinjaChatTemplate: @unchecked Sendable {
 
     /// Reads the reply header from a one-question chat and the same chat answered and asked again. Nil unless the
     /// opening is the past header plus more.
-    private static func replyHead(of template: Template) -> (past: [UInt8], opened: [UInt8])? {
+    private static func replyHead(of template: Template) -> ReplyHead? {
         let question = PromptMessage(role: "user", content: "u")
         let marker = "\u{E000}"
         let answered = [question, PromptMessage(role: "assistant", content: marker), question]
@@ -104,7 +129,7 @@ struct JinjaChatTemplate: @unchecked Sendable {
         else { return nil }
         let past = Array(next[asked.count..<answer.lowerBound])
         let opened = Array(opening[asked.count...])
-        guard !past.isEmpty, opened.count > past.count, opened.starts(with: past) else { return nil }
-        return (past, opened)
+        guard !past.isEmpty, !opened.isEmpty, opened != past else { return nil }
+        return ReplyHead(past: past, opened: opened)
     }
 }
