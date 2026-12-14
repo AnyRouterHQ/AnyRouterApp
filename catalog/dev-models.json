@@ -1075,6 +1075,72 @@
           "updatedAt": "2026-12-12"
         }
       ]
+    },
+    {
+      "id": "minico-m2",
+      "name": "Minico M2",
+      "publisher": "Mincofficial",
+      "line": "minico",
+      "logo": "liquid",
+      "summary": "A small reasoning model that thinks before it answers, with three effort levels.",
+      "website": "https://huggingface.co/Mincofficial/Minico-M2-1.7B-GGUF",
+      "tags": [
+        "thinking",
+        "mobile"
+      ],
+      "badges": [],
+      "status": "current",
+      "order": 11,
+      "variants": [
+        {
+          "repo": "Mincofficial/Minico-M2-1.7B-GGUF",
+          "engine": "gguf",
+          "file": "Minico-M2-1.7B-Q4_K_M.gguf",
+          "params": "1.7B",
+          "quant": "Q4_K_M",
+          "sizeBytes": 1099628576,
+          "contextLength": 262144,
+          "license": "other",
+          "revision": "51c2a0fe75ee0923d5a143498454203b9091b1a8",
+          "sha256": "af08c459099d2cd27863e2f4596967e513a4142d95341e44329b300513a37546",
+          "sampling": {
+            "temperature": 0.6,
+            "topP": 0.95,
+            "minP": 0.05
+          },
+          "memory": {
+            "fullKVBytesPerToken": 12288,
+            "windowKVBytesPerToken": 10240,
+            "windowTokens": 256
+          },
+          "createdAt": "2026-12-14",
+          "updatedAt": "2026-12-14"
+        },
+        {
+          "repo": "Mincofficial/Minico-M2-1.7B-GGUF",
+          "engine": "gguf",
+          "file": "Minico-M2-1.7B-Q6_K.gguf",
+          "params": "1.7B",
+          "quant": "Q6_K",
+          "sizeBytes": 1427639072,
+          "contextLength": 262144,
+          "license": "other",
+          "revision": "51c2a0fe75ee0923d5a143498454203b9091b1a8",
+          "sha256": "7cf2ed0efddb3c5a854822162e129562965a3c925a72010f51360240ff0a70d2",
+          "sampling": {
+            "temperature": 0.6,
+            "topP": 0.95,
+            "minP": 0.05
+          },
+          "memory": {
+            "fullKVBytesPerToken": 12288,
+            "windowKVBytesPerToken": 10240,
+            "windowTokens": 256
+          },
+          "createdAt": "2026-12-14",
+          "updatedAt": "2026-12-14"
+        }
+      ]
     }
   ]
 }
