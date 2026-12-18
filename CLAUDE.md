@@ -1,3 +1,5 @@
 # CLAUDE.md
 
-Source of truth: [`AGENTS.md`](./AGENTS.md). Read it and `PLAN.md` before any work.
+@AGENTS.md
+
+`PLAN.md` is the source of truth for scope and open work. Read it before any work.

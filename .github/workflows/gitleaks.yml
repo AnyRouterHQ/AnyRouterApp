@@ -35,7 +35,9 @@ jobs:
             | grep -v -i -E "^catalog/(dev-)?models\.json:[0-9]+: *\"repo\": \"${a}icchat/[A-Za-z0-9._-]+\",?$"; then
             echo "::error::banned reference name found"; exit 1
           fi
-      - name: Source sanity (duplicate file names, Swift Testing name clashes)
+      - name: Source sanity (duplicate file names, Swift Testing name clashes, public-repo hygiene)
+        env:
+          FORBIDDEN_NAMES: ${{ secrets.FORBIDDEN_NAMES }}
         run: bash scripts/source-check.sh
       - name: Native-first ratchet
         run: bash scripts/native-ratchet.sh

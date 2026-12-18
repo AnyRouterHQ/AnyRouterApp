@@ -227,6 +227,7 @@ struct KeychainStoreTests {
 }
 
 struct SystemKeychainTests {
+    // keychain-ok: this suite covers the real Keychain type itself and asserts only what an unsigned build can answer.
     /// An unsigned Simulator build has no Keychain access, so only what a working Keychain must do is asserted.
     @Test func writesReadsAndDeletesWithoutCrashing() {
         let keychain = SystemKeychain(service: "oneni.anyr.tests.\(UUID().uuidString)")

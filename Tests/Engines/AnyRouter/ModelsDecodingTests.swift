@@ -42,7 +42,7 @@ final class ModelsDecodingTests: XCTestCase {
     }
 
     func testChatRequestShape() throws {
-        let engine = AnyRouterEngine(tokens: KeychainStore(service: "test.unused"))
+        let engine = AnyRouterEngine(tokens: KeychainStore(backing: InMemoryBacking()))
         let model = ModelDescriptor(
             id: "anyrouter/openai/gpt-5.4-mini", source: .anyrouter, displayName: "m",
             contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: true)

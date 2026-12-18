@@ -68,4 +68,34 @@ then
   echo "::error file=App/AnyRouter-PCC.entitlements::must be App/AnyRouter.entitlements plus com.apple.developer.private-cloud-compute"
   fail=1
 fi
+# Tests use the in-memory credential store. A test file that reaches the real Keychain says why with "// keychain-ok: <reason>".
+for f in $(git grep -l -E 'SecItem(Add|CopyMatching|Update|Delete)\(|SystemKeychain\(|KeychainStore\(service:' -- 'Tests/*.swift' 'UITests/*.swift'); do
+  if ! grep -q 'keychain-ok:' "$f"; then
+    echo "::error file=$f::test touches the real Keychain. Use KeychainStore(backing: InMemoryBacking()), or add '// keychain-ok: <reason>'."
+    fail=1
+  fi
+done
+# Never commit an Xcode project: XcodeGen generates it from project.yml.
+if git ls-files | grep -q -E '\.xcodeproj(/|$)'; then
+  git ls-files | grep -E '\.xcodeproj(/|$)' | sed 's/^/::error file=/; s/$/::generated *.xcodeproj is tracked/'
+  fail=1
+fi
+# Public repo: no personal paths, IPv4 addresses (loopback and 0.0.0.0 are fine) or device UDIDs. Docs that show the rule, the
+# tests that exercise address parsing, the changelog and data files are skipped.
+skip=(':!AGENTS.md' ':!CLAUDE.md' ':!CHANGELOG.md' ':!scripts/source-check.sh' ':!scripts/tests' ':!Tests' ':!*.svg' ':!*.json' ':!*.pdf' ':!*.resolved')
+if git grep -n -I -E '/Users/[A-Za-z]' -- . "${skip[@]}" | cut -c1-160 | sed 's/^/::error::personal path: /' | grep .; then fail=1; fi
+if git grep -n -I -E '\b([0-9]{1,3}\.){3}[0-9]{1,3}\b' -- . "${skip[@]}" | grep -v -E '\b(127\.0\.0\.1|0\.0\.0\.0)\b' | cut -c1-160 | sed 's/^/::error::IPv4 address: /' | grep .; then fail=1; fi
+if git grep -n -I -E '\b[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}\b|[Uu][Dd][Ii][Dd][^A-Za-z0-9]{1,4}[0-9A-Fa-f]{40}\b' -- . "${skip[@]}" ':!.github/release-please-config.json' | cut -c1-160 | sed 's/^/::error::device UDID: /' | grep .; then fail=1; fi
+# Reference-app names (AGENTS.md "Open source"). The list lives in the FORBIDDEN_NAMES secret (comma-separated), so it is not in the
+# repo. Only file names are printed, never the matched text.
+if [ -z "${FORBIDDEN_NAMES:-}" ]; then
+  echo "FORBIDDEN_NAMES is not set: skipping the forbidden-name check."
+else
+  IFS=',' read -r -a names <<< "$FORBIDDEN_NAMES"
+  for n in "${names[@]}"; do
+    n=$(printf '%s' "$n" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+    [ -z "$n" ] && continue
+    if { git grep -l -i -I -F -e "$n" || true; git ls-files | grep -i -F -e "$n" || true; } | sort -u | sed 's/^/::error file=/; s/$/::forbidden name (see FORBIDDEN_NAMES)/' | grep .; then fail=1; fi
+  done
+fi
 exit $fail
