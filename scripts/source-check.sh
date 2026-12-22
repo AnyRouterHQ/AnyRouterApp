@@ -24,6 +24,24 @@ if git grep -n -E '#require\([^)]*#require\(' -- 'Tests/*.swift' 'UITests/*.swif
   git grep -n -E '#require\([^)]*#require\(' -- 'Tests/*.swift' 'UITests/*.swift' | sed 's/^/::error::nested #require, split it into a let: /'
   fail=1
 fi
+# Swift Testing: #expect with nothing but a call that takes a key path fails with "call can throw, but it is not marked with 'try'"
+# (allSatisfy and the like rethrow). Next to an operator, or with a closure, it compiles.
+if ! python3 -I - <<'PY'
+import re, subprocess
+group = r"\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)"
+lone = re.compile(r"#expect\(\s*(?!try\b)(?:[^()=&|<>+?]|" + group + r")*\(\s*(?:\w+:\s*)?\\\.[\w.]+\s*\)\s*[,)]")
+found = 0
+for path in subprocess.check_output(["git", "ls-files", "-z", "Tests/*.swift", "UITests/*.swift"], text=True).split("\0")[:-1]:
+    text = open(path, encoding="utf-8").read()
+    for match in lone.finditer(text):
+        found = 1
+        line = text.count("\n", 0, match.start()) + 1
+        print(f"::error file={path},line={line}::key path call alone in #expect, move it into a let: {' '.join(match.group().split())}")
+raise SystemExit(found)
+PY
+then
+  fail=1
+fi
 # A prominent button draws its label in a fixed light color, which vanishes on the mono accent in dark mode. Every file with
 # one must put .prominentLabel() on the label (Design/AccentForeground.swift), or say why not with "// prominent-ok: <reason>".
 for f in $(git grep -l -E '\.(borderedProminent|glassProminent)([^A-Za-z]|$)' -- 'App/*.swift' 'Core/*.swift' 'Design/*.swift' 'Engines/*.swift' 'Features/*.swift'); do
