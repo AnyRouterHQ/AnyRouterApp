@@ -775,6 +775,23 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// The list, the page of the agent that waits, the page of a saved one with runs, and the form.
+    func testAgents() {
+        forEachAppearance { app, appearance in
+            app.showAgents()
+            capture("agents-list", appearance)
+            app.showAgent("demo-agent-trip", "Trip planner")
+            capture("agents-waiting", appearance)
+            app.goBack(from: "Trip planner", to: "Agents")
+            app.showAgent("demo-agent-news", "Morning news")
+            capture("agents-page", appearance)
+            app.goBack(from: "Morning news", to: "Agents")
+            app.element("agents.new").tap()
+            XCTAssertTrue(app.element("agent-form.name").waitForExistence(timeout: 10))
+            capture("agents-form", appearance)
+        }
+    }
+
     func testHub() {
         forEachAppearance { app, appearance in
             // The sidebar has no hub entry any more: Settings > Models > Local Models.

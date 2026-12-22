@@ -129,6 +129,15 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    func testAgents() {
+        eachAppearance { app, appearance in
+            app.showAgents()
+            audit(app, "agents", appearance)
+            app.showAgent("demo-agent-news", "Morning news")
+            audit(app, "agent-page", appearance)
+        }
+    }
+
     func testHub() {
         eachAppearance { app, appearance in
             app.revealSidebar(whenVisible: button(app, containing: "Settings"))

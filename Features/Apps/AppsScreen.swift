@@ -85,7 +85,7 @@ struct AppsScreen: View {
     @Query(sort: \SavedDecisionApp.createdAt, order: .reverse) private var saved: [SavedDecisionApp]
     @Environment(ShellModel.self) private var shell
     @Binding var showsRecent: Bool
-    /// The Apps tab carries the Artifacts row the chat drawer used to have.
+    /// The Apps tab carries the Agents row, and the Artifacts row the chat drawer used to have.
     var listsArtifacts = false
 
     var body: some View {
@@ -97,6 +97,7 @@ struct AppsScreen: View {
             }
             if listsArtifacts {
                 Section {
+                    if AgentsEntry.isShown { AgentsEntry() }
                     Button { shell.open(.artifacts, closeSidebar: false) } label: {
                         Label("Artifacts", systemImage: "square.stack.3d.up").frame(minHeight: 44)
                     }

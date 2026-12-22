@@ -45,6 +45,20 @@
    ]
   },
   {
+   "match": "^agent",
+   "lane": "agents",
+   "files": [
+    "Features/AgentScreens/AgentsEntry.swift",
+    "Features/AgentScreens/AgentsScreen.swift",
+    "Features/AgentScreens/AgentScreen.swift",
+    "Features/AgentScreens/AgentViews.swift",
+    "Features/AgentScreens/AgentFormSheet.swift",
+    "Features/AgentScreens/AgentSchedulesSection.swift",
+    "Features/AgentScreens/AgentMemoryScreen.swift",
+    "Features/AgentScreens/AgentRunScreen.swift"
+   ]
+  },
+  {
    "match": "picker|model-filters|model-picker",
    "lane": "weekly-usage",
    "files": [

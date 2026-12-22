@@ -26,6 +26,7 @@ struct ThreadSidebar: View {
 
     var body: some View {
         List(selection: selection) {
+            if AgentsEntry.isShown { AgentsEntry(minHeight: rowHeight).rowInsets() }
             appsRow
             artifactsRow
             if sections.isEmpty {

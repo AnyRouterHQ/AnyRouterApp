@@ -3,7 +3,7 @@ import Observation
 
 @MainActor @Observable
 final class ShellModel {
-    enum Route: Hashable, Sendable { case chat, hub, apps, extract, artifacts, paper }
+    enum Route: Hashable, Sendable { case chat, hub, agents, apps, extract, artifacts, paper }
 
     var selectedThreadID: UUID?
     /// The compact root's selected tab. Choosing a chat, a new chat or a share brings the Chats tab back.
@@ -21,6 +21,10 @@ final class ShellModel {
     var isHubPresented: Bool {
         get { routeSheet == .hub }
         set { setRouteSheet(.hub, presented: newValue) }
+    }
+    var isAgentsPresented: Bool {
+        get { routeSheet == .agents }
+        set { setRouteSheet(.agents, presented: newValue) }
     }
     var isAppsPresented: Bool {
         get { routeSheet == .apps }

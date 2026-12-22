@@ -58,6 +58,22 @@ struct ShellModelTests {
         #expect(!shell.isAppsPresented)
     }
 
+    @Test func agentsIsASheetAndOpeningAnAgentsChatDismissesIt() {
+        let shell = ShellModel()
+        shell.open(.agents, closeSidebar: false)
+        #expect(shell.isAgentsPresented)
+        let chat = UUID()
+        shell.select(threadID: chat, closeSidebar: true)
+        #expect(!shell.isAgentsPresented)
+        #expect(shell.selectedThreadID == chat)
+        shell.open(.agents, closeSidebar: false)
+        shell.open(.apps, closeSidebar: false)
+        #expect(!shell.isAgentsPresented && shell.isAppsPresented)
+        shell.isAgentsPresented = true
+        shell.isAgentsPresented = false
+        #expect(shell.routeSheet == nil)
+    }
+
     @Test func artifactsIsASheetThatReplacesAppsAndIsDismissedByPickingAThread() {
         let shell = ShellModel()
         shell.isSidebarOpen = true
