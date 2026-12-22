@@ -19,7 +19,7 @@ struct AgentInstancePlan: Equatable, Sendable {
     /// Read in full, then merge into the local record.
     var toFetch: [String] = []
     /// Not in the listing. The list is ordered by time and moves while it is paged, so a missing agent is asked for by
-    /// id, and only a 404 removes it from the device.
+    /// id. Only one that a whole listing lacks and that then answers 404 is gone.
     var toConfirm: [String] = []
     /// Deleted here before the server ever had it: nothing to ask.
     var toPurge: [String] = []
@@ -100,15 +100,24 @@ struct AgentSyncer {
         let plan = AgentInstanceMerge.plan(remote: listing.items, isComplete: listing.isComplete, local: try states())
         for record in try records() where plan.toPurge.contains(record.id) { try remove(record) }
         var unread: Set<String> = []
+        var onServer = Set(listing.items.map(\.id) + plan.toConfirm)
         for id in plan.toFetch + plan.toConfirm {
             do {
-                try await fetch(id)
+                if try await fetch(id) { continue }
+                if plan.toConfirm.contains(id) {
+                    try takeDelete(of: id)
+                    onServer.remove(id)
+                } else {
+                    // The list had it a moment ago. The next one tells whether it is gone.
+                    unread.insert(id)
+                }
             } catch where Self.isRefusal(error) {
                 unread.insert(id)
                 refusal = error
             }
         }
         // An agent whose newer copy could not be read is not pushed: the push would replace what was not seen.
+        var hasNone = listing.isComplete && onServer.isEmpty
         let waiting = try records().filter(isWaiting).map(\.id)
         for id in waiting where !unread.contains(id) {
             do {
@@ -116,7 +125,10 @@ struct AgentSyncer {
             } catch where Self.isRefusal(error) {
                 refusal = error
             }
+            if try stored(id)?.base != nil { onServer.insert(id) } else { onServer.remove(id) }
+            if listing.isComplete, onServer.isEmpty { hasNone = true }
         }
+        if hasNone { try AgentParts.keepSharedHere(of: account, in: context) }
         // Only agents the server was seen to have: for another one its parts would answer 404, as an older server does.
         let seen = Set(listing.items.map(\.id) + plan.toConfirm + waiting).subtracting(unread)
         let saved = try records().filter { $0.deletedAt == nil && $0.setup.sync && $0.base != nil && seen.contains($0.id) }
@@ -165,29 +177,40 @@ struct AgentSyncer {
     }
 
     /// Reads one agent in full and merges it. The record is looked up after the answer, so an edit or a delete made
-    /// while the request was out counts.
-    private func fetch(_ id: String) async throws {
+    /// while the request was out counts. False when the server says that it has no such agent; nothing changes then.
+    private func fetch(_ id: String) async throws -> Bool {
+        let remote: AgentInstanceDTO
         do {
-            let remote = try await client.get(id: id, tokens: tokens)
-            guard let record = try stored(id) else {
-                let record = AgentInstanceRecord.make(from: remote)
-                record.accountID = account
-                record.keepSaving()
-                context.insert(record)
-                return
-            }
-            if let deletedAt = record.deletedAt {
-                guard remote.updatedAt > AgentInstanceClock.millis(from: deletedAt) else { return }
-                record.deletedAt = nil
-            }
-            // Saving was switched off while the answer was on its way: the server's copy no longer counts here.
-            guard record.setup.sync else { return }
-            record.merge(remote)
-            record.keepSaving()
+            remote = try await client.get(id: id, tokens: tokens)
         } catch AnyRouterError.http(status: 404, message: _) {
-            // Deleted on another device. An edit made here since then keeps the agent, and the next push creates it again.
-            guard let record = try stored(id) else { return }
-            if record.isDirty { try AgentParts.forgetServer(of: record, in: context) } else { try remove(record) }
+            return false
+        }
+        guard let record = try stored(id) else {
+            let record = AgentInstanceRecord.make(from: remote)
+            record.accountID = account
+            record.keepSaving()
+            context.insert(record)
+            return true
+        }
+        if let deletedAt = record.deletedAt {
+            guard remote.updatedAt > AgentInstanceClock.millis(from: deletedAt) else { return true }
+            record.deletedAt = nil
+        }
+        // Saving was switched off while the answer was on its way: the server's copy no longer counts here.
+        guard record.setup.sync else { return true }
+        record.merge(remote)
+        record.keepSaving()
+        return true
+    }
+
+    /// Deleted on another device. The agent goes here too, unless it or a part of it holds something AnyRouter never got:
+    /// then it stays, and the next push creates it again.
+    private func takeDelete(of id: String) throws {
+        guard let record = try stored(id) else { return }
+        if try record.isDirty || AgentParts.hasUnsent(of: id, in: context) {
+            try AgentParts.forgetServer(of: record, in: context)
+        } else {
+            try remove(record)
         }
     }
 
@@ -216,7 +239,7 @@ struct AgentSyncer {
         } catch let conflict as AgentRefused where conflict.code == .agentConflict {
             // Another device was faster. Its change is merged in, and the result goes out once; a second conflict in the
             // same moment waits for the next sync.
-            try await fetch(id)
+            _ = try await fetch(id)
             try await update(id)
         }
     }
@@ -261,6 +284,31 @@ enum AgentParts {
     static func threads(of id: String, in context: ModelContext) throws -> [ThreadRecord] {
         let owner: String? = id
         return try context.fetch(FetchDescriptor(predicate: #Predicate<ThreadRecord> { $0.agentID == owner }))
+    }
+
+    /// Whether the agent has a memory item, a schedule or a run that AnyRouter never got in its present form. A shared item
+    /// does not count: it outlives the agent.
+    static func hasUnsent(of id: String, in context: ModelContext) throws -> Bool {
+        for item in try memory(of: id, in: context) where item.scope == .agent && (item.isDirty || item.baseUpdatedAt == nil) {
+            return true
+        }
+        for schedule in try schedules(of: id, in: context) where schedule.isDirty || schedule.baseUpdatedAt == nil { return true }
+        for run in try runs(of: id, in: context) where run.isDirty { return true }
+        return false
+    }
+
+    /// AnyRouter deletes the shared items with an account's last agent. What this device has of them stays on it, and is not
+    /// sent again with a later agent.
+    static func keepSharedHere(of account: String, in context: ModelContext) throws {
+        let owner: String? = account
+        for item in try context.fetch(FetchDescriptor(predicate: #Predicate<AgentMemoryItem> { $0.accountID == owner }))
+        where item.scope == .user && item.baseUpdatedAt != nil {
+            if item.deletedAt != nil {
+                context.delete(item)
+            } else {
+                (item.baseUpdatedAt, item.isDirty, item.isLocalOnly) = (nil, true, true)
+            }
+        }
     }
 
     /// Removes an agent's memory, runs and schedules. Its chat stays as a plain chat, and an item it shared with the other

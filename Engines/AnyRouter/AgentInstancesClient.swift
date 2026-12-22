@@ -255,6 +255,8 @@ struct AgentRefused: LocalizedError, Equatable {
         case runLimit = "agent_run_limit"
         case memoryLimit = "agent_memory_limit"
         case scheduleLimit = "agent_schedule_limit"
+        /// The memory item or schedule was deleted. Only a write that says `restore` brings it back, and this app has none.
+        case itemDeleted = "agent_item_deleted"
     }
 
     var code: Code

@@ -44,8 +44,14 @@ Rules:
     first, the agent turns local, and a shared item becomes a memory of its own agent only.
 - **An item changed on two devices keeps the later edit.** A sync reads schedules, memory and runs of each saved agent, then sends
   what changed here. The server's clock says whether its copy moved on. A run that two devices made for one slot without a
-  network stays in the history of both, and AnyRouter keeps the first. When a kind of item is refused, it is not asked for again
-  in that sync, and everything not sent waits on the device.
+  network stays in the history of both, and AnyRouter keeps the first. A refusal holds back only that kind of item of that agent,
+  and everything not sent waits on the device. After 429 the sync stops, and the next automatic one is at least five minutes later.
+- **A delete wins over an edit.** AnyRouter does not take an edit of a deleted memory item or schedule, so the edit goes. Undo in
+  the app makes a new item with a new id; the app never sends `restore`.
+- **An agent is removed from the device only when it is surely gone:** a complete list lacks it and its own `GET` answers 404. It
+  still stays, and is created again, when it, its own memory, a schedule or a run holds something that AnyRouter never got.
+- **Shared memories go with the last agent on AnyRouter.** The device keeps what it has of them, for itself: they are not sent
+  again with a later agent.
 - **An agent chat is a chat.** Setting `ThreadRecord.agentID` reuses the composer, tools, approvals, compaction and the
   resumable run. No second chat screen.
 
@@ -81,7 +87,11 @@ Another user's id reads as 404. Ids are UUIDs minted by the client, so every cre
   nothing written. The client reads the row again and merges.
 - `memory` leaves the instance document. Memory items below are the one source.
 - `DELETE /agent/instances/:id/auth` clears the credential.
-- `DELETE /agent/instances/:id` also removes its memory, runs and schedules.
+- `DELETE /agent/instances/:id` also removes its memory, runs and schedules. With the user's last agent the shared (`user`)
+  memory items are deleted too.
+- Bodies are strict: a field the server does not know is 400. Lengths are UTF-16 units.
+- `PUT` and `DELETE .../auth` move the agent's `updatedAt`, so a client reads the agent again before a `PATCH` with `baseUpdatedAt`.
+- One user who writes too fast gets 429. The change stays pending and is sent later.
 
 ### Memory
 
@@ -90,7 +100,10 @@ Item: `{ id, scope: "agent" | "user", kind: string, text, source: "user" | "agen
 
 - `GET /agent/instances/:id/memory?since=&cursor=&limit=` returns `{ items, nextCursor }`, both scopes, ordered by `updatedAt`, id.
   With `since`, deleted items are included with `deletedAt` and an empty `text`, so other devices learn of a delete.
-- `PUT /agent/instances/:id/memory/:memoryId` `{ scope, kind, text, source }` upserts.
+  `since` is inclusive, so the last item can come twice.
+- `PUT /agent/instances/:id/memory/:memoryId` `{ scope, kind, text, source, restore? }` upserts. Over a deleted item it is 409
+  `agent_item_deleted`, unless `restore` is true, which only an Undo by the user may send. The `scope` of a stored item is fixed
+  (409 `agent_scope_fixed`): to move one, delete it and make a new one. Over the limit: 409 `agent_memory_limit`.
 - `DELETE /agent/instances/:id/memory/:memoryId` erases the text at once and leaves a tombstone for 90 days.
 
 Limits: 500 live items for each agent, 500 `user` items, 2,000 characters each.
@@ -103,6 +116,9 @@ errorCode, usage: { input, output, costUsd }, toolCalls, startedAt, updatedAt, e
 
 - `POST /agent/instances/:id/runs` starts one. The same `id` returns the stored run. `(scheduleId, dueAt)` is unique: the second
   device gets 409 `run_claimed` and does not run it. Paused gets 409 `agent_paused`. Over `maxRunsPerDay`: 429 `agent_run_limit`.
+  The limit counts the last 24 hours on the server's clock; 0 blocks every run, and a missing value means 24.
+  `scheduleId` and `dueAt` go together. A schedule the server does not have, or a deleted one, is 404, so it is sent before its runs.
+  `startedAt` and `endedAt` are the server's. `deviceId` is a random id the app made; `deviceName` is the device's generic name.
 - `PATCH /agent/instances/:id/runs/:runId` updates status, summary, error, usage. A final run does not change again (409 `run_final`).
 - `GET /agent/instances/:id/runs?cursor=&limit=` newest first. The newest 200 for each agent are kept.
 
@@ -114,7 +130,10 @@ Schedule: `{ id, title, prompt, rule, timezone, enabled, lastRunAt, createdAt, u
 `rule` is one of `{kind:"once",at}`, `{kind:"daily",hour,minute}`, `{kind:"weekly",weekdays:[1..7],hour,minute}` (1 is Monday),
 `{kind:"interval",minutes}` with at least 60.
 
-- `GET /agent/instances/:id/schedules` (tombstones included), `PUT .../schedules/:scheduleId`, `DELETE .../schedules/:scheduleId`.
+- `GET /agent/instances/:id/schedules` (tombstones included, with empty `title` and `prompt`), `PUT .../schedules/:scheduleId`,
+  `DELETE .../schedules/:scheduleId`. `PUT` over a deleted schedule follows the rule for memory items. A `PUT` without `lastRunAt`
+  keeps the stored one. Over the limit: 409 `agent_schedule_limit`.
+- An interval counts from the server's `createdAt`, so a client takes that value from the answer to its first `PUT`.
 
 ## Runs on the device
 

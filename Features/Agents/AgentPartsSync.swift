@@ -5,8 +5,6 @@ import SwiftData
 /// here. It runs after the agents themselves, for those the server has. An item changed on both sides keeps the later edit.
 @MainActor
 final class AgentPartsSyncer {
-    private enum Part { case schedules, memory, runs }
-
     /// Refusals in a row after which the rest of a kind waits for the next sync.
     static let maxRefusals = 3
     /// Runs kept for each agent, here and on the server.
@@ -16,8 +14,8 @@ final class AgentPartsSyncer {
     private let tokens: any TokenStoring
     private let context: ModelContext
     private let account: String
-    /// Kinds the server refuses, as one from before these routes does with 404. They are not asked for again in this sync.
-    private var closed: Set<Part> = []
+    /// The shared items belong to no agent, so the first one whose memory can be read carries them.
+    private var hasSentShared = false
     /// The last answer that said no. What it was about stays waiting on the device.
     private(set) var refusal: (any Error)?
 
@@ -32,16 +30,15 @@ final class AgentPartsSyncer {
         for agent in agents {
             // Schedules go first: a run names the schedule it is for.
             try await exchange(
-                .schedules, pull: { try await self.pullSchedules(of: agent) },
+                pull: { try await self.pullSchedules(of: agent) },
                 waiting: { try AgentParts.schedules(of: agent, in: self.context).filter(\.isDirty).map(\.id) },
                 push: { try await self.pushSchedule($0, of: agent) })
-            // The shared items belong to no agent, so the first one carries them.
             try await exchange(
-                .memory, pull: { try await self.pullMemory(of: agent) },
-                waiting: { try self.waitingMemory(of: agent, withShared: agent == agents.first) },
+                pull: { try await self.pullMemory(of: agent) },
+                waiting: { try self.waitingMemory(of: agent) },
                 push: { try await self.pushMemory($0, of: agent) })
             try await exchange(
-                .runs, pull: { try await self.pullRuns(of: agent) },
+                pull: { try await self.pullRuns(of: agent) },
                 waiting: {
                     try AgentParts.runs(of: agent, in: self.context).filter(\.isDirty)
                         .sorted { $0.startedAt < $1.startedAt }.map(\.id)
@@ -50,17 +47,16 @@ final class AgentPartsSyncer {
         }
     }
 
-    /// `push` returns false when the rest of the agent's items have to wait too.
+    /// One kind of one agent. A refusal says nothing about the next agent: this one may just have been deleted. `push`
+    /// returns false when the rest of the items have to wait too.
     private func exchange(
-        _ part: Part, pull: @MainActor () async throws -> Void, waiting: @MainActor () throws -> [String],
+        pull: @MainActor () async throws -> Void, waiting: @MainActor () throws -> [String],
         push: @MainActor (String) async throws -> Bool
     ) async throws {
-        guard !closed.contains(part) else { return }
         do {
             try await pull()
         } catch where AgentSyncer.isRefusal(error) {
             refusal = error
-            closed.insert(part)
             return
         }
         var refused = 0
@@ -71,10 +67,7 @@ final class AgentPartsSyncer {
             } catch where AgentSyncer.isRefusal(error) {
                 refusal = error
                 refused += 1
-                if refused == Self.maxRefusals {
-                    closed.insert(part)
-                    return
-                }
+                if refused == Self.maxRefusals { return }
             }
         }
     }
@@ -85,8 +78,10 @@ final class AgentPartsSyncer {
         try context.fetch(FetchDescriptor(predicate: #Predicate<AgentMemoryItem> { $0.id == id })).first
     }
 
-    private func waitingMemory(of agent: String, withShared: Bool) throws -> [String] {
-        try context.fetch(FetchDescriptor(predicate: #Predicate<AgentMemoryItem> { $0.isDirty })).filter { item in
+    private func waitingMemory(of agent: String) throws -> [String] {
+        let withShared = !hasSentShared
+        hasSentShared = true
+        return try context.fetch(FetchDescriptor(predicate: #Predicate<AgentMemoryItem> { $0.isDirty })).filter { item in
             switch item.scope {
             case .agent: item.agentID == agent
             case .user: withShared && item.accountID == account && !item.isLocalOnly
@@ -122,9 +117,14 @@ final class AgentPartsSyncer {
         // A shared item of this device, or of another account, is not this account's to change.
         guard local.scope == .agent || local.accountID == account else { return }
         guard remote.updatedAt > local.baseUpdatedAt ?? 0 else { return }
+        // The server refuses an edit of a deleted item, so a delete wins over an edit made here.
+        if remote.deletedAt != nil {
+            context.delete(local)
+            return
+        }
         local.baseUpdatedAt = remote.updatedAt
         if local.isDirty, local.updatedAt > AgentInstanceClock.date(fromMillis: remote.updatedAt) { return }
-        if remote.deletedAt != nil { context.delete(local) } else { write(remote, to: local, isShared: isShared) }
+        write(remote, to: local, isShared: isShared)
     }
 
     private func write(_ remote: AgentMemoryDTO, to item: AgentMemoryItem, isShared: Bool) {
@@ -147,7 +147,13 @@ final class AgentPartsSyncer {
             return true
         }
         let sent = body(of: waiting)
-        let saved = try await client.putMemory(id, sent, of: agent, tokens: tokens)
+        let saved: AgentMemoryDTO
+        do {
+            saved = try await client.putMemory(id, sent, of: agent, tokens: tokens)
+        } catch let refused as AgentRefused where refused.code == .itemDeleted {
+            if let gone = try item(id) { context.delete(gone) }
+            return true
+        }
         guard let local = try item(id) else { return true }
         local.baseUpdatedAt = saved.updatedAt
         // An edit or a delete made while the request was out goes with the next sync.
@@ -183,14 +189,14 @@ final class AgentPartsSyncer {
             return
         }
         guard remote.updatedAt > local.baseUpdatedAt ?? 0 else { return }
-        local.baseUpdatedAt = remote.updatedAt
-        // Whichever side is kept, a slot that ran on either device has run.
-        local.lastRunAt = [local.lastRunAt, remote.lastRunAt.map(AgentInstanceClock.date(fromMillis:))].compactMap { $0 }.max()
-        if local.isDirty, local.updatedAt > AgentInstanceClock.date(fromMillis: remote.updatedAt) { return }
         if remote.deletedAt != nil {
             context.delete(local)
             return
         }
+        local.baseUpdatedAt = remote.updatedAt
+        // Whichever side is kept, a slot that ran on either device has run.
+        local.lastRunAt = [local.lastRunAt, remote.lastRunAt.map(AgentInstanceClock.date(fromMillis:))].compactMap { $0 }.max()
+        if local.isDirty, local.updatedAt > AgentInstanceClock.date(fromMillis: remote.updatedAt) { return }
         // As in `AgentStore.updateSchedule`: a new time, or switching it on, starts from the change.
         let isNewTime = remote.rule != local.ruleDocument || remote.timezone != local.timeZoneID
         let startsAgain = isNewTime || (remote.enabled && !local.isEnabled)
@@ -225,7 +231,13 @@ final class AgentPartsSyncer {
             return true
         }
         guard let sent = body(of: waiting) else { return true }
-        let saved = try await client.putSchedule(id, sent, of: agent, tokens: tokens)
+        let saved: AgentScheduleDTO
+        do {
+            saved = try await client.putSchedule(id, sent, of: agent, tokens: tokens)
+        } catch let refused as AgentRefused where refused.code == .itemDeleted {
+            if let gone = try self.schedule(id) { context.delete(gone) }
+            return true
+        }
         guard let local = try schedule(id) else { return true }
         local.baseUpdatedAt = saved.updatedAt
         // An interval counts from here, so every device has to use the server's time.

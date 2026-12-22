@@ -102,6 +102,39 @@ struct AgentSyncerTests {
         #expect(try records().map(\.id) == ["moved"])
     }
 
+    @Test func one404DoesNotRemoveAnAgentThatTheListHas() async throws {
+        let syncer = makeSyncer()
+        _ = try await syncedAgent(syncer)
+        server.put("a", name: "Newer", config: ["goal": .string("g")])
+        server.refuse("GET a", status: 404)
+        try await syncer.run()
+        #expect(try records().map(\.name) == ["Bot"])
+        #expect(try AgentParts.memory(of: "a", in: context).map(\.text) == ["Likes tea"])
+        server.refuse("GET a", status: nil)
+        try await syncer.run()
+        #expect(try records().map(\.name) == ["Newer"])
+    }
+
+    /// Deleted on another device, while this one holds something that AnyRouter never got.
+    @Test(arguments: ["memory", "schedules", "runs"])
+    func anAgentWithAnUnsentPartOutlivesADelete(_ kind: String) async throws {
+        let syncer = makeSyncer()
+        _ = try await syncedAgent(syncer)
+        let item = try #require(try AgentParts.memory(of: "a", in: context).first)
+        let schedule = try #require(try AgentParts.schedules(of: "a", in: context).first)
+        let run = try #require(try AgentParts.runs(of: "a", in: context).first)
+        switch kind {
+        case "memory": item.isDirty = true
+        case "schedules": schedule.baseUpdatedAt = nil
+        default: run.isDirty = true
+        }
+        server.remove("a")
+        try await syncer.run()
+        #expect(try records().map(\.id) == ["a"] && server.config(of: "a") == ["goal": .string("g")])
+        #expect(server.part("memory", item.id) != nil && server.part("schedules", schedule.id) != nil)
+        #expect(server.part("runs", run.id) != nil && !item.isDirty && !schedule.isDirty && !run.isDirty)
+    }
+
     @Test func aListThatNeverEndsRemovesNothing() async throws {
         server.put("a")
         let syncer = makeSyncer()

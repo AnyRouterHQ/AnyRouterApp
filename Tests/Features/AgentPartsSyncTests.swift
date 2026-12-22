@@ -127,6 +127,56 @@ struct AgentPartsSyncTests {
         #expect(server.part("memory", "late")?["text"] == .string("mine"))
     }
 
+    /// AnyRouter refuses an edit of a deleted item, whichever came last.
+    @Test func aDeleteElsewhereWinsOverAnEditHere() async throws {
+        server.put("a")
+        for id in ["before", "during"] {
+            server.putPart("memory", id, of: "a", fact("old"))
+            server.putPart("schedules", id, of: "a", wire("old"))
+        }
+        try await sync()
+        for id in ["before", "during"] {
+            let local = try #require(try item(id))
+            (local.text, local.isDirty, local.updatedAt) = ("mine", true, Date())
+            let plan = try #require(try schedule(id))
+            (plan.prompt, plan.isDirty, plan.updatedAt) = ("mine", true, Date())
+        }
+        for kind in ["memory", "schedules"] {
+            server.deletePart(kind, "before")
+            server.beforeNext("PUT a/\(kind)/during") { $0.deletePart(kind, "during") }
+        }
+        try await sync()
+        #expect(try context.fetchCount(FetchDescriptor<AgentMemoryItem>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<AgentScheduleRecord>()) == 0)
+        #expect(server.part("memory", "during")?["text"] == .string(""))
+    }
+
+    /// AnyRouter deletes the shared items with the last agent. This device keeps what it has, for itself.
+    @Test(arguments: [true, false])
+    func sharedItemsStayHereAfterTheLastAgent(_ isDeletedHere: Bool) async throws {
+        server.put("a")
+        server.put("b")
+        let shared = remember("shared", "Lives in Hue", scope: .user)
+        let dropped = remember("dropped", "Old", scope: .user)
+        try await sync()
+        server.remove("b")
+        try await sync()
+        #expect(shared.baseUpdatedAt != nil && !shared.isLocalOnly, "one agent is left")
+        (dropped.text, dropped.deletedAt) = ("", Date())
+        if isDeletedHere {
+            let agent = try #require(try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first)
+            (agent.deletedAt, agent.isDirty) = (Date(), true)
+        } else {
+            server.remove("a")
+        }
+        try await sync()
+        #expect(shared.text == "Lives in Hue" && shared.isLocalOnly && shared.baseUpdatedAt == nil)
+        #expect(try item("dropped") == nil && server.part("memory", "shared") == nil)
+        server.put("c")
+        try await sync()
+        #expect(server.part("memory", "shared") == nil && shared.accountID == "user_a", "nor is it sent with a later agent")
+    }
+
     @Test func anEditMadeWhileTheAnswerWasOutIsSentNextTime() async throws {
         server.put("a")
         let item = remember("m", "One")
@@ -299,7 +349,7 @@ struct AgentPartsSyncTests {
 
     // MARK: - A server that says no
 
-    @Test func anOlderServerIsAskedOnceForEachKind() async throws {
+    @Test func anOlderServerIsAskedOnceForEachKindOfAnAgent() async throws {
         server.put("a")
         server.put("b")
         try await sync()
@@ -309,12 +359,27 @@ struct AgentPartsSyncTests {
         server.beOld()
         let sent = server.partRequests.count
         await #expect(throws: AnyRouterError.http(status: 404, message: "Refused 404")) { try await sync() }
-        #expect(server.partRequests.count == sent + 3)
+        #expect(server.partRequests.count == sent + 6)
         #expect(try context.fetch(FetchDescriptor<AgentMemoryItem>()).filter(\.isDirty).count == 10)
         #expect(try schedule("s")?.isDirty == true && run("r")?.isDirty == true)
         server.beOld(false)
         try await sync()
         #expect(try context.fetch(FetchDescriptor<AgentMemoryItem>()).allSatisfy { !$0.isDirty })
+    }
+
+    /// One of them may just have been deleted.
+    @Test func anAgentWhoseMemoryIsRefusedDoesNotHoldTheOthers() async throws {
+        server.put("a")
+        server.put("b")
+        try await sync()
+        for agent in ["a", "b"] {
+            context.insert(AgentMemoryItem(id: "of-\(agent)", agentID: agent, scope: .agent, kind: "fact", text: "Own", source: .user))
+        }
+        remember("shared", "Lives in Hue", scope: .user)
+        server.refuse("GET a/memory", status: 404)
+        await #expect(throws: AnyRouterError.http(status: 404, message: "Refused 404")) { try await sync() }
+        #expect(server.part("memory", "of-b") != nil && server.part("memory", "shared") != nil)
+        #expect(try server.part("memory", "of-a") == nil && item("of-a")?.isDirty == true)
     }
 
     @Test func oneRefusedItemDoesNotHoldTheOthersAndManyStop() async throws {

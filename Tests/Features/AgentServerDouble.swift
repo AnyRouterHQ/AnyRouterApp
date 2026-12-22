@@ -3,7 +3,8 @@ import Foundation
 
 /// `/api/v1/agent/instances` with an agent's memory, schedules and runs, kept in memory, with the server's rules that matter
 /// to a sync: the list returns summaries, a repeated create returns the stored row unchanged, every write moves `updatedAt`
-/// on the server's own clock, a patch of an old version is a conflict, and an account sees its own rows only.
+/// on the server's own clock, a patch of an old version is a conflict, a deleted item is not written again, an account's last
+/// agent takes the shared items with it, and an account sees its own rows only.
 final class AgentServerDouble: @unchecked Sendable {
     private let lock = NSLock()
     private var rows: [String: [String: JSONValue]] = [:]
@@ -55,7 +56,7 @@ final class AgentServerDouble: @unchecked Sendable {
     /// A session token of the signed-in account.
     func session() -> String { lock.withLock { agentSession(signedIn) } }
 
-    func remove(_ id: String) { lock.withLock { _ = rows.removeValue(forKey: id) } }
+    func remove(_ id: String) { lock.withLock { drop(id) } }
     func refuse(_ request: String, status: Int?) { lock.withLock { refusals[request] = status } }
     /// Agents that exist and are missing from the list, as when one moves to the first page while the next is read.
     func leaveOutOfTheList(_ id: String) { lock.withLock { _ = unlisted.insert(id) } }
@@ -101,7 +102,7 @@ final class AgentServerDouble: @unchecked Sendable {
                 write(id, body.filter { $0.key != "baseUpdatedAt" }, for: account)
                 return document(id)
             case ("DELETE", _):
-                rows[id] = nil
+                drop(id)
                 return StubRegistry.Reply(status: 204)
             default: return refused(400)
             }
@@ -121,6 +122,7 @@ final class AgentServerDouble: @unchecked Sendable {
             let page = kind == "runs" ? items.reversed() : items
             return json(.object(["items": .array(page.map { .object($0) }), "nextCursor": .null]))
         case ("PUT", _):
+            if let deletedAt = stored?["deletedAt"], deletedAt != .null { return refused(409, code: "agent_item_deleted") }
             writePart(kind, id, agent, body, for: account)
         case ("POST", "runs"):
             let new = body["id"]?.string ?? ""
@@ -157,6 +159,16 @@ final class AgentServerDouble: @unchecked Sendable {
         (row["updatedAt"], row["deletedAt"]) = (.number(Double(clock)), .null)
         (row["owner"], row["agent"]) = (.string(account), isShared ? .null : .string(agent))
         parts[kind, default: [:]][id] = row
+    }
+
+    private func drop(_ id: String) {
+        guard let owner = rows.removeValue(forKey: id)?["owner"] else { return }
+        let isLast = !rows.values.contains { $0["owner"] == owner }
+        for kind in parts.keys {
+            parts[kind] = parts[kind]?.filter { _, row in
+                row["agent"] != .string(id) && !(isLast && row["owner"] == owner && row["agent"] == .null)
+            }
+        }
     }
 
     private func erasePart(_ kind: String, _ id: String) {
