@@ -230,7 +230,7 @@ All of it stays behind `ChannelsEntry.isReleased`: no row, no notification, no p
 | 0 | **Built.** A workspace folder for each bot, and the bot's name on its cards. Useful without channels | Bot B cannot list or read a file of A; plain chats keep the old folder; the card names the bot |
 | 1 | **Built.** The four records, `ChannelLogic`, the plan parser, clipping | The old store opens; every state and limit of `next`; unknown letters, extra lines, names with instructions, Vietnamese; no list shows a work chat |
 | 2 | **Built.** `ChannelRunner`, app open, in turn, any model | Scripted models: three owners with their own tools, one that fails, Stop and relaunch in each step, money limit, paused member, other account, a page's request that reaches the card with both names |
-| 3 | Screens: make a channel, chat, plan card, work of a bot, `@Name`, Stop, Continue, agreement for cloud bots. **First release** | UI tests on demo data, VoiceOver on the plan card, the gate on an iPhone |
+| 3 | **Built,** hidden. Screens: make a channel, chat, plan card, work of a bot, `@Name`, Stop, Continue, agreement for cloud bots. **First release** | UI tests on demo data, VoiceOver on the plan card, the gate on an iPhone |
 | 4 | Notes and files | `readOutside` travels; a bot cannot change the user's note |
 | 5 | Fixed steps | The order, a failed step |
 | 6 | Two cloud tasks at a time | Order of results, Stop with two running, one limit for both |
@@ -263,4 +263,4 @@ other people. Runs on the server while every device is off. An automatic move to
 3. Do messages of a channel sync? **Not at first,** only notes and summaries, as with bots.
 4. May a request go on after the user leaves? **Only the task that is running.**
 5. The money limit for a request? **$0.10,** to change for each channel.
-6. Where are channels? **At the top of the Bots screen,** not in a tab of their own.
+6. Where are channels? **In the one Bots list,** newest first, not in a tab of their own.
