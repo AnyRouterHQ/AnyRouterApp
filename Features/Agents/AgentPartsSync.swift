@@ -32,7 +32,7 @@ final class AgentPartsSyncer {
         self.account = account
     }
 
-    func run(for agents: [String]) async throws {
+    func run(for agents: [String], now: Date) async throws {
         hasKnownAgent = try agents.contains { try agentRecord($0)?.memoryListedAt != nil }
         for agent in agents {
             // Schedules go first: a run names the schedule it is for.
@@ -45,7 +45,7 @@ final class AgentPartsSyncer {
                 waiting: { try self.waitingMemory(of: agent) },
                 find: { try self.item($0) }, push: { try await self.pushMemory($0, of: agent) })
             try await exchange(
-                pull: { try await self.pullRuns(of: agent) },
+                pull: { try await self.pullRuns(of: agent, now: now) },
                 waiting: {
                     try AgentParts.runs(of: agent, in: self.context).filter(\.isDirty)
                         .sorted { $0.startedAt < $1.startedAt }.map(\.id)
@@ -301,7 +301,7 @@ final class AgentPartsSyncer {
 
     /// Reads back to the first page that has nothing new, and on to every run that is still open here: it may have ended
     /// since, however old it is. Nothing is taken from a read that fails half way, so the next one does not stop too early.
-    private func pullRuns(of agent: String) async throws {
+    private func pullRuns(of agent: String, now: Date) async throws {
         var open = Set(try AgentParts.runs(of: agent, in: context)
             .filter { !$0.status.isFinal && $0.isOnServer && !$0.isDirty }.map(\.id))
         var read: [AgentRunDTO] = []
@@ -321,6 +321,7 @@ final class AgentPartsSyncer {
                 if let run = try storedRun(id), run.messageID == nil, !run.isDirty { context.delete(run) }
             }
         }
+        try AgentParts.keepEndedRunsHere(of: agent, before: now.addingTimeInterval(-86_400), in: context)
         let all = try AgentParts.runs(of: agent, in: context).sorted { $0.startedAt > $1.startedAt }
         for old in all.dropFirst(Self.keptRuns) where old.status.isFinal && !old.isDirty { context.delete(old) }
     }

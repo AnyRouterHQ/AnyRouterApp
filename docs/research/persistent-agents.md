@@ -49,6 +49,8 @@ Rules:
 - **Runs from before the copy stay on the device.** AnyRouter counts a run from when it gets it, so old ones would use up
   `maxRunsPerDay` and stop the next slots. A run that had ended when AnyRouter got its present copy of the agent, or when saving
   was turned on again, stays in the history of this device only. One that ends later is sent, also when it ran offline.
+- **An old backlog stays too.** A model on the device goes on without a connection or a sign-in. A run that AnyRouter does not
+  know and that ended more than 24 hours ago is not sent, so days of them do not fill the limit of today.
 - **A sync that sends too much goes on later.** 429 `rate_limited` stops it. When `Retry-After` has passed and the app is open, it
   goes on with what is left: an item that was sent is no longer waiting, and the place in the memory is kept after each page.
   The claim of a slot waits for the same time, and its run does not start without an answer.

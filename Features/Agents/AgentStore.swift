@@ -306,7 +306,7 @@ final class AgentStore {
             let account = try await client.accountID()
             if session == sessionCount {
                 claim(for: account)
-                try await AgentSyncer(client: client, tokens: tokens, context: context, account: account).run()
+                try await AgentSyncer(client: client, tokens: tokens, context: context, account: account).run(now: now)
             }
             exchange = .idle(last: now)
         } catch {

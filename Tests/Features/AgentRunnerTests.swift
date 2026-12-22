@@ -888,7 +888,7 @@ struct AgentRunnerTests {
         rig.now += hour
         await rig.runner.runDue(in: .app)
         #expect(rig.store.runs(for: agent.id).map(\.failure) == [.toolsUnavailable], "nobody has told this device yet")
-        await rig.store.sync()
+        await rig.store.sync(now: rig.now)
         #expect(rig.store.runs(for: agent.id).map(\.id) == ["far"], "the slot did run")
 
         runElsewhere("later", first + hour)

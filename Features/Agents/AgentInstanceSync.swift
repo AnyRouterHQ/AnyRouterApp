@@ -75,9 +75,9 @@ struct AgentSyncer {
     }
 
     /// Whatever was read or sent before a failure is kept.
-    func run() async throws {
+    func run(now: Date = Date()) async throws {
         var failure: (any Error)?
-        do { try await exchange() } catch { failure = error }
+        do { try await exchange(now: now) } catch { failure = error }
         try context.save()
         if let failure { throw failure }
     }
@@ -93,7 +93,7 @@ struct AgentSyncer {
 
     /// An answer that refuses one agent does not stop the others; the last refusal is thrown at the end. What was not sent
     /// stays waiting on the device.
-    private func exchange() async throws {
+    private func exchange(now: Date) async throws {
         var refusal: (any Error)?
         let listing = try await list()
         let plan = AgentInstanceMerge.plan(remote: listing.items, isComplete: listing.isComplete, local: try states())
@@ -135,7 +135,7 @@ struct AgentSyncer {
         let seen = Set(listing.items.map(\.id) + plan.toConfirm + waiting).subtracting(unread)
         let saved = try records().filter { $0.deletedAt == nil && $0.setup.sync && $0.base != nil && seen.contains($0.id) }
         let parts = AgentPartsSyncer(client: client, tokens: tokens, context: context, account: account)
-        try await parts.run(for: saved.map(\.id))
+        try await parts.run(for: saved.map(\.id), now: now)
         if let refusal = refusal ?? parts.refusal { throw refusal }
     }
 
@@ -350,9 +350,10 @@ enum AgentParts {
     }
 
     /// AnyRouter counts each run it gets as one of today, so runs that had ended before it got its copy of the agent would use
-    /// up the daily limit and stop the next slots. They stay in the history of this device. Without a date all that have ended.
-    static func keepEndedRunsHere(of id: String, before copy: Date = .distantFuture, in context: ModelContext) throws {
-        for run in try runs(of: id, in: context) where run.status.isFinal && !run.isOnServer && (run.endedAt ?? run.startedAt) <= copy {
+    /// up the daily limit and stop the next slots. So would those of days without a connection or a sign-in. They stay in the
+    /// history of this device. Without a date all that have ended.
+    static func keepEndedRunsHere(of id: String, before date: Date = .distantFuture, in context: ModelContext) throws {
+        for run in try runs(of: id, in: context) where run.status.isFinal && !run.isOnServer && (run.endedAt ?? run.startedAt) <= date {
             run.isDirty = false
         }
     }

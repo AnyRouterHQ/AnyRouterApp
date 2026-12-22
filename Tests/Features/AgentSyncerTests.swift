@@ -10,10 +10,13 @@ struct AgentSyncerTests {
 
     init() throws { context = ModelContext(try ModelContainer.anyRouter(inMemory: true)) }
 
-    private func makeSyncer(tokens: FakeTokens = FakeTokens("sk-ar-test"), account: String = "user_a") -> AgentSyncer {
+    private func makeSyncer(
+        tokens: FakeTokens = FakeTokens("sk-ar-test"), account: String = "user_a", server other: AgentServerDouble? = nil
+    ) -> AgentSyncer {
+        let server = other ?? self.server
         let api = server.makeAPI()
         return AgentSyncer(
-            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { [server] in server.session() }),
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { server.session() }),
             tokens: tokens, context: context, account: account)
     }
 
@@ -318,6 +321,30 @@ struct AgentSyncerTests {
         #expect(server.partRequests.filter { $0 == "POST a/runs" }.count == 2, "with the one that is still going")
         let runs = try AgentParts.runs(of: "a", in: context)
         #expect(runs.count == 33 && runs.allSatisfy { !$0.isDirty })
+    }
+
+    /// AnyRouter made the copy an hour ago, and this device did not hear of it.
+    @Test func aCreateWhoseAnswerGotLostSendsOnlyTheRunsThatEndedSince() async throws {
+        let hourAgo = Date().addingTimeInterval(-3_600)
+        let server = AgentServerDouble(clock: AgentInstanceClock.millis(from: hourAgo))
+        let syncer = makeSyncer(server: server)
+        insertNew("a", name: "Bot")
+        insertEnded("before", at: hourAgo.addingTimeInterval(-3_600))
+        server.beforeNext("POST") { $0.put("a") }
+        server.refuse("POST", status: 500)
+        await #expect(throws: AnyRouterError.http(status: 500, message: "Refused 500")) { try await syncer.run() }
+        #expect(try record("a")?.base == nil && server.name(of: "a") == "Bot")
+
+        insertEnded("inBetween", at: hourAgo.addingTimeInterval(-60))
+        insertEnded("since", at: Date())
+        server.refuse("POST", status: nil)
+        try await syncer.run()
+        #expect(server.requests.filter { $0 == "POST" }.count == 1, "the list has it, so it is not made twice")
+        #expect(server.part("runs", "since")?["status"] == .string("done"))
+        #expect(server.partRequests.filter { $0 == "POST a/runs" }.count == 1)
+        let runs = try AgentParts.runs(of: "a", in: context)
+        #expect(runs.count == 3 && runs.allSatisfy { !$0.isDirty })
+        #expect(try record("a")?.base != nil)
     }
 
     @Test func aCopyThatThisDeviceMakesAgainStartsWithoutTheOldRuns() async throws {

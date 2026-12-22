@@ -442,6 +442,34 @@ struct AgentPartsSyncTests {
         #expect(!going.isDirty && going.summary == "Later words")
     }
 
+    /// Days without a connection or a sign-in, while the agent's schedule went on. AnyRouter counts each run it gets as one
+    /// of today and takes 24.
+    @Test func aBacklogOfSeveralDaysLeavesRunsForToday() async throws {
+        server.put("a")
+        try await sync()
+        let hour = 3_600.0
+        for index in 0..<30 {
+            let run = record("r\(index)", .done)
+            run.endedAt = Date().addingTimeInterval(-(Double(index) * 4 + 0.5) * hour)
+            run.startedAt = Date().addingTimeInterval(-(Double(index) * 4 + 1) * hour)
+        }
+        let long = record("long", .done)
+        (long.startedAt, long.endedAt) = (Date().addingTimeInterval(-30 * hour), Date().addingTimeInterval(-hour))
+        let claimed = record("claimed", .done)
+        (claimed.startedAt, claimed.endedAt) = (Date().addingTimeInterval(-73 * hour), Date().addingTimeInterval(-72 * hour))
+        server.putPart("runs", "claimed", of: "a", ["status": .string("running")])
+        try await sync()
+        #expect(server.part("runs", "r5") != nil && server.part("runs", "r6") == nil, "20.5 and 24.5 hours ago")
+        #expect(server.partRequests.filter { $0 == "POST a/runs" }.count == 7 && server.part("runs", "long") != nil)
+        #expect(server.part("runs", "claimed")?["status"] == .string("done"), "AnyRouter has it, only the answer got lost")
+
+        record("next", .running)
+        try await sync()
+        #expect(server.part("runs", "next")?["status"] == .string("running"))
+        let all = try context.fetch(FetchDescriptor<AgentInstanceRun>())
+        #expect(all.count == 33 && all.allSatisfy { !$0.isDirty }, "the history here has them all, and nothing waits")
+    }
+
     @Test func runsOfOtherDevicesShowInTheHistory() async throws {
         server.put("a")
         server.putPart("runs", "far", of: "a", ["deviceName": .string("iPad"), "trigger": .string("schedule")])
