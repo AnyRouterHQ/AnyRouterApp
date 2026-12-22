@@ -276,6 +276,21 @@ struct ChannelRunnerTests {
         #expect(steps.first { $0.id == "c4" }?.result?.isError == true)
     }
 
+    /// A user who allowed a service for good in a channel would have allowed it for every chat.
+    @Test func aYesInAChannelIsForOneCall() async throws {
+        let center = ToolApprovalCenter()
+        let approver = ChannelApprover(
+            base: center, asking: { ChannelAsker(channelName: "Trip", askedBy: nil, readOutside: false) }, answered: {})
+        let spec = ToolSpec(name: "search", title: nil, description: "", schema: #"{"type":"object"}"#, isReadOnly: true)
+        let request = ToolApprovalRequest(
+            serverName: "Search", spec: spec, call: ToolCall(id: "c1", name: "search", argumentsJSON: "{}"), canRemember: true)
+        let decision = Task { await approver.decide(request) }
+        try #require(await waitUntil { center.pending != nil })
+        #expect(center.pending?.request.canRemember == false)
+        center.resolveCurrent(.alwaysAllow)
+        #expect(await decision.value == .allowOnce)
+    }
+
     // MARK: - Stop
 
     @Test func stopEndsThePlan() async throws {

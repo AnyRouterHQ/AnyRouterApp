@@ -76,8 +76,10 @@ struct ChannelApprover: ToolApproving {
         guard let asker = await asking() else { return .deny }
         var named = request
         named.asker = asker
+        // A yes in a channel is for one call.
+        named.canRemember = false
         let decision = await base.decide(named)
         await answered()
-        return decision
+        return decision == .deny ? .deny : .allowOnce
     }
 }
