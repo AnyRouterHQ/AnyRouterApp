@@ -1,5 +1,4 @@
 import Foundation
-import Observation
 import SwiftData
 
 /// What a sync needs to know about one local `AgentInstanceRecord`, without SwiftData.
@@ -8,6 +7,8 @@ struct AgentInstanceSync: Equatable, Sendable, Identifiable {
     /// `updatedAt` of the server's document this record last held. Nil until the agent has reached the server.
     var baseUpdatedAt: Int64?
     var isDirty = false
+    /// "Save to AnyRouter" is off: a listing changes nothing here, and a copy kept on the server is not read back.
+    var isOff = false
     /// Non-nil while a local delete is waiting to reach the server; the value is the delete time.
     var deletedAt: Int64? = nil
 }
@@ -36,6 +37,7 @@ enum AgentInstanceMerge {
                 plan.toFetch.append(summary.id)
                 continue
             }
+            if state.isOff { continue }
             let movedOn = summary.updatedAt > (state.baseUpdatedAt ?? 0)
             if let deletedAt = state.deletedAt {
                 // Changed on another device after it was deleted here: the change wins. Otherwise the delete goes out.
@@ -44,7 +46,7 @@ enum AgentInstanceMerge {
                 plan.toFetch.append(summary.id)
             }
         }
-        for state in local where isComplete && !listed.contains(state.id) {
+        for state in local where isComplete && !state.isOff && !listed.contains(state.id) {
             if state.baseUpdatedAt == nil {
                 if state.deletedAt != nil { plan.toPurge.append(state.id) }
             } else if !state.isDirty, state.deletedAt == nil {
@@ -55,53 +57,28 @@ enum AgentInstanceMerge {
     }
 }
 
-/// Thin SwiftData + client wrapper around `AgentInstanceMerge`. Not wired into the UI yet.
-@MainActor @Observable
-final class AgentInstanceStore {
-    private(set) var instances: [AgentInstanceDTO] = []
-    private(set) var isLoading = false
-    private(set) var lastError: String?
+/// One exchange with AnyRouter: reads what changed there, merges it in, then pushes what changed here.
+@MainActor
+struct AgentSyncer {
+    let client: AgentInstancesClient
+    let tokens: any TokenStoring
+    let context: ModelContext
 
-    private let client: AgentInstancesClient
-    private let tokens: any TokenStoring
-    private var context: ModelContext?
-    private let pageSize: Int
-
-    init(
-        client: AgentInstancesClient, tokens: any TokenStoring,
-        context: ModelContext? = nil, pageSize: Int = AgentInstancesClient.pageSize
-    ) {
-        self.client = client
-        self.tokens = tokens
-        self.context = context
-        self.pageSize = pageSize
-    }
-
-    func attach(_ context: ModelContext) { self.context = context }
-
-    /// Reads what changed on AnyRouter, merges it in, then pushes what changed here.
-    func sync() async {
-        guard !isLoading else { return }
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            try await exchange()
-            lastError = nil
-        } catch {
-            lastError = Self.errorText(error)
-        }
-        do { try context?.save() } catch { lastError = Self.errorText(error) }
-        instances = records().filter { $0.deletedAt == nil }.map { $0.makeDTO() }
+    /// Whatever was read or sent before a failure is kept.
+    func run() async throws {
+        var failure: (any Error)?
+        do { try await exchange() } catch { failure = error }
+        try context.save()
+        if let failure { throw failure }
     }
 
     /// An answer that refuses one agent does not stop the others; the last refusal is thrown at the end. No network or no
     /// session stops the exchange. What was not sent stays waiting on the device.
     private func exchange() async throws {
-        guard tokens.token() != nil else { throw AnyRouterError.signedOut }
         var refusal: AnyRouterError?
         let listing = try await list()
-        let plan = AgentInstanceMerge.plan(remote: listing.items, isComplete: listing.isComplete, local: states())
-        for record in records() where plan.toPurge.contains(record.id) { context?.delete(record) }
+        let plan = AgentInstanceMerge.plan(remote: listing.items, isComplete: listing.isComplete, local: try states())
+        for record in try records() where plan.toPurge.contains(record.id) { try remove(record) }
         var unread: Set<String> = []
         for id in plan.toFetch + plan.toConfirm {
             do {
@@ -112,7 +89,7 @@ final class AgentInstanceStore {
             }
         }
         // An agent whose newer copy could not be read is not pushed: the push would replace what was not seen.
-        let waiting = records().filter { $0.isDirty || $0.deletedAt != nil }.map(\.id)
+        let waiting = try records().filter(Self.isWaiting).map(\.id)
         for id in waiting where !unread.contains(id) {
             do {
                 try await push(id)
@@ -123,35 +100,11 @@ final class AgentInstanceStore {
         if let refusal { throw refusal }
     }
 
-    /// Stores the write-only credential for an agent and records the non-secret hint locally.
-    /// The secret is never stored on the record; a later sync brings the server's state.
-    func putAuth(id: String, secret: String, hint: String? = nil) async {
-        do {
-            try await client.putAuth(id: id, secret: secret, hint: hint, tokens: tokens)
-            if let record = stored(id) {
-                record.authConfigured = true
-                record.authHint = hint
-            }
-            try context?.save()
-            instances = records().filter { $0.deletedAt == nil }.map { $0.makeDTO() }
-            lastError = nil
-        } catch {
-            lastError = Self.errorText(error)
-        }
-    }
-
-    private static func errorText(_ error: any Error) -> String {
-        if error is AgentInstancesClient.SessionNeeded { return AgentInstancesClient.sessionNeededText }
-        return error.localizedDescription
-    }
-
-    // MARK: - Private
-
     private func list() async throws -> (items: [AgentInstanceSummary], isComplete: Bool) {
         var all: [AgentInstanceSummary] = []
         var cursor: String?
         for _ in 0..<AgentInstancesClient.maxPages {
-            let page = try await client.list(limit: pageSize, cursor: cursor, tokens: tokens)
+            let page = try await client.list(cursor: cursor, tokens: tokens)
             all.append(contentsOf: page.items)
             cursor = page.nextCursor
             if cursor == nil { return (all, true) }
@@ -159,19 +112,27 @@ final class AgentInstanceStore {
         return (all, false)
     }
 
-    private func records() -> [AgentInstanceRecord] {
-        guard let context else { return [] }
-        return (try? context.fetch(FetchDescriptor<AgentInstanceRecord>())) ?? []
+    private func records() throws -> [AgentInstanceRecord] { try context.fetch(FetchDescriptor<AgentInstanceRecord>()) }
+
+    private func stored(_ id: String) throws -> AgentInstanceRecord? { try records().first { $0.id == id } }
+
+    private func remove(_ record: AgentInstanceRecord) throws {
+        try AgentParts.remove(of: record.id, in: context)
+        context.delete(record)
     }
 
-    private func stored(_ id: String) -> AgentInstanceRecord? { records().first { $0.id == id } }
-
-    private func states() -> [AgentInstanceSync] {
-        records().map { record in
+    private func states() throws -> [AgentInstanceSync] {
+        try records().map { record in
             AgentInstanceSync(
                 id: record.id, baseUpdatedAt: record.base?.updatedAt, isDirty: record.isDirty,
+                isOff: record.deletedAt == nil && !record.setup.sync,
                 deletedAt: record.deletedAt.map { AgentInstanceClock.millis(from: $0) })
         }
+    }
+
+    /// With saving off only a delete is sent: it holds nothing but an id the server already has.
+    private static func isWaiting(_ record: AgentInstanceRecord) -> Bool {
+        record.deletedAt != nil || record.isCopyDeletionPending || (record.isDirty && record.setup.sync)
     }
 
     /// Reads one agent in full and merges it. The record is looked up after the answer, so an edit or a delete made
@@ -179,49 +140,104 @@ final class AgentInstanceStore {
     private func fetch(_ id: String) async throws {
         do {
             let remote = try await client.get(id: id, tokens: tokens)
-            guard let record = stored(id) else {
-                context?.insert(AgentInstanceRecord.make(from: remote))
+            guard let record = try stored(id) else {
+                context.insert(AgentInstanceRecord.make(from: remote))
                 return
             }
             if let deletedAt = record.deletedAt {
                 guard remote.updatedAt > AgentInstanceClock.millis(from: deletedAt) else { return }
                 record.deletedAt = nil
             }
+            // Saving was switched off while the answer was on its way: the server's copy no longer counts here.
+            guard record.setup.sync else { return }
             record.merge(remote)
         } catch AnyRouterError.http(status: 404, message: _) {
             // Deleted on another device. An edit made here since then keeps the agent, and the next push creates it again.
-            guard let record = stored(id) else { return }
-            if record.isDirty { record.base = nil } else { context?.delete(record) }
+            guard let record = try stored(id) else { return }
+            if record.isDirty { try AgentParts.forgetServer(of: record, in: context) } else { try remove(record) }
         }
     }
 
     /// Sends one agent's waiting change. Every answer merges against what was sent, so an edit made while the request was
     /// out stays and stays dirty. The record is looked up again after each answer: it may be gone.
     private func push(_ id: String) async throws {
-        guard let waiting = stored(id) else { return }
-        if waiting.deletedAt != nil {
+        guard let waiting = try stored(id), Self.isWaiting(waiting) else { return }
+        if waiting.deletedAt != nil || waiting.isCopyDeletionPending {
             do {
                 try await client.delete(id: id, tokens: tokens)
             } catch AnyRouterError.http(status: 404, message: _) {
                 // Already gone on the server.
             }
-            if let record = stored(id) { context?.delete(record) }
+            guard let record = try stored(id) else { return }
+            if record.deletedAt != nil { try remove(record) } else { try AgentParts.forgetServer(of: record, in: context) }
             return
         }
         if waiting.base == nil {
             let sent = waiting.makeDTO()
             let saved = try await client.create(sent, tokens: tokens)
             // A retried create answers with the row the first try made. It may lack edits made since, so they stay dirty.
-            stored(id)?.merge(saved, base: saved.hasSameContent(as: sent) ? sent : saved)
+            try stored(id)?.merge(saved, base: saved.hasSameContent(as: sent) ? sent : saved)
         }
-        guard let changed = stored(id), changed.isDirty, changed.deletedAt == nil else { return }
+        guard let changed = try stored(id), changed.isDirty, changed.deletedAt == nil, changed.setup.sync else { return }
         let sent = changed.makeDTO()
         do {
             let saved = try await client.update(id: id, patch: sent, tokens: tokens)
-            stored(id)?.merge(saved, base: sent)
+            try stored(id)?.merge(saved, base: sent)
         } catch AnyRouterError.http(status: 404, message: _) {
             // Deleted on another device while it was edited here. The edit keeps the agent: the next sync creates it again.
-            stored(id)?.base = nil
+            if let record = try stored(id) { try AgentParts.forgetServer(of: record, in: context) }
+        }
+    }
+}
+
+/// What the device keeps for an agent beside its own record.
+@MainActor
+enum AgentParts {
+    static func memory(of id: String, in context: ModelContext) throws -> [AgentMemoryItem] {
+        let owner: String? = id
+        return try context.fetch(FetchDescriptor(predicate: #Predicate<AgentMemoryItem> { $0.agentID == owner }))
+    }
+
+    static func runs(of id: String, in context: ModelContext) throws -> [AgentInstanceRun] {
+        try context.fetch(FetchDescriptor(predicate: #Predicate<AgentInstanceRun> { $0.agentID == id }))
+    }
+
+    static func schedules(of id: String, in context: ModelContext) throws -> [AgentScheduleRecord] {
+        try context.fetch(FetchDescriptor(predicate: #Predicate<AgentScheduleRecord> { $0.agentID == id }))
+    }
+
+    static func threads(of id: String, in context: ModelContext) throws -> [ThreadRecord] {
+        let owner: String? = id
+        return try context.fetch(FetchDescriptor(predicate: #Predicate<ThreadRecord> { $0.agentID == owner }))
+    }
+
+    /// Removes an agent's memory, runs and schedules. Its chat stays as a plain chat, and an item it shared with the other
+    /// agents stays theirs. AnyRouter drops its own copies when the agent is deleted there.
+    static func remove(of id: String, in context: ModelContext) throws {
+        for item in try memory(of: id, in: context) {
+            if item.scope == .user { item.agentID = nil } else { context.delete(item) }
+        }
+        for run in try runs(of: id, in: context) { context.delete(run) }
+        for schedule in try schedules(of: id, in: context) { context.delete(schedule) }
+        for thread in try threads(of: id, in: context) { thread.agentID = nil }
+    }
+
+    /// AnyRouter no longer has the agent, so it has none of its parts either. The agent stays here, whole; if it is saved
+    /// again it starts over as a new one. Deletes that were waiting are done.
+    static func forgetServer(of record: AgentInstanceRecord, in context: ModelContext) throws {
+        record.base = nil
+        record.isDirty = true
+        record.isCopyDeletionPending = false
+        for item in try memory(of: record.id, in: context) where item.scope == .agent {
+            if item.deletedAt != nil { context.delete(item) } else { (item.baseUpdatedAt, item.isDirty) = (nil, true) }
+        }
+        for run in try runs(of: record.id, in: context) { (run.isOnServer, run.isDirty) = (false, true) }
+        for schedule in try schedules(of: record.id, in: context) {
+            if schedule.deletedAt != nil {
+                context.delete(schedule)
+            } else {
+                (schedule.baseUpdatedAt, schedule.isDirty) = (nil, true)
+            }
         }
     }
 }

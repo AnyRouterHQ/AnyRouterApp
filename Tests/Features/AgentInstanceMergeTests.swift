@@ -44,6 +44,12 @@ struct AgentInstancePlanTests {
         #expect(result == AgentInstancePlan(toPurge: ["dropped"]))
     }
 
+    @Test func anAgentThatIsNotSavedIsLeftAlone() {
+        let off = AgentInstanceSync(id: "a", baseUpdatedAt: 100, isOff: true)
+        #expect(plan([listed("a", 200)], off) == AgentInstancePlan(), "a kept copy is not read back")
+        #expect(plan([], off) == AgentInstancePlan(), "and its absence removes nothing")
+    }
+
     @Test func aDeleteLosesOnlyToAChangeMadeAfterIt() {
         let deleted = AgentInstanceSync(id: "a", baseUpdatedAt: 100, isDirty: true, deletedAt: 200)
         #expect(plan([listed("a", 300)], deleted).toFetch == ["a"])

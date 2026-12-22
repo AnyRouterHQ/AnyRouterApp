@@ -25,6 +25,12 @@ Rules:
 - **Sync is per agent.** "Save to AnyRouter" is shown when the agent is made, on when signed in, and says what is saved:
   setup, memory, schedules and run summaries. Off means nothing about that agent leaves the device except what its model
   and tools need. The app's own memories (D28) are never part of it.
+- **Stopping the sync asks about the copy.** Turning "Save to AnyRouter" off for an agent that AnyRouter has asks the user
+  to keep or to delete that copy. Kept: nothing more is sent, and the copy is never read back, so a pull neither overwrites
+  the agent on this device nor adds it a second time. Deleted: the next sync sends `DELETE /agent/instances/:id`, and the
+  agent stays whole on this device. Other devices then lose the agent, unless they hold an edit that was not sent. Turning
+  saving on again merges with a kept copy, or creates a new one. The switch belongs to one device: it is not sent.
+  Deleting the agent itself deletes its copy too, also while saving is off; that request holds only the id.
 - **An agent chat is a chat.** Setting `ThreadRecord.agentID` reuses the composer, tools, approvals, compaction and the
   resumable run. No second chat screen.
 

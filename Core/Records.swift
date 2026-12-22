@@ -44,6 +44,8 @@ final class ThreadRecord {
     /// compaction starts the prompt over, so the next message picks again. Defaults keep old stores working.
     var toolPick: [String] = []
     var toolPickCompactions = 0
+    /// The agent this chat belongs to (`AgentInstanceRecord.id`), nil for a plain chat. Optional so existing stores migrate.
+    var agentID: String?
     @Relationship(deleteRule: .cascade, inverse: \MessageRecord.thread)
     var messages: [MessageRecord] = []
 
@@ -211,7 +213,8 @@ extension ModelContainer {
         let configuration = storeURL.map { ModelConfiguration(url: $0) } ?? ModelConfiguration(isStoredInMemoryOnly: inMemory)
         return try ModelContainer(
             for: ThreadRecord.self, MessageRecord.self, DecisionRunRecord.self, MemoryRecord.self, AgentRunRecord.self, SkillRecord.self,
-            ArtifactRecord.self, SavedDecisionApp.self, AgentInstanceRecord.self, configurations: configuration
+            ArtifactRecord.self, SavedDecisionApp.self, AgentInstanceRecord.self, AgentMemoryItem.self, AgentInstanceRun.self,
+            AgentScheduleRecord.self, configurations: configuration
         )
     }
 }

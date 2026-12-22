@@ -1,0 +1,193 @@
+import Foundation
+import SwiftData
+
+enum AgentMemoryScope: String, Codable, CaseIterable, Sendable {
+    /// Belongs to one agent.
+    case agent
+    /// Shared by all of the user's agents.
+    case user
+}
+
+/// Who wrote a memory item. The Memory page shows it, because an agent may have read untrusted text before it wrote.
+enum AgentMemorySource: String, Codable, CaseIterable, Sendable {
+    case user, agent, tidy
+}
+
+/// One fact an agent remembers. It reaches a model as data, never as instructions.
+@Model final class AgentMemoryItem {
+    @Attribute(.unique) var id: String
+    /// The agent it was written under. A `user` item keeps it as its origin; nil once that agent is deleted.
+    var agentID: String?
+    var scopeRaw: String
+    var kind: String
+    var text: String
+    var sourceRaw: String
+    var createdAt: Date
+    var updatedAt: Date
+    /// Non-nil while a delete is waiting to reach the server. The text is erased at once.
+    var deletedAt: Date?
+    var isDirty: Bool = true
+    /// `updatedAt` of the server's copy this record last held. Nil until the item has reached the server.
+    var baseUpdatedAt: Int64?
+    /// Written under an agent that is not saved to AnyRouter: a shared item does not leave through another agent.
+    var isLocalOnly: Bool = false
+
+    init(
+        id: String = UUID().uuidString.lowercased(), agentID: String?, scope: AgentMemoryScope, kind: String, text: String,
+        source: AgentMemorySource, isLocalOnly: Bool = false, now: Date = Date()
+    ) {
+        self.id = id
+        self.agentID = agentID
+        self.scopeRaw = scope.rawValue
+        self.kind = kind
+        self.text = text
+        self.sourceRaw = source.rawValue
+        self.isLocalOnly = isLocalOnly
+        self.createdAt = now
+        self.updatedAt = now
+    }
+
+    /// An unknown raw value reads as the narrow scope, which shows the item to one agent only.
+    var scope: AgentMemoryScope { AgentMemoryScope(rawValue: scopeRaw) ?? .agent }
+    /// An unknown raw value reads as written by the agent, the source that is trusted least.
+    var source: AgentMemorySource { AgentMemorySource(rawValue: sourceRaw) ?? .agent }
+}
+
+enum AgentRunTrigger: String, Codable, CaseIterable, Sendable {
+    case message, manual, schedule
+}
+
+/// The state of one run of an agent. `AgentRunStatus` is the finer state of the reply it writes.
+enum AgentInstanceRunStatus: String, Codable, CaseIterable, Sendable {
+    case running, done, failed, cancelled
+    case waitingApproval = "waiting_approval"
+
+    /// A final run does not change again.
+    var isFinal: Bool { self == .done || self == .failed || self == .cancelled }
+}
+
+/// Why a run failed, as `errorCode` on the wire.
+enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
+    case dailyLimit = "run_limit"
+    case toolRoundLimit = "tool_round_limit"
+    case modelUnavailable = "model_unavailable"
+    case offline
+    case signedOut = "signed_out"
+    case noCredit = "no_credit"
+    case other
+}
+
+/// One run of an agent, as the run history shows it. The messages are in the agent's chat; nothing of them is here.
+@Model final class AgentInstanceRun {
+    @Attribute(.unique) var id: String
+    var agentID: String
+    var triggerRaw: String
+    var scheduleID: String?
+    /// The slot a scheduled run is for. With `scheduleID` it is the claim that keeps a second device from running it.
+    var dueAt: Date?
+    var statusRaw: String
+    var modelRef: String?
+    var deviceID: String?
+    var deviceName: String?
+    var summary: String?
+    var errorCode: String?
+    var inputTokens: Int = 0
+    var outputTokens: Int = 0
+    /// Nil when nothing was billed for the run, as with a model on this device.
+    var costUSD: Double?
+    var toolCalls: Int = 0
+    var startedAt: Date
+    var updatedAt: Date
+    var endedAt: Date?
+    /// The reply in the agent's chat. Local only: nil for a run of another device.
+    var messageID: UUID?
+    var isDirty: Bool = true
+    /// Whether AnyRouter has the run, so the next change is an update and not a start.
+    var isOnServer: Bool = false
+
+    init(
+        id: String = UUID().uuidString.lowercased(), agentID: String, trigger: AgentRunTrigger, scheduleID: String? = nil,
+        dueAt: Date? = nil, modelRef: String? = nil, now: Date = Date()
+    ) {
+        self.id = id
+        self.agentID = agentID
+        self.triggerRaw = trigger.rawValue
+        self.scheduleID = scheduleID
+        self.dueAt = dueAt
+        self.statusRaw = AgentInstanceRunStatus.running.rawValue
+        self.modelRef = modelRef
+        self.startedAt = now
+        self.updatedAt = now
+    }
+
+    /// An unknown raw value reads as started by hand.
+    var trigger: AgentRunTrigger { AgentRunTrigger(rawValue: triggerRaw) ?? .manual }
+
+    /// An unknown raw value reads as failed: a run this build cannot place is not shown as working or as done.
+    var status: AgentInstanceRunStatus {
+        get { AgentInstanceRunStatus(rawValue: statusRaw) ?? .failed }
+        set { statusRaw = newValue.rawValue }
+    }
+
+    /// Nil when the run did not fail. A code this version does not know reads as `other`.
+    var failure: AgentRunFailure? {
+        get { errorCode.map { AgentRunFailure(rawValue: $0) ?? .other } }
+        set { errorCode = newValue?.rawValue }
+    }
+}
+
+/// When an agent wakes, and what it is asked then. The time is "not before": iOS decides when an app may run.
+@Model final class AgentScheduleRecord {
+    @Attribute(.unique) var id: String
+    var agentID: String
+    var title: String
+    var prompt: String
+    var ruleJSON: Data?
+    /// An IANA name, such as "Asia/Ho_Chi_Minh". Clock times follow it wherever the device is.
+    var timeZoneID: String
+    var isEnabled: Bool
+    var lastRunAt: Date?
+    var createdAt: Date
+    var updatedAt: Date
+    /// Slots up to this moment are not due (`AgentScheduleTiming.activeFrom`). Local only.
+    var activeFrom: Date
+    /// Non-nil while a delete is waiting to reach the server.
+    var deletedAt: Date?
+    var isDirty: Bool = true
+    /// `updatedAt` of the server's copy this record last held. Nil until the schedule has reached the server.
+    var baseUpdatedAt: Int64?
+
+    init(
+        id: String = UUID().uuidString.lowercased(), agentID: String, title: String, prompt: String, rule: AgentScheduleRule,
+        timeZoneID: String, isEnabled: Bool = true, now: Date = Date()
+    ) {
+        self.id = id
+        self.agentID = agentID
+        self.title = title
+        self.prompt = prompt
+        self.ruleJSON = try? JSONEncoder().encode(rule)
+        self.timeZoneID = timeZoneID
+        self.isEnabled = isEnabled
+        self.createdAt = now
+        self.updatedAt = now
+        self.activeFrom = now
+    }
+
+    /// Nil for a rule this version cannot read. Such a schedule is kept as it is and never runs here.
+    var rule: AgentScheduleRule? {
+        get { ruleJSON.flatMap { try? JSONDecoder().decode(AgentScheduleRule.self, from: $0) } }
+        set { ruleJSON = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
+    /// Nil when the schedule never comes due: off, deleted, or with a rule or a time zone this device does not know.
+    var timing: AgentScheduleTiming? {
+        guard isEnabled, deletedAt == nil, let rule, let timeZone = TimeZone(identifier: timeZoneID) else { return nil }
+        return AgentScheduleTiming(
+            rule: rule, timeZone: timeZone, createdAt: createdAt, activeFrom: activeFrom, lastRunAt: lastRunAt)
+    }
+
+    /// The slot that waits to run, or else the next one. A date at or before `now` means it runs as soon as it can.
+    func nextDue(at now: Date = Date()) -> Date? {
+        timing.flatMap { $0.dueSlot(at: now) ?? $0.nextSlot(after: now) }
+    }
+}

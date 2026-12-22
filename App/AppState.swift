@@ -45,6 +45,8 @@ final class AppState {
     let clipboard = ClipboardLauncher(probe: DemoData.pasteboard)
     let network = NetworkStatus()
     let decisions: DecisionsStore
+    /// The user's persistent agents. `AnyRouterApp` attaches the data store once it is open.
+    let agents: AgentStore
     /// The cloud image reader for Extract, given a file name; nil while signed out. Never handed to a tool.
     @ObservationIgnored var cloudOCR: (String?) -> (any ImageTextReading)? = { _ in nil }
     /// The sign-in key, read only by the Skills page to sync the user's hub skills. Never handed to a model or a tool.
@@ -96,6 +98,8 @@ final class AppState {
             warmUp = { _ in }
             demo.models.catalogSource = DemoCatalogSource()
             decisions = DecisionsStore(service: DemoDecisionsService(), models: demo.models)
+            agents = AgentStore()
+            agents.isSignedIn = { demo.account.state.isSignedIn }
             listArtifacts = { DemoData.remoteArtifacts() }
             publishArtifact = { _ in DemoData.publishedArtifact }
             reportReply = { _ in }
@@ -199,6 +203,8 @@ final class AppState {
         deleteAccount = { try await accountClient.deleteAccount(tokens: tokenStore) }
         loadArtifactPreview = { try await ArtifactPreviewLoader().load($0, tokens: tokenStore) }
         account = accountAdapter
+        agents = AgentStore(client: AgentInstancesClient(sessionToken: { try await signer.sessionToken() }), tokens: tokenStore)
+        agents.isSignedIn = { accountAdapter.state.isSignedIn }
         let hubSignpost = Perf.signposter.beginInterval("launch.hub")
         // Voice models download on the same background session as chat models, so they finish while the app is away.
         let downloads = ModelDownloadManager(telemetry: telemetry)

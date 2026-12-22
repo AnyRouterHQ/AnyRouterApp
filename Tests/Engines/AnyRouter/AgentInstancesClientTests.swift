@@ -133,6 +133,15 @@ struct AgentInstancesClientTests {
         #expect(updated.name == "Renamed" && updated.updatedAt == 6 && updated.config == ["x": .number(1)])
     }
 
+    @Test func aNewAgentNamesItsStatusOnlyWhenItIsPaused() throws {
+        func status(_ body: Data) throws -> JSONValue? { try JSONDecoder().decode([String: JSONValue].self, from: body)["status"] }
+        var dto = AgentInstanceDTO(id: "a1", name: "Bot")
+        #expect(try status(AgentInstancesClient.createBody(dto)) == nil)
+        #expect(try status(AgentInstancesClient.patchBody(dto)) == .string("active"))
+        dto.status = .paused
+        #expect(try status(AgentInstancesClient.createBody(dto)) == .string("paused"))
+    }
+
     @Test func getFetchesOneInstance() async throws {
         let api = StubbedAPI { request in
             guard request.url?.path == "/api/v1/agent/instances/a1" && request.httpMethod == "GET" else {

@@ -20,6 +20,7 @@ struct AgentInstanceDTO: Codable, Equatable, Sendable, Identifiable {
     var description: String? = nil
     var icon: String? = nil
     var modelRef: String? = nil
+    var status = AgentStatus.active
     var config: [String: JSONValue] = [:]
     var metadata: [String: JSONValue] = [:]
     var authConfigured: Bool = false
@@ -28,22 +29,25 @@ struct AgentInstanceDTO: Codable, Equatable, Sendable, Identifiable {
     var updatedAt: Int64 = 0
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, icon, modelRef, config, metadata
+        case id, name, description, icon, modelRef, status, config, metadata
         case authConfigured, authHint, createdAt, updatedAt
     }
 }
 
 extension AgentInstanceDTO {
     /// `config` must be there: a payload without it is a summary, and reading it as an empty document would erase the
-    /// agent's setup. The other fields fall back to their defaults.
+    /// agent's setup. The other fields fall back to their defaults. A status this version does not know reads as paused,
+    /// the one that runs nothing.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let status = try c.decodeIfPresent(String.self, forKey: .status).map { AgentStatus(rawValue: $0) ?? .paused }
         self.init(
             id: try c.decode(String.self, forKey: .id),
             name: try c.decode(String.self, forKey: .name),
             description: try c.decodeIfPresent(String.self, forKey: .description),
             icon: try c.decodeIfPresent(String.self, forKey: .icon),
             modelRef: try c.decodeIfPresent(String.self, forKey: .modelRef),
+            status: status ?? .active,
             config: try c.decode([String: JSONValue].self, forKey: .config),
             metadata: try c.decodeIfPresent([String: JSONValue].self, forKey: .metadata) ?? [:],
             authConfigured: try c.decodeIfPresent(Bool.self, forKey: .authConfigured) ?? false,
@@ -55,7 +59,7 @@ extension AgentInstanceDTO {
     /// The fields a user edits, without the ones the server owns.
     func hasSameContent(as other: AgentInstanceDTO) -> Bool {
         name == other.name && description == other.description && icon == other.icon && modelRef == other.modelRef
-            && config == other.config && metadata == other.metadata
+            && status == other.status && config == other.config && metadata == other.metadata
     }
 
     /// `local` and `remote` both started from `base`. A field only one side changed keeps that change; a field both sides
@@ -80,6 +84,7 @@ extension AgentInstanceDTO {
         result.description = pick(base.description, local.description, remote.description)
         result.icon = pick(base.icon, local.icon, remote.icon)
         result.modelRef = pick(base.modelRef, local.modelRef, remote.modelRef)
+        result.status = pick(base.status, local.status, remote.status)
         result.config = pickKeys(\.config)
         result.metadata = pickKeys(\.metadata)
         return result
@@ -106,6 +111,7 @@ enum AgentInstanceClock {
     var detailDescription: String?
     var icon: String?
     var modelRef: String?
+    var statusRaw: String = "active"
     var configJSON: Data?
     var metadataJSON: Data?
     var authConfigured: Bool
@@ -120,6 +126,8 @@ enum AgentInstanceClock {
     var lastSyncedAt: Date?
     /// The document as the server last had it, as JSON. Nil until the agent has reached the server.
     var baseJSON: Data?
+    /// The user stopped saving the agent and asked for its copy on AnyRouter to be deleted; the server has not confirmed yet.
+    var isCopyDeletionPending: Bool = false
 
     init(
         id: String, name: String, detailDescription: String? = nil, icon: String? = nil, modelRef: String? = nil,
@@ -137,6 +145,18 @@ enum AgentInstanceClock {
         self.updatedAt = updatedAt
         self.isDirty = isDirty
         self.deletedAt = deletedAt
+    }
+
+    /// An unknown raw value reads as paused, the status that runs nothing.
+    var status: AgentStatus {
+        get { AgentStatus(rawValue: statusRaw) ?? .paused }
+        set { statusRaw = newValue.rawValue }
+    }
+
+    /// `config`, typed. Writing it keeps the keys this version does not know.
+    var setup: AgentConfig {
+        get { AgentConfig(document: config) }
+        set { config = newValue.document }
     }
 
     var config: [String: JSONValue] {
@@ -157,7 +177,7 @@ enum AgentInstanceClock {
     func makeDTO() -> AgentInstanceDTO {
         AgentInstanceDTO(
             id: id, name: name, description: detailDescription, icon: icon, modelRef: modelRef,
-            config: config, metadata: metadata,
+            status: status, config: config, metadata: metadata,
             authConfigured: authConfigured, authHint: authHint,
             createdAt: AgentInstanceClock.millis(from: createdAt),
             updatedAt: AgentInstanceClock.millis(from: updatedAt))
@@ -174,6 +194,7 @@ enum AgentInstanceClock {
         detailDescription = merged.description
         icon = merged.icon
         modelRef = merged.modelRef
+        status = merged.status
         config = merged.config
         metadata = merged.metadata
         authConfigured = remote.authConfigured

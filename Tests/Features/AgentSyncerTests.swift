@@ -1,0 +1,262 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import AnyRouter
+
+@MainActor
+struct AgentSyncerTests {
+    private let server = AgentServerDouble()
+    private let context: ModelContext
+
+    init() throws { context = ModelContext(try ModelContainer.anyRouter(inMemory: true)) }
+
+    private func makeSyncer(tokens: FakeTokens = FakeTokens("sk-ar-test")) -> AgentSyncer {
+        let api = server.makeAPI()
+        return AgentSyncer(
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" }),
+            tokens: tokens, context: context)
+    }
+
+    private func records() throws -> [AgentInstanceRecord] { try context.fetch(FetchDescriptor<AgentInstanceRecord>()) }
+
+    private func record(_ id: String) throws -> AgentInstanceRecord? {
+        try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first { $0.id == id }
+    }
+
+    @Test func aSyncReadsTheWholeAgentAndASecondOneReadsOnlyTheList() async throws {
+        server.put("a", config: ["goal": .string("Watch the news")])
+        let syncer = makeSyncer()
+        try await syncer.run()
+        #expect(try records().map(\.id) == ["a"])
+        #expect(try record("a")?.config == ["goal": .string("Watch the news")])
+        try await syncer.run()
+        #expect(server.requests == ["GET", "GET a", "GET"])
+    }
+
+    /// The bug this layer had: the list has no `config`, a pull wrote the missing field over the agent's, and the next
+    /// edit sent the blank to the server.
+    @Test func aSyncAndThenAnEditKeepTheConfigOnBothSides() async throws {
+        server.put("a", config: ["goal": .string("Watch the news")])
+        let syncer = makeSyncer()
+        try await syncer.run()
+        try await syncer.run()
+        let agent = try #require(try record("a"))
+        agent.name = "Renamed"
+        agent.updatedAt = Date()
+        agent.isDirty = true
+        try await syncer.run()
+        #expect(server.name(of: "a") == "Renamed" && server.config(of: "a") == ["goal": .string("Watch the news")])
+        #expect(!agent.isDirty && agent.config == ["goal": .string("Watch the news")])
+    }
+
+    @Test func editsOnTwoDevicesMerge() async throws {
+        server.put("a", config: ["goal": .string("old"), "maxRunsPerDay": .number(24)])
+        let syncer = makeSyncer()
+        try await syncer.run()
+        let agent = try #require(try record("a"))
+        agent.config["goal"] = .string("new")
+        agent.isDirty = true
+        server.put("a", name: "Renamed elsewhere", config: ["goal": .string("old"), "maxRunsPerDay": .number(5)])
+        try await syncer.run()
+        #expect(server.name(of: "a") == "Renamed elsewhere")
+        #expect(server.config(of: "a") == ["goal": .string("new"), "maxRunsPerDay": .number(5)])
+        #expect(agent.name == "Renamed elsewhere" && !agent.isDirty)
+    }
+
+    @Test func anAgentWhoseNewerCopyCannotBeReadIsNotPushed() async throws {
+        server.put("a", config: ["goal": .string("old")])
+        server.put("b")
+        let syncer = makeSyncer()
+        try await syncer.run()
+        for agent in try context.fetch(FetchDescriptor<AgentInstanceRecord>()) {
+            agent.name = "Edited"
+            agent.isDirty = true
+        }
+        server.put("a", config: ["goal": .string("theirs")])
+        server.refuse("GET a", status: 500)
+        await #expect(throws: AnyRouterError.http(status: 500, message: "Refused 500")) { try await syncer.run() }
+        #expect(server.config(of: "a") == ["goal": .string("theirs")] && !server.requests.contains("PATCH a"))
+        #expect(try record("a")?.isDirty == true)
+        #expect(server.name(of: "b") == "Edited", "one refused agent does not hold the others back")
+        server.refuse("GET a", status: nil)
+        try await syncer.run()
+        #expect(server.name(of: "a") == "Edited")
+        #expect(server.config(of: "a") == ["goal": .string("theirs")])
+    }
+
+    @Test func anAgentMissingFromTheListIsRemovedOnlyWhenTheServerSaysItIsGone() async throws {
+        server.put("moved")
+        server.put("gone")
+        let syncer = makeSyncer()
+        try await syncer.run()
+        server.leaveOutOfTheList("moved")
+        server.remove("gone")
+        try await syncer.run()
+        #expect(try records().map(\.id) == ["moved"])
+    }
+
+    @Test func aListThatNeverEndsRemovesNothing() async throws {
+        server.put("a")
+        let syncer = makeSyncer()
+        try await syncer.run()
+        server.remove("a")
+        server.neverFinishTheList()
+        try await syncer.run()
+        #expect(try records().map(\.id) == ["a"])
+        #expect(server.requests.suffix(AgentInstancesClient.maxPages).allSatisfy { $0 == "GET" })
+    }
+
+    @Test func aNewAgentIsCreatedAndADeletedOneGoesAway() async throws {
+        server.put("old")
+        let syncer = makeSyncer()
+        try await syncer.run()
+        context.insert(AgentInstanceRecord(id: "new", name: "New", isDirty: true))
+        try record("old")?.deletedAt = Date()
+        try await syncer.run()
+        #expect(server.name(of: "new") == "New" && server.name(of: "old") == nil)
+        #expect(try records().map(\.id) == ["new"])
+        #expect(try record("new")?.isDirty == false)
+        #expect(try record("old") == nil)
+    }
+
+    @Test func aRetriedCreateSendsTheEditsMadeSince() async throws {
+        server.put("a", name: "First try")
+        server.leaveOutOfTheList("a")
+        context.insert(AgentInstanceRecord(id: "a", name: "Edited since", isDirty: true))
+        try await makeSyncer().run()
+        #expect(server.requests == ["GET", "POST", "PATCH a"])
+        #expect(server.name(of: "a") == "Edited since")
+        #expect(try record("a")?.isDirty == false)
+    }
+
+    @Test func anEditOutlivesADeleteOnAnotherDevice() async throws {
+        server.put("a", config: ["goal": .string("g")])
+        let syncer = makeSyncer()
+        try await syncer.run()
+        let agent = try #require(try record("a"))
+        agent.name = "Still wanted"
+        agent.isDirty = true
+        server.remove("a")
+        try await syncer.run()
+        try await syncer.run()
+        #expect(server.name(of: "a") == "Still wanted" && server.config(of: "a") == ["goal": .string("g")])
+    }
+
+    @Test func aChangeMadeAfterADeleteBringsTheAgentBack() async throws {
+        server.put("a")
+        let syncer = makeSyncer()
+        try await syncer.run()
+        try record("a")?.deletedAt = AgentInstanceClock.date(fromMillis: 2_500)
+        server.put("a", name: "Changed later")
+        try await syncer.run()
+        #expect(try records().map(\.name) == ["Changed later"])
+        // Deleted here after everything the server has, and already gone there: the 404 counts as done.
+        try record("a")?.deletedAt = Date()
+        server.refuse("DELETE a", status: 404)
+        try await syncer.run()
+        #expect(try record("a") == nil)
+    }
+
+    @Test func signedOutAndSessionErrorsAreThrownWithoutARequest() async throws {
+        await #expect(throws: AnyRouterError.signedOut) { try await makeSyncer(tokens: FakeTokens(nil)).run() }
+        let api = server.makeAPI()
+        let noSession = AgentSyncer(
+            client: AgentInstancesClient(
+                config: api.config, session: api.session, sessionToken: { throw ClerkSignInFailure.message("ended") }),
+            tokens: FakeTokens("sk-ar-test"), context: context)
+        await #expect(throws: AgentInstancesClient.SessionNeeded()) { try await noSession.run() }
+        #expect(server.requests.isEmpty)
+    }
+
+    /// Reads agent "a" from the server, then gives it a memory item, a run and a schedule that the server has too.
+    private func syncedAgent(_ syncer: AgentSyncer) async throws -> AgentInstanceRecord {
+        server.put("a", config: ["goal": .string("g")])
+        try await syncer.run()
+        let item = AgentMemoryItem(agentID: "a", scope: .agent, kind: "fact", text: "Likes tea", source: .user)
+        (item.baseUpdatedAt, item.isDirty) = (1_000, false)
+        let run = AgentInstanceRun(agentID: "a", trigger: .manual)
+        (run.isOnServer, run.isDirty) = (true, false)
+        let schedule = AgentScheduleRecord(
+            agentID: "a", title: "", prompt: "Look", rule: .daily(hour: 8, minute: 0), timeZoneID: "UTC")
+        (schedule.baseUpdatedAt, schedule.isDirty) = (1_000, false)
+        context.insert(item)
+        context.insert(run)
+        context.insert(schedule)
+        return try #require(try record("a"))
+    }
+
+    @Test func aKeptCopyIsNeverReadBackAndNothingIsSent() async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        agent.setup.sync = false
+        agent.name = "Only here"
+        agent.isDirty = true
+        server.put("a", name: "Changed there")
+        let before = server.requests.count
+        try await syncer.run()
+        #expect(Array(server.requests.dropFirst(before)) == ["GET"])
+        #expect(try records().map(\.name) == ["Only here"] && server.name(of: "a") == "Changed there")
+        // Gone from the server, by whatever way: the agent on this device stays.
+        server.remove("a")
+        try await syncer.run()
+        #expect(try records().map(\.name) == ["Only here"])
+    }
+
+    @Test func savingAgainMergesWithTheKeptCopy() async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        agent.setup.sync = false
+        agent.name = "Only here"
+        agent.isDirty = true
+        try await syncer.run()
+        agent.setup.sync = true
+        try await syncer.run()
+        #expect(server.name(of: "a") == "Only here" && server.config(of: "a")?["goal"] == .string("g"))
+        #expect(try records().count == 1 && !agent.isDirty)
+    }
+
+    @Test func deletingTheCopyLeavesTheAgentWholeOnTheDevice() async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        let forgotten = AgentMemoryItem(agentID: "a", scope: .agent, kind: "fact", text: "", source: .user)
+        forgotten.deletedAt = Date()
+        let dropped = AgentScheduleRecord(
+            agentID: "a", title: "", prompt: "Old", rule: .daily(hour: 9, minute: 0), timeZoneID: "UTC")
+        dropped.deletedAt = Date()
+        context.insert(forgotten)
+        context.insert(dropped)
+        agent.setup.sync = false
+        agent.isCopyDeletionPending = true
+        server.refuse("DELETE a", status: 500)
+        await #expect(throws: AnyRouterError.self) { try await syncer.run() }
+        #expect(agent.isCopyDeletionPending && server.name(of: "a") != nil, "it waits for the next sync")
+        server.refuse("DELETE a", status: nil)
+        try await syncer.run()
+        #expect(server.name(of: "a") == nil && !agent.isCopyDeletionPending && agent.base == nil)
+        #expect(agent.setup.goal == "g")
+        let item = try #require(try AgentParts.memory(of: "a", in: context).first)
+        #expect(item.text == "Likes tea" && item.baseUpdatedAt == nil && item.isDirty)
+        let run = try #require(try AgentParts.runs(of: "a", in: context).first)
+        #expect(!run.isOnServer && run.isDirty)
+        #expect(try AgentParts.schedules(of: "a", in: context).map(\.prompt) == ["Look"])
+        try await syncer.run()
+        #expect(server.name(of: "a") == nil, "an agent that is not saved is not created again")
+    }
+
+    @Test func anAgentDeletedOnAnotherDeviceTakesItsPartsWithIt() async throws {
+        let syncer = makeSyncer()
+        _ = try await syncedAgent(syncer)
+        let shared = AgentMemoryItem(agentID: "a", scope: .user, kind: "fact", text: "Lives in Hue", source: .user)
+        let chat = ThreadRecord(title: "Bot")
+        chat.agentID = "a"
+        context.insert(shared)
+        context.insert(chat)
+        server.remove("a")
+        try await syncer.run()
+        #expect(try records().isEmpty)
+        #expect(try context.fetch(FetchDescriptor<AgentMemoryItem>()).map(\.text) == ["Lives in Hue"])
+        #expect(try context.fetchCount(FetchDescriptor<AgentInstanceRun>()) == 0)
+        #expect(try context.fetchCount(FetchDescriptor<AgentScheduleRecord>()) == 0)
+        #expect(shared.agentID == nil && chat.agentID == nil)
+    }
+}

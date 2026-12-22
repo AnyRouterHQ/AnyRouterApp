@@ -194,6 +194,7 @@ enum DemoData {
         }
         insertSwitchThread(in: context, at: now)
         insertArtifacts(in: context, at: now)
+        insertAgents(in: context, at: now)
         if artifactChat { insertArtifactThread(in: context, at: now) }
         if tools { insertToolThread(in: context, at: now) }
         if sources { insertSourcesThread(in: context, at: now) }

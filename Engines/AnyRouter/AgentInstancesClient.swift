@@ -16,7 +16,9 @@ struct AgentInstancePage: Equatable, Sendable {
 /// `SessionNeeded`; this never clears the key or signs the user out.
 struct AgentInstancesClient: Sendable {
     /// No Clerk session stands behind the device key, or the server refused the one sent.
-    struct SessionNeeded: Error, Equatable {}
+    struct SessionNeeded: LocalizedError, Equatable {
+        var errorDescription: String? { AgentInstancesClient.sessionNeededText }
+    }
 
     var config: AnyRouterConfig = .standard
     var session: URLSession = .shared
@@ -26,7 +28,7 @@ struct AgentInstancesClient: Sendable {
     static let pageSize = 100
     /// Stops a cursor that never ends, as `ArtifactsClient.maxPages` does.
     static let maxPages = 10
-    static let sessionNeededText = "Sign out, then sign in again to sync agent instances."
+    static let sessionNeededText = "Sign out, then sign in again to sync your agents."
 
     private var collectionURL: URL {
         // Append component by component, as ArtifactsClient does, so the base path `/api/v1` is preserved.
@@ -123,6 +125,8 @@ struct AgentInstancesClient: Sendable {
     static func createBody(_ dto: AgentInstanceDTO) throws -> Data {
         var body = editableBody(dto)
         body["id"] = dto.id
+        // A new agent is active unless the body says otherwise.
+        if dto.status == .active { body["status"] = nil }
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes])
     }
 
@@ -133,6 +137,7 @@ struct AgentInstancesClient: Sendable {
     private static func editableBody(_ dto: AgentInstanceDTO) -> [String: Any] {
         var body: [String: Any] = [
             "name": dto.name,
+            "status": dto.status.rawValue,
             "config": dto.config.mapValues { jsonValue($0) },
             "metadata": dto.metadata.mapValues { jsonValue($0) },
         ]
