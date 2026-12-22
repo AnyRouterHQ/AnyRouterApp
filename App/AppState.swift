@@ -80,7 +80,11 @@ final class AppState {
         let launchSignpost = Perf.signposter.beginInterval("launch.appstate")
         defer { Perf.signposter.endInterval("launch.appstate", launchSignpost) }
         let tokenStore = dependencies.tokenStore
-        if !DemoData.isEnabled { Task.detached { AttachmentStore.shared.purgePending() } }
+        if DemoData.isEnabled {
+            if !DemoData.keepsStore { ChatDraftStore.shared.removeAll() }
+        } else {
+            Task.detached { AttachmentStore.shared.purgePending { ChatDraftStore.shared.attachmentPaths } }
+        }
         let integrations = IntegrationsStore(anyRouterToken: { tokenStore.token() })
         self.integrations = integrations
         tokens = tokenStore

@@ -16,10 +16,11 @@ enum ThreadActions {
         thread.titleSource = .user
     }
 
-    /// The thread's attachment files go with it, and so do its artifacts that were never published. A published one stays in
+    /// The thread's draft and attachment files go with it, and so do its artifacts that were never published. A published one stays in
     /// the Artifacts list: its page still exists on AnyRouter.
     static func delete(_ thread: ThreadRecord, in context: ModelContext, files: AttachmentStore = .shared,
-                       artifacts: ArtifactFiles = .shared) {
+                       artifacts: ArtifactFiles = .shared, drafts: ChatDraftStore = .shared) {
+        drafts.discard(thread.id, files: files)
         files.deleteThread(thread.id)
         for artifact in thread.messages.flatMap(\.artifacts) where artifact.remoteID == nil {
             artifacts.delete(artifact.localID)
@@ -31,7 +32,8 @@ enum ThreadActions {
     /// Removes every thread; messages go with them (cascade). Every artifact on the device goes too; published ones still
     /// exist on AnyRouter. The saved preview pages of private artifacts go too.
     static func deleteAll(in context: ModelContext, files: AttachmentStore = .shared, artifacts: ArtifactFiles = .shared,
-                          previews: ArtifactPreviewCache = .shared) {
+                          previews: ArtifactPreviewCache = .shared, drafts: ChatDraftStore = .shared) {
+        drafts.removeAll()
         files.deleteAll()
         artifacts.deleteAll()
         previews.removeAll()

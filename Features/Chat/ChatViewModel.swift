@@ -26,7 +26,10 @@ final class ChatViewModel {
     private(set) var ingesting = 0
     @ObservationIgnored private var ingestTasks: [Task<Void, Never>] = []
     private(set) var failedAttachmentIDs: Set<UUID> = []
-    let draftThreadID = UUID()
+    /// The id that the thread of a new chat gets at its first send.
+    let draftThreadID: UUID
+    /// The chat's id from the start: a new chat has it before it has a thread, and a deleted one still has it.
+    let id: UUID
 
     @ObservationIgnored var onThreadCreated: (@MainActor (UUID) -> Void)?
     /// Called when a reply with text ends, with that text, before a queued message starts the next reply. The end is an
@@ -44,6 +47,10 @@ final class ChatViewModel {
     @ObservationIgnored private let skipsToolsOffline: @MainActor (ToolContext) -> Bool
     @ObservationIgnored private let webSearch: PreSearcher
     @ObservationIgnored let attachmentStore: AttachmentStore
+    /// Where the unsent message is kept. Nil for a chat that no screen shows.
+    @ObservationIgnored let drafts: ChatDraftStore?
+    @ObservationIgnored var savedDraft = ChatDraft()
+    @ObservationIgnored var draftTask: Task<Void, Never>?
     @ObservationIgnored private var task: Task<Void, Never>?
     /// The chat screen turns this on: the first reply then asks for a short title, off the main path. Sends that no
     /// screen shows (shortcuts, tests) keep the first-message title.
@@ -72,7 +79,7 @@ final class ChatViewModel {
     /// The call the user was asked about last.
     @ObservationIgnored var askedCallID: String?
 
-    init(thread: ThreadRecord?, context: ModelContext, registry: ModelRegistry,
+    init(thread: ThreadRecord?, newChatID: UUID = UUID(), context: ModelContext, registry: ModelRegistry,
          settings: AppSettings, models: ModelStore,
          toolHost: @escaping @MainActor (ToolContext) -> (any ToolHost)? = { _ in nil },
          approver: (any ToolApproving)? = nil,
@@ -81,6 +88,7 @@ final class ChatViewModel {
          connectTools: @escaping @MainActor (Set<String>) -> Task<Void, Never>? = { _ in nil },
          webSearch: PreSearcher = .none,
          attachments: AttachmentStore = .shared,
+         drafts: ChatDraftStore? = nil,
          agents: AgentStore? = nil,
          save: @escaping (ModelContext) throws -> Void = { try $0.save() },
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
@@ -94,6 +102,9 @@ final class ChatViewModel {
         self.connectTools = connectTools
         self.webSearch = webSearch
         self.attachmentStore = attachments
+        self.drafts = drafts
+        self.draftThreadID = newChatID
+        self.id = thread?.id ?? newChatID
         self.thread = thread
         self.preferredModelID = thread?.modelID
         self.context = context
@@ -104,8 +115,23 @@ final class ChatViewModel {
         self.toolsDisabled = thread?.toolsDisabled ?? false
         self.memoryOff = thread?.memoryOff ?? false
         self.chatInstructions = thread?.instructions
+        if let draft = drafts?.draft(for: id) { restore(draft) }
         refreshContextFraction()
         resumeWaitingRun()
+    }
+
+    var currentDraft: ChatDraft {
+        ChatDraft(text: input, attachments: pending, mentions: mentions.map { QueuedMention($0) },
+                  presetSkill: presetSkill, isNewChat: thread == nil)
+    }
+
+    private func restore(_ draft: ChatDraft) {
+        savedDraft = draft
+        input = draft.text
+        ownText = draft.text
+        pending = draft.attachments.filter { attachmentStore.exists($0) }
+        mentions = draft.mentions.map(\.item)
+        presetSkill = draft.presetSkill
     }
 
     var supportsThinking: Bool { model?.supportsThinking ?? false }
@@ -309,9 +335,13 @@ final class ChatViewModel {
             ownText = cleaned
         }
         if !mentions.contains(where: { $0.id == item.id }) { mentions.append(item) }
+        draftChanged()
     }
 
-    func removeMention(_ item: MentionItem) { mentions.removeAll { $0.id == item.id } }
+    func removeMention(_ item: MentionItem) {
+        mentions.removeAll { $0.id == item.id }
+        draftChanged()
+    }
 
     func choosePreset(_ preset: PromptPreset) {
         let cleaned = ComposerMention.removingQuery(from: input)
@@ -327,6 +357,7 @@ final class ChatViewModel {
         pending.removeAll { $0.id == attachment.id }
         failedAttachmentIDs.remove(attachment.id)
         attachmentStore.remove(attachment)
+        saveDraft()
     }
 
     private func add(_ count: Int, _ read: @escaping @Sendable (AttachmentStore, Int) async throws -> ChatAttachment) {
@@ -349,7 +380,9 @@ final class ChatViewModel {
     private func finishIngest(_ result: Result<ChatAttachment, Error>) {
         ingesting -= 1
         switch result {
-        case .success(let attachment): pending.append(attachment)
+        case .success(let attachment):
+            pending.append(attachment)
+            saveDraft()
         case .failure(let error): errorMessage = error.localizedDescription
         }
     }
@@ -394,6 +427,7 @@ final class ChatViewModel {
         presetSkill = nil
         let named = mentions
         mentions = []
+        saveDraft()
         retriedAfterCompaction = false
         let memory = MemoryStore(context: context).remember(text, messageID: user.id, thread: thread, source: model.source, settings: settings)
         guard toolRouter != nil else {
@@ -434,6 +468,7 @@ final class ChatViewModel {
         input = ""
         presetSkill = nil
         mentions = []
+        saveDraft()
     }
 
     func storeQueue(_ queue: MessageQueue) {
@@ -507,6 +542,7 @@ final class ChatViewModel {
         let pasted = new == own ? nil : PasteOfferLogic.pastedText(from: old, to: new)
         pasteOffered = pasted != nil
         pastedBlock = pasted ?? ""
+        draftChanged()
     }
 
     func applyToPaste(_ preset: PromptPreset) {
@@ -546,7 +582,9 @@ final class ChatViewModel {
             presetNeedingChoices = preset
             return nil
         }
-        fill(InboundChatLogic.composerText(preset: preset, text: request.text))
+        let text = InboundChatLogic.composerText(preset: preset, text: request.text)
+        // Only "open a new chat": what is written there stays.
+        if text.isEmpty { focusTick += 1 } else { fill(text) }
         armSkill(preset?.skill)
         if request.startsVoice { voiceTick += 1 }
         return request.sendNow ? send() : nil
@@ -572,6 +610,7 @@ final class ChatViewModel {
     /// The chat is no longer shown. An agent's call that waits for an answer keeps waiting, and so does one whose card is not
     /// back yet; anything else stops.
     func leave() {
+        saveDraft()
         if let toolWait {
             toolWait.task.cancel()
             endToolWait()

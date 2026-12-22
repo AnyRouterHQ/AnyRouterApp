@@ -65,7 +65,14 @@ struct AttachmentStore: Sendable {
         try? FileManager.default.removeItem(at: root)
     }
 
-    func purgePending() {
-        try? FileManager.default.removeItem(at: root.appending(path: Self.pendingFolder, directoryHint: .isDirectory))
+    /// Removes files that were attached in an earlier run and never sent, but not those that a draft still names. The folder
+    /// is listed before the drafts are read, so a file attached meanwhile is not taken for an old one.
+    func purgePending(keeping drafted: () -> Set<String> = { [] }) {
+        let folder = root.appending(path: Self.pendingFolder, directoryHint: .isDirectory)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        let kept = drafted()
+        for name in names where !kept.contains("\(Self.pendingFolder)/\(name)") {
+            try? FileManager.default.removeItem(at: folder.appending(path: name))
+        }
     }
 }

@@ -29,6 +29,7 @@ extension ChatViewModel {
 
     func setForeground(_ active: Bool) {
         isForeground = active
+        if !active { saveDraft() }
         guard active, sendsWhenActive, phase == .idle else { return }
         sendsWhenActive = false
         apply(QueueLogic.next(queue))

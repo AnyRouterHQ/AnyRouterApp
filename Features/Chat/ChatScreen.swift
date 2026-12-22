@@ -88,6 +88,7 @@ struct ChatScreen: View {
             prepare()
             applyInbound()
         }
+        .onDisappear { chat?.saveDraft() }
         // On a window that already shows the fresh chat the task above does not run again.
         .onChange(of: shell.inbound?.id) { applyInbound() }
         // A chat restored at launch can open before the device models are listed; its waiting run goes on once they are.
@@ -143,10 +144,13 @@ struct ChatScreen: View {
     /// Keeps the current model when it already shows the selected thread (a first send creates the thread itself).
     private func prepare() {
         if let chat, chat.thread?.id == shell.selectedThreadID { return }
+        open(shell.selectedThreadID.flatMap(fetchThread), newChatID: ChatDraftStore.shared.unsentNewChat() ?? UUID())
+    }
+
+    private func open(_ thread: ThreadRecord?, newChatID: UUID) {
         chat?.summarizeForMemory()
         chat?.leave()
-        let thread = shell.selectedThreadID.flatMap(fetchThread)
-        let model = ChatViewModel(thread: thread, context: context, registry: registry,
+        let model = ChatViewModel(thread: thread, newChatID: newChatID, context: context, registry: registry,
                                   settings: settings, models: models,
                                   toolHost: { [app] context in
                                       app.tools.makeHost(approver: context.approver ?? app.toolApprovals, context: DemoData.addingApprovalTool(to: context))
@@ -160,6 +164,7 @@ struct ChatScreen: View {
                                       search: { [app] query, context in
                                           await app.tools.preSearch(query: query, approver: app.toolApprovals, context: context)
                                       }),
+                                  drafts: .shared,
                                   agents: app.agents)
         model.onThreadCreated = { [shell] id in shell.selectedThreadID = id }
         // "Read replies aloud" reads the end of a reply from here, also when a queued message starts the next one at once.
@@ -177,15 +182,17 @@ struct ChatScreen: View {
         }
         model.extractor = AppleMemoryExtractor()
         Task { _ = await OnDeviceEmbedder.shared.prepare() }
-        if DemoData.attachesSampleFile, thread == nil { model.attachFiles([DemoData.sampleAttachmentURL()]) }
+        if DemoData.attachesSampleFile, thread == nil, model.pending.isEmpty { model.attachFiles([DemoData.sampleAttachmentURL()]) }
         chat = model
     }
 
     /// An outside request lands in a fresh chat only. While the old thread is still showing, the task above applies
     /// it once `prepare()` has swapped the chat.
     private func applyInbound() {
-        guard let chat, chat.thread == nil, let request = shell.takeInbound() else { return }
-        chat.start(request, preset: request.presetID.flatMap { app.presets.preset(id: $0) })
+        guard chat?.thread == nil, chat != nil, let request = shell.takeInbound() else { return }
+        // What the user wrote in the new chat stays there as its draft; the request gets a new chat of its own.
+        if chat?.hasDraft == true, InboundChatLogic.bringsContent(request) { open(nil, newChatID: UUID()) }
+        chat?.start(request, preset: request.presetID.flatMap { app.presets.preset(id: $0) })
         if !request.readsTextFrom.isEmpty { shell.presentPaper(images: PaperLogic.images(from: request.readsTextFrom)) }
     }
 

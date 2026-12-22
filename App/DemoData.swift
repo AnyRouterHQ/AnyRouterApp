@@ -122,6 +122,7 @@ enum DemoData {
 
     /// `-ARDemoStore fresh` keeps the demo chats in a file, emptied at this launch; `keep` opens that file again, so a
     /// UI test can relaunch the app and find its chat. Without it the store is in memory.
+    static var keepsStore: Bool { UserDefaults.standard.string(forKey: "ARDemoStore") == "keep" }
     private static func demoStoreURL() throws -> URL? {
         guard let mode = UserDefaults.standard.string(forKey: "ARDemoStore") else { return nil }
         let folder = URL.applicationSupportDirectory

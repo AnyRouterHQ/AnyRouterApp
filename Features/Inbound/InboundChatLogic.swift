@@ -12,6 +12,11 @@ enum InboundChatLogic {
         return lead + body
     }
 
+    /// False for a request that only opens a new chat, such as the New Chat control: a draft that waits there stays.
+    static func bringsContent(_ request: InboundChat) -> Bool {
+        request.text != nil || request.presetID != nil || !request.files.isEmpty || !request.readsTextFrom.isEmpty
+    }
+
     private static func trimmed(_ text: String?) -> String {
         guard let text else { return "" }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
