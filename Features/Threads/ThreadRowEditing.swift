@@ -34,6 +34,8 @@ private struct ThreadRowMenu: ViewModifier {
                 pinButton.tint(.gray)
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                // Without the destructive role: that takes the row away at once, before the person confirms.
+                deleteButton(role: nil).tint(.red)
                 archiveButton.tint(.indigo)
             }
             .contextMenu {
@@ -45,8 +47,7 @@ private struct ThreadRowMenu: ViewModifier {
                 }
                 .accessibilityIdentifier("thread.menu.share")
                 archiveButton
-                Button(role: .destructive) { editing.deleting = thread } label: { Label("Delete", systemImage: "trash") }
-                    .accessibilityIdentifier("thread.menu.delete")
+                deleteButton(role: .destructive)
             } preview: {
                 ThreadMenuPreview(thread: thread)
             }
@@ -58,6 +59,11 @@ private struct ThreadRowMenu: ViewModifier {
             Label(thread.isPinned ? "Unpin" : "Pin", systemImage: thread.isPinned ? "pin.slash" : "pin")
         }
         .accessibilityIdentifier("thread.menu.pin")
+    }
+
+    private func deleteButton(role: ButtonRole?) -> some View {
+        Button(role: role) { editing.deleting = thread } label: { Label("Delete", systemImage: "trash") }
+            .accessibilityIdentifier("thread.menu.delete")
     }
 
     private var archiveButton: some View {

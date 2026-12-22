@@ -1,25 +1,26 @@
 import SwiftData
 import SwiftUI
 
-/// The root of the Chats tab: pinned and recent chats as a plain list, like Messages. Tapping a row opens the chat.
+/// The root of the Chats tab: pinned chats, then the rest by date. Tapping a row opens the chat.
 struct ChatListScreen: View {
     @Environment(ShellModel.self) private var shell
+    @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
 
     @State private var editing = ThreadEditing()
+    @State private var summaries = ThreadSummaries()
+    /// Read again when the app comes back, so a list left open overnight does not still say "Today".
+    @State private var now = Date.now
 
     var body: some View {
         let sections = ThreadListLogic.sections(from: threads, recentLimit: nil)
         List {
-            if !sections.pinned.isEmpty {
-                Section("Pinned") { rows(sections.pinned) }
-            }
-            if !sections.recent.isEmpty {
-                Section("Recents") { rows(sections.recent) }
+            ThreadSections(sections: sections, now: now, summaries: summaries, editing: $editing) { id in
+                shell.select(threadID: id, closeSidebar: false)
             }
         }
         .overlay {
-            if sections.isEmpty { ContentUnavailableView("No chats yet", systemImage: "bubble.left") }
+            if sections.isEmpty { emptyState }
         }
         .navigationTitle("Chats")
         .toolbar {
@@ -33,23 +34,21 @@ struct ChatListScreen: View {
             }
         }
         .threadEditingDialogs($editing)
+        .onAppear { now = .now }
+        .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }
     }
 
-    private func rows(_ items: [ThreadRecord]) -> some View {
-        ForEach(items) { thread in
-            Button { shell.select(threadID: thread.id, closeSidebar: false) } label: {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(thread.title).lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(ThreadListLogic.dateLabel(thread.updatedAt, now: .now))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-            }
-            .foregroundStyle(.primary)
-            .threadActions(thread, editing: $editing)
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label("No chats yet", systemImage: "bubble.left")
+        } description: {
+            // Every chat the query returns is archived when the sections are empty.
+            Text(ThreadListLogic.emptyMessage(hasArchived: !threads.isEmpty))
+        } actions: {
+            Button { shell.newChat(closeSidebar: false) } label: { Text("New chat").prominentLabel() }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("chats.empty.new")
         }
     }
 }

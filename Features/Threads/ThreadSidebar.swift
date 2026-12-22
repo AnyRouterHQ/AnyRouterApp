@@ -11,6 +11,7 @@ struct ThreadSidebar: View {
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
 
     @State private var editing = ThreadEditing()
+    @State private var summaries = ThreadSummaries()
 
     private var sections: ThreadListLogic.Sections {
         ThreadListLogic.sections(from: threads)
@@ -179,10 +180,8 @@ struct ThreadSidebar: View {
 
     private func rows(_ items: [ThreadRecord]) -> some View {
         ForEach(items) { thread in
-            Text(thread.title)
-                // One line at the default size; above it the title wraps instead of being cut (accessibility audit, drawer).
-                .lineLimit(typeSize > .large ? nil : 1)
-                .fixedSize(horizontal: false, vertical: true)
+            ThreadRow(thread: thread, now: .now, summaries: summaries)
+                .padding(.vertical, 8)
                 .frame(minHeight: rowHeight)
                 .rowInsets()
                 .tag(thread.id)

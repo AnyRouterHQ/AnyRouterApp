@@ -5,14 +5,14 @@ struct ArchivedChatsScreen: View {
     @Environment(ShellModel.self) private var shell
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
     @State private var editing = ThreadEditing()
+    @State private var summaries = ThreadSummaries()
 
     var body: some View {
         let archived = ThreadListLogic.archived(from: threads)
         List(archived) { thread in
-            Button { shell.openFromSearch(threadID: thread.id) } label: {
-                Text(thread.title).lineLimit(1)
+            ThreadRowButton(row: ThreadRow(thread: thread, now: .now, summaries: summaries)) {
+                shell.openFromSearch(threadID: thread.id)
             }
-            .foregroundStyle(.primary)
             .threadActions(thread, editing: $editing)
         }
         .listStyle(.plain)

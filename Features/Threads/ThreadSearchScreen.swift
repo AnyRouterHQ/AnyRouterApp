@@ -12,6 +12,7 @@ struct ThreadSearchScreen: View {
     /// True from the first frame, so the keyboard is up as soon as the screen is.
     @State private var isSearching = false
     @State private var editing = ThreadEditing()
+    @State private var summaries = ThreadSummaries()
     /// Archived chats pushed over the list; ending the search on the way there must not close the screen.
     @State private var path: [SearchRoute] = []
 
@@ -23,7 +24,10 @@ struct ThreadSearchScreen: View {
         NavigationStack(path: $path) {
             List {
                 if isBlank {
-                    Section("Recents") { rows(results) }
+                    ThreadSections(
+                        sections: ThreadListLogic.sections(from: threads, recentLimit: nil), now: .now,
+                        summaries: summaries, editing: $editing
+                    ) { shell.openFromSearch(threadID: $0) }
                     if !archived.isEmpty {
                         Section {
                             NavigationLink(value: SearchRoute.archived) {
@@ -69,21 +73,10 @@ struct ThreadSearchScreen: View {
 
     private func rows(_ results: [ThreadSearchLogic.Hit]) -> some View {
         ForEach(results) { hit in
-            Button { shell.openFromSearch(threadID: hit.thread.id) } label: {
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(hit.thread.title).lineLimit(1)
-                        if let snippet = hit.snippet {
-                            Text(snippet).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                    }
-                    Spacer(minLength: 8)
-                    if hit.thread.isPinned {
-                        Image(systemName: "pin.fill").foregroundStyle(.secondary).accessibilityLabel("Pinned")
-                    }
-                }
+            ThreadRowButton(row: ThreadRow(
+                thread: hit.thread, now: .now, summaries: summaries, snippet: hit.snippet, showsPin: true)) {
+                shell.openFromSearch(threadID: hit.thread.id)
             }
-            .foregroundStyle(.primary)
             .threadActions(hit.thread, editing: $editing)
         }
     }

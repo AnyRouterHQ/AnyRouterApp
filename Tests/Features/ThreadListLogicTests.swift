@@ -98,4 +98,42 @@ struct ThreadListLogicTests {
         #expect(ThreadListLogic.dateLabel(day(calendar, 3), now: now, calendar: calendar) == "3 Dec")
         #expect(ThreadListLogic.dateLabel(day(calendar, 11), now: now, calendar: calendar) == "11 Dec", "a future date is not a weekday")
     }
+
+    @Test func aChatFromAnotherYearShowsTheYear() {
+        let calendar = rowCalendar
+        let date = calendar.date(from: DateComponents(year: 2025, month: 12, day: 3))!
+        #expect(ThreadListLogic.dateLabel(date, now: day(calendar, 10), calendar: calendar) == "3 Dec 2025")
+    }
+
+    @Test func underAYesterdayHeaderTheRowShowsTheTime() {
+        let calendar = rowCalendar
+        let now = day(calendar, 10)
+        #expect(ThreadListLogic.dateLabel(day(calendar, 9), now: now, calendar: calendar, dayIsInHeader: true) == "09:41")
+        #expect(ThreadListLogic.dateLabel(day(calendar, 7), now: now, calendar: calendar, dayIsInHeader: true) == "Mon")
+    }
+
+    @Test func chatsAreGroupedByDateNewestFirst() throws {
+        let c = try makeContext()
+        let calendar = rowCalendar
+        func chat(_ title: String, _ year: Int, _ month: Int, _ dayOfMonth: Int) -> ThreadRecord {
+            let t = ThreadRecord(title: title, createdAt: calendar.date(
+                from: DateComponents(year: year, month: month, day: dayOfMonth, hour: 9))!)
+            c.insert(t)
+            return t
+        }
+        let all = [
+            chat("clock set back", 2026, 12, 11), chat("a", 2026, 12, 10), chat("b", 2026, 12, 9), chat("c", 2026, 12, 8),
+            chat("d", 2026, 12, 3), chat("e", 2026, 12, 2), chat("f", 2026, 11, 10), chat("g", 2026, 11, 9),
+            chat("h", 2025, 12, 31), chat("i", 2025, 1, 1),
+        ]
+        let groups = ThreadListLogic.dateGroups(of: all, now: day(calendar, 10), calendar: calendar)
+        #expect(groups.map(\.title) == ["Today", "Yesterday", "Previous 7 Days", "Previous 30 Days", "November", "2025"])
+        #expect(groups.map { $0.threads.map(\.title) } == [["clock set back", "a"], ["b"], ["c", "d"], ["e", "f"], ["g"], ["h", "i"]])
+        #expect(ThreadListLogic.dateGroups(of: [], now: day(calendar, 10), calendar: calendar).isEmpty)
+    }
+
+    @Test func anEmptyListSaysWhereArchivedChatsAre() {
+        #expect(ThreadListLogic.emptyMessage(hasArchived: true).contains("Search"))
+        #expect(!ThreadListLogic.emptyMessage(hasArchived: false).contains("Search"))
+    }
 }

@@ -17,7 +17,7 @@ final class ThreadMenuTests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["thread.menu.\(id)"].waitForExistence(timeout: 5), "menu item \(id)")
         }
         app.buttons["thread.menu.archive"].tap()
-        XCTAssertTrue(XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row).waitUntilFulfilled(), "the chat leaves Recents")
+        XCTAssertTrue(XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row).waitUntilFulfilled(), "the chat leaves the list")
 
         let search = app.buttons["sidebar.search"]
         app.revealSidebar(whenVisible: search)
