@@ -42,6 +42,10 @@ Rules:
     written under is saved.
   - Something made before the app knows the id of the signed-in account waits for the first sync. If the person signs out
     first, the agent turns local, and a shared item becomes a memory of its own agent only.
+- **An item changed on two devices keeps the later edit.** A sync reads schedules, memory and runs of each saved agent, then sends
+  what changed here. The server's clock says whether its copy moved on. A run that two devices made for one slot without a
+  network stays in the history of both, and AnyRouter keeps the first. When a kind of item is refused, it is not asked for again
+  in that sync, and everything not sent waits on the device.
 - **An agent chat is a chat.** Setting `ThreadRecord.agentID` reuses the composer, tools, approvals, compaction and the
   resumable run. No second chat screen.
 

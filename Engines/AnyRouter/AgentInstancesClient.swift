@@ -37,7 +37,7 @@ struct AgentInstancesClient: Sendable {
     static let maxPages = 10
     static let sessionNeededText = "Sign out, then sign in again to sync your agents."
 
-    private var collectionURL: URL {
+    var collectionURL: URL {
         // Append component by component, as ArtifactsClient does, so the base path `/api/v1` is preserved.
         config.baseURL.appending(path: "agent").appending(path: "instances")
     }
@@ -137,7 +137,7 @@ struct AgentInstancesClient: Sendable {
 
     // MARK: - Helpers
 
-    private func makeRequest(
+    func makeRequest(
         url: URL, method: String, tokens: any TokenStoring, body: Data? = nil, timeout: TimeInterval = 30
     ) async throws -> URLRequest {
         guard tokens.token() != nil else { throw AnyRouterError.signedOut }
@@ -152,7 +152,7 @@ struct AgentInstancesClient: Sendable {
         return request
     }
 
-    private func send(_ request: URLRequest) async throws -> Data {
+    func send(_ request: URLRequest) async throws -> Data {
         let (data, response) = try await session.data(for: request)
         let status = AnyRouterError.status(of: response)
         if status == 401 { throw SessionNeeded() }

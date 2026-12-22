@@ -129,6 +129,8 @@ enum AgentInstanceClock {
     /// The AnyRouter account the agent is saved to. Nil for an agent of this device only, `AgentOwner.unclaimed` until the
     /// signed-in account is known. Only a sync of that account reads, sends or deletes anything for it.
     var accountID: String?
+    /// The newest `updatedAt` among the memory items read for the agent, on the server's clock. The next read starts there.
+    var memorySince: Int64 = 0
     /// The user stopped saving the agent and asked for its copy on AnyRouter to be deleted; the server has not confirmed yet.
     var isCopyDeletionPending: Bool = false
 

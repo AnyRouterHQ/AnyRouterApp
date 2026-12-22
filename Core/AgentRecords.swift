@@ -169,14 +169,14 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     var baseUpdatedAt: Int64?
 
     init(
-        id: String = UUID().uuidString.lowercased(), agentID: String, title: String, prompt: String, rule: AgentScheduleRule,
+        id: String = UUID().uuidString.lowercased(), agentID: String, title: String, prompt: String, rule: AgentScheduleRule?,
         timeZoneID: String, isEnabled: Bool = true, now: Date = Date()
     ) {
         self.id = id
         self.agentID = agentID
         self.title = title
         self.prompt = prompt
-        self.ruleJSON = try? JSONEncoder().encode(rule)
+        self.ruleJSON = rule.flatMap { try? JSONEncoder().encode($0) }
         self.timeZoneID = timeZoneID
         self.isEnabled = isEnabled
         self.createdAt = now
@@ -187,6 +187,12 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     /// Nil for a rule this version cannot read. Such a schedule is kept as it is and never runs here.
     var rule: AgentScheduleRule? {
         get { ruleJSON.flatMap { try? JSONDecoder().decode(AgentScheduleRule.self, from: $0) } }
+        set { ruleJSON = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
+    /// The rule as it is on the wire, also one this version cannot read.
+    var ruleDocument: JSONValue? {
+        get { ruleJSON.flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) } }
         set { ruleJSON = newValue.flatMap { try? JSONEncoder().encode($0) } }
     }
 

@@ -117,7 +117,12 @@ struct AgentSyncer {
                 refusal = error
             }
         }
-        if let refusal { throw refusal }
+        // Only agents the server was seen to have: for another one its parts would answer 404, as an older server does.
+        let seen = Set(listing.items.map(\.id) + plan.toConfirm + waiting).subtracting(unread)
+        let saved = try records().filter { $0.deletedAt == nil && $0.setup.sync && $0.base != nil && seen.contains($0.id) }
+        let parts = AgentPartsSyncer(client: client, tokens: tokens, context: context, account: account)
+        try await parts.run(for: saved.map(\.id))
+        if let refusal = refusal ?? parts.refusal { throw refusal }
     }
 
     private func list() async throws -> (items: [AgentInstanceSummary], isComplete: Bool) {
@@ -272,7 +277,7 @@ enum AgentParts {
     /// AnyRouter no longer has the agent, so it has none of its parts either. The agent stays here, whole; if it is saved
     /// again it starts over as a new one. Deletes that were waiting are done.
     static func forgetServer(of record: AgentInstanceRecord, in context: ModelContext) throws {
-        record.base = nil
+        (record.base, record.memorySince) = (nil, 0)
         if !record.setup.sync { record.accountID = nil }
         record.isDirty = true
         record.isCopyDeletionPending = false

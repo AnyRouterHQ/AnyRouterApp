@@ -1,12 +1,14 @@
 import Foundation
 @testable import AnyRouter
 
-/// `/api/v1/agent/instances` in memory, with the server's rules that matter to a sync: the list returns summaries, a
-/// repeated create returns the stored row unchanged, every write moves `updatedAt` on the server's own clock, a patch of an
-/// old version is a conflict, and an account sees its own rows only.
+/// `/api/v1/agent/instances` with an agent's memory, schedules and runs, kept in memory, with the server's rules that matter
+/// to a sync: the list returns summaries, a repeated create returns the stored row unchanged, every write moves `updatedAt`
+/// on the server's own clock, a patch of an old version is a conflict, and an account sees its own rows only.
 final class AgentServerDouble: @unchecked Sendable {
     private let lock = NSLock()
     private var rows: [String: [String: JSONValue]] = [:]
+    /// Memory, schedules and runs by kind, then by id. `agent` is null for a shared memory item.
+    private var parts: [String: [String: [String: JSONValue]]] = [:]
     private var clock: Int64
     private var log: [String] = []
     private var refusals: [String: Int] = [:]
@@ -19,7 +21,22 @@ final class AgentServerDouble: @unchecked Sendable {
     init(clock: Int64 = 1_000) { self.clock = clock }
 
     /// "GET", "POST" for the collection and "GET a1", "PATCH a1" for one agent.
-    var requests: [String] { lock.withLock { log } }
+    var requests: [String] { lock.withLock { log.filter { !$0.contains("/") } } }
+    /// "GET a1/memory", "PUT a1/memory/m1" and the like.
+    var partRequests: [String] { lock.withLock { log.filter { $0.contains("/") } } }
+
+    /// What the server has of one item, nil when it has none.
+    func part(_ kind: String, _ id: String) -> [String: JSONValue]? { lock.withLock { parts[kind]?[id] } }
+
+    /// Another device writes one item of agent `agent`.
+    func putPart(_ kind: String, _ id: String, of agent: String, _ fields: [String: JSONValue]) {
+        lock.withLock { writePart(kind, id, agent, fields, for: signedIn) }
+    }
+
+    /// Another device deletes one item.
+    func deletePart(_ kind: String, _ id: String) { lock.withLock { erasePart(kind, id) } }
+    /// The rows go, tombstones too, as after 90 days.
+    func forgetParts(_ kind: String) { lock.withLock { parts[kind] = nil } }
 
     func put(_ id: String, name: String = "Bot", config: [String: JSONValue] = [:]) {
         lock.withLock { write(id, ["name": .string(name), "config": .object(config), "metadata": .object([:])], for: signedIn) }
@@ -60,9 +77,16 @@ final class AgentServerDouble: @unchecked Sendable {
         let entry = id.isEmpty ? method : "\(method) \(id)"
         let hook = lock.withLock { hooks.removeValue(forKey: entry) }
         hook?(self)
+        let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let since = query.first { $0.name == "since" }?.value.flatMap(Double.init) ?? 0
         return lock.withLock {
             log.append(entry)
             if let status = refusals[entry] { return refused(status) }
+            let path = id.split(separator: "/").map(String.init)
+            if path.count > 1 {
+                guard !isOld, rows[path[0]]?["owner"] == .string(account) else { return refused(404) }
+                return answerPart(method, path[0], path[1], path.count > 2 ? path[2] : "", body, since: since, for: account)
+            }
             if isOld, body["status"] != nil || body["baseUpdatedAt"] != nil { return refused(400) }
             if !id.isEmpty, rows[id]?["owner"] != .string(account) { return refused(404) }
             switch (method, id) {
@@ -82,6 +106,68 @@ final class AgentServerDouble: @unchecked Sendable {
             default: return refused(400)
             }
         }
+    }
+
+    private func answerPart(
+        _ method: String, _ agent: String, _ kind: String, _ id: String, _ body: [String: JSONValue], since: Double, for account: String
+    ) -> StubRegistry.Reply {
+        let stored = parts[kind]?[id]
+        switch (method, kind) {
+        case ("GET", _):
+            let items = (parts[kind] ?? [:]).values.filter { row in
+                row["owner"] == .string(account) && (row["agent"] == .string(agent) || row["agent"] == .null)
+                    && (kind != "memory" || (row["updatedAt"]?.number ?? 0) >= since)
+            }.sorted { ($0["updatedAt"]?.number ?? 0) < ($1["updatedAt"]?.number ?? 0) }
+            let page = kind == "runs" ? items.reversed() : items
+            return json(.object(["items": .array(page.map { .object($0) }), "nextCursor": .null]))
+        case ("PUT", _):
+            writePart(kind, id, agent, body, for: account)
+        case ("POST", "runs"):
+            let new = body["id"]?.string ?? ""
+            if parts[kind]?[new] == nil {
+                let slot = (body["scheduleId"], body["dueAt"])
+                let claimed = (parts[kind] ?? [:]).values.contains { slot.0 != nil && $0["scheduleId"] == slot.0 && $0["dueAt"] == slot.1 }
+                if claimed { return refused(409, code: "run_claimed") }
+                if rows[agent]?["status"] == .string("paused") { return refused(409, code: "agent_paused") }
+                if let schedule = slot.0?.string, parts["schedules"]?[schedule] == nil { return refused(404) }
+                writePart(kind, new, agent, body, for: account)
+            }
+            return document(part: kind, new)
+        case ("PATCH", "runs"):
+            guard let status = stored?["status"]?.string else { return refused(404) }
+            if ["done", "failed", "cancelled"].contains(status) { return refused(409, code: "run_final") }
+            writePart(kind, id, agent, body, for: account)
+        case ("DELETE", _):
+            guard stored != nil else { return refused(404) }
+            erasePart(kind, id)
+            return StubRegistry.Reply(status: 204)
+        default: return refused(400)
+        }
+        return document(part: kind, id)
+    }
+
+    private func writePart(_ kind: String, _ id: String, _ agent: String, _ fields: [String: JSONValue], for account: String) {
+        clock += 1_000
+        let isShared = fields["scope"] == .string("user")
+        var row = parts[kind]?[id] ?? [
+            "id": .string(id), "createdAt": .number(Double(clock)), "startedAt": .number(Double(clock)), "status": .string("running"),
+            "usage": .object(["input": .number(0), "output": .number(0)]), "toolCalls": .number(0), "trigger": .string("manual"),
+        ]
+        row.merge(fields) { _, new in new }
+        (row["updatedAt"], row["deletedAt"]) = (.number(Double(clock)), .null)
+        (row["owner"], row["agent"]) = (.string(account), isShared ? .null : .string(agent))
+        parts[kind, default: [:]][id] = row
+    }
+
+    private func erasePart(_ kind: String, _ id: String) {
+        clock += 1_000
+        for (key, value) in ["text": JSONValue.string(""), "deletedAt": .number(Double(clock)), "updatedAt": .number(Double(clock))] {
+            parts[kind]?[id]?[key] = value
+        }
+    }
+
+    private func document(part kind: String, _ id: String) -> StubRegistry.Reply {
+        parts[kind]?[id].map { json(.object($0)) } ?? refused(404)
     }
 
     private func write(_ id: String, _ fields: [String: JSONValue], for account: String) {

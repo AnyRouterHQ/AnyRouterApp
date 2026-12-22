@@ -1,0 +1,386 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import AnyRouter
+
+@MainActor
+struct AgentPartsSyncTests {
+    private let server = AgentServerDouble()
+    private let context: ModelContext
+    private let daily: JSONValue = .object(["kind": .string("daily"), "hour": .number(8), "minute": .number(0)])
+
+    init() throws { context = ModelContext(try ModelContainer.anyRouter(inMemory: true)) }
+
+    private func sync(_ account: String = "user_a") async throws {
+        server.signIn(account)
+        let api = server.makeAPI()
+        try await AgentSyncer(
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { [server] in server.session() }),
+            tokens: FakeTokens("sk-ar-test"), context: context, account: account).run()
+    }
+
+    private func item(_ id: String) throws -> AgentMemoryItem? {
+        try context.fetch(FetchDescriptor<AgentMemoryItem>()).first { $0.id == id }
+    }
+
+    private func schedule(_ id: String) throws -> AgentScheduleRecord? {
+        try context.fetch(FetchDescriptor<AgentScheduleRecord>()).first { $0.id == id }
+    }
+
+    private func run(_ id: String) throws -> AgentInstanceRun? {
+        try context.fetch(FetchDescriptor<AgentInstanceRun>()).first { $0.id == id }
+    }
+
+    private func fact(_ text: String, scope: String = "agent") -> [String: JSONValue] {
+        ["scope": .string(scope), "kind": .string("fact"), "text": .string(text), "source": .string("agent")]
+    }
+
+    private func wire(_ prompt: String, enabled: Bool = true) -> [String: JSONValue] {
+        ["title": .string("Daily"), "prompt": .string(prompt), "rule": daily, "timezone": .string("UTC"), "enabled": .bool(enabled)]
+    }
+
+    @discardableResult
+    private func remember(_ id: String, _ text: String, scope: AgentMemoryScope = .agent) -> AgentMemoryItem {
+        let item = AgentMemoryItem(
+            id: id, agentID: "a", scope: scope, kind: "fact", text: text, source: .user, accountID: scope == .user ? "user_a" : nil)
+        context.insert(item)
+        return item
+    }
+
+    @discardableResult
+    private func plan(_ id: String) -> AgentScheduleRecord {
+        let schedule = AgentScheduleRecord(
+            id: id, agentID: "a", title: "Daily", prompt: "Look", rule: .daily(hour: 8, minute: 0), timeZoneID: "UTC")
+        context.insert(schedule)
+        return schedule
+    }
+
+    @discardableResult
+    private func record(_ id: String, _ status: AgentInstanceRunStatus, schedule: String? = nil, due: Date? = nil) -> AgentInstanceRun {
+        let run = AgentInstanceRun(
+            id: id, agentID: "a", trigger: schedule == nil ? .manual : .schedule, scheduleID: schedule, dueAt: due)
+        run.status = status
+        context.insert(run)
+        return run
+    }
+
+    // MARK: - Memory
+
+    @Test func memoryGoesBothWaysAndIsReadFromWhereItWasLeft() async throws {
+        server.put("a")
+        server.putPart("memory", "theirs", of: "a", fact("Likes tea"))
+        server.putPart("memory", "shared", of: "a", fact("Lives in Hue", scope: "user"))
+        try await sync()
+        let theirs = try #require(try item("theirs"))
+        #expect(theirs.text == "Likes tea" && theirs.source == .agent && theirs.agentID == "a" && !theirs.isDirty)
+        #expect(try item("shared")?.scope == .user && item("shared")?.accountID == "user_a")
+
+        remember("mine", "Has a cat")
+        remember("both", "Speaks Vietnamese", scope: .user)
+        theirs.text = "Likes coffee"
+        (theirs.isDirty, theirs.updatedAt) = (true, Date())
+        try await sync()
+        #expect(server.part("memory", "mine")?["text"] == .string("Has a cat"))
+        #expect(server.part("memory", "both")?["agent"] == .null && server.part("memory", "both")?["text"] == .string("Speaks Vietnamese"))
+        #expect(server.part("memory", "theirs")?["text"] == .string("Likes coffee"))
+        #expect(try context.fetch(FetchDescriptor<AgentMemoryItem>()).allSatisfy { !$0.isDirty && $0.baseUpdatedAt != nil })
+
+        let sent = server.partRequests.count
+        try await sync()
+        #expect(Set(server.partRequests.dropFirst(sent)) == ["GET a/schedules", "GET a/memory", "GET a/runs"], "nothing to send")
+    }
+
+    @Test func aDeleteGoesBothWays() async throws {
+        server.put("a")
+        server.putPart("memory", "here", of: "a", fact("One"))
+        server.putPart("memory", "there", of: "a", fact("Two"))
+        try await sync()
+        let here = try #require(try item("here"))
+        (here.text, here.deletedAt, here.isDirty) = ("", Date(), true)
+        let never = remember("never", "")
+        never.deletedAt = Date()
+        server.deletePart("memory", "there")
+        try await sync()
+        #expect(server.part("memory", "here")?["text"] == .string(""))
+        #expect(try context.fetchCount(FetchDescriptor<AgentMemoryItem>()) == 0, "one the server never had goes too")
+        try await sync()
+        #expect(try context.fetchCount(FetchDescriptor<AgentMemoryItem>()) == 0, "a deleted item does not come back")
+    }
+
+    @Test func theLaterOfTwoEditsStays() async throws {
+        server.put("a")
+        server.putPart("memory", "early", of: "a", fact("old"))
+        server.putPart("memory", "late", of: "a", fact("old"))
+        server.putPart("memory", "undone", of: "a", fact("old"))
+        try await sync()
+        // The server's clock stands near 1970: an edit at 1970 is before its next write, one of today is after it.
+        for (id, date) in [("early", Date.distantPast), ("late", Date()), ("undone", Date.distantPast)] {
+            let local = try #require(try item(id))
+            (local.text, local.isDirty, local.updatedAt) = ("mine", true, date)
+        }
+        server.putPart("memory", "early", of: "a", fact("theirs"))
+        server.putPart("memory", "late", of: "a", fact("theirs"))
+        server.deletePart("memory", "undone")
+        try await sync()
+        #expect(try item("early")?.text == "theirs" && item("late")?.text == "mine")
+        #expect(try item("undone") == nil)
+        #expect(server.part("memory", "late")?["text"] == .string("mine"))
+    }
+
+    @Test func anEditMadeWhileTheAnswerWasOutIsSentNextTime() async throws {
+        server.put("a")
+        let item = remember("m", "One")
+        let plan = plan("s")
+        try await sync()
+        (item.text, item.isDirty) = ("Two", true)
+        (plan.prompt, plan.isDirty) = ("Two", true)
+        server.beforeNext("PUT a/memory/m") { _ in
+            DispatchQueue.main.sync { MainActor.assumeIsolated { try? self.item("m")?.text = "Three" } }
+        }
+        server.beforeNext("PUT a/schedules/s") { _ in
+            DispatchQueue.main.sync { MainActor.assumeIsolated { try? self.schedule("s")?.prompt = "Three" } }
+        }
+        try await sync()
+        #expect(item.isDirty && server.part("memory", "m")?["text"] == .string("Two"))
+        #expect(plan.isDirty && server.part("schedules", "s")?["prompt"] == .string("Two"))
+        try await sync()
+        #expect(!item.isDirty && server.part("memory", "m")?["text"] == .string("Three"))
+        #expect(!plan.isDirty && server.part("schedules", "s")?["prompt"] == .string("Three"))
+    }
+
+    // MARK: - Schedules
+
+    @Test func schedulesGoBothWaysAndCountFromTheServersTime() async throws {
+        server.put("a")
+        server.putPart("schedules", "theirs", of: "a", wire("Look"))
+        plan("mine")
+        try await sync()
+        let theirs = try #require(try schedule("theirs"))
+        #expect(theirs.rule == .daily(hour: 8, minute: 0) && theirs.isEnabled && !theirs.isDirty)
+        #expect(theirs.activeFrom == theirs.updatedAt, "what passed before this device knew it does not run here")
+        let mine = try #require(try schedule("mine"))
+        let created = try #require(server.part("schedules", "mine")?["createdAt"]?.number)
+        #expect(mine.createdAt == AgentInstanceClock.date(fromMillis: Int64(created)) && !mine.isDirty)
+        #expect(server.part("schedules", "mine")?["rule"] == daily)
+
+        let firstStart = theirs.activeFrom
+        server.putPart("schedules", "theirs", of: "a", wire("Look again"))
+        try await sync()
+        #expect(theirs.prompt == "Look again" && theirs.activeFrom == firstStart)
+        server.putPart("schedules", "theirs", of: "a", wire("Look again", enabled: false))
+        try await sync()
+        #expect(!theirs.isEnabled && theirs.activeFrom == firstStart)
+        server.putPart("schedules", "theirs", of: "a", wire("Look again"))
+        try await sync()
+        #expect(theirs.isEnabled && theirs.activeFrom == theirs.updatedAt)
+    }
+
+    @Test func deletedSchedulesGoAndARunOnEitherDeviceCounts() async throws {
+        server.put("a")
+        for id in ["here", "there", "old", "both"] { server.putPart("schedules", id, of: "a", wire("Look")) }
+        server.deletePart("schedules", "there")
+        try await sync()
+        #expect(try schedule("there") == nil && schedule("old") != nil)
+        let here = try #require(try schedule("here"))
+        (here.deletedAt, here.isDirty) = (Date(), true)
+        let both = try #require(try schedule("both"))
+        (both.title, both.isDirty, both.updatedAt) = ("Mine", true, Date())
+        both.lastRunAt = Date(timeIntervalSince1970: 5)
+        server.putPart("schedules", "both", of: "a", ["lastRunAt": .number(9_000)])
+        server.deletePart("schedules", "old")
+        try await sync()
+        #expect(try schedule("here") == nil && schedule("old") == nil)
+        #expect(both.title == "Mine" && both.lastRunAt == Date(timeIntervalSince1970: 9))
+        #expect(server.part("schedules", "both")?["title"] == .string("Mine"))
+        server.forgetParts("schedules")
+        try await sync()
+        #expect(try context.fetchCount(FetchDescriptor<AgentScheduleRecord>()) == 0, "deleted so long ago that no marker is left")
+    }
+
+    /// A newer app may write a rule this one cannot read. It never runs here, and an edit does not lose it.
+    @Test func aRuleOfANewerVersionIsKept() async throws {
+        server.put("a")
+        var newer = wire("Look")
+        newer["rule"] = .object(["kind": .string("sunrise"), "offset": .number(5)])
+        server.putPart("schedules", "s", of: "a", newer)
+        try await sync()
+        let local = try #require(try schedule("s"))
+        #expect(local.rule == nil && local.nextDue() == nil)
+        (local.isEnabled, local.isDirty, local.updatedAt) = (false, true, Date())
+        try await sync()
+        #expect(server.part("schedules", "s")?["rule"] == newer["rule"] && server.part("schedules", "s")?["enabled"] == .bool(false))
+        (local.ruleJSON, local.isDirty) = (nil, true)
+        try await sync()
+        #expect(local.isDirty && server.part("schedules", "s")?["rule"] == newer["rule"], "a record without a rule is not sent")
+    }
+
+    // MARK: - Runs
+
+    @Test func aRunIsStartedAndThenChanged() async throws {
+        server.put("a")
+        let going = record("going", .running)
+        let failed = record("failed", .failed)
+        (failed.failure, failed.inputTokens, failed.costUSD) = (.noCredit, 12, 0.5)
+        failed.summary = String(repeating: "👩‍🚀", count: 500)
+        try await sync()
+        #expect(server.partRequests.suffix(3).contains("PATCH a/runs/failed") && !server.partRequests.contains("PATCH a/runs/going"))
+        #expect(server.part("runs", "failed")?["errorCode"] == .string("no_credit"))
+        let words = try #require(server.part("runs", "failed")?["summary"]?.string)
+        #expect(words == String(repeating: "👩‍🚀", count: 400), "2,000 units, and no half character")
+        #expect(server.part("runs", "failed")?["usage"] == .object(["input": .number(12), "output": .number(0), "costUsd": .number(0.5)]))
+        #expect(going.isOnServer && !going.isDirty && !failed.isDirty)
+        going.status = .done
+        (going.isDirty, going.updatedAt) = (true, Date())
+        try await sync()
+        #expect(server.part("runs", "going")?["status"] == .string("done") && !going.isDirty)
+        #expect(server.partRequests.filter { $0 == "POST a/runs" }.count == 2, "started once")
+        // An ended run does not change on the server. This device keeps its own words and stops asking.
+        going.summary = "Later words"
+        going.isDirty = true
+        try await sync()
+        #expect(!going.isDirty && going.summary == "Later words")
+    }
+
+    @Test func runsOfOtherDevicesShowInTheHistory() async throws {
+        server.put("a")
+        server.putPart("runs", "far", of: "a", ["deviceName": .string("iPad"), "trigger": .string("schedule")])
+        try await sync()
+        let far = try #require(try run("far"))
+        #expect(far.deviceName == "iPad" && far.trigger == .schedule && far.status == .running && far.isOnServer && !far.isDirty)
+        server.putPart("runs", "far", of: "a", ["status": .string("done"), "summary": .string("Nothing new"), "endedAt": .number(9_000)])
+        let mine = record("mine", .running)
+        mine.isOnServer = true
+        server.putPart("runs", "mine", of: "a", ["status": .string("failed")])
+        try await sync()
+        #expect(far.status == .done && far.summary == "Nothing new" && far.endedAt == Date(timeIntervalSince1970: 9))
+        #expect(mine.status == .running, "what this device has not sent yet is newer")
+    }
+
+    @Test func aSlotThatAnotherDeviceRanStaysInTheHistoryHere() async throws {
+        server.put("a")
+        server.putPart("schedules", "s", of: "a", wire("Look"))
+        let due = Date(timeIntervalSince1970: 1_000)
+        server.putPart("runs", "far", of: "a", ["scheduleId": .string("s"), "dueAt": .number(1_000_000)])
+        try await sync()
+        let double = record("double", .done, schedule: "s", due: due)
+        let orphan = record("orphan", .done, schedule: "gone", due: due)
+        try await sync()
+        #expect(!double.isDirty && !double.isOnServer && !orphan.isDirty && !orphan.isOnServer)
+        #expect(server.part("runs", "double") == nil && server.part("runs", "orphan") == nil)
+        #expect(try context.fetchCount(FetchDescriptor<AgentInstanceRun>()) == 3)
+    }
+
+    @Test func runsOfAPausedAgentWaitWithoutAnError() async throws {
+        server.put("a")
+        try await sync()
+        let agent = try #require(try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first)
+        (agent.status, agent.isDirty) = (.paused, true)
+        let (one, two) = (record("one", .done), record("two", .done))
+        try await sync()
+        #expect(one.isDirty && two.isDirty && server.partRequests.filter { $0 == "POST a/runs" }.count == 1)
+        (agent.status, agent.isDirty) = (.active, true)
+        try await sync()
+        #expect(!one.isDirty && !two.isDirty)
+    }
+
+    @Test func onlyTheNewestRunsAreKept() async throws {
+        server.put("a")
+        for index in 0..<(AgentPartsSyncer.keptRuns + 5) {
+            let run = AgentInstanceRun(
+                id: "r\(index)", agentID: "a", trigger: .manual, now: Date(timeIntervalSince1970: Double(index)))
+            (run.status, run.isDirty) = (index == 0 ? .waitingApproval : .done, false)
+            context.insert(run)
+        }
+        try await sync()
+        #expect(try context.fetchCount(FetchDescriptor<AgentInstanceRun>()) == AgentPartsSyncer.keptRuns + 1)
+        #expect(try run("r0") != nil, "a run that waits for an answer stays")
+        #expect(try run("r1") == nil && run("r5") != nil)
+    }
+
+    // MARK: - A server that says no
+
+    @Test func anOlderServerIsAskedOnceForEachKind() async throws {
+        server.put("a")
+        server.put("b")
+        try await sync()
+        for index in 0..<10 { remember("m\(index)", "Fact \(index)") }
+        plan("s")
+        record("r", .done)
+        server.beOld()
+        let sent = server.partRequests.count
+        await #expect(throws: AnyRouterError.http(status: 404, message: "Refused 404")) { try await sync() }
+        #expect(server.partRequests.count == sent + 3)
+        #expect(try context.fetch(FetchDescriptor<AgentMemoryItem>()).filter(\.isDirty).count == 10)
+        #expect(try schedule("s")?.isDirty == true && run("r")?.isDirty == true)
+        server.beOld(false)
+        try await sync()
+        #expect(try context.fetch(FetchDescriptor<AgentMemoryItem>()).allSatisfy { !$0.isDirty })
+    }
+
+    @Test func oneRefusedItemDoesNotHoldTheOthersAndManyStop() async throws {
+        server.put("a")
+        for index in 0..<6 { remember("m\(index)", "Fact \(index)") }
+        server.refuse("PUT a/memory/m0", status: 400)
+        await #expect(throws: AnyRouterError.self) { try await sync() }
+        #expect(try context.fetch(FetchDescriptor<AgentMemoryItem>()).filter(\.isDirty).map(\.id) == ["m0"])
+        for index in 0..<6 {
+            try item("m\(index)")?.isDirty = true
+            server.refuse("PUT a/memory/m\(index)", status: 400)
+        }
+        let sent = server.partRequests.filter { $0.hasPrefix("PUT") }.count
+        await #expect(throws: AnyRouterError.self) { try await sync() }
+        #expect(server.partRequests.filter { $0.hasPrefix("PUT") }.count == sent + AgentPartsSyncer.maxRefusals)
+        record("r", .done, schedule: "s", due: Date())
+        plan("s")
+        server.refuse("POST a/runs", status: 404)
+        await #expect(throws: AnyRouterError.self) { try await sync() }
+        #expect(try run("r")?.isDirty == true, "its schedule is there, so the run waits")
+    }
+
+    // MARK: - Accounts
+
+    /// A signs out and B signs in: A's memory, schedules, runs and deletes neither reach B nor go away.
+    @Test func anotherAccountGetsNothing() async throws {
+        server.put("a")
+        server.putPart("memory", "gone", of: "a", fact("Old"))
+        server.putPart("schedules", "off", of: "a", wire("Look"))
+        try await sync()
+        let gone = try #require(try item("gone"))
+        (gone.text, gone.deletedAt, gone.isDirty) = ("", Date(), true)
+        let off = try #require(try schedule("off"))
+        (off.deletedAt, off.isDirty) = (Date(), true)
+        remember("own", "Likes tea")
+        remember("shared", "Lives in Hue", scope: .user)
+        let unsaved = remember("unsaved", "Written under an agent that is not saved", scope: .user)
+        unsaved.isLocalOnly = true
+        plan("s")
+        record("r", .done)
+
+        server.signIn("user_b")
+        server.put("b")
+        server.putPart("memory", "b1", of: "b", fact("B's own", scope: "user"))
+        let sent = server.partRequests.count
+        try await sync("user_b")
+        #expect(Set(server.partRequests.dropFirst(sent)) == ["GET b/schedules", "GET b/memory", "GET b/runs"])
+        #expect(try item("b1")?.accountID == "user_b")
+        #expect(try ["gone", "own", "shared"].allSatisfy { try item($0)?.isDirty == true })
+        #expect(off.isDirty && (server.part("schedules", "off")?["deletedAt"] == .null))
+
+        try await sync()
+        #expect(server.part("memory", "own") != nil && server.part("memory", "shared")?["owner"] == .string("user_a"))
+        #expect(server.part("memory", "gone")?["text"] == .string("") && server.part("runs", "r") != nil)
+        #expect(server.part("memory", "unsaved") == nil && unsaved.isDirty)
+        #expect(try item("gone") == nil && schedule("off") == nil && schedule("s")?.isDirty == false)
+        #expect(server.part("memory", "b1")?["owner"] == .string("user_b"))
+    }
+
+    /// The two accounts have no ids in common, but a record on this device is never handed over by one either.
+    @Test func aSharedItemOfThisDeviceIsNotOverwritten() async throws {
+        server.put("a")
+        let local = AgentMemoryItem(id: "m", agentID: nil, scope: .user, kind: "fact", text: "Mine", source: .user, isLocalOnly: true)
+        context.insert(local)
+        server.putPart("memory", "m", of: "a", fact("Theirs", scope: "user"))
+        try await sync()
+        #expect(local.text == "Mine" && local.accountID == nil)
+    }
+}
