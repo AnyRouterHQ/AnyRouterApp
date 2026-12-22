@@ -15,6 +15,17 @@ struct RunRecordingApprover: ToolApproving {
     }
 }
 
+/// For a subagent, whose question cannot wait as the chat's own does: with no screen to show it, the answer is no.
+struct PresentApprover: ToolApproving {
+    let base: any ToolApproving
+    let isAway: @MainActor @Sendable () -> Bool
+
+    func decide(_ request: ToolApprovalRequest) async -> ToolDecision {
+        if await isAway() { return .deny }
+        return await base.decide(request)
+    }
+}
+
 struct RunRecordingHost: ToolHost {
     let base: any ToolHost
     let order: [String]

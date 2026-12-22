@@ -73,6 +73,9 @@ final class ChatViewModel {
     /// Nobody is there to answer: a call that has to ask first parks the reply, and its card shows when the chat opens.
     @ObservationIgnored var isUnattended = false
     @ObservationIgnored private(set) var isParked = false
+    /// No screen shows the chat. Its reply goes on, but one that has to ask first waits until the chat is opened again.
+    @ObservationIgnored private(set) var isAway = false
+    @ObservationIgnored private var replySource: ModelSource?
     /// Connects those of the named tool sources that are servers and not connected. Nil when there is nothing to wait for.
     @ObservationIgnored private let connectTools: @MainActor (Set<String>) -> Task<Void, Never>?
     @ObservationIgnored private var toolWait: (replyID: UUID, task: Task<Void, Never>)?
@@ -173,6 +176,11 @@ final class ChatViewModel {
     }
 
     var isStreaming: Bool { phase == .streaming }
+
+    /// Something still goes on here that has to end before the chat may be dropped.
+    var isBusy: Bool { phase != .idle || sendsWhenActive || ingesting > 0 }
+
+    var isWritingInCloud: Bool { isStreaming && replySource == .anyrouter }
 
     var memoryActivity: Int { (isStreaming ? 1 : 0) | (loadingModelName == nil ? 2 : 0) }
 
@@ -607,18 +615,23 @@ final class ChatViewModel {
         }
     }
 
-    /// The chat is no longer shown. An agent's call that waits for an answer keeps waiting, and so does one whose card is not
-    /// back yet; anything else stops.
+    /// No screen shows the chat any more. Its reply goes on; a call that waits for an answer keeps waiting, and so does one
+    /// whose card is not back yet.
     func leave() {
+        isAway = true
         saveDraft()
         if let toolWait {
             toolWait.task.cancel()
             endToolWait()
-        } else if let run, !Self.isGone(run), run.status == .awaitingApproval, let thread, !Self.isGone(thread), thread.agentID != nil {
+        } else if let run, !Self.isGone(run), run.status == .awaitingApproval {
             park()
-        } else {
-            stop()
         }
+    }
+
+    /// A screen shows the chat again, or for the first time.
+    func comeBack() {
+        isAway = false
+        resumeWaitingRun()
     }
 
     /// Stops the reply where it asks and keeps its run, so the chat goes on from there with the usual card.
@@ -739,6 +752,7 @@ final class ChatViewModel {
         routedNames: [String]? = nil, replacing: UUID? = nil
     ) -> Task<Void, Never> {
         phase = .streaming
+        replySource = model.source
         errorMessage = nil
         // A local model serves one request at a time: the title waits for a quieter moment (the next reply asks again).
         titleTask?.cancel()
@@ -1111,7 +1125,7 @@ final class ChatViewModel {
         guard model.traits.runsSubagents else { return nil }
         var toolContext = Self.toolContext(for: thread, modelSource: model.descriptor.source)
         toolContext.isOffline = !isOnline()
-        toolContext.approver = approver
+        toolContext.approver = approver.map { base in PresentApprover(base: base) { [weak self] in self?.isAway == true } }
         guard let tools = toolHost(toolContext).map({ SubagentToolHost(base: $0) }), SubagentLogic.canResearch(tools.specs) else { return nil }
         let params = settings.generationParams
         return SubagentRunner(
@@ -1180,6 +1194,8 @@ final class ChatViewModel {
         loadingModelName = nil
         try? save(context)
         agents?.replyWaits(replyID)
+        // The user came back before the reply had stopped.
+        if !isAway, !isUnattended { resumeWaitingRun() }
     }
 
     private func endRun() {
@@ -1279,7 +1295,7 @@ final class ChatViewModel {
             errorMessage = "Could not save the chat: \(error.localizedDescription)"
         }
         if gotReply, generatesTitles, let chat = model { titleTask = startTitle(for: thread, chat: chat) }
-        if let ended { onReplyEnded?(ended.id, ended.text) }
+        if let ended, !isAway { onReplyEnded?(ended.id, ended.text) }
         if failure?.kind == .contextTooLong, retryAfterCompaction(assistant, in: thread) { return }
         agents?.replyEnded(replyID, stopped: Task.isCancelled)
         queueReplyEnded(failure: failure)

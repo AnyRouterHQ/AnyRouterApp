@@ -195,6 +195,7 @@ final class AppState {
         agentStore.isSignedIn = { auth.isSignedIn }
         agents = agentStore
         auth.onSignedInChange = { [integrations, accountAdapter, modelStore, agentStore] signedIn in
+            OpenChatsStore.shared.accountChanged()
             agentStore.accountChanged(signedIn: signedIn)
             _ = integrations.accountChanged(signedIn: signedIn)
             if !signedIn {

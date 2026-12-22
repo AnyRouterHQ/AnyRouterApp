@@ -139,14 +139,17 @@ struct AgentChatTests {
 
     // MARK: - Leaving and trying again
 
-    @Test func leavingAChatThatWritesStopsItsReply() async throws {
+    @Test func leavingAChatThatWritesLetsItsReplyGoOn() async throws {
         let rig = try await AgentRig([.hang([.text("Working")])])
         let chat = try rig.openChat(of: try rig.makeAgent())
         chat.input = "Hello"
         chat.send()
         chat.leave()
+        #expect(await waitUntil { chat.messages.last?.content == "Working" })
+        #expect(chat.isStreaming && !chat.isParked)
+        chat.stop()
         await chat.finishReplying()
-        #expect(chat.phase == .idle && !chat.isParked)
+        #expect(chat.phase == .idle)
     }
 
     private static let tooLong = "Exceeded the context window size."

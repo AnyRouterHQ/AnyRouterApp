@@ -59,7 +59,7 @@ extension ChatViewModel {
 
     @discardableResult
     func summarizeForMemory() -> Task<Void, Never>? {
-        guard settings.useMemory, let thread, !thread.memoryOff, phase == .idle, let chat = model else { return nil }
+        guard settings.useMemory, let thread, !Self.isGone(thread), !thread.memoryOff, phase == .idle, let chat = model else { return nil }
         let store = MemoryStore(context: context)
         let scope = ChatSummaryLogic.scope(replyModelIDs: thread.messages.filter { $0.role == .assistant }.map(\.modelID))
         switch ChatSummaryLogic.action(

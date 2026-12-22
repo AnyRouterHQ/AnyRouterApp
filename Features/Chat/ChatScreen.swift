@@ -12,6 +12,8 @@ struct ChatScreen: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var chat: ChatViewModel?
+    /// Names this screen to the store of open chats; two iPad windows are two screens.
+    @State private var screenID = UUID()
     @State private var showsInstructions = false
     @State private var showsRename = false
     @State private var renameText = ""
@@ -88,7 +90,7 @@ struct ChatScreen: View {
             prepare()
             applyInbound()
         }
-        .onDisappear { chat?.saveDraft() }
+        .onDisappear { OpenChatsStore.shared.close(screen: screenID) }
         // On a window that already shows the fresh chat the task above does not run again.
         .onChange(of: shell.inbound?.id) { applyInbound() }
         // A chat restored at launch can open before the device models are listed; its waiting run goes on once they are.
@@ -143,13 +145,20 @@ struct ChatScreen: View {
 
     /// Keeps the current model when it already shows the selected thread (a first send creates the thread itself).
     private func prepare() {
-        if let chat, chat.thread?.id == shell.selectedThreadID { return }
-        open(shell.selectedThreadID.flatMap(fetchThread), newChatID: ChatDraftStore.shared.unsentNewChat() ?? UUID())
+        if let chat, chat.thread?.id == shell.selectedThreadID { return open(chat.id) }
+        open(shell.selectedThreadID ?? ChatDraftStore.shared.unsentNewChat(except: OpenChatsStore.shared.shown) ?? UUID())
     }
 
-    private func open(_ thread: ThreadRecord?, newChatID: UUID) {
-        chat?.summarizeForMemory()
-        chat?.leave()
+    private func open(_ id: UUID) {
+        let next = OpenChatsStore.shared.open(id, on: screenID) {
+            if let chat, chat.id == id { return chat }
+            return makeChat(shell.selectedThreadID.flatMap(fetchThread), newChatID: id)
+        }
+        next.onThreadCreated = { [shell] id in shell.selectedThreadID = id }
+        chat = next
+    }
+
+    private func makeChat(_ thread: ThreadRecord?, newChatID: UUID) -> ChatViewModel {
         let model = ChatViewModel(thread: thread, newChatID: newChatID, context: context, registry: registry,
                                   settings: settings, models: models,
                                   toolHost: { [app] context in
@@ -166,7 +175,6 @@ struct ChatScreen: View {
                                       }),
                                   drafts: .shared,
                                   agents: app.agents)
-        model.onThreadCreated = { [shell] id in shell.selectedThreadID = id }
         // "Read replies aloud" reads the end of a reply from here, also when a queued message starts the next one at once.
         model.onReplyEnded = { [app] id, text in
             guard app.voice.settings.readRepliesAloud else { return }
@@ -183,7 +191,7 @@ struct ChatScreen: View {
         model.extractor = AppleMemoryExtractor()
         Task { _ = await OnDeviceEmbedder.shared.prepare() }
         if DemoData.attachesSampleFile, thread == nil, model.pending.isEmpty { model.attachFiles([DemoData.sampleAttachmentURL()]) }
-        chat = model
+        return model
     }
 
     /// An outside request lands in a fresh chat only. While the old thread is still showing, the task above applies
@@ -191,7 +199,7 @@ struct ChatScreen: View {
     private func applyInbound() {
         guard chat?.thread == nil, chat != nil, let request = shell.takeInbound() else { return }
         // What the user wrote in the new chat stays there as its draft; the request gets a new chat of its own.
-        if chat?.hasDraft == true, InboundChatLogic.bringsContent(request) { open(nil, newChatID: UUID()) }
+        if chat?.hasDraft == true, InboundChatLogic.bringsContent(request) { open(UUID()) }
         chat?.start(request, preset: request.presetID.flatMap { app.presets.preset(id: $0) })
         if !request.readsTextFrom.isEmpty { shell.presentPaper(images: PaperLogic.images(from: request.readsTextFrom)) }
     }
@@ -211,7 +219,6 @@ private struct ChatContent: View {
     let subtitle: String
     let showsDetails: Bool
     @FocusState private var composerFocused: Bool
-    @Environment(\.scenePhase) private var scenePhase
     @State private var tip: String?
     @State private var showsCloudNotice = false
     @State private var following = true
@@ -244,7 +251,6 @@ private struct ChatContent: View {
         .refreshesMemory(app.memory, activity: chat.memoryActivity)
         .environment(chat)
         .prewarmsOnFocus(composerFocused, chat: chat)
-        .onChange(of: scenePhase) { _, phase in chat.setForeground(phase == .active) }
         .onChange(of: chat.isStreaming) { _, streaming in
             if streaming { app.speaker.stop() }
             shell.isReplyStreaming = streaming

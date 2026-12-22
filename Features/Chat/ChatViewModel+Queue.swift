@@ -37,6 +37,8 @@ extension ChatViewModel {
 
     func queueReplyEnded(failure: ReplyFailure?) {
         sendsWhenActive = false
+        // A stopped reply can end after its chat was deleted.
+        if let thread, Self.isGone(thread) { return }
         if let item = promotedItem {
             promotedItem = nil
             launch(item)

@@ -38,7 +38,7 @@ extension ChatViewModel {
         run.updatedAt = Date()
         try? save(context)
         askedCallID = request.call.id
-        if isUnattended { park() }
+        if isUnattended || isAway { park() }
     }
 
     /// A reply that parks keeps what the model wrote up to its question, which may still be on its way when the question

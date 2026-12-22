@@ -32,6 +32,7 @@ struct RootView: View {
             }
             .onChange(of: scenePhase) { _, phase in
                 appState.memory.scene(sceneID, inBackground: phase == .background)
+                OpenChatsStore.shared.window(sceneID, isActive: phase == .active)
                 if phase == .background { appState.settings.lastBackgroundedAt = .now }
                 if phase == .active, launchHandled { openNewChatAfterTimeAway() }
                 if CloudListRefresh.shouldRefresh(
@@ -52,7 +53,10 @@ struct RootView: View {
                 KeyboardDismissal.install()
                 MacWindow.configure()
             }
-            .onDisappear { appState.memory.sceneClosed(sceneID) }
+            .onDisappear {
+                appState.memory.sceneClosed(sceneID)
+                OpenChatsStore.shared.window(sceneID, isActive: nil)
+            }
             .fullScreenCover(isPresented: $showsOnboarding) {
                 OnboardingScreen {
                     appState.settings.hasOnboarded = true
