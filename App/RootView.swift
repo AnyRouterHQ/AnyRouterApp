@@ -19,6 +19,7 @@ struct RootView: View {
             .tint(ARPalette.tint)
             .sensoryFeedback(.success, trigger: appState.hub.finishedDownloads)
             .overlay { VoiceReadyBanner() }
+            .overlay { HeldVisitBanner() }
             // The banner opens the hub, so it has to be inside the shell. An overlay
             // placed after `.environment` is not a descendant of that environment.
             .environment(shell)
@@ -73,12 +74,17 @@ struct RootView: View {
             .onOpenURL { url in
                 if let request = ShareImportLogic.request(for: url, presets: appState.presets) {
                     InboundChatMailbox.shared.post(request)
-                } else {
+                } else if url.host == "share" {
                     pickUpShare()
+                } else {
+                    VisitOpener(shell: shell).tell(String(localized: "Nothing to open"),
+                                                   String(localized: "This link has no text, or it needs a newer version of AnyRouter."))
                 }
             }
             .onChange(of: InboundChatMailbox.shared.pending?.id, initial: true) {
-                if let request = InboundChatMailbox.shared.take() { shell.start(request) }
+                guard let request = InboundChatMailbox.shared.take() else { return }
+                // The first-launch pages stay up; the chat waits under them.
+                if showsOnboarding { shell.start(request) } else { VisitOpener(shell: shell).open(.request(request)) }
             }
             .alert("Chat history", isPresented: Binding(get: { storeNote != nil }, set: { if !$0 { storeNote = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -135,11 +141,14 @@ private struct AgentWork: ViewModifier {
             }
             // A task, so it comes after the chat that a launch or a return after a long time opens.
             .task(id: Tap(agentID: AgentNoteMailbox.shared.agentID, isActive: scenePhase == .active)) {
-                guard let agentID = AgentNoteMailbox.shared.take(isActive: scenePhase == .active),
-                    let threadID = try? app.agents.openThread(for: agentID)
-                else { return }
-                shell.useTheApp()
-                shell.select(threadID: threadID, closeSidebar: true)
+                guard let agentID = AgentNoteMailbox.shared.take(isActive: scenePhase == .active) else { return }
+                let opener = VisitOpener(shell: shell)
+                do {
+                    let threadID = try app.agents.openThread(for: agentID)
+                    opener.open(.chat(id: threadID, title: app.agents.agent(agentID)?.name ?? ""))
+                } catch {
+                    opener.tell(String(localized: "The chat did not open"), error.localizedDescription)
+                }
             }
     }
 }

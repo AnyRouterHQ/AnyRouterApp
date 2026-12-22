@@ -59,6 +59,8 @@ final class ShellModel {
     var didFocusComposerOnLaunch = false
     private(set) var sidebarToggleRequest = 0
     private(set) var inbound: InboundChat?
+    /// A notification or a link that the user put off to go on editing.
+    var heldVisit: Visit?
 
     var settingsDestination: SettingsDestination?
 
