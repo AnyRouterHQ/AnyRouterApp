@@ -117,6 +117,7 @@ struct RootView: View {
                 await warmSelectedModel()
             }
             .modifier(AgentWork(app: appState, shell: shell))
+            .modifier(WaitingChats())
     }
 }
 

@@ -160,6 +160,11 @@ struct OpenChatsStoreTests {
         return chat
     }
 
+    /// The chats that a list shows as waiting for the user.
+    private func waiting(_ rig: AgentRig) throws -> [UUID] {
+        try rig.context.fetch(FetchDescriptor(predicate: AgentRunRecord.asksUser)).map(\.threadID)
+    }
+
     private func isAsked(_ rig: AgentRig) async -> Bool { await waitUntil { rig.approvals.pending?.request.call.id == "c1" } }
 
     @Test func aCallThatHasToAskWhileTheUserIsAwayAsksWhenTheChatIsOpenAgain() async throws {
@@ -169,6 +174,7 @@ struct OpenChatsStoreTests {
         store.close(screen: screen)
         await chat.finishReplying()
         #expect(chat.isParked && rig.approvals.pending == nil && rig.sent.next() == 1, "no card without a screen, and nothing is sent")
+        #expect(try waiting(rig) == [chat.id], "the list of chats says that it needs an answer")
         chat.resumeWaitingRun()
         #expect(!chat.isBusy, "a hidden screen that hears of new models does not ask either")
 
@@ -178,6 +184,7 @@ struct OpenChatsStoreTests {
         rig.approvals.resolveCurrent(.allowOnce)
         await again.finishReplying()
         #expect(again.messages.last?.content == "It is sent." && again.messages.last?.toolSteps.first?.result?.text == "sent 2")
+        #expect(try waiting(rig).isEmpty)
     }
 
     @Test func aCardComesBackWhenTheUserLeavesAndReturnsAtOnce() async throws {

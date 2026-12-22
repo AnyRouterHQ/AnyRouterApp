@@ -69,6 +69,13 @@ struct ThreadRowLogicTests {
         #expect(ThreadRowLogic.spokenDetails(date: "09:41", isPinned: false, preview: nil, modelName: nil) == "09:41")
     }
 
+    @Test func aChatThatWaitsForAnAnswerSaysSoFirst() {
+        #expect(ThreadRowLogic.line(needsYou: true, bot: nil, text: "You: Send the note") == "Needs you · You: Send the note")
+        #expect(ThreadRowLogic.line(needsYou: true, bot: "Bot", text: nil) == "Needs you · Bot")
+        #expect(ThreadRowLogic.spokenDetails(date: "09:41", isPinned: true, needsYou: true, preview: "You: Send the note", modelName: nil)
+                == "Needs you, 09:41, Pinned, You: Send the note")
+    }
+
     @Test func anAgentsChatNamesTheAgentOnce() {
         let badge = AgentBadge(name: "Morning news", icon: "newspaper")
         #expect(ThreadRowLogic.line(bot: "Bot", text: "Three stories") == "Bot · Three stories")

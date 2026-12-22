@@ -47,19 +47,21 @@ enum ThreadRowLogic {
         badge.map { $0.name == title ? String(localized: "Bot") : String(localized: "Bot \($0.name)") }
     }
 
-    /// The line after the date.
-    static func line(bot: String?, text: String?) -> String? {
-        let parts = [bot, text].compactMap { $0 }
+    /// The line after the date. `needsYou`: the reply waits for an answer about a tool.
+    static func line(needsYou: Bool = false, bot: String?, text: String?) -> String? {
+        let parts = [needsYou ? waiting : nil, bot, text].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// What VoiceOver reads after the title.
     static func spokenDetails(
-        date: String, isPinned: Bool, agent: String? = nil, preview: String?, modelName: String?
+        date: String, isPinned: Bool, needsYou: Bool = false, agent: String? = nil, preview: String?, modelName: String?
     ) -> String {
-        let parts: [String?] = [date, isPinned ? String(localized: "Pinned") : nil, agent, preview, modelName]
+        let parts: [String?] = [needsYou ? waiting : nil, date, isPinned ? String(localized: "Pinned") : nil, agent, preview, modelName]
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
+
+    private static var waiting: String { String(localized: "Needs you") }
 
     private static func oneLine(_ text: some StringProtocol) -> String {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")

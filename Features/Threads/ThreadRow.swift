@@ -16,19 +16,21 @@ struct ThreadRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// Nil in previews.
     @Environment(AppState.self) private var app: AppState?
+    @Environment(\.waitingChats) private var waitingChats
 
     private var date: String { ThreadListLogic.dateLabel(thread.updatedAt, now: now, dayIsInHeader: dayIsInHeader) }
 
-    func spokenDetails(agent: AgentBadge?) -> String {
+    func spokenDetails(agent: AgentBadge?, needsYou: Bool) -> String {
         let summary = summaries.summary(of: thread)
         return ThreadRowLogic.spokenDetails(
-            date: date, isPinned: thread.isPinned, agent: ThreadRowLogic.botLabel(agent, title: thread.title),
+            date: date, isPinned: thread.isPinned, needsYou: needsYou, agent: ThreadRowLogic.botLabel(agent, title: thread.title),
             preview: snippet ?? summary.preview, modelName: summary.modelName)
     }
 
     var body: some View {
         let summary = summaries.summary(of: thread)
         let agent = app?.agents.badge(for: thread)
+        let needsYou = waitingChats.contains(thread.id)
         HStack(spacing: 12) {
             // At accessibility sizes the text needs the whole width.
             if !typeSize.isAccessibilitySize {
@@ -48,9 +50,9 @@ struct ThreadRow: View {
                     .lineLimit(typeSize > .large ? nil : 1)
                     .fixedSize(horizontal: false, vertical: true)
                     // The title is the row's one element: VoiceOver reads the rest as its value.
-                    .accessibilityValue(spokenDetails(agent: agent))
+                    .accessibilityValue(spokenDetails(agent: agent, needsYou: needsYou))
                 details(preview: ThreadRowLogic.line(
-                    bot: ThreadRowLogic.botLabel(agent, title: thread.title), text: snippet ?? summary.preview))
+                    needsYou: needsYou, bot: ThreadRowLogic.botLabel(agent, title: thread.title), text: snippet ?? summary.preview))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
@@ -79,11 +81,13 @@ struct ThreadRowButton: View {
     let row: ThreadRow
     let action: () -> Void
     @Environment(AppState.self) private var app: AppState?
+    @Environment(\.waitingChats) private var waitingChats
 
     var body: some View {
         Button(action: action) { row }
             .foregroundStyle(.primary)
-            .accessibilityValue(row.spokenDetails(agent: app?.agents.badge(for: row.thread)))
+            .accessibilityValue(row.spokenDetails(
+                agent: app?.agents.badge(for: row.thread), needsYou: waitingChats.contains(row.thread.id)))
     }
 }
 
