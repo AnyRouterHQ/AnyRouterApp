@@ -193,6 +193,21 @@ struct AgentChatTests {
         #expect(try rig.chatMessages(of: agent).count == 4 && rig.store.dueRuns(at: rig.now).count == 1)
     }
 
+    @Test func aRunKeepsItsRulesWhenItsChatIsShortenedAfterAnAnswer() async throws {
+        let (rig, agent) = try await longChat([.call("send_note"), .fail(Self.tooLong), .text("They greeted."), .text("Done now.")])
+        try await rig.runner.start(agent.id).task.value
+        let run = try #require(rig.store.runs(for: agent.id).first)
+        try #require(run.status == .waitingApproval)
+        let chat = try rig.openChat(of: agent)
+        let isAsked = await waitUntil { rig.approvals.pending != nil }
+        try #require(isAsked)
+        let earlier = rig.toolContexts.count
+        rig.approvals.resolveCurrent(.allowOnce)
+        let isDone = await waitUntil { run.status == .done }
+        #expect(isDone && run.summary == "Done now." && chat.phase == .idle)
+        #expect(rig.toolContexts.count == earlier + 1 && rig.toolContexts.last?.knowledge != nil)
+    }
+
     @Test func aRunFailsWhenTheChatCannotBeShortened() async throws {
         let (rig, agent) = try await longChat([.fail(Self.tooLong), .fail("No summary")])
         try await rig.runner.start(agent.id).task.value

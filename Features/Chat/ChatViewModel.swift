@@ -592,7 +592,7 @@ final class ChatViewModel {
         }
         guard messages.last?.role == .user else { return nil }
         let skill = SkillPickLogic.presetName(in: messages.last?.injectedContext)
-        let task = startStream(model: model, thread: thread, memory: memory, presetSkill: skill)
+        let task = startStream(model: model, thread: thread, memory: memory, presetSkill: skill, replacing: replaced)
         if let replaced, let run { agents?.replyReplaced(replaced, by: run.messageID) }
         return task
     }
@@ -683,7 +683,7 @@ final class ChatViewModel {
     private func startStream(
         model: ModelDescriptor, thread: ThreadRecord, mentions: [MentionItem] = [], memory: [MemoryUpdate] = [],
         presetSkill: String? = nil, resuming: (reply: MessageRecord, run: AgentRunRecord)? = nil,
-        routedNames: [String]? = nil
+        routedNames: [String]? = nil, replacing: UUID? = nil
     ) -> Task<Void, Never> {
         phase = .streaming
         errorMessage = nil
@@ -703,7 +703,7 @@ final class ChatViewModel {
         LiveReplies.shared.begin(replyID) { [weak self] in self?.stop() }
         let agent = agents?.chatAgent(for: thread)
         // Nobody watches a run, so it gets no tool that changes something of the user's unasked.
-        let isRun = isUnattended || agents?.isRun(writing: replyID) == true
+        let isRun = isUnattended || agents?.isRun(writing: replacing ?? replyID) == true
         let recalled = memoryRecall(for: thread, model: model)
         let instructions = InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt)
         let profile = memoryProfile(for: thread, model: model)

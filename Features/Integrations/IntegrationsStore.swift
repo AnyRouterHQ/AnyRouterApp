@@ -131,8 +131,9 @@ final class IntegrationsStore {
 
     private func mayConnect(_ server: MCPServer) -> Bool {
         switch state(for: server).status {
-        case .idle, .failed: !connecting.contains(server.id)
-        case .connected, .connecting, .needsSignIn: false
+        // Asked again for the sign-in too: on a device that was locked the key could not be read.
+        case .idle, .failed, .needsSignIn: !connecting.contains(server.id)
+        case .connected, .connecting: false
         }
     }
 
