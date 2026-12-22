@@ -61,6 +61,20 @@ struct SkillStore {
         try context.save()
     }
 
+    /// An unsaved copy of `record`: what Undo hands to `restore` after a delete.
+    static func copy(_ record: SkillRecord) -> SkillRecord {
+        let copy = SkillRecord(
+            id: record.id, name: record.name, summary: record.summary, body: record.body, source: record.source,
+            sourceRef: record.sourceRef, enabled: record.enabled, now: record.createdAt)
+        copy.updatedAt = record.updatedAt
+        return copy
+    }
+
+    func restore(_ copy: SkillRecord) throws {
+        context.insert(copy)
+        try context.save()
+    }
+
     /// Makes the stored hub skills match `items`: new ones are added, changed ones are updated (the switch stays as the user
     /// set it) and hub skills that are no longer in the hub, or no longer pass the rules, are deleted. Skills the user
     /// imported or approved are never touched, and one of them keeps its name against a hub skill of the same name.

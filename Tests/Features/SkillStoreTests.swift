@@ -72,6 +72,22 @@ struct SkillStoreTests {
         #expect(try store.all().map(\.name) == ["beta"])
     }
 
+    @Test func undoingADeleteBringsBackTheSkillWithItsSwitchAndItsSource() throws {
+        let store = try makeStore()
+        let skill = try store.add(draft("alpha"), source: .hub, sourceRef: "me/alpha", now: Date(timeIntervalSince1970: 1))
+        try store.setEnabled(skill, false, now: Date(timeIntervalSince1970: 2))
+        let copy = SkillStore.copy(skill)
+        try store.delete(skill)
+        #expect(try store.all().isEmpty)
+
+        try store.restore(copy)
+        let back = try #require(try store.all().first)
+        #expect(back.name == "alpha" && back.summary == "Does alpha." && back.body == "1. Do alpha.")
+        #expect(!back.enabled, "a skill that was off does not come back on")
+        #expect(back.source == .hub && back.sourceRef == "me/alpha", "the next hub sync still knows it")
+        #expect(back.createdAt == Date(timeIntervalSince1970: 1) && back.updatedAt == Date(timeIntervalSince1970: 2))
+    }
+
     @Test func errorsSayWhatToDo() {
         #expect(SkillStoreError.duplicate("x").errorDescription?.contains("x") == true)
         #expect(SkillStoreError.full(100).errorDescription?.contains("100") == true)

@@ -72,6 +72,24 @@ struct PresetTests {
         #expect(again.all.count == 3)
     }
 
+    @Test func undoingADeletePutsThePresetBackInItsPlaceAndKeepsItAfterAReload() {
+        let url = tempURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = PresetStore(fileURL: url, builtIns: [])
+        let last = store.add(title: "Last", prompt: "P", category: .write)
+        let middle = store.add(title: "Middle", prompt: "P", category: .write)
+        let first = store.add(title: "First", prompt: "P", category: .write)
+        store.delete(id: middle.id)
+        #expect(store.custom == [first, last])
+        store.restore(middle, at: 1)
+        #expect(PresetStore(fileURL: url, builtIns: []).custom == [first, middle, last])
+
+        store.delete(id: last.id)
+        store.delete(id: first.id)
+        store.restore(last, at: 2)
+        #expect(store.custom == [middle, last], "its place can be gone by the time of the undo")
+    }
+
     @Test func tapFillsComposerAndSendNowSends() async throws {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         let registry = ModelRegistry()

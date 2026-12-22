@@ -21,7 +21,8 @@ struct PresetSheet: View {
                     }
                 }
                 .foregroundStyle(.primary)
-                .contextMenu {
+                .rowActions {
+                    Button("Use", systemImage: "square.and.pencil") { onPick(preset); dismiss() }
                     if preset.action == nil {
                         Button("Send now", systemImage: "arrow.up.circle") { onSend(preset); dismiss() }
                     }
@@ -58,6 +59,7 @@ struct PresetsSettingsSheet: View {
     let store: PresetStore
     @State private var editing: PromptPreset?
     @State private var creating = false
+    @State private var undo: UndoNotice?
 
     var body: some View {
         Form {
@@ -68,11 +70,10 @@ struct PresetsSettingsSheet: View {
                 ForEach(store.custom) { preset in
                     Button { editing = preset } label: { Label(preset.title, systemImage: preset.symbol) }
                         .foregroundStyle(.primary)
-                        .swipeActions {
-                            Button(role: .destructive) { store.delete(id: preset.id) } label: {
-                                Label("Delete", systemImage: "trash")
-                            }
-                            .destructiveSwipe()
+                        .rowActions {
+                            Button("Edit", systemImage: "pencil") { editing = preset }
+                        } delete: {
+                            Button("Delete", systemImage: "trash", role: .destructive) { delete(preset) }
                         }
                 }
                 Button("Add preset", systemImage: "plus") { creating = true }
@@ -110,16 +111,27 @@ struct PresetsSettingsSheet: View {
             }
         }
         .formSwitches()
+        .undoBar($undo)
         .navigationTitle("Presets")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $creating) { PresetEditor(store: store, preset: nil).presentationSizing(.form).formSwitches() }
-        .sheet(item: $editing) { PresetEditor(store: store, preset: $0).presentationSizing(.form).formSwitches() }
+        .sheet(item: $editing) { preset in
+            PresetEditor(store: store, preset: preset, onDelete: { delete(preset) }).presentationSizing(.form).formSwitches()
+        }
+    }
+
+    private func delete(_ preset: PromptPreset) {
+        guard let index = store.custom.firstIndex(where: { $0.id == preset.id }) else { return }
+        let deleted = store.custom[index]
+        store.delete(id: deleted.id)
+        undo = UndoNotice(text: "\(deleted.title) deleted") { store.restore(deleted, at: index) }
     }
 }
 
 private struct PresetEditor: View {
     let store: PresetStore
     let preset: PromptPreset?
+    var onDelete: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var prompt = ""
@@ -149,6 +161,15 @@ private struct PresetEditor: View {
                     Toggle("Offer when pasting", isOn: $offersOnPaste)
                 } footer: {
                     Text("Shown above the keyboard when you paste text into a message. The pasted text goes after the prompt.")
+                }
+                if preset != nil {
+                    Section {
+                        Button("Delete Preset", role: .destructive) {
+                            dismiss()
+                            onDelete()
+                        }
+                        .accessibilityIdentifier("preset-editor.delete")
+                    }
                 }
             }
             .formSwitches()

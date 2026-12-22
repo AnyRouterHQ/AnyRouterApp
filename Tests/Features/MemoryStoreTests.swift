@@ -95,6 +95,33 @@ struct MemoryStoreTests {
         #expect(try store.all().isEmpty)
     }
 
+    /// Undo after a delete: replies find the memory they used by its id, and a chat with a cloud model must still not get
+    /// an item that stays on the device.
+    @Test func undoingADeleteBringsBackTheSameMemory() throws {
+        let store = try makeStore()
+        let chat = UUID(), message = UUID()
+        let record = try store.add(
+            "Vegetarian", kind: .preference, origin: .askedInChat, scope: .deviceOnly, sourceThreadID: chat,
+            sourceMessageID: message, now: Date(timeIntervalSince1970: 1))
+        record.updatedAt = Date(timeIntervalSince1970: 2)
+        record.lastUsedAt = Date(timeIntervalSince1970: 3)
+        record.useCount = 4
+        record.embedding = Data([1, 2])
+        record.embeddingModel = "test"
+        let id = record.id
+        let copy = MemoryStore.copy(record)
+        try store.delete(record)
+        #expect(try store.all().isEmpty)
+
+        try store.restore(copy)
+        let back = try #require(try store.record(id))
+        #expect(back.text == "Vegetarian" && back.kind == .preference && back.origin == .askedInChat)
+        #expect(back.scope == .deviceOnly && back.sourceThreadID == chat && back.sourceMessageID == message)
+        #expect(back.createdAt == Date(timeIntervalSince1970: 1) && back.updatedAt == Date(timeIntervalSince1970: 2))
+        #expect(back.lastUsedAt == Date(timeIntervalSince1970: 3) && back.useCount == 4)
+        #expect(back.embedding == Data([1, 2]) && back.embeddingModel == "test")
+    }
+
     /// Forgetting an item clears the stored context of the question that recalled it: the newest question before the
     /// reply. An earlier question in the same chat keeps its own context (agent v2 U6, agent design E10).
     @Test func deletingARecalledItemClearsOnlyTheNewestQuestionsContext() throws {

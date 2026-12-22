@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UIKit
 
 struct MemorySettings: View {
     private enum Editor: Identifiable {
@@ -30,6 +31,7 @@ struct MemorySettings: View {
     @State private var draft = ""
     @State private var confirmsDeleteAll = false
     @State private var failure: String?
+    @State private var undo: UndoNotice?
 
     var body: some View {
         @Bindable var settings = settings
@@ -80,6 +82,7 @@ struct MemorySettings: View {
             }
         }
         .formSwitches()
+        .undoBar($undo)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -100,6 +103,9 @@ struct MemorySettings: View {
                 .textInputAutocapitalization(.sentences)
                 .accessibilityIdentifier("settings.memory.field")
             Button("Save") { save(editor) }
+            if case .edit(let record) = editor {
+                Button("Delete", role: .destructive) { delete(record) }
+            }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Keep it short. It goes to the model you chat with.")
@@ -122,11 +128,11 @@ struct MemorySettings: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(.primary)
-        .swipeActions {
-            Button(role: .destructive) { perform { try MemoryStore(context: context).delete(record) } } label: {
-                Label("Delete", systemImage: "trash")
-            }
-            .destructiveSwipe()
+        .rowActions {
+            Button("Edit", systemImage: "pencil") { open(.edit(record), text: record.text) }
+            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = record.text }
+        } delete: {
+            Button("Delete", systemImage: "trash", role: .destructive) { delete(record) }
         }
         .accessibilityIdentifier("settings.memory.row")
     }
@@ -137,6 +143,7 @@ struct MemorySettings: View {
 
     private func open(_ next: Editor, text: String) {
         failure = nil
+        undo = nil
         draft = text
         editor = next
     }
@@ -148,6 +155,15 @@ struct MemorySettings: View {
             case .add(let kind): try store.add(draft, kind: kind)
             case .edit(let record): try store.edit(record, text: draft)
             }
+        }
+    }
+
+    private func delete(_ record: MemoryRecord) {
+        let store = MemoryStore(context: context)
+        let copy = MemoryStore.copy(record)
+        perform {
+            try store.delete(record)
+            undo = UndoNotice(text: "Memory deleted") { perform { try store.restore(copy) } }
         }
     }
 

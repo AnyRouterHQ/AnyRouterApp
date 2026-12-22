@@ -26,8 +26,18 @@ final class PresetsSettingsTests: XCTestCase {
 
         let saved = app.listRow("Plain words")
         XCTAssertTrue(saved.waitForExistence(timeout: 5), "the preset is listed under Your presets")
-        saved.swipeLeft()
-        app.buttons["Delete"].firstMatch.tap()
+        app.choose("Delete", fromMenuOf: saved)
         XCTAssertTrue(saved.waitForNonExistence(timeout: 5), "deleting takes it out of the list")
+        app.buttons["undo"].tap()
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "Undo puts it back")
+
+        saved.tap()
+        let editor = app.navigationBars["Edit preset"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "a tap opens the editor")
+        let delete = app.buttons["preset-editor.delete"]
+        app.scrollPage(under: editor, until: delete)
+        delete.tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "deleting closes the editor")
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 5), "the editor can delete it too")
     }
 }

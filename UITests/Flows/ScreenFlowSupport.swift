@@ -60,6 +60,15 @@ extension XCUIApplication {
         XCTAssertTrue(navigationBars[parent].waitForExistence(timeout: 5), "back on \(parent)")
     }
 
+    /// Opens the menu of a row with a long press and picks `title` from it.
+    func choose(_ title: String, fromMenuOf row: XCUIElement) {
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the row for \(title) is there")
+        row.press(forDuration: 1.2)
+        let action = buttons[title].firstMatch
+        XCTAssertTrue(action.waitForExistence(timeout: 5), "a long press on the row offers \(title)")
+        action.tap()
+    }
+
     /// Taps a switch at its trailing edge (a tap at the centre lands on the label) and reports whether its value changed.
     func flipSwitch(_ toggle: XCUIElement) -> Bool {
         let before = toggle.value as? String

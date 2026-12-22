@@ -2,6 +2,13 @@ import SwiftData
 import SwiftUI
 
 struct SkillsSettings: View {
+    /// A skill's page shows a copy of the text, so deleting the record behind it cannot empty the page as it closes.
+    private struct Opened: Hashable {
+        let id: UUID
+        let skill: Skill
+        let isOn: Bool
+    }
+
     @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context
     @Query(sort: \SkillRecord.name) private var records: [SkillRecord]
@@ -9,6 +16,8 @@ struct SkillsSettings: View {
     @State private var model = SkillsModel()
     @State private var asksForLink = false
     @State private var link = ""
+    @State private var opened: Opened?
+    @State private var undo: UndoNotice?
 
     private var store: SkillStore { SkillStore(context: context) }
     private var signedIn: Bool { app.account.state.isSignedIn }
@@ -40,21 +49,7 @@ struct SkillsSettings: View {
                         description: Text("Import a SKILL.md from a link, or sync the skills in your AnyRouter hubs."))
                         .accessibilityIdentifier("settings.skills.empty")
                 }
-                ForEach(records) { record in
-                    Toggle(isOn: Binding(
-                        get: { record.enabled },
-                        set: { on in model.perform { try store.setEnabled(record, on) } })
-                    ) {
-                        label(name: record.name, summary: record.summary, source: record.source.skillSource)
-                    }
-                    .swipeActions {
-                        Button(role: .destructive) { model.perform { try store.delete(record) } } label: {
-                            Label("Delete", systemImage: "trash")
-                        }
-                        .destructiveSwipe()
-                    }
-                    .accessibilityIdentifier("settings.skills.row")
-                }
+                ForEach(records) { row($0) }
             } header: {
                 Text("Yours")
             }
@@ -80,6 +75,15 @@ struct SkillsSettings: View {
             }
         }
         .formSwitches()
+        .undoBar($undo)
+        .navigationDestination(item: $opened) { opened in
+            SkillPage(skill: opened.skill, isOn: opened.isOn) { on in
+                if let record = record(opened.id) { setEnabled(record, on) }
+            } onDelete: {
+                self.opened = nil
+                if let record = record(opened.id) { delete(record) }
+            }
+        }
         .alert("Import from URL", isPresented: $asksForLink) {
             TextField("https://example.com/SKILL.md", text: $link)
                 .keyboardType(.URL)
@@ -107,6 +111,46 @@ struct SkillsSettings: View {
         }
     }
 
+    private func row(_ record: SkillRecord) -> some View {
+        HStack(spacing: 0) {
+            Toggle(isOn: Binding(get: { record.enabled }, set: { setEnabled(record, $0) })) {
+                label(name: record.name, summary: record.summary, source: record.source.skillSource)
+            }
+            .accessibilityIdentifier("settings.skills.row")
+            Button { opened = Opened(id: record.id, skill: record.skill, isOn: record.enabled) } label: {
+                Label("Details of \(record.name)", systemImage: "chevron.right").labelStyle(.iconOnly)
+                    // The HIG minimum hit area, inside the label so the button itself is 44 pt.
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("settings.skills.open")
+        }
+        .rowActions {
+            Button(record.enabled ? "Turn Off" : "Turn On", systemImage: record.enabled ? "pause.circle" : "play.circle") {
+                setEnabled(record, !record.enabled)
+            }
+        } delete: {
+            Button("Delete", systemImage: "trash", role: .destructive) { delete(record) }
+        }
+    }
+
+    private func record(_ id: UUID) -> SkillRecord? { records.first { $0.id == id } }
+
+    private func setEnabled(_ record: SkillRecord, _ on: Bool) {
+        model.perform { try store.setEnabled(record, on) }
+    }
+
+    private func delete(_ record: SkillRecord) {
+        let copy = SkillStore.copy(record)
+        let name = record.name
+        model.perform {
+            try store.delete(record)
+            undo = UndoNotice(text: "\(name) deleted") { model.perform { try store.restore(copy) } }
+        }
+    }
+
     private func label(name: String, summary: String, source: Skill.Source) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name)
@@ -117,5 +161,40 @@ struct SkillsSettings: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+/// One skill of the user's own: its steps, its switch and Delete.
+private struct SkillPage: View {
+    let skill: Skill
+    let onToggle: (Bool) -> Void
+    let onDelete: () -> Void
+    @State private var isOn: Bool
+
+    init(skill: Skill, isOn: Bool, onToggle: @escaping (Bool) -> Void, onDelete: @escaping () -> Void) {
+        self.skill = skill
+        self.onToggle = onToggle
+        self.onDelete = onDelete
+        _isOn = State(initialValue: isOn)
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Use This Skill", isOn: $isOn)
+                LabeledContent("Source", value: skill.source.label)
+            } footer: {
+                Text(skill.description)
+            }
+            Section("Steps") { Text(skill.body).textSelection(.enabled) }
+            Section {
+                Button("Delete Skill", role: .destructive, action: onDelete)
+                    .accessibilityIdentifier("settings.skills.delete")
+            }
+        }
+        .formSwitches()
+        .navigationTitle(skill.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: isOn) { onToggle(isOn) }
     }
 }

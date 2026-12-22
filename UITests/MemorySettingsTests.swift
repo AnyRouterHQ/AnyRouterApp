@@ -52,9 +52,15 @@ final class MemorySettingsTests: XCTestCase {
         type("Buy oat milk and tea", in: app, replacing: "Buy oat milk")
         XCTAssertTrue(button(app, "Buy oat milk and tea").waitForExistence(timeout: 5), "the edit is saved")
 
-        button(app, "Buy oat milk and tea").swipeLeft()
-        app.buttons["Delete"].tap()
+        app.choose("Delete", fromMenuOf: button(app, "Buy oat milk and tea"))
         XCTAssertTrue(app.staticTexts["No memories yet"].waitForExistence(timeout: 5), "deleting the last item brings the empty page back")
+        app.buttons["undo"].tap()
+        XCTAssertTrue(button(app, "Buy oat milk and tea").waitForExistence(timeout: 5), "Undo brings the memory back")
+
+        button(app, "Buy oat milk and tea").tap()
+        XCTAssertTrue(app.alerts.buttons["Delete"].waitForExistence(timeout: 5), "the edit page can delete too")
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(app.staticTexts["No memories yet"].waitForExistence(timeout: 5))
     }
 
     func testAnEmptyItemIsRefusedWithAReason() {

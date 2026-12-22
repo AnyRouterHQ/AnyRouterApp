@@ -126,6 +126,25 @@ struct MemoryStore {
         try context.save()
     }
 
+    /// An unsaved copy of `record`: what Undo hands to `restore` after a delete. It keeps the id, so the replies that used
+    /// the item still know it.
+    static func copy(_ record: MemoryRecord) -> MemoryRecord {
+        let copy = MemoryRecord(
+            id: record.id, kind: record.kind, text: record.text, origin: record.origin, scope: record.scope,
+            sourceThreadID: record.sourceThreadID, sourceMessageID: record.sourceMessageID, now: record.createdAt)
+        copy.updatedAt = record.updatedAt
+        copy.lastUsedAt = record.lastUsedAt
+        copy.useCount = record.useCount
+        copy.embedding = record.embedding
+        copy.embeddingModel = record.embeddingModel
+        return copy
+    }
+
+    func restore(_ copy: MemoryRecord) throws {
+        context.insert(copy)
+        try context.save()
+    }
+
     func deleteAll() throws {
         let records = try all()
         try dropContexts(recalling: Set(records.map(\.id)))

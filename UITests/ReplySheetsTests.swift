@@ -48,10 +48,11 @@ final class ReplySheetsTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Memories used"].waitForExistence(timeout: 5), "the memories sheet opened")
         let memory = app.staticTexts["My dog is called Mochi."]
         XCTAssertTrue(memory.waitForExistence(timeout: 5), "it lists the memory the reply used")
-        memory.swipeLeft()
-        let forget = app.buttons["Forget"].firstMatch
-        XCTAssertTrue(forget.waitForExistence(timeout: 5), "a swipe offers Forget")
+        let forget = app.buttons["memory.forget"].firstMatch
+        XCTAssertTrue(forget.waitForExistence(timeout: 5), "the row offers Forget")
         forget.tap()
         XCTAssertTrue(forget.waitForNonExistence(timeout: 5), "a forgotten memory has nothing left to forget")
+        app.buttons["memory.forget.undo"].firstMatch.tap()
+        XCTAssertTrue(forget.waitForExistence(timeout: 5), "Undo remembers it again")
     }
 }

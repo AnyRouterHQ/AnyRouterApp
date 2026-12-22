@@ -97,6 +97,12 @@ final class PresetStore {
         save()
     }
 
+    /// Puts a deleted preset back in its place.
+    func restore(_ preset: PromptPreset, at index: Int) {
+        custom.insert(preset, at: min(index, custom.count))
+        save()
+    }
+
     func setBuiltInHidden(_ id: String, hidden: Bool) {
         if hidden { hiddenBuiltIns.insert(id) } else { hiddenBuiltIns.remove(id) }
         save()
