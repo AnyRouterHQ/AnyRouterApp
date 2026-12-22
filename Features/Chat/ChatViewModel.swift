@@ -68,7 +68,7 @@ final class ChatViewModel {
     @ObservationIgnored private(set) var isParked = false
     /// Connects those of the named tool sources that are servers and not connected. Nil when there is nothing to wait for.
     @ObservationIgnored private let connectTools: @MainActor (Set<String>) -> Task<Void, Never>?
-    @ObservationIgnored private var toolWait: Task<Void, Never>?
+    @ObservationIgnored private var toolWait: (replyID: UUID, task: Task<Void, Never>)?
     /// The call the user was asked about last.
     @ObservationIgnored var askedCallID: String?
 
@@ -561,12 +561,21 @@ final class ChatViewModel {
     }
 
     func stop() {
-        task?.cancel()
+        if let toolWait {
+            toolWait.task.cancel()
+            giveUpWaitingRun()
+        } else {
+            task?.cancel()
+        }
     }
 
-    /// The chat is no longer shown. An agent's call that waits for an answer keeps waiting; anything else stops.
+    /// The chat is no longer shown. An agent's call that waits for an answer keeps waiting, and so does one whose card is not
+    /// back yet; anything else stops.
     func leave() {
-        if let run, !Self.isGone(run), run.status == .awaitingApproval, let thread, !Self.isGone(thread), thread.agentID != nil {
+        if let toolWait {
+            toolWait.task.cancel()
+            endToolWait()
+        } else if let run, !Self.isGone(run), run.status == .awaitingApproval, let thread, !Self.isGone(thread), thread.agentID != nil {
             park()
         } else {
             stop()
@@ -989,26 +998,62 @@ final class ChatViewModel {
             text: reply.content, done: steps.compactMap(\.result), calls: steps.filter { $0.result == nil }.map(\.call))
     }
 
-    /// After a launch the server of the tool that waits is not connected yet, and the call would answer "Unknown tool".
+    /// After a launch the server of the tool that waits is not connected yet, and the call would answer "Unknown tool". Until it
+    /// is, the chat is as busy as with the card on the screen, so what the user writes is queued behind the answer.
     func resumeWaitingRun() {
-        guard toolWait == nil, let waiting = waitingRun() else { return }
+        guard let waiting = waitingRun() else { return }
         let sources = Set(waiting.reply.toolSteps.filter { $0.result == nil }.compactMap(\.sourceID))
         guard isOnline(), let connecting = connectTools(sources) else {
             _ = startStream(model: waiting.model, thread: waiting.thread, resuming: (waiting.reply, waiting.run))
             return
         }
-        toolWait = Task { [weak self] in
+        phase = .streaming
+        let replyID = waiting.reply.id
+        LiveReplies.shared.begin(replyID) { [weak self] in self?.stop() }
+        // Strong on purpose, as in `startStream`: the reply must not stay marked as live.
+        toolWait = (replyID, Task {
             await connecting.value
-            // The chat may have changed meanwhile, or be gone.
-            guard let self else { return }
-            self.toolWait = nil
-            guard let waiting = self.waitingRun() else { return }
-            _ = self.startStream(model: waiting.model, thread: waiting.thread, resuming: (waiting.reply, waiting.run))
+            if !Task.isCancelled { self.goOnAfterToolWait() }
+        })
+    }
+
+    private func goOnAfterToolWait() {
+        endToolWait()
+        if let waiting = waitingRun() {
+            _ = startStream(model: waiting.model, thread: waiting.thread, resuming: (waiting.reply, waiting.run))
+        } else {
+            sendQueuedAfterToolWait()
         }
     }
 
+    /// The run was given up meanwhile, so no reply ends that would send what is queued.
+    private func sendQueuedAfterToolWait() {
+        if let thread, !Self.isGone(thread) { queueReplyEnded(failure: nil) }
+    }
+
+    /// Stopped before its card is back, the reply ends as one that is stopped at the card: `finish` reads from its task that
+    /// it was cancelled.
+    private func giveUpWaitingRun() {
+        endToolWait()
+        guard let waiting = waitingRun() else { return sendQueuedAfterToolWait() }
+        let replyID = waiting.reply.id
+        phase = .streaming
+        run = waiting.run
+        task = Task {
+            if Self.isGone(waiting.reply) || Self.isGone(waiting.thread) { return self.abandon(replyID) }
+            self.finish(waiting.reply, in: waiting.thread, failure: nil)
+        }
+        task?.cancel()
+    }
+
+    private func endToolWait() {
+        if let id = toolWait?.replyID { LiveReplies.shared.end(id) }
+        toolWait = nil
+        phase = .idle
+    }
+
     private func waitingRun() -> (model: ModelDescriptor, thread: ThreadRecord, reply: MessageRecord, run: AgentRunRecord)? {
-        guard phase == .idle, let thread, accountBlock == nil,
+        guard phase == .idle, let thread, !Self.isGone(thread), accountBlock == nil,
             let run = (try? context.fetch(FetchDescriptor<AgentRunRecord>()))?
                 .first(where: { $0.threadID == thread.id && $0.status == .awaitingApproval }),
             let reply = thread.messages.first(where: { $0.id == run.messageID }),
