@@ -43,10 +43,11 @@ enum PromptAssembler {
         return AssembledPrompt(systemPrompt: system, messages: messages, total: total)
     }
 
-    /// Each line has its own mark, so no line of a summary can pass for the end of the note.
-    static func summaryNote(_ summary: String) -> String {
-        ([summaryHeading] + summary.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { "> " + $0 })
-            .joined(separator: "\n")
+    static func summaryNote(_ summary: String) -> String { summaryHeading + "\n" + quoted(summary) }
+
+    /// Each line has its own mark, so no line of the text can pass for the end of it or for words of the app.
+    static func quoted(_ text: String) -> String {
+        text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map { "> " + $0 }.joined(separator: "\n")
     }
 
     static func injectedContext(_ parts: String?...) -> String? {

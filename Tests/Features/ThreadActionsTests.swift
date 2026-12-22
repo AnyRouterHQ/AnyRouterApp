@@ -123,4 +123,18 @@ struct ThreadActionsTests {
         #expect(try context.fetch(FetchDescriptor<ThreadRecord>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<MessageRecord>()).isEmpty)
     }
+
+    @Test func deleteAllEmptiesAChannelAndKeepsIt() throws {
+        let context = try context()
+        let channel = ChannelRecord(name: "Trip", topic: "", leadID: "a")
+        let request = ChannelRequestRecord(channelID: channel.id, questionID: UUID())
+        context.insert(channel)
+        context.insert(request)
+        context.insert(ChannelTaskRecord(requestID: request.id, kind: .part, position: 0, ownerID: "a"))
+        try context.save()
+        ThreadActions.deleteAll(in: context)
+        #expect(try context.fetch(FetchDescriptor<ChannelRequestRecord>()).isEmpty, "it would show work for a message that is gone")
+        #expect(try context.fetch(FetchDescriptor<ChannelTaskRecord>()).isEmpty)
+        #expect(try context.fetch(FetchDescriptor<ChannelRecord>()).map(\.name) == ["Trip"])
+    }
 }

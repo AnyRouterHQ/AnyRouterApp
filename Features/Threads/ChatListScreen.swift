@@ -42,7 +42,7 @@ struct ChatListScreen: View {
         ContentUnavailableView {
             Label("No chats yet", systemImage: "bubble.left")
         } description: {
-            Text(ThreadListLogic.emptyMessage(hasArchived: threads.contains(where: \.isArchived)))
+            Text(ThreadListLogic.emptyMessage(hasArchived: threads.contains { $0.isListed && $0.isArchived }))
         } actions: {
             Button { shell.newChat(closeSidebar: false) } label: { Text("New chat").prominentLabel() }
                 .buttonStyle(.borderedProminent)

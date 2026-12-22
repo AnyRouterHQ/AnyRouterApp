@@ -294,6 +294,11 @@ enum AgentParts {
         return try context.fetch(FetchDescriptor(predicate: #Predicate<ThreadRecord> { $0.agentID == owner }))
     }
 
+    /// The chats that the user has with the agent, without those of a task in a channel.
+    static func chats(of id: String, in context: ModelContext) throws -> [ThreadRecord] {
+        try threads(of: id, in: context).filter(\.isListed)
+    }
+
     /// Whether the agent has a memory item, a schedule or a run that AnyRouter never got in its present form. A shared item
     /// does not count: it outlives the agent.
     static func hasUnsent(of id: String, in context: ModelContext) throws -> Bool {
@@ -337,6 +342,10 @@ enum AgentParts {
         for run in try runs(of: id, in: context) { context.delete(run) }
         for schedule in try schedules(of: id, in: context) { context.delete(schedule) }
         for thread in try threads(of: id, in: context) { thread.agentID = nil }
+        for channel in try context.fetch(FetchDescriptor<ChannelRecord>()) where channel.setup.members[id] != nil {
+            channel.setup.members[id] = nil
+            if channel.leadID == id { channel.status = .paused }
+        }
         WorkspaceFolders.shared.deleteBot(id)
     }
 
@@ -366,7 +375,9 @@ enum AgentParts {
         for item in try memory(of: record.id, in: context) where item.scope == .agent {
             if item.deletedAt != nil { context.delete(item) } else { (item.baseUpdatedAt, item.isDirty) = (nil, true) }
         }
-        for run in try runs(of: record.id, in: context) { (run.isOnServer, run.isDirty) = (false, run.isDirty || !run.status.isFinal) }
+        for run in try runs(of: record.id, in: context) where run.channelRequestID == nil {
+            (run.isOnServer, run.isDirty) = (false, run.isDirty || !run.status.isFinal)
+        }
         for schedule in try schedules(of: record.id, in: context) {
             if schedule.deletedAt != nil {
                 context.delete(schedule)

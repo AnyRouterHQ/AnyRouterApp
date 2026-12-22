@@ -33,7 +33,8 @@ enum ThreadActions {
 
     /// Removes every thread; messages go with them (cascade). Every artifact on the device goes too; published ones still
     /// exist on AnyRouter. The saved preview pages of private artifacts go too, and so do the files the chats wrote, which
-    /// nothing else deletes. The files of a bot stay with the bot, like its memory.
+    /// nothing else deletes. The files of a bot stay with the bot, like its memory. A channel stays too, with what its messages
+    /// asked for gone.
     ///
     /// One record at a time: after a batch delete, the records that a reply still holds do not say that they are gone
     /// (`ChatViewModel.isGone`), and the next word of that reply would be written to one.
@@ -48,6 +49,8 @@ enum ThreadActions {
         folders.deleteChats()
         for artifact in (try? context.fetch(FetchDescriptor<ArtifactRecord>())) ?? [] { context.delete(artifact) }
         for thread in (try? context.fetch(FetchDescriptor<ThreadRecord>())) ?? [] { delete(thread, withRunsIn: context) }
+        for request in (try? context.fetch(FetchDescriptor<ChannelRequestRecord>())) ?? [] { context.delete(request) }
+        for task in (try? context.fetch(FetchDescriptor<ChannelTaskRecord>())) ?? [] { context.delete(task) }
     }
 
     /// A reply that waits for an answer has a run that is kept apart from its chat. Left behind, it would wait forever.

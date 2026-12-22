@@ -184,7 +184,7 @@ final class AgentStore {
         try change { context in
             // The agent's chat follows a new model. A model picked in the chat itself stays until then.
             if clean.modelRef != record.modelRef {
-                for thread in try AgentParts.threads(of: id, in: context) { thread.modelID = Self.modelID(clean.modelRef) }
+                for thread in try AgentParts.chats(of: id, in: context) { thread.modelID = Self.modelID(clean.modelRef) }
             }
             clean.write(to: record)
             // With other tools or another model it may run here now, so it is looked at again at once.
@@ -363,7 +363,7 @@ final class AgentStore {
     func openThread(for id: String, now: Date = Date()) throws -> UUID {
         let record = try owned(id)
         return try change { context in
-            let kept = try AgentParts.threads(of: id, in: context).filter { !$0.isArchived }.max { $0.updatedAt < $1.updatedAt }
+            let kept = try AgentParts.chats(of: id, in: context).filter { !$0.isArchived }.max { $0.updatedAt < $1.updatedAt }
             let thread = kept ?? ThreadRecord(title: record.name, createdAt: now, modelID: Self.modelID(record.modelRef))
             if kept == nil {
                 thread.titleSource = .user
@@ -559,7 +559,7 @@ final class AgentStore {
         badges = agents.reduce(into: [:]) { $0[$1.id] = AgentBadge(name: $1.name, icon: $1.icon) }
         let waiting = AgentInstanceRunStatus.waitingApproval.rawValue
         let runs = fetch(#Predicate<AgentInstanceRun> { $0.statusRaw == waiting }, by: SortDescriptor(\.startedAt))
-        waitingAgentIDs = Set(runs.map(\.agentID))
+        waitingAgentIDs = Set(runs.filter { $0.channelRequestID == nil }.map(\.agentID))
         onChange?()
     }
 

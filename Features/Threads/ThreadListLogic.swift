@@ -15,7 +15,7 @@ enum ThreadListLogic {
     static func sections(
         from threads: [ThreadRecord], recentLimit: Int? = sidebarRecentLimit, includesBots: Bool = true
     ) -> Sections {
-        let sorted = threads.filter { !$0.isArchived && (includesBots || $0.agentID == nil) }.sorted { $0.updatedAt > $1.updatedAt }
+        let sorted = threads.filter { $0.isListed && !$0.isArchived && (includesBots || $0.agentID == nil) }.sorted { $0.updatedAt > $1.updatedAt }
         let unpinned = sorted.filter { !$0.isPinned }
         return Sections(pinned: sorted.filter(\.isPinned), recent: recentLimit.map { Array(unpinned.prefix($0)) } ?? unpinned)
     }
@@ -85,7 +85,7 @@ enum ThreadListLogic {
     }
 
     static func archived(from threads: [ThreadRecord]) -> [ThreadRecord] {
-        threads.filter(\.isArchived).sorted { $0.updatedAt > $1.updatedAt }
+        threads.filter { $0.isListed && $0.isArchived }.sorted { $0.updatedAt > $1.updatedAt }
     }
 
     static func title(fromFirstMessage text: String) -> String {

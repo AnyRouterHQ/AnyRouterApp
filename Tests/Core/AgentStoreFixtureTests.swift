@@ -126,8 +126,7 @@ enum PreAgentSchema {
     }
 }
 
-/// The four tables of an agent as version 0.1.16 saved them, the first release that had them, with every stored field. The
-/// other records have not changed since.
+/// The four tables of an agent as version 0.1.16 saved them, the first release that had them, with every stored field.
 enum FirstAgentSchema {
     @Model
     final class AgentInstanceRecord {
@@ -296,7 +295,8 @@ struct AgentStoreFixtureTests {
         let context = ModelContext(outcome.container)
         let thread = try #require(try context.fetch(FetchDescriptor<ThreadRecord>()).first)
         #expect(thread.id == threadID && thread.title == "Old chat" && thread.isPinned && thread.instructions == "Be short")
-        #expect(thread.toolSnapshot == ["web_search"] && thread.agentID == nil)
+        #expect(thread.toolSnapshot == ["web_search"] && thread.agentID == nil && thread.isListed)
+        #expect(thread.messages.count(where: { $0.authorID == nil && $0.addresseeID == nil }) == 2)
         #expect(thread.orderedMessages.map(\.content) == ["Old question", "Old answer"])
         #expect(thread.messages.first(where: { $0.id == replyID })?.artifacts.map(\.title) == ["Chart"])
         #expect(try context.fetch(FetchDescriptor<AgentRunRecord>()).map(\.messageID) == [replyID])
@@ -312,17 +312,30 @@ struct AgentStoreFixtureTests {
         let agent = try store.create(draft)
         try store.addMemory("Likes tea", for: agent.id)
         thread.agentID = agent.id
+        let channel = ChannelRecord(name: "Trip", topic: "Lisbon", leadID: agent.id)
+        let request = ChannelRequestRecord(channelID: channel.id, questionID: UUID())
+        context.insert(channel)
+        context.insert(request)
+        context.insert(ChannelTaskRecord(requestID: request.id, kind: .answer, position: 0, ownerID: agent.id))
+        context.insert(ChannelNoteRecord(channelID: channel.id, text: "By train"))
+        let work = ThreadRecord(title: "Work")
+        (work.channelID, work.taskID) = (channel.id, "t")
+        context.insert(work)
+        thread.messages.first?.authorID = agent.id
         try context.save()
+        #expect(store.channels.map(\.name) == ["Trip"] && store.chat(ofTask: "t")?.title == "Work")
     }
 
-    /// The fields that came after 0.1.16 start out empty, and nothing that was there is lost, also what had not been sent.
+    /// The fields that came after 0.1.16 start out empty, and nothing that was there is lost, also what had not been sent. The
+    /// chats are those of the release before, which only lack the id of the agent.
     @Test func anAgentThatTheFirstReleaseSavedKeepsEverything() throws {
         let url = makeTempDirectory().appending(path: "default.store")
         let messageID = UUID(), later = date.addingTimeInterval(60)
         do {
             let old = try ModelContainer(
-                for: ThreadRecord.self, MessageRecord.self, DecisionRunRecord.self, MemoryRecord.self, AgentRunRecord.self,
-                SkillRecord.self, ArtifactRecord.self, SavedDecisionApp.self, FirstAgentSchema.AgentInstanceRecord.self,
+                for: PreAgentSchema.ThreadRecord.self, PreAgentSchema.MessageRecord.self, DecisionRunRecord.self,
+                PreAgentSchema.MemoryRecord.self, AgentRunRecord.self, SkillRecord.self, PreAgentSchema.ArtifactRecord.self,
+                SavedDecisionApp.self, FirstAgentSchema.AgentInstanceRecord.self,
                 FirstAgentSchema.AgentMemoryItem.self, FirstAgentSchema.AgentInstanceRun.self, FirstAgentSchema.AgentScheduleRecord.self,
                 configurations: ModelConfiguration(url: url))
             let context = ModelContext(old)
@@ -341,7 +354,7 @@ struct AgentStoreFixtureTests {
             context.insert(item)
             context.insert(run)
             context.insert(schedule)
-            context.insert(ThreadRecord(title: "Old chat"))
+            context.insert(PreAgentSchema.ThreadRecord(id: UUID(), title: "Old chat", date: date))
             try context.save()
         }
 
@@ -359,7 +372,7 @@ struct AgentStoreFixtureTests {
         let run = try #require(try context.fetch(FetchDescriptor<AgentInstanceRun>()).first)
         #expect(run.scheduleID == "s" && run.dueAt == date && run.endedAt == later && run.messageID == messageID && run.isDirty)
         #expect(run.inputTokens == 90 && run.costUSD == 0.5 && run.summary == "All well." && run.status == .done)
-        #expect(run.cutShort == 0 && !run.isTooLarge)
+        #expect(run.cutShort == 0 && !run.isTooLarge && run.channelRequestID == nil)
         let schedule = try #require(try context.fetch(FetchDescriptor<AgentScheduleRecord>()).first)
         #expect(schedule.rule == .interval(minutes: 60) && schedule.lastRunAt == later && schedule.activeFrom == date)
         #expect(schedule.prompt == "Look for news" && schedule.isEnabled && schedule.isDirty)
@@ -368,7 +381,7 @@ struct AgentStoreFixtureTests {
 
         // The new fields can be written to the old rows.
         (agent.memoryDeletes, agent.tidiedAt, agent.tooLargeEdit) = (3, later, later)
-        (item.tooLargeEdit, run.cutShort, run.tooLargeEdit) = (later, 1, later)
+        (item.tooLargeEdit, run.cutShort, run.tooLargeEdit, run.channelRequestID) = (later, 1, later, "q")
         (schedule.heldSlot, schedule.heldTools, schedule.tooLargeEdit) = (later, "look_up", later)
         try context.save()
         let kept = try ModelContext(outcome.container).fetch(FetchDescriptor<AgentInstanceRecord>())

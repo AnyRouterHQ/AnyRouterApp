@@ -10,6 +10,9 @@ struct PrivacySettings: View {
 
     @State private var confirmsDelete = false
 
+    /// The chats that bots work in for a channel are part of its conversation.
+    private var conversations: Int { threads.count(where: { $0.taskID == nil }) }
+
     var body: some View {
         @Bindable var settings = settings
         List {
@@ -23,7 +26,7 @@ struct PrivacySettings: View {
             } header: {
                 Text("Conversations")
             } footer: {
-                Text(SettingsLogic.conversationCountText(threads.count))
+                Text(SettingsLogic.conversationCountText(conversations))
             }
             Section {
                 Toggle("Send messages to cloud models", isOn: $settings.cloudSharingAccepted)
@@ -57,7 +60,7 @@ struct PrivacySettings: View {
                 if let id = shell.selectedThreadID { shell.threadDeleted(id) }
             }
         } message: {
-            Text(SettingsLogic.deleteConversationsMessage(threads.count))
+            Text(SettingsLogic.deleteConversationsMessage(conversations))
         }
     }
 }

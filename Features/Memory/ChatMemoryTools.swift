@@ -63,7 +63,7 @@ final class ChatMemoryTools {
         let currentID = thread.id
         let crossAllowed = settings.deviceMemoriesInCloudChats
         let allowed = candidates.values.filter { message in
-            guard let other = message.thread, other.id != currentID else { return false }
+            guard let other = message.thread, other.id != currentID, other.isListed else { return false }
             return crossAllowed || MemoryToolLogic.isCloudChat(replyModelIDs: other.messages.filter { $0.role == .assistant }.map(\.modelID))
         }
         let ranked = MemoryRecallLogic.rank(query, allowed.map { MemoryRecallLogic.Candidate(id: $0.id, text: $0.plainContent) })

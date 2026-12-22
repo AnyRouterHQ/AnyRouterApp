@@ -13,7 +13,7 @@ enum ThreadSearchLogic {
 
     static func results(in threads: [ThreadRecord], query: String) -> [Hit] {
         let needle = fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        let newestFirst = threads.filter { !$0.isArchived }.sorted { $0.updatedAt > $1.updatedAt }
+        let newestFirst = threads.filter { $0.isListed && !$0.isArchived }.sorted { $0.updatedAt > $1.updatedAt }
         if needle.isEmpty {
             return newestFirst.map { Hit(thread: $0, snippet: nil) }
         }

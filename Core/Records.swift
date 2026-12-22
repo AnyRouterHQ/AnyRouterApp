@@ -46,6 +46,10 @@ final class ThreadRecord {
     var toolPickCompactions = 0
     /// The agent this chat belongs to (`AgentInstanceRecord.id`), nil for a plain chat. Optional so existing stores migrate.
     var agentID: String?
+    /// The channel whose messages these are (`ChannelRecord.id`). Optional so existing stores migrate.
+    var channelID: String?
+    /// The task of a channel that is done in this chat (`ChannelTaskRecord.id`). Optional so existing stores migrate.
+    var taskID: String?
     @Relationship(deleteRule: .cascade, inverse: \MessageRecord.thread)
     var messages: [MessageRecord] = []
 
@@ -58,6 +62,9 @@ final class ThreadRecord {
         self.isPinned = isPinned
         self.modelID = modelID
     }
+
+    /// Every list and search of chats asks this. A channel's chats are shown by the channel.
+    var isListed: Bool { channelID == nil && taskID == nil }
 
     var titleSource: TitleSource {
         get { titleSourceRaw.flatMap(TitleSource.init(rawValue:)) ?? .user }
@@ -132,6 +139,10 @@ final class MessageRecord {
     var sentRoundsData: Data? = nil
     @Transient private var blobCache = DecodedBlobs()
     var writtenText: String? = nil
+    /// In a channel, the agent that wrote this and the agent that the user wrote it to (`AgentInstanceRecord.id`). Optional so
+    /// existing stores migrate.
+    var authorID: String?
+    var addresseeID: String?
     /// The artifacts this reply made. A deleted reply leaves them; `ThreadActions` decides what goes with a chat.
     @Relationship(deleteRule: .nullify, inverse: \ArtifactRecord.message)
     var artifacts: [ArtifactRecord] = []
@@ -216,7 +227,8 @@ extension ModelContainer {
         return try ModelContainer(
             for: ThreadRecord.self, MessageRecord.self, DecisionRunRecord.self, MemoryRecord.self, AgentRunRecord.self, SkillRecord.self,
             ArtifactRecord.self, SavedDecisionApp.self, AgentInstanceRecord.self, AgentMemoryItem.self, AgentInstanceRun.self,
-            AgentScheduleRecord.self, configurations: configuration
+            AgentScheduleRecord.self, ChannelRecord.self, ChannelRequestRecord.self, ChannelTaskRecord.self, ChannelNoteRecord.self,
+            configurations: configuration
         )
     }
 }

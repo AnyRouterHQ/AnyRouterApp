@@ -1,6 +1,6 @@
 # Bot channels
 
-A design, not built. A channel is one topic with the user and a few bots that work on it together. The app calls agents bots
+A design. What is built says so in "Order of work", and nothing of it shows (`ChannelsEntry`). A channel is one topic with the user and a few bots that work on it together. The app calls agents bots
 (D41); code, routes and tables keep the word agent. It builds on `persistent-agents.md` and `agent-design.md`.
 
 **Read** means read in this repository's code or in Apple's documentation. **Assumed** means to be measured before anything
@@ -44,12 +44,14 @@ A fixture of the old store proves it (`AgentStoreFixtureTests`).
 
 | Record | Fields |
 |---|---|
-| `ChannelRecord` | `id`, `name`, `topic`, `leadID`, `status` (active, paused), `accountID` (nil: this device only), `config` (JSON: `members`, `limits`, `sync`, unknown keys kept), sync fields as on `AgentInstanceRecord` |
-| `ChannelRequestRecord` | `id`, `channelID`, `questionID`, `answerID`, `status` (planning, working, waitingApproval, answering, done, failed, cancelled, interrupted), `trigger`, `scheduleID`, `dueAt`, `steps`, tokens, cost, dates, `failure` |
-| `ChannelTaskRecord` | `id`, `requestID`, `position`, `ownerID`, `askedByID`, `title`, `instruction`, `state` (planned, running, waitingApproval, done, failed, skipped, cancelled), `result`, `readOutside`, `runID` |
-| `ChannelNoteRecord` | `id`, `channelID`, `text`, `author` (user or a bot id), `taskID`, `readOutside`, dates, sync fields |
+| `ChannelRecord` | `id`, `name`, `topic`, `leadID`, `status` (active, paused), `config` (JSON: `members`, limits, unknown keys kept), dates |
+| `ChannelRequestRecord` | `id`, `channelID`, `questionID`, `answerID`, `addresseeID`, `status` (queued, planning, working, waitingApproval, answering, interrupted, done, failed, cancelled), `leadRunID`, `away` (bot id and reason), `readOutside`, `steps`, `cards`, work time, tokens, cost, dates, `failure` |
+| `ChannelTaskRecord` | `id`, `requestID`, `kind` (part, answer), `position`, `ownerID`, `askedByID`, `instruction`, `state` (planned, running, waitingApproval, done, failed, skipped, cancelled), `modelRef`, `result`, `readOutside`, `usesOwnMemory`, `runID` |
+| `ChannelNoteRecord` | `id`, `channelID`, `text`, `authorID` (nil: the user), `taskID`, `readOutside`, dates |
 
-- **Members** are `{ since, canSeeEarlier, usesOwnMemory }` under the id of the bot. They merge key by key, so a bot added on one
+The account, the sync fields and what a schedule needs come with their steps: until then nothing would set them.
+
+- **Members** are `{ since, canSeeEarlier, usesOwnMemory, allowsCloud }` under the id of the bot. They merge key by key, so a bot added on one
   device and another on a second device both stay.
 - **2 to 4 bots, the lead included.** Not 6: three results are what fits when Apple's model writes the answer (see Small models),
   and each further member adds a run, not a better answer. It is one constant.
@@ -68,13 +70,13 @@ On the records that exist:
 - `AgentInstanceRun.channelRequestID`: a task is a run of its bot, so it shows on the bot's page with its cost and counts in the
   bot's `maxRunsPerDay`. The plan and the answer together are one run of the lead.
 
-Two places must follow: `AgentStore.openThread` picks a bot's newest chat and must skip work chats, and every query that lists chats
-needs one shared filter.
+Every list and search of chats asks `ThreadRecord.isListed`, which leaves out the channel's chat and the work chats, and
+`AgentStore.openThread` skips them too.
 
 ## Running
 
-`ChannelRunner` asks one pure function, `ChannelLogic.next(request, tasks, now)`, what to do: `.plan`, `.run(tasks)`, `.answer` or
-`.finish(reason)`. It does that, saves, and asks again. No model output can name the next step.
+`ChannelRunner` asks one pure function, `ChannelLogic.next(request, tasks, moneyLimitUSD)`, what to do: `.plan`, `.run(task)`, `.answer`
+or `.finish(reason)`. It does that, saves, and asks again. No model output can name the next step.
 
 1. **Who.** With `@Name`, or a reply to a bot's message, that bot answers alone: one run. Otherwise the lead wakes up.
 2. **Plan.** The lead reads the message, the topic, the newest notes that fit, and one line for each member that can work now: a
@@ -137,7 +139,7 @@ runs do not fit the daily limits of the bots, the switch says so. "Pause All Sch
 Every bot may be on Apple's model, with 4,096 tokens on many devices. Then the app organizes and the model does short, separate jobs.
 
 - **What fits the answer step:** 4,096 less 700 for the output, 200 for the rules, 400 for the lead's instructions, 600 for the message and
-  250 for notes leaves about 1,900, so three results of 600 each. Code clips every part (`RunBudgetLogic.clip`), never the model.
+  250 for notes leaves about 1,900, so three results of 550 each with the words around them. Code clips every part (`RunBudgetLogic.clip`), never the model.
 - **What should work** (Assumed): choosing one of three owners, one short task with at most four tools, joining three short texts.
 - **What does not:** handing work over by tool calls, a long shared history, several rounds. The design needs none of them.
 - **The plan is lines, not JSON:** "B: find the opening hours", and "done" as the last line. The memory tidy asks Apple's model this way
@@ -224,7 +226,7 @@ All of it stays behind `ChannelsEntry.isReleased`: no row, no notification, no p
 | Step | Work | Tests |
 |---|---|---|
 | 0 | **Built.** A workspace folder for each bot, and the bot's name on its cards. Useful without channels | Bot B cannot list or read a file of A; plain chats keep the old folder; the card names the bot |
-| 1 | The four records, `ChannelLogic`, the plan parser, clipping | The old store opens; every state and limit of `next`; unknown letters, extra lines, names with instructions, Vietnamese; no list shows a work chat |
+| 1 | **Built.** The four records, `ChannelLogic`, the plan parser, clipping | The old store opens; every state and limit of `next`; unknown letters, extra lines, names with instructions, Vietnamese; no list shows a work chat |
 | 2 | `ChannelRunner`, app open, in turn, any model | Scripted models: three owners with their own tools, one that fails, Stop and relaunch in each step, money limit, paused member, other account, a page's request that reaches the card with both names |
 | 3 | Screens: make a channel, chat, plan card, work of a bot, `@Name`, Stop, Continue, agreement for cloud bots. **First release** | UI tests on demo data, VoiceOver on the plan card, the gate on an iPhone |
 | 4 | Notes and files | `readOutside` travels; a bot cannot change the user's note |

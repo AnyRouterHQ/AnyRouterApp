@@ -153,6 +153,8 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     /// Tries that reached a model and were taken back. The tokens and the cost of the run have them in it. Local only.
     var cutShort: Int = 0
     var tooLargeEdit: Date?
+    /// The request of a channel that this run works for. AnyRouter does not hear of such a run. Local only.
+    var channelRequestID: String?
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String, trigger: AgentRunTrigger, scheduleID: String? = nil,

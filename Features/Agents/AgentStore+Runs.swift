@@ -75,7 +75,7 @@ extension AgentStore {
 
     /// Agents with a run that waits for an answer in a chat of this device. A run of another device is answered there.
     var agentsWaitingHere: Set<String> {
-        Set(openRuns.filter { $0.status == .waitingApproval && $0.messageID != nil }.map(\.agentID))
+        Set(openRuns.filter { $0.status == .waitingApproval && $0.messageID != nil && $0.channelRequestID == nil }.map(\.agentID))
     }
 
     // MARK: - Replies
@@ -299,7 +299,7 @@ extension AgentStore {
 
     private static func mark(_ run: AgentInstanceRun, _ now: Date) {
         run.updatedAt = now
-        run.isDirty = true
+        run.isDirty = run.channelRequestID == nil
     }
 
     func thread(_ id: UUID) -> ThreadRecord? {
@@ -327,7 +327,7 @@ extension AgentStore {
 
     /// Why the agent cannot take another run at this moment, nil when it can. A chat has one writer at a time.
     func occupation(of id: String) -> AgentStoreError? {
-        guard let context, let threads = try? AgentParts.threads(of: id, in: context) else { return nil }
+        guard let context, let threads = try? AgentParts.chats(of: id, in: context) else { return nil }
         let replies = Set(threads.flatMap(\.messages).map(\.id))
         if !replies.isDisjoint(with: waitingReplies) { return .waitsForAnswer }
         return replies.isDisjoint(with: LiveReplies.shared.ids) ? nil : .busy
