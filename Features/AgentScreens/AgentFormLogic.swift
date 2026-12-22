@@ -21,10 +21,14 @@ enum AgentFormLogic {
     /// The store asks for a name only. Without a goal an agent has nothing to work toward, so the form asks for both.
     static func canSave(_ draft: AgentDraft) -> Bool { !isBlank(draft.name) && !isBlank(draft.setup.goal) }
 
-    static func savingNote(isOn: Bool, isOfAnotherAccount: Bool = false, hasUnsentChanges: Bool = false) -> String {
+    static func savingNote(
+        isOn: Bool, isOfAnotherAccount: Bool = false, hasUnsentChanges: Bool = false, isTooLarge: Bool = false
+    ) -> String {
         if isOfAnotherAccount { return AgentStoreError.otherAccount.localizedDescription }
-        let note = isOn ? savedNote : unsavedNote
-        return hasUnsentChanges ? note + " Some changes are not sent yet." : note
+        var note = isOn ? savedNote : unsavedNote
+        if hasUnsentChanges { note += " Some changes are not sent yet." }
+        if isTooLarge { note += " Something here is too large for AnyRouter. It is not saved there until you make it shorter." }
+        return note
     }
 
     static func deleteNote(isSaved: Bool) -> String {

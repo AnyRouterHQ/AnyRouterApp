@@ -267,6 +267,7 @@ struct AgentFormLogicTests {
         #expect(AgentFormLogic.savingNote(isOn: true).contains("Chats are not saved."))
         #expect(AgentFormLogic.savingNote(isOn: false).contains("stays on this device"))
         #expect(AgentFormLogic.savingNote(isOn: true, hasUnsentChanges: true).hasSuffix("Some changes are not sent yet."))
+        #expect(AgentFormLogic.savingNote(isOn: true, isTooLarge: true).contains("too large for AnyRouter. It is not saved"))
         #expect(AgentFormLogic.savingNote(isOn: true, isOfAnotherAccount: true).contains("another AnyRouter account"))
     }
 

@@ -103,13 +103,15 @@ final class AgentWakeUps {
 
     // MARK: - Runs
 
-    /// Until its task is cancelled, starts what comes due while the user has the app open.
+    /// Until its task is cancelled, starts what comes due while the user has the app open, and goes on with a sync that had
+    /// to wait.
     func runWhileOpen() async {
         while !Task.isCancelled {
             if models.hasLoaded {
                 await runner.runDue(in: .app)
                 replan()
             }
+            await store.continueSync(now: now())
             try? await Task.sleep(for: .seconds(models.hasLoaded ? 20 : 1))
         }
     }

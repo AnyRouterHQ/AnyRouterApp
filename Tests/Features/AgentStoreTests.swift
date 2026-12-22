@@ -211,6 +211,59 @@ struct AgentStoreTests {
         #expect(server.requests.count > sent)
     }
 
+    /// A first sync may have more to send than AnyRouter takes in a minute. It goes on where it stopped, and sends nothing twice.
+    @Test func aSyncThatMadeTooManyChangesGoesOnLater() async throws {
+        let agent = try await savedAgent()
+        for index in 0..<5 { try store.addMemory("Fact \(index)", for: agent.id) }
+        server.takeOnly(2)
+        await store.continueSync(now: now)
+        #expect(store.hasUnsentChanges(agent.id), "nothing was stopped, so nothing goes on")
+        await store.sync(now: now)
+        guard case .failed(let words) = store.syncState else { Issue.record("\(store.syncState)"); return }
+        #expect(words.contains("later") && store.hasUnsentChanges(agent.id))
+        server.takeOnly(nil)
+        let sent = server.partRequests.count
+        for wait in [0.0, 59] {
+            await store.sync(now: now.addingTimeInterval(wait))
+            await store.syncIfDue(now: now.addingTimeInterval(wait))
+            await store.continueSync(now: now.addingTimeInterval(wait))
+        }
+        #expect(server.partRequests.count == sent, "a server that asked for time is left alone")
+        await store.continueSync(now: now.addingTimeInterval(120))
+        let writes = server.partRequests.filter { $0.hasPrefix("PUT") }
+        #expect(writes.count == 5 && Set(writes).count == 5)
+        #expect(!store.hasUnsentChanges(agent.id) && store.syncState == .idle(last: now.addingTimeInterval(120)))
+        let all = server.requests.count
+        await store.continueSync(now: now.addingTimeInterval(600))
+        #expect(server.requests.count == all, "it is done")
+    }
+
+    /// The limit counts for a user, so the next account does not wait for it.
+    @Test func anotherAccountDoesNotWaitForTheLimitOfTheLast() async throws {
+        try store.create(draft(), now: now)
+        server.takeOnly(0)
+        await store.sync()
+        server.takeOnly(nil)
+        signOut()
+        try await signIn("user_b")
+        #expect(store.syncState != .signedOut)
+    }
+
+    @Test func whatIsTooLargeIsNotCalledUnsentButNotSaved() async throws {
+        let agent = try await savedAgent()
+        let item = try store.addMemory("Long", for: agent.id)
+        #expect(!store.isTooLargeToSave(agent.id) && !store.isTooLargeToSave("nobody"))
+        server.refuse("PUT \(agent.id)/memory/\(item.id)", status: 413, code: "request_too_large")
+        await store.sync()
+        guard case .idle(.some) = store.syncState else { Issue.record("\(store.syncState)"); return }
+        #expect(store.isTooLargeToSave(agent.id) && !store.hasUnsentChanges(agent.id))
+        server.refuse("PUT \(agent.id)/memory/\(item.id)", status: nil)
+        try store.editMemory(item, text: "Short")
+        #expect(!store.isTooLargeToSave(agent.id) && store.hasUnsentChanges(agent.id))
+        await store.sync()
+        #expect(server.part("memory", item.id)?["text"] == .string("Short") && !store.hasUnsentChanges(agent.id))
+    }
+
     // MARK: - Accounts
 
     /// The sync that a sign-in starts runs in a task of its own.

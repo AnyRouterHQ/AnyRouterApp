@@ -223,6 +223,23 @@ struct AgentWakeUpsTests {
         #expect(isDone)
     }
 
+    @Test func whileTheAppIsOpenAStoppedSyncGoesOn() async throws {
+        let server = AgentServerDouble()
+        let rig = try await AgentRig(server: server)
+        let wakeUps = makeWakeUps(for: rig)
+        try rig.makeAgent { $0.setup.sync = true }
+        server.takeOnly(0)
+        await rig.store.sync(now: rig.now)
+        #expect(!server.requests.contains("POST"))
+        server.takeOnly(nil)
+        rig.now += 120
+        let open = Task { await wakeUps.runWhileOpen() }
+        let isSent = await waitUntil { server.requests.contains("POST") }
+        open.cancel()
+        await open.value
+        #expect(isSent)
+    }
+
     @Test func timeThatRunsOutIsReported() async throws {
         let rig = try await AgentRig([.hang([.text("Half an")])])
         let wakeUps = makeWakeUps(for: rig)

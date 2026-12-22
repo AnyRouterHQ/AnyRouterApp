@@ -90,6 +90,123 @@ struct AgentPartsSyncTests {
         #expect(Set(server.partRequests.dropFirst(sent)) == ["GET a/schedules", "GET a/memory", "GET a/runs"], "nothing to send")
     }
 
+    /// A read of what changed looks a minute further back, so recent items come again and again.
+    @Test func recentItemsThatComeAgainChangeNothing() async throws {
+        server.put("a")
+        server.putPart("memory", "same", of: "a", fact("Likes tea"))
+        server.putPart("memory", "edited", of: "a", fact("old"))
+        server.putPart("memory", "gone", of: "a", fact("Old"))
+        server.deletePart("memory", "gone")
+        try await sync()
+        let same = try #require(try item("same"))
+        let edited = try #require(try item("edited"))
+        let (updatedAt, version) = (same.updatedAt, same.baseUpdatedAt)
+        // An older clock than the server's: the edit still counts, for the version that comes again is the one it was made on.
+        (edited.text, edited.isDirty, edited.updatedAt) = ("mine", true, .distantPast)
+        try await sync()
+        #expect(same.text == "Likes tea" && same.updatedAt == updatedAt && same.baseUpdatedAt == version && !same.isDirty)
+        #expect(edited.text == "mine" && server.part("memory", "edited")?["text"] == .string("mine"))
+        #expect(try item("gone") == nil)
+        let sent = server.partRequests.count
+        try await sync()
+        #expect(!server.partRequests.dropFirst(sent).contains { !$0.hasPrefix("GET") }, "nothing is sent back")
+        #expect(try context.fetchCount(FetchDescriptor<AgentMemoryItem>()) == 2)
+    }
+
+    /// AnyRouter keeps only the newest markers of deleted items, and for 90 days. After a long time away the device compares.
+    @Test func aDeviceThatWasAwayTooLongReadsEverything() async throws {
+        server.put("a")
+        for id in ["kept", "gone", "edited", "shared"] {
+            server.putPart("memory", id, of: "a", fact(id, scope: id == "shared" ? "user" : "agent"))
+        }
+        try await sync()
+        let agent = try #require(try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first)
+        let edited = try #require(try item("edited"))
+        (edited.text, edited.isDirty, edited.updatedAt) = ("mine", true, Date())
+        remember("new", "Never sent")
+        for id in ["gone", "edited", "shared"] { server.forgetPart("memory", id) }
+        server.refuse("PUT a/memory/new", status: 400)
+        await #expect(throws: AnyRouterError.self) { try await sync() }
+        #expect(try item("gone") != nil, "a read of the changes cannot tell")
+        agent.memoryListedAt = Date(timeIntervalSinceNow: -AgentPartsSyncer.fullReadEvery - 60)
+        edited.isDirty = true
+        server.forgetPart("memory", "edited")
+        await #expect(throws: AnyRouterError.self) { try await sync() }
+        #expect(try item("gone") == nil && item("shared") == nil && item("kept") != nil)
+        #expect(try item("new")?.isDirty == true, "one that AnyRouter never had is not missing")
+        #expect(edited.text == "mine" && server.part("memory", "edited")?["text"] == .string("mine"), "an edit that was not sent stays")
+        let listedAt = try #require(agent.memoryListedAt)
+        #expect(abs(listedAt.timeIntervalSinceNow) < 60)
+    }
+
+    /// The shared items may have gone with the last agent and not because somebody deleted them, so they stay.
+    @Test func aFullReadKeepsTheSharedItemsThatWentWithTheLastAgent() async throws {
+        server.put("a")
+        for id in ["one", "two"] { server.putPart("memory", id, of: "a", fact(id, scope: "user")) }
+        try await sync()
+        server.remove("a")
+        server.put("b")
+        server.putPart("memory", "two", of: "b", fact("two", scope: "user"))
+        try await sync()
+        let one = try #require(try item("one"))
+        #expect(one.isLocalOnly && one.baseUpdatedAt == nil && one.text == "one")
+        #expect(try item("two")?.isLocalOnly == false)
+        let agent = try #require(try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first)
+        agent.memoryListedAt = .distantPast
+        try await sync()
+        #expect(try item("one") != nil && server.part("memory", "one") == nil, "a later full read does not undo that")
+    }
+
+    @Test func aFullReadThatDoesNotEndRemovesNothing() async throws {
+        server.put("a")
+        server.putPart("memory", "m", of: "a", fact("Likes tea"))
+        try await sync()
+        let agent = try #require(try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first)
+        agent.memoryListedAt = .distantPast
+        server.forgetPart("memory", "m")
+        server.neverFinishTheParts()
+        try await sync()
+        #expect(try item("m") != nil && agent.memoryListedAt == .distantPast)
+        server.neverFinishTheParts(false)
+        try await sync()
+        #expect(try item("m") == nil)
+    }
+
+    /// As many deleted items as AnyRouter remembers: there may have been more.
+    @Test func soManyDeletesLeadToAFullRead() async throws {
+        server.put("a")
+        server.putPart("memory", "first", of: "a", fact("Likes tea"))
+        try await sync()
+        server.forgetPart("memory", "first")
+        for index in 0..<AgentPartsSyncer.keptDeletes {
+            server.putPart("memory", "m\(index)", of: "a", fact("x"))
+            server.deletePart("memory", "m\(index)")
+        }
+        try await sync()
+        #expect(try context.fetchCount(FetchDescriptor<AgentMemoryItem>()) == 0)
+    }
+
+    @Test func whatIsTooLargeIsSentOnceForEachEdit() async throws {
+        server.put("a")
+        let note = remember("m", "Long")
+        let daily = plan("s")
+        let ended = record("r", .done)
+        remember("n", "Short")
+        let writes = ["PUT a/memory/m", "PUT a/schedules/s", "POST a/runs"]
+        for write in writes { server.refuse(write, status: 413, code: "request_too_large") }
+        try await sync()
+        try await sync()
+        for write in writes { #expect(server.partRequests.filter { $0 == write }.count == 1, "\(write)") }
+        #expect(note.isTooLarge && daily.isTooLarge && ended.isTooLarge && note.text == "Long")
+        #expect(server.part("memory", "n") != nil, "the others go on")
+        for write in writes { server.refuse(write, status: nil) }
+        let later = Date().addingTimeInterval(1)
+        (note.updatedAt, daily.updatedAt, ended.updatedAt) = (later, later, later)
+        try await sync()
+        #expect(!note.isDirty && !daily.isDirty && !ended.isDirty)
+        #expect(server.part("memory", "m") != nil && server.part("schedules", "s") != nil && server.part("runs", "r") != nil)
+    }
+
     @Test func aDeleteGoesBothWays() async throws {
         server.put("a")
         server.putPart("memory", "here", of: "a", fact("One"))
@@ -247,6 +364,22 @@ struct AgentPartsSyncTests {
         #expect(try context.fetchCount(FetchDescriptor<AgentScheduleRecord>()) == 0, "deleted so long ago that no marker is left")
     }
 
+    /// What is left of a deleted schedule looks like one for 1970. It is never shown, planned or run, known here or not.
+    @Test func theRestOfADeletedScheduleIsNoSchedule() async throws {
+        server.put("a")
+        for id in ["known", "unknown"] { server.putPart("schedules", id, of: "a", wire("Look")) }
+        server.deletePart("schedules", "unknown")
+        try await sync()
+        #expect(try schedule("known") != nil && schedule("unknown") == nil)
+        server.deletePart("schedules", "known")
+        let left = try #require(server.part("schedules", "known"))
+        #expect(left["rule"] == .object(["kind": .string("once"), "at": .number(0)]) && left["enabled"] == .bool(false))
+        #expect(left["title"] == .string("") && left["prompt"] == .string("") && left["timezone"] == .string("UTC"))
+        try await sync()
+        let store = AgentStore(context: context)
+        #expect(store.schedules(for: "a").isEmpty && store.dueRuns(at: Date()).isEmpty && store.nextDue(for: "a") == nil)
+    }
+
     /// A newer app may write a rule this one cannot read. It never runs here, and an edit does not lose it.
     @Test func aRuleOfANewerVersionIsKept() async throws {
         server.put("a")
@@ -304,6 +437,34 @@ struct AgentPartsSyncTests {
         try await sync()
         #expect(far.status == .done && far.summary == "Nothing new" && far.endedAt == Date(timeIntervalSince1970: 9))
         #expect(mine.status == .running, "what this device has not sent yet is newer")
+    }
+
+    /// AnyRouter never drops a run that has not ended, so one from long ago can still change behind the newest pages.
+    @Test func anOldRunThatIsStillOpenIsFollowed() async throws {
+        server.put("a")
+        server.putPart("runs", "old", of: "a", ["status": .string("waiting_approval")])
+        server.putPart("runs", "lost", of: "a", ["status": .string("waiting_approval")])
+        for index in 0..<150 { server.putPart("runs", "r\(index)", of: "a", ["status": .string("done")]) }
+        try await sync()
+        for index in 150..<300 { server.putPart("runs", "r\(index)", of: "a", ["status": .string("done")]) }
+        try await sync()
+        let old = try #require(try run("old"))
+        #expect(old.status == .waitingApproval)
+        let mine = record("mine", .waitingApproval)
+        (mine.isOnServer, mine.isDirty, mine.messageID) = (true, false, UUID())
+        server.putPart("runs", "old", of: "a", ["status": .string("running"), "toolCalls": .number(3)])
+        server.forgetPart("runs", "lost")
+        try await sync()
+        #expect(try run("lost") == nil, "it had ended and was dropped")
+        #expect(try run("mine") != nil, "a run of this device keeps its chat")
+        #expect(old.status == .running && old.toolCalls == 3)
+        server.putPart("runs", "old", of: "a", ["status": .string("done")])
+        mine.status = .done
+        try await sync()
+        #expect(try run("old") == nil, "it has ended, and only the newest of those are kept")
+        let sent = server.partRequests.count
+        try await sync()
+        #expect(server.partRequests.dropFirst(sent).filter { $0 == "GET a/runs" }.count == 1, "with nothing open one page is enough")
     }
 
     @Test func aSlotThatAnotherDeviceRanStaysInTheHistoryHere() async throws {

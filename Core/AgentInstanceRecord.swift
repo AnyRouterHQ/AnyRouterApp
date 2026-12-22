@@ -131,10 +131,14 @@ enum AgentInstanceClock {
     var accountID: String?
     /// The newest `updatedAt` among the memory items read for the agent, on the server's clock. The next read starts there.
     var memorySince: Int64 = 0
+    /// When all of the agent's memory was last read, and not only what changed. Nil: never, as long as AnyRouter has the agent.
+    /// This device's clock.
+    var memoryListedAt: Date?
     /// The user stopped saving the agent and asked for its copy on AnyRouter to be deleted; the server has not confirmed yet.
     var isCopyDeletionPending: Bool = false
     /// When the agent's memory was last tidied on this device. Local only.
     var tidiedAt: Date?
+    var tooLargeEdit: Date?
 
     init(
         id: String, name: String, detailDescription: String? = nil, icon: String? = nil, modelRef: String? = nil,
@@ -209,6 +213,8 @@ enum AgentInstanceClock {
         createdAt = AgentInstanceClock.date(fromMillis: remote.createdAt)
         isDirty = !merged.hasSameContent(as: remote)
         if !isDirty { updatedAt = AgentInstanceClock.date(fromMillis: remote.updatedAt) }
+        // Merged with another device's changes it may be smaller.
+        tooLargeEdit = nil
         self.base = remote
         lastSyncedAt = syncedAt
     }

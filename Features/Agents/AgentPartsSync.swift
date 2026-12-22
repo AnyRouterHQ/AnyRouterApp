@@ -9,6 +9,10 @@ final class AgentPartsSyncer {
     static let maxRefusals = 3
     /// Runs kept for each agent, here and on the server.
     static let keptRuns = 200
+    /// AnyRouter forgets which items were deleted: all but the newest 1,000 for each agent and for the shared ones, and each
+    /// after 90 days. A device that may have missed one reads all of the memory and compares.
+    static let keptDeletes = 1_000
+    static let fullReadEvery: TimeInterval = 30 * 86_400
 
     private let client: AgentInstancesClient
     private let tokens: any TokenStoring
@@ -16,6 +20,8 @@ final class AgentPartsSyncer {
     private let account: String
     /// The shared items belong to no agent, so the first one whose memory can be read carries them.
     private var hasSentShared = false
+    /// An agent that this device has read before is still there, so AnyRouter has not dropped the shared items meanwhile.
+    private var hasKnownAgent = false
     /// The last answer that said no. What it was about stays waiting on the device.
     private(set) var refusal: (any Error)?
 
@@ -27,31 +33,32 @@ final class AgentPartsSyncer {
     }
 
     func run(for agents: [String]) async throws {
+        hasKnownAgent = try agents.contains { try agentRecord($0)?.memoryListedAt != nil }
         for agent in agents {
             // Schedules go first: a run names the schedule it is for.
             try await exchange(
                 pull: { try await self.pullSchedules(of: agent) },
                 waiting: { try AgentParts.schedules(of: agent, in: self.context).filter(\.isDirty).map(\.id) },
-                push: { try await self.pushSchedule($0, of: agent) })
+                find: { try self.schedule($0) }, push: { try await self.pushSchedule($0, of: agent) })
             try await exchange(
                 pull: { try await self.pullMemory(of: agent) },
                 waiting: { try self.waitingMemory(of: agent) },
-                push: { try await self.pushMemory($0, of: agent) })
+                find: { try self.item($0) }, push: { try await self.pushMemory($0, of: agent) })
             try await exchange(
                 pull: { try await self.pullRuns(of: agent) },
                 waiting: {
                     try AgentParts.runs(of: agent, in: self.context).filter(\.isDirty)
                         .sorted { $0.startedAt < $1.startedAt }.map(\.id)
                 },
-                push: { try await self.pushRun($0, of: agent) })
+                find: { try self.storedRun($0) }, push: { try await self.pushRun($0, of: agent) })
         }
     }
 
     /// One kind of one agent. A refusal says nothing about the next agent: this one may just have been deleted. `push`
-    /// returns false when the rest of the items have to wait too.
+    /// returns false when the rest of the items have to wait too. One that is too large waits alone, until it is edited.
     private func exchange(
         pull: @MainActor () async throws -> Void, waiting: @MainActor () throws -> [String],
-        push: @MainActor (String) async throws -> Bool
+        find: @MainActor (String) throws -> (any AgentSaved)?, push: @MainActor (String) async throws -> Bool
     ) async throws {
         do {
             try await pull()
@@ -61,9 +68,13 @@ final class AgentPartsSyncer {
         }
         var refused = 0
         for id in try waiting() {
+            guard let record = try find(id), !record.isTooLarge else { continue }
+            let edit = record.updatedAt
             do {
                 guard try await push(id) else { return }
                 refused = 0
+            } catch let refusal as AgentRefused where refusal.code == .tooLarge {
+                if let record = try find(id) { record.tooLargeEdit = edit }
             } catch where AgentSyncer.isRefusal(error) {
                 refusal = error
                 refused += 1
@@ -90,19 +101,47 @@ final class AgentPartsSyncer {
     }
 
     private func pullMemory(of agent: String) async throws {
-        guard var newest = try agentRecord(agent)?.memorySince else { return }
-        let since = newest
+        // A clock that was set back makes the last read one of the future.
+        let age = try agentRecord(agent)?.memoryListedAt.map { abs($0.timeIntervalSinceNow) }
+        if let age, age < Self.fullReadEvery, try await readMemory(of: agent, isFull: false) < Self.keptDeletes { return }
+        _ = try await readMemory(of: agent, isFull: true)
+    }
+
+    /// Reads what changed since the last time, or everything. Returns how many deleted items came. The place is kept after
+    /// each page, so a read that stops goes on from there.
+    private func readMemory(of agent: String, isFull: Bool) async throws -> Int {
+        guard var newest = try agentRecord(agent)?.memorySince else { return 0 }
+        let since = isFull ? nil : newest
+        var listed: Set<String> = []
+        var deleted = 0
         var cursor: String?
         for _ in 0..<AgentInstancesClient.maxPages {
             let page = try await client.memory(of: agent, since: since, cursor: cursor, tokens: tokens)
             for remote in page.items {
                 try take(remote, from: agent)
                 newest = max(newest, remote.updatedAt)
+                if remote.deletedAt == nil { listed.insert(remote.id) } else { deleted += 1 }
             }
+            try agentRecord(agent)?.memorySince = newest
             cursor = page.nextCursor
-            if cursor == nil { break }
+            if cursor == nil {
+                if isFull { try compareMemory(of: agent, with: listed) }
+                break
+            }
         }
-        try agentRecord(agent)?.memorySince = newest
+        return deleted
+    }
+
+    /// `listed` is every item that AnyRouter has for the agent. One that it had and that is not there was deleted long ago. An
+    /// edit that was not sent keeps its item. When all agents this device knew are gone, the shared items may have gone with
+    /// the last of them, and those stay here.
+    private func compareMemory(of agent: String, with listed: Set<String>) throws {
+        if !hasKnownAgent { try AgentParts.keepSharedHere(of: account, except: listed, in: context) }
+        for item in try context.fetch(FetchDescriptor(predicate: #Predicate<AgentMemoryItem> { $0.baseUpdatedAt != nil && !$0.isDirty }))
+        where !listed.contains(item.id) && (item.scope == .agent ? item.agentID == agent : item.accountID == account) {
+            context.delete(item)
+        }
+        try agentRecord(agent)?.memoryListedAt = Date()
     }
 
     private func take(_ remote: AgentMemoryDTO, from agent: String) throws {
@@ -255,24 +294,33 @@ final class AgentPartsSyncer {
         try context.fetch(FetchDescriptor(predicate: #Predicate<AgentInstanceRun> { $0.id == id })).first
     }
 
-    /// Reads back to the first page that has nothing new.
+    /// Reads back to the first page that has nothing new, and on to every run that is still open here: it may have ended
+    /// since, however old it is. Nothing is taken from a read that fails half way, so the next one does not stop too early.
     private func pullRuns(of agent: String) async throws {
+        var open = Set(try AgentParts.runs(of: agent, in: context)
+            .filter { !$0.status.isFinal && $0.isOnServer && !$0.isDirty }.map(\.id))
+        var read: [AgentRunDTO] = []
         var cursor: String?
-        for _ in 0..<(Self.keptRuns / AgentInstancesClient.pageSize) {
+        for _ in 0..<AgentInstancesClient.maxPages {
             let page = try await client.runs(of: agent, cursor: cursor, tokens: tokens)
-            var hasNew = false
-            for remote in page.items {
-                if try take(remote, from: agent) { hasNew = true }
-            }
+            let hasNew = try page.items.contains { try storedRun($0.id) == nil }
+            read += page.items
+            open.subtract(page.items.map(\.id))
             cursor = page.nextCursor
-            if cursor == nil || !hasNew { break }
+            if cursor == nil || (!hasNew && open.isEmpty) { break }
+        }
+        for remote in read { try take(remote, from: agent) }
+        if cursor == nil {
+            // AnyRouter drops old runs, but only after they have ended. A run of this device keeps its chat.
+            for id in open {
+                if let run = try storedRun(id), run.messageID == nil, !run.isDirty { context.delete(run) }
+            }
         }
         let all = try AgentParts.runs(of: agent, in: context).sorted { $0.startedAt > $1.startedAt }
         for old in all.dropFirst(Self.keptRuns) where old.status.isFinal && !old.isDirty { context.delete(old) }
     }
 
-    /// True for a run this device did not have.
-    private func take(_ remote: AgentRunDTO, from agent: String) throws -> Bool {
+    private func take(_ remote: AgentRunDTO, from agent: String) throws {
         let known = try storedRun(remote.id)
         let run = known ?? AgentInstanceRun(
             id: remote.id, agentID: agent, trigger: .manual, scheduleID: remote.scheduleId,
@@ -285,12 +333,11 @@ final class AgentPartsSyncer {
         }
         run.isOnServer = true
         // What this device has to send about the run is newer than what the server has.
-        guard !run.isDirty else { return known == nil }
+        guard !run.isDirty else { return }
         (run.statusRaw, run.summary, run.errorCode, run.toolCalls) = (remote.status, remote.summary, remote.errorCode, remote.toolCalls)
         (run.inputTokens, run.outputTokens, run.costUSD) = (remote.usage.input, remote.usage.output, remote.usage.costUsd)
         run.updatedAt = AgentInstanceClock.date(fromMillis: remote.updatedAt)
         run.endedAt = remote.endedAt.map(AgentInstanceClock.date(fromMillis:))
-        return known == nil
     }
 
     private func pushRun(_ id: String, of agent: String) async throws -> Bool {

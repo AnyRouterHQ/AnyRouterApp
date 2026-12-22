@@ -259,8 +259,39 @@ struct AgentSyncerTests {
         server.put("b")
         server.refuse("GET a", status: 429)
         server.refuse("GET b", status: 429)
-        await #expect(throws: AnyRouterError.http(status: 429, message: "Refused 429")) { try await makeSyncer().run() }
+        await #expect(throws: AgentRateLimited(retryAfter: nil)) { try await makeSyncer().run() }
         #expect(server.requests.count == 2)
+    }
+
+    /// The same body is refused each time, so it is sent once for each edit. Nothing else waits for it.
+    @Test func anAgentThatIsTooLargeWaitsForAnEdit() async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        insertNew("b", name: "Other")
+        (agent.name, agent.isDirty, agent.updatedAt) = ("Huge", true, Date())
+        server.refuse("PATCH a", status: 413, code: "request_too_large")
+        try await syncer.run()
+        try await syncer.run()
+        #expect(server.requests.filter { $0 == "PATCH a" }.count == 1 && server.name(of: "b") == "Other")
+        #expect(agent.isTooLarge && agent.isDirty && agent.name == "Huge")
+        server.refuse("PATCH a", status: nil)
+        (agent.name, agent.updatedAt) = ("Small", Date().addingTimeInterval(1))
+        #expect(!agent.isTooLarge)
+        try await syncer.run()
+        #expect(server.name(of: "a") == "Small" && !agent.isDirty && agent.tooLargeEdit == nil)
+    }
+
+    /// The agent was deleted and made again elsewhere, so AnyRouter has its new document and none of its parts.
+    @Test func anAgentMadeAgainElsewhereGetsItsPartsBack() async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        let item = try #require(try AgentParts.memory(of: "a", in: context).first)
+        server.remove("a")
+        server.put("a", name: "Made again")
+        try await syncer.run()
+        #expect(agent.name == "Made again" && item.text == "Likes tea" && !item.isDirty)
+        #expect(server.part("memory", item.id)?["text"] == .string("Likes tea"))
+        #expect(try AgentParts.schedules(of: "a", in: context).map(\.prompt) == ["Look"])
     }
 
     @Test func aDocumentThatSaysOffDoesNotTurnSavingOffHere() async throws {

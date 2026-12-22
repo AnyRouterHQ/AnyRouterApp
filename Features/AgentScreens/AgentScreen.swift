@@ -190,7 +190,7 @@ struct AgentScreen: View {
         } footer: {
             Text(AgentFormLogic.savingNote(
                 isOn: isOn, isOfAnotherAccount: app.agents.belongsToAnotherAccount(id),
-                hasUnsentChanges: app.agents.hasUnsentChanges(id)))
+                hasUnsentChanges: app.agents.hasUnsentChanges(id), isTooLarge: app.agents.isTooLargeToSave(id)))
         }
     }
 

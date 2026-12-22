@@ -17,7 +17,7 @@ struct AgentMemoryDTO: Decodable, Equatable, Sendable {
     var source: String
     var createdAt: Int64
     var updatedAt: Int64
-    /// Non-nil for an item that was deleted. Its `text` is empty.
+    /// Non-nil for an item that was deleted. Its `kind` and `text` are empty.
     var deletedAt: Int64?
 }
 
@@ -39,6 +39,7 @@ struct AgentScheduleDTO: Decodable, Equatable, Sendable {
     var lastRunAt: Int64?
     var createdAt: Int64
     var updatedAt: Int64
+    /// Non-nil for a schedule that was deleted. Nothing of it is left in the other fields.
     var deletedAt: Int64?
 }
 
@@ -101,9 +102,11 @@ struct AgentRunChange: Encodable, Equatable, Sendable {
 extension AgentInstancesClient {
     // MARK: - Memory
 
-    /// Items of the agent and the shared ones that changed at or after `since`, deleted ones included, oldest change first.
-    func memory(of agent: String, since: Int64, cursor: String?, tokens: any TokenStoring) async throws -> AgentPartPage<AgentMemoryDTO> {
-        try await part("GET", agent, ["memory"], query: page(cursor) + [URLQueryItem(name: "since", value: String(since))], tokens: tokens)
+    /// Items of the agent and the shared ones that changed after `since`, deleted ones included, oldest change first. The
+    /// server looks back a minute more, so recent items come again. Without `since`: every item there is, and no deleted one.
+    func memory(of agent: String, since: Int64?, cursor: String?, tokens: any TokenStoring) async throws -> AgentPartPage<AgentMemoryDTO> {
+        let from = since.map { [URLQueryItem(name: "since", value: String($0))] } ?? []
+        return try await part("GET", agent, ["memory"], query: page(cursor) + from, tokens: tokens)
     }
 
     func putMemory(_ id: String, _ item: AgentMemoryBody, of agent: String, tokens: any TokenStoring) async throws -> AgentMemoryDTO {

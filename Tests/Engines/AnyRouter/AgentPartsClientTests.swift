@@ -41,6 +41,31 @@ struct AgentPartsClientTests {
         try await client("DELETE", "memory/m1", reply: "").deleteMemory("m1", of: "a1", tokens: tokens)
     }
 
+    @Test func aFullReadOfTheMemoryNamesNoTime() async throws {
+        let api = StubbedAPI { [item] request in
+            let isRight = request.url?.query?.contains("since") == false
+            return StubRegistry.Reply(status: isRight ? 200 : 400, body: Data(#"{"items":[\#(item)],"nextCursor":null}"#.utf8))
+        }
+        let client = AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" })
+        let page = try await client.memory(of: "a1", since: nil, cursor: nil, tokens: tokens)
+        #expect(page.items.map(\.id) == ["m1"])
+    }
+
+    /// The exact answers of the server for a deleted item: nothing of what it was is left.
+    @Test func whatIsLeftOfADeletedItemIsRead() async throws {
+        let memory = ##"{"id":"m1","scope":"agent","kind":"","text":"","source":"user","createdAt":1,"updatedAt":9,"deletedAt":9}"##
+        let items = try await client("GET", "memory", reply: #"{"items":[\#(memory)],"nextCursor":null}"#)
+            .memory(of: "a1", since: 0, cursor: nil, tokens: tokens).items
+        #expect(items.first?.deletedAt == 9 && items.first?.text == "")
+        let schedule = ##"""
+            {"id":"s1","title":"","prompt":"","rule":{"kind":"once","at":0},"timezone":"UTC","enabled":false,"lastRunAt":null,
+             "createdAt":1,"updatedAt":9,"deletedAt":9}
+            """##
+        let schedules = try await client("GET", "schedules", reply: #"{"items":[\#(schedule)],"nextCursor":null}"#)
+            .schedules(of: "a1", tokens: tokens).items
+        #expect(schedules.first?.deletedAt == 9 && schedules.first?.enabled == false)
+    }
+
     @Test func schedulesAreReadWrittenAndDeleted() async throws {
         let page = try await client("GET", "schedules", reply: #"{"items":[\#(schedule)],"nextCursor":null}"#)
             .schedules(of: "a1", tokens: tokens)

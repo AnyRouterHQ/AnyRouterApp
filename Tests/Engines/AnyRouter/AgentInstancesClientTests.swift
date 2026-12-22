@@ -278,6 +278,43 @@ struct AgentInstancesClientTests {
         #expect(AgentRefused.read(Data(##"{"error":{"code":"other"}}"##.utf8), status: 409) == nil)
     }
 
+    /// The two answers with 429 are different things: too many changes in a minute, and an agent at its limit of runs a day.
+    @Test func tooManyRequestsSayHowLongToWaitAndTheRunLimitStaysARefusal() async {
+        func client(_ code: String, _ retryAfter: String?) -> AgentInstancesClient {
+            let api = StubbedAPI { _ in
+                StubRegistry.Reply(
+                    status: 429, body: Data(#"{"error":{"code":"\#(code)","message":"Slow down"}}"#.utf8),
+                    headers: retryAfter.map { ["Retry-After": $0] } ?? [:])
+            }
+            return self.client(api)
+        }
+        let waits: [(header: String?, seconds: TimeInterval)] = [
+            ("60", 60), ("0", 1), ("999999", 3_600), (nil, 300), ("Wed, 21 Oct 2026 07:28:00 GMT", 300),
+        ]
+        for wait in waits {
+            #expect(AgentRateLimited(retryAfter: wait.header).wait == wait.seconds)
+            await #expect(throws: AgentRateLimited(retryAfter: wait.header)) {
+                try await client("rate_limited", wait.header).delete(id: "a1", tokens: tokens)
+            }
+        }
+        await #expect(throws: AgentRefused(code: .runLimit, message: "Slow down")) {
+            try await client("agent_run_limit", "60").delete(id: "a1", tokens: tokens)
+        }
+        #expect(AgentRateLimited(retryAfter: nil).localizedDescription.contains("Try again"))
+    }
+
+    @Test func aBodyThatIsTooLargeHasItsOwnErrorWithOrWithoutTheCode() async {
+        for body in [#"{"error":{"code":"request_too_large","message":"Too large"}}"#, "<html>"] {
+            let api = StubbedAPI { _ in StubRegistry.Reply(status: 413, body: Data(body.utf8)) }
+            do {
+                try await client(api).delete(id: "a1", tokens: tokens)
+                Issue.record("A 413 is not a success.")
+            } catch {
+                #expect((error as? AgentRefused)?.code == .tooLarge)
+            }
+        }
+    }
+
     @Test func theDefaultClientTalksToAnyRouter() {
         #expect(
             AgentInstancesClient(sessionToken: { "eyJ.session" }).config.baseURL

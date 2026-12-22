@@ -86,7 +86,6 @@ struct AgentSyncer {
     /// they stop the exchange.
     static func isRefusal(_ error: any Error) -> Bool {
         switch error {
-        case AnyRouterError.http(status: 429, message: _): false
         case is AgentRefused, AnyRouterError.http, AnyRouterError.badResponse: true
         default: false
         }
@@ -120,8 +119,11 @@ struct AgentSyncer {
         var hasNone = listing.isComplete && onServer.isEmpty
         let waiting = try records().filter(isWaiting).map(\.id)
         for id in waiting where !unread.contains(id) {
+            let edit = try stored(id)?.updatedAt
             do {
                 try await push(id)
+            } catch let refused as AgentRefused where refused.code == .tooLarge {
+                try stored(id)?.tooLargeEdit = edit
             } catch where Self.isRefusal(error) {
                 refusal = error
             }
@@ -173,7 +175,7 @@ struct AgentSyncer {
 
     /// With saving off only a delete is sent: it holds nothing but an id the server already has.
     private func isWaiting(_ record: AgentInstanceRecord) -> Bool {
-        record.deletedAt != nil || record.isCopyDeletionPending || (record.isDirty && record.setup.sync)
+        record.deletedAt != nil || record.isCopyDeletionPending || (record.isDirty && record.setup.sync && !record.isTooLarge)
     }
 
     /// Reads one agent in full and merges it. The record is looked up after the answer, so an edit or a delete made
@@ -198,6 +200,10 @@ struct AgentSyncer {
         }
         // Saving was switched off while the answer was on its way: the server's copy no longer counts here.
         guard record.setup.sync else { return true }
+        if let known = record.base?.createdAt, known != remote.createdAt {
+            // It was deleted and another device made it again, so AnyRouter lost the parts it had from here.
+            try AgentParts.forgetParts(of: record, in: context)
+        }
         record.merge(remote)
         record.keepSaving()
         return true
@@ -298,11 +304,11 @@ enum AgentParts {
     }
 
     /// AnyRouter deletes the shared items with an account's last agent. What this device has of them stays on it, and is not
-    /// sent again with a later agent.
-    static func keepSharedHere(of account: String, in context: ModelContext) throws {
+    /// sent again with a later agent. `listed` are items that AnyRouter does have.
+    static func keepSharedHere(of account: String, except listed: Set<String> = [], in context: ModelContext) throws {
         let owner: String? = account
         for item in try context.fetch(FetchDescriptor(predicate: #Predicate<AgentMemoryItem> { $0.accountID == owner }))
-        where item.scope == .user && item.baseUpdatedAt != nil {
+        where item.scope == .user && item.baseUpdatedAt != nil && !listed.contains(item.id) {
             if item.deletedAt != nil {
                 context.delete(item)
             } else {
@@ -334,10 +340,16 @@ enum AgentParts {
     /// AnyRouter no longer has the agent, so it has none of its parts either. The agent stays here, whole; if it is saved
     /// again it starts over as a new one. Deletes that were waiting are done.
     static func forgetServer(of record: AgentInstanceRecord, in context: ModelContext) throws {
-        (record.base, record.memorySince) = (nil, 0)
+        record.base = nil
         if !record.setup.sync { record.accountID = nil }
         record.isDirty = true
         record.isCopyDeletionPending = false
+        try forgetParts(of: record, in: context)
+    }
+
+    /// The memory, runs and schedules of the agent go to AnyRouter again.
+    static func forgetParts(of record: AgentInstanceRecord, in context: ModelContext) throws {
+        (record.memorySince, record.memoryListedAt) = (0, nil)
         for item in try memory(of: record.id, in: context) where item.scope == .agent {
             if item.deletedAt != nil { context.delete(item) } else { (item.baseUpdatedAt, item.isDirty) = (nil, true) }
         }

@@ -45,7 +45,18 @@ Rules:
 - **An item changed on two devices keeps the later edit.** A sync reads schedules, memory and runs of each saved agent, then sends
   what changed here. The server's clock says whether its copy moved on. A run that two devices made for one slot without a
   network stays in the history of both, and AnyRouter keeps the first. A refusal holds back only that kind of item of that agent,
-  and everything not sent waits on the device. After 429 the sync stops, and the next automatic one is at least five minutes later.
+  and everything not sent waits on the device.
+- **A sync that sends too much goes on later.** 429 `rate_limited` stops it. When `Retry-After` has passed and the app is open, it
+  goes on with what is left: an item that was sent is no longer waiting, and the place in the memory is kept after each page.
+- **What is too large waits for an edit.** After 413 the same version is not sent again. It stays on the device, the others go on,
+  and the agent's page says that it is not saved. Each request holds one item, so there is nothing to split.
+- **A device that was away for long reads all of the memory.** AnyRouter forgets which items were deleted, so at the first sync of an
+  agent, 30 days after the last full read, and when as many deleted items come as AnyRouter remembers, the app reads without
+  `since` and compares. An item that is missing goes only when AnyRouter had it and nothing about it waits to be sent. A shared
+  one goes only when an agent this device knew before is still there; otherwise it stays, as below. A list that was not read to its
+  end removes nothing. Schedules always come whole, so the same comparison happens at each sync.
+- **An open run is followed however old it is,** past the pages that have nothing new. One that is missing from the whole list had
+  ended and was dropped, so it goes, unless this device wrote it.
 - **A delete wins over an edit.** AnyRouter does not take an edit of a deleted memory item or schedule, so the edit goes. Undo in
   the app makes a new item with a new id; the app never sends `restore`.
 - **An agent is removed from the device only when it is surely gone:** a complete list lacks it and its own `GET` answers 404. It
@@ -91,7 +102,9 @@ Another user's id reads as 404. Ids are UUIDs minted by the client, so every cre
   memory items are deleted too.
 - Bodies are strict: a field the server does not know is 400. Lengths are UTF-16 units.
 - `PUT` and `DELETE .../auth` move the agent's `updatedAt`, so a client reads the agent again before a `PATCH` with `baseUpdatedAt`.
-- One user who writes too fast gets 429. The change stays pending and is sent later.
+- Writes: 300 a minute for each user, over all routes under `/agent/instances`. More get 429 `rate_limited` with `Retry-After: 60`.
+  That is not `agent_run_limit`, which is 429 too and says that one agent is at its own limit.
+- A body over 256 KB is 413 `request_too_large`.
 
 ### Memory
 
@@ -99,12 +112,13 @@ Item: `{ id, scope: "agent" | "user", kind: string, text, source: "user" | "agen
 `agent` items belong to one agent. `user` items are shared by all of the user's agents.
 
 - `GET /agent/instances/:id/memory?since=&cursor=&limit=` returns `{ items, nextCursor }`, both scopes, ordered by `updatedAt`, id.
-  With `since`, deleted items are included with `deletedAt` and an empty `text`, so other devices learn of a delete.
-  `since` is inclusive, so the last item can come twice.
+  With `since`, deleted items are included with `deletedAt` and an empty `kind` and `text`, so other devices learn of a delete.
+  The server looks back 60 seconds before `since`, so recent items come again. Without `since`: every live item, no deleted one.
 - `PUT /agent/instances/:id/memory/:memoryId` `{ scope, kind, text, source, restore? }` upserts. Over a deleted item it is 409
   `agent_item_deleted`, unless `restore` is true, which only an Undo by the user may send. The `scope` of a stored item is fixed
   (409 `agent_scope_fixed`): to move one, delete it and make a new one. Over the limit: 409 `agent_memory_limit`.
-- `DELETE /agent/instances/:id/memory/:memoryId` erases the text at once and leaves a tombstone for 90 days.
+- `DELETE /agent/instances/:id/memory/:memoryId` erases the text at once and leaves a tombstone for 90 days, at most the newest
+  1,000 for each agent and 1,000 for the shared items.
 
 Limits: 500 live items for each agent, 500 `user` items, 2,000 characters each.
 
@@ -120,7 +134,8 @@ errorCode, usage: { input, output, costUsd }, toolCalls, startedAt, updatedAt, e
   `scheduleId` and `dueAt` go together. A schedule the server does not have, or a deleted one, is 404, so it is sent before its runs.
   `startedAt` and `endedAt` are the server's. `deviceId` is a random id the app made; `deviceName` is the device's generic name.
 - `PATCH /agent/instances/:id/runs/:runId` updates status, summary, error, usage. A final run does not change again (409 `run_final`).
-- `GET /agent/instances/:id/runs?cursor=&limit=` newest first. The newest 200 for each agent are kept.
+- `GET /agent/instances/:id/runs?cursor=&limit=` newest first. The newest 200 for each agent are kept, and every run that has
+  not ended.
 
 Prompts, tool arguments and tool results are not sent. `summary` is at most 2,000 characters.
 
@@ -130,8 +145,9 @@ Schedule: `{ id, title, prompt, rule, timezone, enabled, lastRunAt, createdAt, u
 `rule` is one of `{kind:"once",at}`, `{kind:"daily",hour,minute}`, `{kind:"weekly",weekdays:[1..7],hour,minute}` (1 is Monday),
 `{kind:"interval",minutes}` with at least 60.
 
-- `GET /agent/instances/:id/schedules` (tombstones included, with empty `title` and `prompt`), `PUT .../schedules/:scheduleId`,
-  `DELETE .../schedules/:scheduleId`. `PUT` over a deleted schedule follows the rule for memory items. A `PUT` without `lastRunAt`
+- `GET /agent/instances/:id/schedules` returns them all in one page, with the newest 100 tombstones: empty `title` and
+  `prompt`, `rule` `{kind:"once",at:0}`, `timezone` `UTC`, `enabled` false. The app never shows or runs one.
+- `PUT .../schedules/:scheduleId`, `DELETE .../schedules/:scheduleId`. `PUT` over a deleted schedule follows the rule for memory items. A `PUT` without `lastRunAt`
   keeps the stored one. Over the limit: 409 `agent_schedule_limit`.
 - An interval counts from the server's `createdAt`, so a client takes that value from the answer to its first `PUT`.
 

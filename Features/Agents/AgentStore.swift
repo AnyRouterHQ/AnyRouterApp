@@ -48,6 +48,8 @@ final class AgentStore {
     @ObservationIgnored private var sessionCount = 0
     /// No automatic sync before this moment. An older server that refuses is not asked again and again.
     @ObservationIgnored private var nextAutomaticSync = Date.distantPast
+    /// When a sync that made too many changes in a minute may go on. AnyRouter counts for each user.
+    @ObservationIgnored private var continuesAt: Date?
     /// Runs that are being cut short, by id, until their replies have ended.
     @ObservationIgnored var cuts: [String: AgentRunCut] = [:]
 
@@ -107,7 +109,7 @@ final class AgentStore {
             if item.agentID == nil { context?.delete(item) } else { item.scopeRaw = AgentMemoryScope.agent.rawValue }
         }
         exchange = exchange == .syncing ? .syncing : .idle(last: nil)
-        nextAutomaticSync = .distantPast
+        (nextAutomaticSync, continuesAt) = (.distantPast, nil)
         try? context?.save()
         refresh()
         if signedIn { Task { await sync() } }
@@ -252,11 +254,22 @@ final class AgentStore {
     func hasUnsentChanges(_ id: String) -> Bool {
         guard let record = agent(id) else { return false }
         guard record.setup.sync else { return record.isCopyDeletionPending }
-        let items = self.items(of: id).filter(\.isDirty)
-        let schedules = fetch(
-            #Predicate<AgentScheduleRecord> { $0.agentID == id && $0.isDirty }, by: SortDescriptor(\.createdAt))
-        let runs = fetch(#Predicate<AgentInstanceRun> { $0.agentID == id && $0.isDirty }, by: SortDescriptor(\.startedAt))
-        return record.isDirty || !(items.isEmpty && schedules.isEmpty && runs.isEmpty)
+        return unsent(of: record).contains { !$0.isTooLarge }
+    }
+
+    /// Something about a saved agent is too large for AnyRouter. It stays on this device only, until it is edited.
+    func isTooLargeToSave(_ id: String) -> Bool {
+        guard let record = agent(id), record.setup.sync else { return false }
+        return unsent(of: record).contains { $0.isTooLarge }
+    }
+
+    private func unsent(of record: AgentInstanceRecord) -> [any AgentSaved] {
+        let id = record.id
+        var all: [any AgentSaved] = [record]
+        all += items(of: id)
+        all += fetch(#Predicate<AgentScheduleRecord> { $0.agentID == id }, by: SortDescriptor(\.createdAt))
+        all += fetch(#Predicate<AgentInstanceRun> { $0.agentID == id }, by: SortDescriptor(\.startedAt))
+        return all.filter { $0.isDirty }
     }
 
     /// The sync of a launch and of a return to the app: at most one in five minutes, and one in half an hour after a server
@@ -266,12 +279,21 @@ final class AgentStore {
         await sync(now: now)
     }
 
-    /// Reads and sends what changed. It does nothing signed out, and never throws: `syncState` says how it went.
+    /// Goes on with a sync that made too many changes in a minute, once AnyRouter takes more. What was sent stays sent.
+    func continueSync(now: Date = Date()) async {
+        guard continuesAt != nil else { return }
+        await sync(now: now)
+    }
+
+    /// Reads and sends what changed. It does nothing signed out or before AnyRouter takes changes again, and never throws:
+    /// `syncState` says how it went.
     func sync(now: Date = Date()) async {
         guard let client, let tokens, let context, isSignedIn(), exchange != .syncing else { return }
+        if let continuesAt, now < continuesAt { return }
         exchange = .syncing
-        nextAutomaticSync = now.addingTimeInterval(300)
+        (nextAutomaticSync, continuesAt) = (now.addingTimeInterval(300), nil)
         let session = sessionCount
+        let started = ContinuousClock.now
         do {
             let account = try await client.accountID()
             if session == sessionCount {
@@ -282,6 +304,11 @@ final class AgentStore {
         } catch {
             exchange = .failed(Self.words(for: error))
             if AgentSyncer.isRefusal(error) { nextAutomaticSync = now.addingTimeInterval(1_800) }
+            if let limited = error as? AgentRateLimited, session == sessionCount {
+                // The wait counts from the answer, and a long sync began minutes before it.
+                let next = now.addingTimeInterval((ContinuousClock.now - started) / .seconds(1) + limited.wait)
+                (nextAutomaticSync, continuesAt) = (next, next)
+            }
         }
         refresh()
         // Another account signed in meanwhile, and its own sync found this one still going.
@@ -296,6 +323,7 @@ final class AgentStore {
         switch error {
         case AnyRouterError.http(status: 400, message: _), AnyRouterError.http(status: 404, message: _):
             "AnyRouter did not take some changes. They stay on this device and are sent again later."
+        case is AgentRateLimited: "It takes only so many changes a minute. The rest is sent a little later."
         default: error.localizedDescription
         }
     }

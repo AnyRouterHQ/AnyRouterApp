@@ -8,6 +8,24 @@ enum AgentOwner {
     static let unclaimed = ""
 }
 
+/// A record that a sync sends by itself.
+protocol AgentSaved: AnyObject {
+    var updatedAt: Date { get }
+    var isDirty: Bool { get }
+    /// `updatedAt` of the version that AnyRouter refused because it is too large. Local only.
+    var tooLargeEdit: Date? { get set }
+}
+
+extension AgentSaved {
+    /// The record stays on this device as it is, and is not sent again before the next edit.
+    var isTooLarge: Bool { isDirty && tooLargeEdit == updatedAt }
+}
+
+extension AgentInstanceRecord: AgentSaved {}
+extension AgentMemoryItem: AgentSaved {}
+extension AgentInstanceRun: AgentSaved {}
+extension AgentScheduleRecord: AgentSaved {}
+
 enum AgentMemoryScope: String, Codable, CaseIterable, Sendable {
     /// Belongs to one agent.
     case agent
@@ -41,6 +59,7 @@ enum AgentMemorySource: String, Codable, CaseIterable, Sendable {
     var accountID: String?
     /// Written under an agent that is not saved to AnyRouter: a shared item does not leave through another agent.
     var isLocalOnly: Bool = false
+    var tooLargeEdit: Date?
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String?, scope: AgentMemoryScope, kind: String, text: String,
@@ -128,6 +147,7 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     var isReserved: Bool = false
     /// Tries that reached a model and were taken back. The tokens and the cost of the run have them in it. Local only.
     var cutShort: Int = 0
+    var tooLargeEdit: Date?
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String, trigger: AgentRunTrigger, scheduleID: String? = nil,
@@ -180,6 +200,7 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     var isDirty: Bool = true
     /// `updatedAt` of the server's copy this record last held. Nil until the schedule has reached the server.
     var baseUpdatedAt: Int64?
+    var tooLargeEdit: Date?
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String, title: String, prompt: String, rule: AgentScheduleRule?,

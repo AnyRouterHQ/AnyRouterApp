@@ -157,6 +157,9 @@ struct AgentInstancesClient: Sendable {
         let status = AnyRouterError.status(of: response)
         if status == 401 { throw SessionNeeded() }
         if let refusal = AgentRefused.read(data, status: status) { throw refusal }
+        if status == 429 {
+            throw AgentRateLimited(retryAfter: (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After"))
+        }
         guard (200..<300).contains(status) else {
             throw AnyRouterError.http(
                 status: status, message: AnyRouterError.message(from: data, status: status))
@@ -242,6 +245,20 @@ struct AgentInstancesClient: Sendable {
     }
 }
 
+/// AnyRouter takes a limited number of changes a minute for each user. This says nothing against the change that was refused.
+/// `AgentRefused.Code.runLimit` is another thing: the limit that the user gave one agent.
+struct AgentRateLimited: LocalizedError, Equatable {
+    /// Seconds until AnyRouter takes changes again.
+    let wait: TimeInterval
+
+    /// Five minutes when the answer does not say how long, and at most an hour.
+    init(retryAfter: String?) {
+        wait = retryAfter.flatMap { Int($0) }.map { TimeInterval(min(max($0, 1), 3_600)) } ?? 300
+    }
+
+    var errorDescription: String? { "AnyRouter takes no more changes right now. Try again in a few minutes." }
+}
+
 /// An answer with a code the app acts on. Every other refusal stays `AnyRouterError.http`.
 struct AgentRefused: LocalizedError, Equatable {
     enum Code: String {
@@ -257,6 +274,8 @@ struct AgentRefused: LocalizedError, Equatable {
         case scheduleLimit = "agent_schedule_limit"
         /// The memory item or schedule was deleted. Only a write that says `restore` brings it back, and this app has none.
         case itemDeleted = "agent_item_deleted"
+        /// The body is over 256 KB. The same one is refused again each time.
+        case tooLarge = "request_too_large"
     }
 
     var code: Code
@@ -264,6 +283,8 @@ struct AgentRefused: LocalizedError, Equatable {
     var errorDescription: String? { message }
 
     static func read(_ data: Data, status: Int) -> AgentRefused? {
+        // A gateway in between may refuse it too, without the code.
+        if status == 413 { return AgentRefused(code: .tooLarge, message: AnyRouterError.message(from: data, status: status)) }
         guard status == 409 || status == 429, let body = try? JSONDecoder().decode(Body.self, from: data),
             let code = Code(rawValue: body.error.code)
         else { return nil }
