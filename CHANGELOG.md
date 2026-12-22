@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.1.17](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.16...v0.1.17) (2026-12-22)
+
+
+### Features
+
+* **app:** bots that work toward your goal, on a schedule or when you ask ([6e7c8a0](https://github.com/AnyRouterHQ/AnyRouterApp/commit/6e7c8a09db1e6df20940e1dc3f836d1c9659b17c))
+
+
+### Bug Fixes
+
+* **app:** a schedule that waits says bot, not agent ([c8b0bb2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c8b0bb2a42c12a3dad543ebc1aa68ee5dab81941))
+* **chat:** a question from before a relaunch keeps its place while its tool server connects ([82fab50](https://github.com/AnyRouterHQ/AnyRouterApp/commit/82fab506c3240740d18665db20ac0941885e53bd))
+* **chat:** a reply that goes on after you answer its question shows all the tokens and cost it used ([9aa6db8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9aa6db887c5ba13b618184b9e68a2e82f4ea714f))
+* **chat:** a reply you stop still shows the tokens and cost of the steps it finished ([c5968d3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c5968d3e0d65fa1b6f3c1ed0a2e21d9d2e2c6e3b))
+* **chat:** a tool call you allow after opening the app again no longer answers "Unknown tool" ([8abb1fb](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8abb1fb87cea1c15dfba88be4be8c13630ce4ca1))
+
+
+### Refactoring
+
+* **agents:** a backlog of old runs no longer fills today's limit ([e331c02](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e331c02b41ea89b17df44e9ee6712a6046d32f46))
+* **agents:** a schedule that needs a sign-in says so ([045ebe6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/045ebe6322b610fb85c4063a13524c09819100d2))
+* **app:** call persistent agents bots in every text ([3fb4766](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3fb47667a960e3f8006b20475f6056d47cdb50ef))
+* **app:** due agents start by themselves, with notifications and a Run Agent action ([63c80d9](https://github.com/AnyRouterHQ/AnyRouterApp/commit/63c80d9df0af3aeb08824bff002f5ee226a83034))
+* **app:** nothing of agents wakes, notifies or shows in Shortcuts while they are hidden ([28a3cd9](https://github.com/AnyRouterHQ/AnyRouterApp/commit/28a3cd951963bffaac1816f1905b08030ca0a907))
+* **chat:** a run keeps its rules when its chat is shortened after an answer ([3a95bb3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3a95bb36ce41016fe4c11a2e631320d1b1462bfe))
+* **chat:** a schedule waits when AnyRouter takes no more changes, or nobody is signed in ([10a2241](https://github.com/AnyRouterHQ/AnyRouterApp/commit/10a2241c9bfa0dc75c08741af080323e080751d5))
+* **chat:** a scheduled run waits for a tool or a model that only this device lacks ([1f378e3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1f378e346ddb47ca6c946613d7c6ca7c30f2eab0))
+* **chat:** a tidy of an agent's memory can be undone, and drops less ([c288262](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c288262c3adad5c5b0909161217b66859420ae86))
+* **chat:** an agent that is saved later keeps its runs of the day ([804c83d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/804c83d8da729061aa480e454d2c132ec8072e24))
+* **core:** agents tidy what they remember, and never change what you wrote ([f018316](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f018316a0596c98c784ffb4b14541b21421deb11))
+* **core:** an agent never runs with the key of another account ([4bc3248](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4bc324808faad8284f7f4876b89c07b00bb2197c))
+* **core:** an agent working alone asks before it changes or sends out what is yours ([058b503](https://github.com/AnyRouterHQ/AnyRouterApp/commit/058b50382422401e3d43a1470d6ea152dcf8decb))
+* **core:** an agent's run that iOS cuts short is tried once more, then says why it failed ([cfa26e9](https://github.com/AnyRouterHQ/AnyRouterApp/commit/cfa26e9703c34b48875233aead0a697b0ea7832c))
+* **core:** an agent's run waits for its tool servers, and Run Agent for an unlocked device ([63e0ff0](https://github.com/AnyRouterHQ/AnyRouterApp/commit/63e0ff0e6610f709ce07b868288461b74ede6381))
+* **core:** an agent's sync resumes after a limit and compares after a long absence ([a7c511d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a7c511d783b6cd206e95842470b6d744b42fdffb))
+
 ## [0.1.16](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.15...v0.1.16) (2026-12-22)
 
 
