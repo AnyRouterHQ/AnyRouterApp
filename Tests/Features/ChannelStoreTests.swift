@@ -103,6 +103,27 @@ struct ChannelStoreTests {
         #expect(throws: ChannelStoreError.leadMissing) { try rig.store.resumeChannel(channel.id) }
     }
 
+    @Test func aBotPausedElsewhereStopsItsTasks() async throws {
+        let rig = try await AgentRig(server: AgentServerDouble())
+        let agent = try rig.makeAgent()
+        await rig.store.sync()
+        let work = ThreadRecord(title: "Work"), own = ThreadRecord(title: "Bot")
+        (work.taskID, work.agentID, own.agentID) = ("t", agent.id, agent.id)
+        let task = MessageRecord(role: .assistant, content: ""), chat = MessageRecord(role: .assistant, content: "")
+        for (thread, reply) in [(work, task), (own, chat)] {
+            rig.context.insert(thread)
+            rig.context.insert(reply)
+            reply.thread = thread
+        }
+        let stopped = Counter()
+        for reply in [task, chat] { LiveReplies.shared.begin(reply.id) { _ = stopped.next() } }
+        defer { for reply in [task, chat] { LiveReplies.shared.end(reply.id) } }
+        await rig.store.sync()
+        agent.status = .paused
+        await rig.store.sync()
+        #expect(stopped.next() == 2, "only the task, and only once it is paused")
+    }
+
     @Test func aDeletedChannelTakesItsMessagesAndWorkWithIt() async throws {
         let rig = try await AgentRig()
         let ids = try bots(2, in: rig)

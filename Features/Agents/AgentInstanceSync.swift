@@ -160,6 +160,8 @@ struct AgentSyncer {
     private func stored(_ id: String) throws -> AgentInstanceRecord? { try records().first { $0.id == id } }
 
     private func remove(_ record: AgentInstanceRecord) throws {
+        // Deleted on another device while it works here: its reply would go on without the rules and the files of the bot.
+        AgentStore(context: context).stopReplies(of: record.id)
         try AgentParts.remove(of: record.id, in: context)
         context.delete(record)
     }

@@ -105,6 +105,33 @@ struct AgentSyncerTests {
         #expect(try records().map(\.id) == ["moved"])
     }
 
+    /// Without its bot the reply would go on as a plain chat, with the tools and files of the chats.
+    @Test func anAgentDeletedElsewhereStopsWriting() async throws {
+        server.put("a")
+        let syncer = makeSyncer()
+        try await syncer.run()
+        let thread = ThreadRecord(title: "Bot")
+        thread.agentID = "a"
+        context.insert(thread)
+        let live = MessageRecord(role: .assistant, content: "")
+        let waiting = MessageRecord(role: .assistant, content: "")
+        for reply in [live, waiting] {
+            context.insert(reply)
+            reply.thread = thread
+        }
+        let saved = AgentRunRecord(threadID: thread.id, messageID: waiting.id, modelID: "apple/foundation")
+        saved.enter(.awaitingApproval, at: .approve)
+        context.insert(saved)
+        let stopped = Counter()
+        LiveReplies.shared.begin(live.id) { _ = stopped.next() }
+        defer { LiveReplies.shared.end(live.id) }
+        server.remove("a")
+        try await syncer.run()
+        #expect(try records().isEmpty && thread.agentID == nil)
+        #expect(stopped.next() == 2, "stopped once")
+        #expect(try context.fetchCount(FetchDescriptor<AgentRunRecord>()) == 0, "no card is left")
+    }
+
     @Test func one404DoesNotRemoveAnAgentThatTheListHas() async throws {
         let syncer = makeSyncer()
         _ = try await syncedAgent(syncer)

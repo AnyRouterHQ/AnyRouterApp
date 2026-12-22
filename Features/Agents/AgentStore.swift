@@ -312,6 +312,8 @@ final class AgentStore {
             if session == sessionCount {
                 claim(for: account)
                 try await AgentSyncer(client: client, tokens: tokens, context: context, account: account).run(now: now)
+                // Paused on another device.
+                for agent in agents where agent.status == .paused { stopReplies(of: agent.id, inChannels: true) }
             }
             exchange = .idle(last: now)
         } catch {
