@@ -182,8 +182,9 @@ agent's thread, saving the same resumable run state the chat saves.
   - A run keeps these rules when the user opens the chat to answer it.
 - **Wake-ups.** iOS decides when an app may run in the background, so a schedule is a "not before" time, and the UI says so.
   1. `BGAppRefreshTask` / `BGProcessingTask` run what is due when iOS allows.
-  2. A local notification at the due time says the agent is ready; tapping it runs it. It is removed when the run already happened.
-  3. Opening the app runs what is due. A missed slot runs once, not once for each slot.
+  2. A local notification at the due time says the agent is ready; tapping it opens the chat and runs it. It is removed when the
+     run already happened. Permission is asked when the user turns a schedule on, never at launch.
+  3. The open app runs what is due, also while it stays open. A missed slot runs once, not once for each slot.
   4. A "Run Bot" App Intent, so a Shortcuts automation can run it at an exact time. Its answer may hold what the agent remembers,
      so it needs an unlocked device. All of it, getting ready included, has 25 seconds: a run that began goes on, one that did not
      begins no more.

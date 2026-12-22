@@ -34,7 +34,7 @@ struct RunAgentIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Bot"
     static let description = IntentDescription("Start a run of one of your bots and get its answer back, without opening the app.")
     /// A literal, because Xcode reads it when it builds. It follows `AgentsEntry.isReleased`.
-    static let isDiscoverable = false
+    static let isDiscoverable = true
     /// The answer may hold what the agent remembers, so nobody reads it from a locked device.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 

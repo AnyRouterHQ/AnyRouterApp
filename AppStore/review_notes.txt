@@ -14,4 +14,6 @@ Content safety: cloud model replies are filtered by the model providers and gove
 
 Permissions: camera to attach a photo, microphone and speech recognition for dictation (recognized on the device). Photos use the system picker.
 
+Background time: the app uses background time only to run a bot at a time that the user set. In Apps > Bots the user makes a bot and gives it a schedule. When a scheduled run is due, the app asks iOS for a background refresh or processing task, runs what is due, and ends. In time that is left Apple's model on the device may tidy the bot's own notes, at most once a day. Without a schedule that is turned on, it asks for no background time. iOS decides when a task runs, so a notification also says that a run is due, and opening the app runs it. A run that needs the user's approval stops and waits.
+
 Open source (Apache 2.0): https://github.com/AnyRouterHQ/AnyRouterApp. Export compliance: only standard HTTPS.

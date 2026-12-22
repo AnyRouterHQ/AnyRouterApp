@@ -32,6 +32,11 @@ gh secret set ASC_REVIEW_DEMO_USER --body "<email>"
 gh secret set ASC_REVIEW_DEMO_PASSWORD   # paste when asked
 ```
 
+## Background time
+
+The app declares the background modes `fetch` and `processing` for one feature: the schedules of bots.
+`AppStore/review_notes.txt` tells App Review what they are for. Change it with the feature.
+
 ## By hand on the website
 
 The API cannot set these.

@@ -12,6 +12,10 @@ What the AnyRouter app collects, where it goes, and how to turn it off.
 
 Before the first message to an AnyRouter cloud model, the app asks once: messages and attachments sent to a cloud model go to AnyRouter and to the company that runs the model, so it can answer. Turn it off in **Settings, Privacy, Send messages to cloud models**, and the app asks again before the next one. Web search without an account goes to Exa; with an account it goes through AnyRouter.
 
+## Bots
+
+A bot runs on your device. With **Save to AnyRouter** on, which is how a new bot starts when you are signed in, its name and description, model, tool list, goal, instructions, limits, memory and schedules go to your AnyRouter account, and for each run its times, model, token counts, cost, the device's name and the start of its answer, so your other devices have them. Its chat, its tool calls and their results are not in that copy. Turn the switch off on the bot's page, and choose whether the copy on AnyRouter is deleted. Notifications about bots are made on the device and hold only the bot's name.
+
 ## Your account
 
 Delete your AnyRouter account from **Settings**, the account options menu, **Delete Account**. After you confirm, the app deletes the account, keys and credits on AnyRouter and signs you out. Nothing happens on the web. Chats on this device are deleted with **Settings, Privacy, Delete All Conversations**.

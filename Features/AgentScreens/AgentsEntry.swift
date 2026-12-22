@@ -4,9 +4,9 @@ import SwiftUI
 /// moving Bots to a tab of its own means a `RootTab` with `AgentsSheet(showsClose: false)` and no row.
 struct AgentsEntry: View {
     /// Everything of agents that a user or iOS can reach asks `isShown`: this row, wake-ups, background time, notifications
-    /// and the Run Bot action. Turn this on together with `RunAgentIntent.isDiscoverable`, which has to be a literal. Until
-    /// then only demo data and the UI tests see the row.
-    static let isReleased = false
+    /// and the Run Bot action. It goes with `RunAgentIntent.isDiscoverable`, which has to be a literal. Off, only demo data
+    /// and the UI tests see the row.
+    static let isReleased = true
     static var isShown: Bool { isReleased || DemoData.isEnabled }
 
     @Environment(AppState.self) private var app

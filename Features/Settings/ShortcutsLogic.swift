@@ -29,7 +29,7 @@ enum ShortcutsLogic {
         Feature(
             title: "Siri and Shortcuts",
             symbol: "square.stack.3d.up",
-            summary: "Ask AnyRouter, Fix my English, New chat, Start voice and Read text work with Siri and Spotlight. Shortcuts also gets Run preset, Summarize, Translate and Ask with model.",
+            summary: "Ask AnyRouter, Fix my English, New chat, Start voice and Read text work with Siri and Spotlight. Shortcuts also gets Run Bot, Run preset, Summarize, Translate and Ask with model.",
             howToAdd: "Say \"Ask AnyRouter\" to Siri, or open Shortcuts and search for AnyRouter."),
         Feature(
             title: "Control Center and Lock Screen",
