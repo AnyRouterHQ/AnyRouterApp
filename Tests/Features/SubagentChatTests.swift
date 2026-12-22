@@ -84,8 +84,19 @@ private struct FakeSearch: BuiltInTool {
     let summary = "Searches."
     let description = "Searches."
     let schema: JSONSchema = #"{"type":"object"}"#
+    var sideEffect = ToolSideEffect.read
 
     func run(_ arguments: JSONValue) async throws -> String { "two results" }
+}
+
+/// Allows every call and counts them.
+private struct AllowingApprover: ToolApproving {
+    let asked: Counter
+
+    func decide(_ request: ToolApprovalRequest) async -> ToolDecision {
+        _ = asked.next()
+        return .allowOnce
+    }
 }
 
 private func toolModel(_ id: String, _ source: ModelSource) -> ModelDescriptor {
@@ -95,19 +106,25 @@ private func toolModel(_ id: String, _ source: ModelSource) -> ModelDescriptor {
 }
 
 @MainActor
-private func chat(_ engine: DelegatingEngine, search: Bool = true, subagents: Bool = true) async throws -> ChatViewModel {
+private func chat(
+    _ engine: DelegatingEngine, search: Bool = true, searchAsks: Bool = false, subagents: Bool = true,
+    approver: (any ToolApproving)? = nil, isLeft: Bool = false
+) async throws -> ChatViewModel {
     let registry = ModelRegistry()
     registry.register(engine)
     let models = ModelStore(registry: registry, defaults: testDefaults())
     await models.refresh()
     let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
-    let web: [any BuiltInTool] = search ? [FakeSearch()] : []
+    let web: [any BuiltInTool] = search ? [FakeSearch(sideEffect: searchAsks ? .external : .read)] : []
     let vm = ChatViewModel(
         thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()), models: models,
-        toolHost: { toolContext in AgentToolHost(builtIns: toolContext.memoryTools + web, search: nil, mcp: nil) })
+        toolHost: { toolContext in AgentToolHost(builtIns: toolContext.memoryTools + web, search: nil, mcp: nil, approver: toolContext.approver) },
+        approver: approver)
     if !subagents { vm.subagentsEnabled = { false } }
     vm.input = "How do Swift actors work?"
-    await vm.send()?.value
+    let reply = vm.send()
+    if isLeft { vm.leave() }
+    await reply?.value
     return vm
 }
 
@@ -158,6 +175,28 @@ struct SubagentChatTests {
         #expect(metadata.promptTokens == 2_200 && metadata.completionTokens == 90, "the reply's own tokens")
         #expect(metadata.subagentPromptTokens == 600 && metadata.subagentCompletionTokens == 60)
         #expect((metadata.toolMs ?? 0) >= 0)
+    }
+
+    /// No screen shows its question after the user left the chat, so the answer is no and nobody is asked.
+    @Test(arguments: [false, true])
+    func aSubagentsCallThatAsksIsRefusedWhileItsChatIsLeft(isLeft: Bool) async throws {
+        let child = ScriptedRounds([
+            [.toolCall(ToolCall(id: "s1", name: WebSearchBinding.name, argumentsJSON: #"{"query":"actors"}"#)),
+             .finish(reason: "tool_calls")],
+            [.text("Done."), .finish(reason: "stop")],
+        ])
+        let parent = ScriptedRounds([
+            [.toolCall(delegation), .finish(reason: "tool_calls")],
+            [.text("They take one call at a time."), .finish(reason: "stop")],
+        ])
+        let engine = DelegatingEngine(model: toolModel("anyrouter/test", .anyrouter), parent: parent, child: child)
+        let asked = Counter()
+        let vm = try await chat(engine, searchAsks: true, approver: AllowingApprover(asked: asked), isLeft: isLeft)
+
+        let step = try #require(vm.messages.last?.toolSteps.first?.children?.first)
+        #expect(step.result?.text == (isLeft ? ToolResult.deniedText : "two results"))
+        #expect(asked.next() == (isLeft ? 1 : 2), "asked once on the screen, never without one")
+        #expect(vm.messages.last?.content == "They take one call at a time.")
     }
 
     /// Device engines never spawn subagents, even one that could.

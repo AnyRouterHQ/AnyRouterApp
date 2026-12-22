@@ -176,11 +176,13 @@ struct ChatDraftTests {
         defer { rig.cleanup() }
         let thread = ThreadRecord(title: "Shopping")
         rig.context.insert(thread)
+        try rig.context.save()
         let file = try rig.files.attachment()
         rig.drafts.store.save(ChatDraft(text: "x", attachments: [file]), for: thread.id)
         let chat = rig.open(thread)
         ThreadActions.delete(thread, in: rig.context, files: rig.files.store, drafts: rig.drafts.store)
         #expect(!rig.files.exists(file))
+        rig.type("y", in: chat)
         chat.leave()
         #expect(rig.drafts.store.draft(for: chat.id) == nil, "leaving the deleted chat does not write it again")
     }
