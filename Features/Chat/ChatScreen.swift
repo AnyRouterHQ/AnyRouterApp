@@ -171,6 +171,8 @@ struct ChatScreen: View {
     }
 
     private func open(_ id: UUID) {
+        // A reply that goes on in the chat left here has no screen to read it to the end.
+        if let chat, chat.id != id { app.speaker.stop() }
         let next = OpenChatsStore.shared.open(id, on: screenID) {
             if let chat, chat.id == id { return chat }
             return makeChat(shell.selectedThreadID.flatMap(fetchThread), newChatID: id)
