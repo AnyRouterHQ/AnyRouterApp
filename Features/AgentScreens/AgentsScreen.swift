@@ -87,7 +87,7 @@ struct AgentsScreen: View {
         let store = app.agents, now = Date.now
         let agents = Dictionary(store.agents.map { ($0.id, $0) }) { first, _ in first }
         let rows = AgentListLogic.sorted(store.agents.map { store.row(for: $0, now: now) })
-        let moving = rows.filter { $0.status == .running || store.liveMood(of: $0.id) != nil }.prefix(Self.movingFaces).map(\.id)
+        let moving = rows.filter { $0.status == .running || store.isReplying($0.id) }.prefix(Self.movingFaces).map(\.id)
         List {
             if let note = AgentListLogic.syncNote(store.syncState) {
                 ErrorLabel(note).accessibilityIdentifier("agents.sync-error")

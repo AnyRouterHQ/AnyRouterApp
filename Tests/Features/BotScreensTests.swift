@@ -118,6 +118,7 @@ struct BotScreensTests {
         defer { LiveReplies.shared.end(reply.id) }
         #expect(store.liveMood(of: bot.id) == .thinking)
         #expect(store.liveMood(of: other.id) == nil)
+        #expect(store.isReplying(bot.id) && !store.isReplying(other.id))
     }
 
     private func makeReply(to bot: AgentInstanceRecord, steps: [ToolStep]) throws -> MessageRecord {

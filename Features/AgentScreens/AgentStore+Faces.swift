@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// What the Bots screens read from the store beyond its records: faces, and what a bot does at this moment.
 extension AgentStore {
@@ -89,8 +90,14 @@ extension AgentStore {
 
     /// What the bot does in a reply that is being written on this device now, nil when there is none.
     func liveMood(of id: String) -> BotMood? {
-        let live = LiveReplies.shared.ids.compactMap(reply).first { $0.thread?.agentID == id }
-        return live.map { AgentListLogic.mood(ofReply: $0.content, steps: $0.toolSteps) }
+        liveReply(of: id).map { AgentListLogic.mood(ofReply: $0.content, steps: $0.toolSteps) }
+    }
+
+    /// Does not read the text of the reply, so a list that asks is not drawn again with every token.
+    func isReplying(_ id: String) -> Bool { liveReply(of: id) != nil }
+
+    private func liveReply(of id: String) -> MessageRecord? {
+        LiveReplies.shared.ids.compactMap(reply).first { $0.thread?.agentID == id }
     }
 
     private func reply(_ id: UUID) -> MessageRecord? {
