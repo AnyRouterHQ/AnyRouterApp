@@ -55,15 +55,26 @@ enum AgentRunnerLogic {
     /// A downloaded model, which needs the app in the foreground: the GPU, or more memory than the background gives.
     static func isLocal(_ modelID: String) -> Bool { [.gguf, .mlx].contains(source(of: modelID)) }
 
+    /// The model that a run in the background asks for: the fallback in place of a downloaded one.
+    private static func backgroundModelID(_ setup: AgentConfig, _ id: String) -> String? {
+        guard isLocal(id) else { return id }
+        return setup.fallbackModelRef.flatMap { isLocal($0) ? nil : $0 }
+    }
+
+    /// A run in the background is no use without a connection.
+    static func needsNetwork(_ setup: AgentConfig, modelRef: String?) -> Bool {
+        backgroundModelID(setup, modelRef ?? AppleFoundationEngine.modelID).flatMap(source) == .anyrouter
+    }
+
     /// The model for a run: the agent's own, or in the background its fallback when the own one cannot run there. It never
     /// picks another model by itself, because that could cost money or send data the user did not agree to.
     static func model(
         for setup: AgentConfig, modelRef: String?, in models: [ModelDescriptor], conditions: AgentRunConditions
     ) -> Result<ModelDescriptor, AgentModelBlock> {
         var id = modelRef ?? AppleFoundationEngine.modelID
-        if conditions.isInBackground, isLocal(id) {
-            guard let fallback = setup.fallbackModelRef, !isLocal(fallback) else { return .failure(.needsApp) }
-            id = fallback
+        if conditions.isInBackground {
+            guard let allowed = backgroundModelID(setup, id) else { return .failure(.needsApp) }
+            id = allowed
         }
         if source(of: id) == .anyrouter {
             if !conditions.isSignedIn { return .failure(.signedOut) }

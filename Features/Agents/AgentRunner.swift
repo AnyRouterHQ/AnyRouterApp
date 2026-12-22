@@ -65,6 +65,7 @@ final class AgentRunner {
     private let models: ModelStore
     private let toolHost: @MainActor (ToolContext) -> (any ToolHost)?
     private let skipsToolsOffline: @MainActor (ToolContext) -> Bool
+    private let missingTools: @MainActor ([String]?, Duration) async -> [String]
     private let isOnline: @MainActor () async -> Bool
     private let isInForeground: @MainActor () -> Bool
     private let now: () -> Date
@@ -85,6 +86,7 @@ final class AgentRunner {
         store: AgentStore, registry: ModelRegistry, settings: AppSettings, models: ModelStore,
         toolHost: @escaping @MainActor (ToolContext) -> (any ToolHost)?,
         skipsToolsOffline: @escaping @MainActor (ToolContext) -> Bool = { _ in false },
+        missingTools: @escaping @MainActor ([String]?, Duration) async -> [String] = { _, _ in [] },
         isOnline: @escaping @MainActor () async -> Bool,
         isInForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState != .background },
         now: @escaping () -> Date = { Date() }
@@ -95,6 +97,7 @@ final class AgentRunner {
         self.models = models
         self.toolHost = toolHost
         self.skipsToolsOffline = skipsToolsOffline
+        self.missingTools = missingTools
         self.isOnline = isOnline
         self.isInForeground = isInForeground
         self.now = now
@@ -109,7 +112,9 @@ final class AgentRunner {
         defer { starting.remove(id) }
         let online = await isOnline()
         await loadModels()
+        let missing = await waitForTools(of: id, online: online)
         // The waits above gave everything time to change, so the checks come after them, right before the first word.
+        try Task.checkCancellation()
         let agent = try store.owned(id)
         if let block = store.accountBlock(id) { throw block }
         guard agent.status == .active else { throw AgentStoreError.paused }
@@ -120,6 +125,7 @@ final class AgentRunner {
         case .success(let found): model = found
         case .failure(let block): throw AgentStoreError.model(block)
         }
+        if !missing.isEmpty { throw AgentStoreError.toolsMissing(missing) }
         if let limit = store.reachedLimit(of: agent, now: now()) { throw AgentStoreError.dailyLimit(limit) }
         let run = AgentInstanceRun(agentID: id, trigger: .manual, now: now())
         return try begin(run, asking: AgentRunnerLogic.manualPrompt, model: model, online: online, in: .app)
@@ -178,6 +184,7 @@ final class AgentRunner {
         defer { starting.remove(due.agentID) }
         let online = await isOnline()
         await loadModels()
+        let missing = await waitForTools(of: due.agentID, online: online)
         guard let agent = store.agent(due.agentID) else { return nil }
         let model: ModelDescriptor
         let isInBackground = place.isBackground || !isInForeground()
@@ -185,6 +192,11 @@ final class AgentRunner {
         case .success(let found): model = found
         case .failure(let block):
             if let failure = block.failure(inBackground: isInBackground) { fail(due, failure) }
+            return nil
+        }
+        if !missing.isEmpty {
+            // Without a connection nobody could tell that they are gone, so the slot waits.
+            if online { fail(due, .toolsUnavailable) }
             return nil
         }
         if store.reachedLimit(of: agent, now: now()) != nil {
@@ -274,6 +286,13 @@ final class AgentRunner {
 
     private func loadModels() async {
         if !models.hasLoaded { await models.refresh() }
+    }
+
+    /// After a cold launch the tool servers are not connected yet. A run without the tools that the user chose for the agent would
+    /// do something else than it was asked.
+    private func waitForTools(of id: String, online: Bool) async -> [String] {
+        guard let setup = store.agent(id)?.setup else { return [] }
+        return await missingTools(setup.toolNames, online ? .seconds(10) : .zero)
     }
 
     private func pick(

@@ -34,6 +34,7 @@ enum AgentRunTextLogic {
         case .signedOut: "not signed in to AnyRouter"
         case .noCredit: "no credit left"
         case .outOfTime: "iOS gave the app too little time"
+        case .toolsUnavailable: "a tool was not available"
         case .other: "something went wrong"
         }
     }
@@ -48,6 +49,7 @@ enum AgentRunTextLogic {
         case .signedOut: "You were not signed in to AnyRouter. Sign in, or choose a model on this device."
         case .noCredit: "Your AnyRouter account had no credit left. Add credit, or choose a model on this device."
         case .outOfTime: "iOS stopped the app before the run was done. Open AnyRouter and keep it open while the agent works."
+        case .toolsUnavailable: "A tool of the agent was not available. Check Settings, Integrations, or change its tools in Edit."
         case .other: "Something went wrong. Open the chat to see how far it got."
         }
     }

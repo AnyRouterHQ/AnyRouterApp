@@ -158,11 +158,29 @@ agent's thread, saving the same resumable run state the chat saves.
   1. `BGAppRefreshTask` / `BGProcessingTask` run what is due when iOS allows.
   2. A local notification at the due time says the agent is ready; tapping it runs it. It is removed when the run already happened.
   3. Opening the app runs what is due. A missed slot runs once, not once for each slot.
-  4. A "Run agent" App Intent, so a Shortcuts automation can run it at an exact time.
+  4. A "Run agent" App Intent, so a Shortcuts automation can run it at an exact time. Its answer may hold what the agent remembers,
+     so it needs an unlocked device. All of it, getting ready included, has 25 seconds: a run that began goes on, one that did not
+     begins no more.
+  5. iOS is asked for a connection only when nothing that waits can run without one. An agent that waits for an answer is no
+     reason to wake up. A slot that could not run is tried again after 15 minutes, or with the next slot if that comes first.
 - **Models in the background.** Apple's model and AnyRouter models only. Local GGUF and MLX models need the GPU or too much memory
   in the background, so an agent on one uses `fallbackModelRef`, or waits until the app opens.
+- **Leaving the app.** A downloaded model stops when the app leaves the foreground. Any other run that began in the open app may
+  finish in the half minute iOS gives, and what is still due waits for the next chance.
+- **A run cut short is tried once more.** When the time of iOS runs out, or a downloaded model loses the foreground, the first
+  try of a slot is taken back with its question, its answer and what it did to the agent's memory. The second one ends as `failed`
+  with `out_of_time`. A run that the user started is not taken back; it fails with that reason. If another device reads the slot
+  as used before the second try, there is none.
 - **Limits.** `maxRunsPerDay`, `maxToolRounds` and the existing repeated-call stop. A run that hits a limit ends as `failed` with
-  a reason; it never ends quietly as `done`.
+  a reason; it never ends quietly as `done`. Each try that reached a model counts and keeps its tokens and cost.
+- **`lastRunAt` is the slot, not the time of the run,** so a device with a clock that is ahead does not hold back the others.
+- **Only with the right account.** An agent of an account starts nothing, goes on with nothing and is not offered in Shortcuts
+  while another account is signed in, or while the app does not know yet which one is. When the account changes, the replies that
+  agents are writing stop. This includes messages the user types in the agent's chat. An agent of an account may still run while
+  nobody is signed in: then it has no key to use, only a model on the device.
+- **Tools first.** After a cold launch a run waits up to 10 seconds for the tool servers. When a tool that the user chose for the
+  agent is still missing, the run does not start and the slot ends as `failed` with `tools_unavailable`. Without a connection the
+  slot waits.
 
 ## Memory
 

@@ -53,15 +53,14 @@ private final class AgentBackgroundWork {
 
 @MainActor
 final class AgentBackgroundScheduler: AgentWakeScheduling {
-    func wake(at date: Date?) {
+    func wake(at date: Date?, needsNetwork: Bool) {
         guard let date else {
             for kind in AgentBackgroundTask.allCases { BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: kind.rawValue) }
             return
         }
-        let requests: [BGTaskRequest] = [
-            BGAppRefreshTaskRequest(identifier: AgentBackgroundTask.refresh.rawValue),
-            BGProcessingTaskRequest(identifier: AgentBackgroundTask.processing.rawValue),
-        ]
+        let processing = BGProcessingTaskRequest(identifier: AgentBackgroundTask.processing.rawValue)
+        processing.requiresNetworkConnectivity = needsNetwork
+        let requests: [BGTaskRequest] = [BGAppRefreshTaskRequest(identifier: AgentBackgroundTask.refresh.rawValue), processing]
         for request in requests {
             request.earliestBeginDate = date
             // Refused on the Simulator and where the user turned Background App Refresh off. The notification is still there.

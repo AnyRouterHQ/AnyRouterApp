@@ -108,6 +108,8 @@ final class AgentRig {
     var isInForeground = true
     /// Called each time a run looks for the connection, which is the first thing it waits for.
     var whileChecking: () -> Void = {}
+    /// How long that look takes.
+    var checkTime = Duration.zero
     var now = Date(timeIntervalSince1970: 1_800_000_000)
     private(set) var runner: AgentRunner!
     /// What each reply asked its tools with.
@@ -136,18 +138,21 @@ final class AgentRig {
         runner = AgentRunner(
             store: store, registry: registry, settings: settings, models: models,
             toolHost: { [unowned self] in self.host(for: $0) },
+            missingTools: { [unowned self] in await self.tools?.missingTools(of: $0, within: $1) ?? [] },
             isOnline: { [unowned self] in
                 self.whileChecking()
+                if self.checkTime > .zero { try? await Task.sleep(for: self.checkTime) }
                 return self.isOnline
             },
             isInForeground: { [unowned self] in self.isInForeground }, now: { [unowned self] in self.now })
     }
 
-    /// The registry of the app with `builtIns` and nothing connected.
-    func useTools(_ builtIns: [any BuiltInTool]) {
+    /// The registry of the app with `builtIns`, and a tool server that nothing has connected yet.
+    func useTools(_ builtIns: [any BuiltInTool], server: URL? = nil) throws {
         let defaults = testDefaults()
         let integrations = IntegrationsStore(
             defaults: defaults, credentials: FakeCredentialStore(), anyRouterToken: { nil }, session: MCPStubProtocol.session())
+        if let server { try integrations.addServer(name: "Status", urlString: server.absoluteString, token: "") }
         tools = ToolRegistry(integrations: integrations, builtIns: builtIns, defaults: defaults)
     }
 

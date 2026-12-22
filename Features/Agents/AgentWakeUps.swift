@@ -11,8 +11,9 @@ protocol AgentNotifying: AnyObject {
 
 @MainActor
 protocol AgentWakeScheduling: AnyObject {
-    /// Asks iOS for background time not before `date`. Nil takes the request back.
-    func wake(at date: Date?)
+    /// Asks iOS for background time not before `date`. Nil takes the request back. With `needsNetwork` it is no use without a
+    /// connection.
+    func wake(at date: Date?, needsNetwork: Bool)
 }
 
 /// Gets due runs started: while the app is open, in the background time that iOS gives, and with a notification for the user
@@ -66,7 +67,9 @@ final class AgentWakeUps {
             let timed = schedules.compactMap { schedule in
                 schedule.timing.map { AgentWakeLogic.Agent.Schedule(id: schedule.id, timing: $0) }
             }
-            return AgentWakeLogic.Agent(id: agent.id, name: agent.name, schedules: timed, isWaiting: waiting.contains(agent.id))
+            return AgentWakeLogic.Agent(
+                id: agent.id, name: agent.name, schedules: timed, isWaiting: waiting.contains(agent.id),
+                needsNetwork: AgentRunnerLogic.needsNetwork(agent.setup, modelRef: agent.modelRef))
         }
         let new = AgentWakeLogic.plan(for: sources, at: now())
         let old = plan
@@ -86,7 +89,7 @@ final class AgentWakeUps {
         if let old {
             for note in new.waiting where !old.waiting.contains(where: { $0.id == note.id }) { notifier.show(note) }
         }
-        scheduler.wake(at: AgentWakeLogic.wakeAt(new, now: now()))
+        scheduler.wake(at: AgentWakeLogic.wakeAt(new, now: now()), needsNetwork: new.needsNetwork)
     }
 
     private func askToNotify() {
@@ -115,7 +118,7 @@ final class AgentWakeUps {
     func run(in place: AgentRunner.Place) async -> Bool {
         replan()
         // The request that woke the app is used up, so the next one goes out before anything can end this one.
-        if let plan { scheduler.wake(at: AgentWakeLogic.wakeAt(plan, now: now())) }
+        if let plan { scheduler.wake(at: AgentWakeLogic.wakeAt(plan, now: now()), needsNetwork: plan.needsNetwork) }
         let hadWork = await runner.runDue(in: place)
         if hadWork, !runner.isExpired { await store.sync() }
         replan()

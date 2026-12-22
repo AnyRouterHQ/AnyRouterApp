@@ -51,6 +51,24 @@ final class IntegrationsStoreTests: XCTestCase {
         XCTAssertEqual(store.state(for: server).tools.count, 5)
     }
 
+    func testConnectWaitsForEachServerAndNotLongerThanAllowed() async throws {
+        let store = makeStore(token: nil)
+        let gate = StubGate()
+        let slow = try addServer(store) { request in
+            var answer = standardMCPHandler()(request)
+            answer.gate = request.rpcMethod == "initialize" ? gate : nil
+            return answer
+        }
+        let server = try addServer(store)
+        await store.connect(within: .seconds(2))
+        XCTAssertEqual(store.state(for: server).status, .connected)
+        XCTAssertEqual(store.state(for: .anyRouter).status, .needsSignIn)
+        XCTAssertEqual(store.state(for: slow).status, .connecting, "it goes on")
+        gate.release()
+        await store.connect(within: .seconds(10))
+        XCTAssertEqual(store.state(for: slow).status, .connected)
+    }
+
     func testRefreshFailureShowsTheReason() async throws {
         let store = makeStore()
         let server = try addServer(store) { _ in StubResponse(status: 500, body: #"{"error":{"message":"upstream down"}}"#) }

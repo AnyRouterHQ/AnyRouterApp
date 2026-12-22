@@ -238,6 +238,7 @@ final class AppState {
             store: agentStore, registry: registry, settings: settings, models: modelStore,
             toolHost: { [tools] in tools.makeHost(approver: $0.approver ?? UnattendedApprover(), context: $0) },
             skipsToolsOffline: { [tools] in tools.skipsOffline($0) },
+            missingTools: { [tools] in await tools.missingTools(of: $0, within: $1) },
             isOnline: { [network] in await network.currentlyOnline() })
         agentRunner = runner
         _ = NotificationCenter.default.addObserver(

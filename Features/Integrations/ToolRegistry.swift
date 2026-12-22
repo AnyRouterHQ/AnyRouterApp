@@ -220,6 +220,22 @@ final class ToolRegistry {
         return list
     }
 
+    /// Which of the tools that the user chose for an agent cannot be offered. Waits up to `limit` for the tool servers when one
+    /// is missing. With nil the agent has what a chat has: that waits too, and misses nothing by name.
+    func missingTools(of chosen: [String]?, within limit: Duration) async -> [String] {
+        if let chosen, unknown(in: chosen).isEmpty { return [] }
+        if limit > .zero { await integrations.connect(within: limit) }
+        return unknown(in: chosen ?? [])
+    }
+
+    private func unknown(in names: [String]) -> [String] {
+        let reachable = reachableMCPTools
+        var known = Set(listedBuiltIns.map(\.name) + reachable.map(\.tool.name))
+        if decisions != nil { known.insert(DecideTool.toolName) }
+        if WebSearchBinding.find(in: reachable) != nil { known.insert(WebSearchBinding.name) }
+        return names.filter { !known.contains($0) }
+    }
+
     private func plan(for context: ToolContext) -> HostPlan {
         let situation = ToolSituation(signedIn: integrations.signedIn, modelSource: context.modelSource)
         let forced = context.forcedSourceIDs, only = context.narrowsToForced

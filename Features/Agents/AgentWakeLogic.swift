@@ -20,6 +20,8 @@ struct AgentWakePlan: Equatable, Sendable {
     var dueIDs: Set<String> = []
     /// The next slot of all.
     var nextSlot: Date?
+    /// Nothing that the next background time is for can run without a connection.
+    var needsNetwork = false
 }
 
 enum AgentWakeLogic {
@@ -34,6 +36,8 @@ enum AgentWakeLogic {
         var name: String
         var schedules: [Schedule] = []
         var isWaiting = false
+        /// Its model for the background is a cloud model.
+        var needsNetwork = false
     }
 
     /// iOS keeps 64 waiting notifications of an app.
@@ -50,30 +54,42 @@ enum AgentWakeLogic {
     /// The words stand on a locked screen, so they hold the agent's name and nothing that it was told to do.
     static func plan(for agents: [Agent], at now: Date) -> AgentWakePlan {
         var plan = AgentWakePlan()
-        var slots: [(date: Date, note: AgentNote)] = []
+        var slots: [(date: Date, note: AgentNote, needsNetwork: Bool)] = []
+        var dueNeeds: [Bool] = []
         for agent in agents {
             if agent.isWaiting {
                 plan.waiting.append(AgentNote(
                     id: waitingID(agent.id), agentID: agent.id, title: agent.name,
                     body: "Waiting for your approval. Tap to answer."))
+                // Its slots cannot run before the answer, so they are nothing to wake up for.
+                continue
             }
             for schedule in agent.schedules {
                 let id = readyID(schedule.id)
-                if schedule.timing.dueSlot(at: now) != nil { plan.dueIDs.insert(id) }
+                if schedule.timing.dueSlot(at: now) != nil {
+                    plan.dueIDs.insert(id)
+                    dueNeeds.append(agent.needsNetwork)
+                }
                 guard let next = schedule.timing.nextSlot(after: now) else { continue }
                 let note = AgentNote(
                     id: id, agentID: agent.id, title: agent.name, body: "A scheduled run is due. Tap to start it.", date: next)
-                slots.append((next, note))
+                slots.append((next, note, agent.needsNetwork))
             }
         }
         slots.sort { $0.date < $1.date }
         plan.ready = slots.prefix(notesLimit).map(\.note)
         plan.nextSlot = slots.first?.date
+        if let wake = wakeAt(plan, now: now) {
+            plan.needsNetwork = (dueNeeds + slots.filter { $0.date <= wake }.map(\.needsNetwork)).allSatisfy(\.self)
+        }
         return plan
     }
 
-    /// When background time would help. A slot that could not run is tried again a little later.
+    /// When background time would help. A slot that could not run is tried again a little later, or with the next one if that
+    /// comes first.
     static func wakeAt(_ plan: AgentWakePlan, now: Date) -> Date? {
-        plan.dueIDs.isEmpty ? plan.nextSlot : now.addingTimeInterval(retryAfter)
+        guard !plan.dueIDs.isEmpty else { return plan.nextSlot }
+        let retry = now.addingTimeInterval(retryAfter)
+        return plan.nextSlot.map { min($0, retry) } ?? retry
     }
 }

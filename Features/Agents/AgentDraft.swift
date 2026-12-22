@@ -86,6 +86,7 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
     case waitsForAnswer
     case dailyLimit(Int)
     case model(AgentModelBlock)
+    case toolsMissing([String])
     case couldNotStart(String)
 
     var errorDescription: String? {
@@ -111,6 +112,8 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
         case .waitsForAnswer: "This agent waits for your answer. Open its chat to allow or deny what it asks."
         case .dailyLimit(let limit): "This agent reached its limit of \(limit) runs in 24 hours. You can raise the limit in Edit."
         case .model(let block): block.message
+        case .toolsMissing(let names):
+            "The agent cannot use \(names.formatted()) now. Check your connection and Settings, Integrations, or change its tools in Edit."
         case .couldNotStart(let reason): "The run could not start: \(reason)"
         }
     }

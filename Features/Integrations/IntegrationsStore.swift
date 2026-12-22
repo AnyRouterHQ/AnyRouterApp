@@ -39,6 +39,8 @@ final class IntegrationsStore {
     @ObservationIgnored private let session: URLSession
     @ObservationIgnored private var clients: [String: MCPClient] = [:]
     @ObservationIgnored let permissions: ToolPermissionStore
+    /// Servers that `connect` is working on.
+    @ObservationIgnored private var connecting: Set<String> = []
 
     init(
         defaults: UserDefaults = .standard,
@@ -108,6 +110,30 @@ final class IntegrationsStore {
 
     func refreshAll() async {
         for server in servers { await refresh(server) }
+    }
+
+    /// Connects the servers that are not connected and waits for them, at most `limit`: an agent may start right after a cold
+    /// launch, before anything else asked for them. A connection that takes longer goes on.
+    func connect(within limit: Duration) async {
+        for server in servers where mayConnect(server) {
+            connecting.insert(server.id)
+            Task {
+                await refresh(server)
+                connecting.remove(server.id)
+            }
+        }
+        let deadline = ContinuousClock.now + limit
+        while servers.contains(where: { connecting.contains($0.id) || state(for: $0).status == .connecting }),
+            ContinuousClock.now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    private func mayConnect(_ server: MCPServer) -> Bool {
+        switch state(for: server).status {
+        case .idle, .failed: !connecting.contains(server.id)
+        case .connected, .connecting, .needsSignIn: false
+        }
     }
 
     func client(for server: MCPServer) -> MCPClient {

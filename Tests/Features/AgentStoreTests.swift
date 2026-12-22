@@ -520,6 +520,7 @@ struct AgentStoreTests {
             .notReady, .notFound, .nameMissing, .tooLong(limit: 120), .memoryEmpty, .memoryDuplicate, .memoryFull, .promptMissing,
             .schedulesFull, .scheduleInvalid, .paused, .cannotRunYet, .notSaved, .signInFirst, .otherAccount, .accountUnknown,
             .setupTooLong, .busy, .waitsForAnswer, .dailyLimit(24), .model(.offline), .couldNotStart("No model."),
+            .toolsMissing(["web_search"]),
         ]
         #expect(Set(errors.map(\.localizedDescription)).count == errors.count)
         #expect(AgentStoreError.tooLong(limit: 120).localizedDescription.contains("120"))

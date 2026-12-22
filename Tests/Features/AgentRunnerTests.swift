@@ -178,7 +178,7 @@ struct AgentRunnerTests {
 
     @Test func aScheduledRunChangesNothingOfTheUsersUnasked() async throws {
         let rig = try await AgentRig()
-        rig.useTools(ToolRegistry.standardBuiltIns())
+        try rig.useTools(ToolRegistry.standardBuiltIns())
         let path = "agent-test-\(UUID().uuidString).txt"
         let run = try await scheduledRun(rig, [("workspace_write", #"{"path":"\#(path)","text":"Hello"}"#)])
         #expect(run.status == .waitingApproval)
@@ -212,7 +212,7 @@ struct AgentRunnerTests {
     func aScheduledRunSendsNothingOutUnasked(_ name: String, _ arguments: String) async throws {
         let rig = try await AgentRig()
         let page = "Hello. The quarterly numbers of the company are not public yet and must stay inside this room until May. Bye."
-        rig.useTools([AgentPageTool(sent: rig.sent, name: "fetch_url", page: page), AgentPageTool(sent: rig.sent, name: "look_up")])
+        try rig.useTools([AgentPageTool(sent: rig.sent, name: "fetch_url", page: page), AgentPageTool(sent: rig.sent, name: "look_up")])
         let calls: [(name: String, arguments: String)] = [
             ("fetch_url", #"{"url":"https://Example.com/news/"}"#), ("look_up", #"{"query":"quarterly numbers"}"#), (name, arguments),
         ]
@@ -251,6 +251,40 @@ struct AgentRunnerTests {
         let answer = Task { await UnattendedApprover().decide(request) }
         answer.cancel()
         #expect(await answer.value == .deny)
+    }
+
+    // MARK: - Tool servers
+
+    @Test func aRunWaitsForTheServerOfAToolItWasGiven() async throws {
+        let rig = try await AgentRig([.text("All well.")])
+        try rig.useTools([], server: MCPStubProtocol.register(standardMCPHandler()))
+        let run = try await scheduledRun(rig, [], change: { $0.setup.toolNames = ["get_system_status"] })
+        #expect(run.status == .done && run.summary == "All well.")
+        #expect(rig.script.requests.first?.tools.contains { $0.name == "get_system_status" } == true)
+    }
+
+    @Test func aRunWithoutAToolItWasGivenDoesNotStart() async throws {
+        let rig = try await AgentRig()
+        try rig.useTools([], server: MCPStubProtocol.register { _ in StubResponse(status: 500) })
+        let agent = try rig.makeAgent { $0.setup.toolNames = ["get_system_status", "read_attachment"] }
+        let schedule = try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        rig.isOnline = false
+        await rig.runner.runDue(in: .app)
+        #expect(rig.store.runs(for: agent.id).isEmpty && schedule.lastRunAt == nil, "it may be there with a connection")
+        rig.isOnline = true
+        await rig.runner.runDue(in: .app)
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.status == .failed && run.failure == .toolsUnavailable && schedule.lastRunAt == rig.now)
+        let missing = AgentStoreError.toolsMissing(["get_system_status"])
+        await #expect(throws: missing) { try await rig.runner.start(agent.id) }
+        #expect(missing.localizedDescription.contains("get_system_status") && rig.script.requests.isEmpty)
+
+        var draft = AgentDraft(agent)
+        draft.setup.toolNames = nil
+        try rig.store.update(agent.id, with: draft)
+        try await rig.runner.start(agent.id).task.value
+        #expect(rig.script.requests.count == 1, "nothing was chosen, so nothing is missing")
     }
 
     // MARK: - Accounts

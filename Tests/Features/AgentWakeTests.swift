@@ -36,6 +36,30 @@ struct AgentWakeLogicTests {
         #expect(ran.dueIDs.isEmpty && ran.ready == late.ready)
     }
 
+    @Test func theNextSlotIsNotMissedWhileALateOneIsTriedAgain() {
+        let now = start.addingTimeInterval(7_000)
+        let plan = AgentWakeLogic.plan(for: [.init(id: "a", name: "News", schedules: [schedule("s", everyMinutes: 60)])], at: now)
+        #expect(plan.dueIDs.count == 1 && AgentWakeLogic.wakeAt(plan, now: now) == start.addingTimeInterval(7_200))
+        let once = AgentScheduleTiming(rule: .once(start), timeZone: .gmt, createdAt: start - 60, activeFrom: start - 60, lastRunAt: nil)
+        let last = AgentWakeLogic.plan(for: [.init(id: "a", name: "News", schedules: [.init(id: "s", timing: once)])], at: now)
+        #expect(last.nextSlot == nil && AgentWakeLogic.wakeAt(last, now: now) == now.addingTimeInterval(900))
+    }
+
+    @Test func aConnectionIsAskedForWhenNothingRunsWithoutOne() {
+        func needs(_ agents: [(minutes: Int, needsNetwork: Bool)], after seconds: TimeInterval) -> Bool {
+            let list = agents.enumerated().map { index, agent in
+                AgentWakeLogic.Agent(
+                    id: "\(index)", name: "News", schedules: [schedule("s\(index)", everyMinutes: agent.minutes)],
+                    needsNetwork: agent.needsNetwork)
+            }
+            return AgentWakeLogic.plan(for: list, at: start.addingTimeInterval(seconds)).needsNetwork
+        }
+        #expect(needs([(60, true)], after: 0) && needs([(60, true)], after: 3_700))
+        #expect(!needs([(60, false)], after: 0) && !needs([], after: 0))
+        #expect(needs([(60, true), (120, false)], after: 0), "the next one is a cloud agent")
+        #expect(!needs([(60, true), (60, false)], after: 0) && !needs([(60, true), (60, false)], after: 3_700))
+    }
+
     @Test func aTimeThatPassedForGoodIsNotAnnounced() {
         let once = AgentScheduleTiming(rule: .once(start), timeZone: .gmt, createdAt: start, activeFrom: start, lastRunAt: nil)
         let agent = AgentWakeLogic.Agent(id: "a", name: "News", schedules: [.init(id: "s", timing: once)])
@@ -49,8 +73,10 @@ struct AgentWakeLogicTests {
     }
 
     @Test func anAgentThatAsksIsToldApartFromOneThatIsDue() {
-        let plan = AgentWakeLogic.plan(for: [AgentWakeLogic.Agent(id: "a", name: "Trip", isWaiting: true)], at: start)
-        #expect(plan.waiting.map(\.id) == ["agent-waiting-a"] && plan.waiting.first?.date == nil && plan.nextSlot == nil)
+        let agent = AgentWakeLogic.Agent(id: "a", name: "Trip", schedules: [schedule("s", everyMinutes: 60)], isWaiting: true)
+        let plan = AgentWakeLogic.plan(for: [agent], at: start.addingTimeInterval(3_700))
+        #expect(plan.waiting.map(\.id) == ["agent-waiting-a"] && plan.waiting.first?.date == nil)
+        #expect(plan.nextSlot == nil && plan.dueIDs.isEmpty, "a slot that waits for the answer is no reason to wake up")
         #expect(AgentWakeLogic.isWaitingNote("agent-waiting-a") && !AgentWakeLogic.isWaitingNote("agent-ready-a"))
     }
 }
@@ -86,10 +112,11 @@ private final class FakeNotifier: AgentNotifying {
 private final class FakeScheduler: AgentWakeScheduling {
     private(set) var requests = 0
     private(set) var next: Date?
+    private(set) var needsNetwork = false
 
-    func wake(at date: Date?) {
+    func wake(at date: Date?, needsNetwork: Bool) {
         requests += 1
-        next = date
+        (next, self.needsNetwork) = (date, needsNetwork)
     }
 }
 
@@ -124,6 +151,12 @@ struct AgentWakeUpsTests {
         let isPlanned = await waitUntil { notifier.asked == 1 && notifier.planned[id] != nil }
         #expect(isPlanned, "the change is followed without a call")
         #expect(notifier.planned[id]?.date == rig.now + hour && scheduler.next == rig.now + hour)
+        #expect(!scheduler.needsNetwork)
+        var draft = AgentDraft(agent)
+        draft.modelRef = "anyrouter/auto"
+        try rig.store.update(agent.id, with: draft)
+        wakeUps.replan()
+        #expect(scheduler.needsNetwork)
         try rig.store.pause(agent.id)
         wakeUps.replan()
         #expect(notifier.planned.isEmpty && scheduler.next == nil)
@@ -212,6 +245,18 @@ struct AgentWakeUpsTests {
     }
 }
 
+struct AgentBackgroundTaskTests {
+    /// iOS stops an app that registers an id its Info.plist does not permit.
+    @Test func theProjectPermitsEachKindOfBackgroundTime() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let project = try String(contentsOf: root.appending(path: "project.yml"), encoding: .utf8)
+        let key = try #require(project.range(of: "BGTaskSchedulerPermittedIdentifiers:"))
+        let lines = project[key.upperBound...].split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        let ids = lines.prefix { $0.hasPrefix("- ") }.map { String($0.dropFirst(2)) }
+        #expect(Set(ids) == Set(AgentBackgroundTask.allCases.map(\.rawValue)))
+    }
+}
+
 /// What is not released asks iOS for nothing and offers nothing.
 @MainActor
 struct AgentsHiddenTests {
@@ -266,12 +311,24 @@ struct AgentShortcutTests {
     @Test func aLongRunGoesOnAfterTheAction() async throws {
         let rig = try await AgentRig([.hang([.text("Working")])])
         let agent = try rig.makeAgent()
-        let answer = try await shortcut(rig, patience: .zero).run(agent.id)
+        let answer = try await shortcut(rig, patience: .seconds(1)).run(agent.id)
         #expect(answer.contains("still working"))
         let run = try #require(rig.store.runs(for: agent.id).first)
         #expect(run.status == .running)
         try rig.store.stopRun(run.id)
         let isOver = await waitUntil { rig.store.occupation(of: agent.id) == nil }
         #expect(isOver)
+    }
+
+    @Test func anActionThatCouldNotStartInTimeStartsNothingLater() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent()
+        rig.checkTime = .seconds(60)
+        let late = AgentShortcutError(message: AgentShortcut.notReadyInTime)
+        await #expect(throws: late) { try await shortcut(rig, patience: .milliseconds(200)).run(agent.id) }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(rig.script.requests.isEmpty && rig.store.runs(for: agent.id).isEmpty)
+        rig.checkTime = .zero
+        #expect(try await shortcut(rig).run(agent.id) == "Nothing more.", "the next one starts")
     }
 }

@@ -93,6 +93,7 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     case noCredit = "no_credit"
     /// iOS ended the time of the app, twice for a run of a schedule.
     case outOfTime = "out_of_time"
+    case toolsUnavailable = "tools_unavailable"
     case other
 }
 

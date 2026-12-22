@@ -35,6 +35,8 @@ struct RunAgentIntent: AppIntent {
     static let description = IntentDescription("Start a run of one of your agents and get its answer back, without opening the app.")
     /// A literal, because Xcode reads it when it builds. It follows `AgentsEntry.isReleased`.
     static let isDiscoverable = false
+    /// The answer may hold what the agent remembers, so nobody reads it from a locked device.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Agent")
     var agent: AgentEntity
@@ -71,17 +73,40 @@ struct AgentShortcut {
     let store: AgentStore
     let runner: AgentRunner?
     var isShown = AgentsEntry.isShown
-    /// iOS ends an action after 30 seconds. The run goes on in the time the app has left, and its answer is in the chat.
+    /// iOS ends an action after 30 seconds, and getting ready counts too. A run that has started goes on in the time the app has
+    /// left, and its answer is in the chat.
     var patience = Duration.seconds(25)
+
+    static let notReadyInTime = "The agent could not start in time. Open AnyRouter and try again."
+
+    @MainActor
+    private final class Start {
+        var result: Result<String, any Error>?
+    }
 
     func run(_ id: String) async throws -> String {
         let deadline = ContinuousClock.now + patience
         guard isShown, let runner else { throw failure(AgentStoreError.cannotRunYet) }
+        let start = Start()
+        let starting = Task {
+            do {
+                start.result = .success(try await runner.start(id).runID)
+            } catch {
+                start.result = .failure(error)
+            }
+        }
+        while start.result == nil, ContinuousClock.now < deadline, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        guard let result = start.result else {
+            // It must not begin after the action said that it did not.
+            starting.cancel()
+            throw AgentShortcutError(message: Self.notReadyInTime)
+        }
         let runID: String
-        do {
-            runID = try await runner.start(id).runID
-        } catch {
-            throw failure(error)
+        switch result {
+        case .success(let id): runID = id
+        case .failure(let error): throw failure(error)
         }
         while store.run(runID)?.status == .running, ContinuousClock.now < deadline, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(100))
