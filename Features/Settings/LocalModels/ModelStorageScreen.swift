@@ -95,8 +95,10 @@ struct ModelStorageScreen: View {
                     if target.voice { await app.voice.deleteStorageItem(target.item) } else { await hub.deleteStorageItem(target.item) }
                 }
             }
-        } message: { _ in
-            Text("The files are removed from this \(device). You can download it again later.")
+        } message: { target in
+            Text(target.item.kind == .offCatalog
+                ? "The files are removed from this \(device). The catalog no longer has this model, so you cannot download it again there."
+                : "The files are removed from this \(device).")
         }
         .task {
             freeBytes = HubScreen.freeDiskBytes()
