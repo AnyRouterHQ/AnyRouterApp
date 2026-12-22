@@ -27,11 +27,18 @@ struct RichCardView: View {
         case .checklist(let checks): RichChecklist(title: card.title, checks: checks, source: source, id: id)
         case .choice(let choice): RichChoice(title: card.title, choice: choice, source: source, id: id)
         case .table(let cells): RichTable(title: card.title, cells: cells, isWhole: isWhole, source: source)
-        case .chart, .figures, .draft, .timeline: MarkdownReply(text: card.text)
+        case .chart(let graph): RichChart(title: card.title, graph: graph, isWhole: isWhole, source: source)
+        case .figures(let figures): RichFigures(title: card.title, figures: figures, source: source)
+        case .draft(let text): RichDraft(title: card.title, text: text, isWhole: isWhole)
+        case .timeline(let entries): RichTimeline(title: card.title, entries: entries, source: source)
         }
     }
 
     private var pasted: String {
-        if case .table(let cells) = card.content { cells.pasted } else { card.text }
+        switch card.content {
+        case .table(let cells): cells.pasted
+        case .chart(let graph): graph.cells.pasted
+        default: card.text
+        }
     }
 }

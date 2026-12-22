@@ -12,7 +12,37 @@ enum DemoCards {
         Regional, leaves 10:05, 4 h 55 min, from €18
         """
 
-    private static let turns: [(question: String, answer: String)] = [
+    static let turns: [(question: String, answer: String)] = [
+        ("Plan four days in Lisbon for two, under €500", """
+            Here is a plan that leaves some money over.
+
+            ```card
+            {"kind":"figures","items":[{"value":"€412","label":"for two","change":"€88 left"},{"value":"4","label":"days"},\
+            {"value":"9:30","label":"train on Fri"}]}
+            ```
+
+            ```card
+            {"kind":"timeline","title":"Four days in Lisbon","entries":[\
+            {"when":"Fri","title":"Train from Porto","detail":"Leaves 9:30","amount":"€52"},\
+            {"when":"Sat","title":"Alfama, tiles museum","detail":"Dinner in Graça","amount":"€74"},\
+            {"when":"Sun","title":"Sintra","detail":"Palace at 10:30","amount":"€96"},\
+            {"when":"Mon","title":"Market, train back","detail":"Leaves 16:09","amount":"€62"},\
+            {"title":"Three nights in Graça","amount":"€128"}]}
+            ```
+            """),
+        ("I ran 12, 18, 15, 21 and 24 km in the last five weeks. Am I ready to walk the hills?", """
+            Yes. You run twice as far as five weeks ago.
+
+            ```card
+            {"kind":"chart","title":"Your runs","unit":"km","points":[{"label":"Week 1","value":12},{"label":"Week 2","value":18},\
+            {"label":"Week 3","value":15},{"label":"Week 4","value":21},{"label":"Week 5","value":24}]}
+            ```
+            """),
+        ("Write to Alex about the train", """
+            ```card
+            {"kind":"draft","title":"Message for Alex","text":"Hi Alex, we take the 9:30 train on Friday and stay in Graça. See you at the station at 9!"}
+            ```
+            """),
         ("What should I pack for Lisbon?", """
             Four things are easy to forget:
 

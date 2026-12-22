@@ -52,6 +52,21 @@ struct RichCardTests {
         #expect(content(#"{"kind":"chart","points":[{"label":"a","value":1},{"label":"b","value":\#(value)}]}"#) == nil)
     }
 
+    @Test func barsWithLongNamesLieOnTheirSide() {
+        func graph(_ style: RichCard.Graph.Style, _ labels: [String]) -> RichCard.Graph {
+            RichCard.Graph(style: style, points: labels.map { RichCard.Graph.Point(label: $0, value: 1) })
+        }
+        #expect(graph(.bar, ["Hue", "Ho Chi Minh City"]).isSideways)
+        #expect(!graph(.bar, ["2021", "2022"]).isSideways)
+        #expect(!graph(.line, ["January", "February"]).isSideways, "time runs from left to right")
+        #expect(!graph(.bar, Array(repeating: "Ho Chi Minh City", count: 13)).isSideways, "it would be taller than the screen")
+    }
+
+    @Test func aChartIsCopiedAsATable() {
+        let graph = RichCard.Graph(style: .bar, unit: "km", points: [RichCard.Graph.Point(label: "Mon", value: 5), RichCard.Graph.Point(label: "Tue", value: 7)])
+        #expect(graph.cells.pasted == "\tkm\nMon\t5\nTue\t7")
+    }
+
     @Test func figuresAreAValueWithItsLabel() {
         let json = #"{"kind":"figures","items":[{"value":"€412","label":"for two","change":"€88 left"},{"value":4,"label":"days"}]}"#
         #expect(content(json) == .figures([

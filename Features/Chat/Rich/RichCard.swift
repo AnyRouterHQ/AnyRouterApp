@@ -380,6 +380,14 @@ extension RichCard.Graph {
     /// The value in the reader's number format, with as many decimals as the most exact point: 1.7 and 2.0.
     func text(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(decimals))) }
 
+    /// Bars with long names lie on their side.
+    var isSideways: Bool { style == .bar && points.count <= 12 && points.contains { $0.label.count > 6 } }
+
+    /// The points as a table with two columns.
+    var cells: RichCard.Cells {
+        RichCard.Cells(columns: ["", unit ?? String(localized: "Value")], rows: points.map { [$0.label, text($0.value)] })
+    }
+
     private var decimals: Int {
         points.map { point in
             let parts = String(point.value).split(separator: ".")

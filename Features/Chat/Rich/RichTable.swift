@@ -109,17 +109,20 @@ struct RichTablePage: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(Array(cells.rows.enumerated()), id: \.offset) { index, row in
+                if cells.columns.count == 2 {
                     Section {
-                        ForEach(cells.columns.indices.dropFirst(), id: \.self) { column in
-                            LabeledContent(cells.columns[column], value: row[column].isEmpty ? "—" : row[column])
-                        }
+                        ForEach(Array(cells.rows.enumerated()), id: \.offset) { _, row in value(row[1], of: row[0]) }
                     } header: {
-                        Text(row[0])
-                    } footer: {
-                        if index == cells.rows.count - 1, let source { Text(source) }
+                        Text(cells.columns[1])
+                    }
+                } else {
+                    ForEach(Array(cells.rows.enumerated()), id: \.offset) { _, row in
+                        Section(row[0]) {
+                            ForEach(cells.columns.indices.dropFirst(), id: \.self) { value(row[$0], of: cells.columns[$0]) }
+                        }
                     }
                 }
+                if let source { Text(source).font(.footnote).foregroundStyle(.secondary) }
             }
             .navigationTitle(title ?? String(localized: "Table"))
             .navigationBarTitleDisplayMode(.inline)
@@ -132,4 +135,6 @@ struct RichTablePage: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    private func value(_ cell: String, of name: String) -> some View { LabeledContent(name, value: cell.isEmpty ? "—" : cell) }
 }
