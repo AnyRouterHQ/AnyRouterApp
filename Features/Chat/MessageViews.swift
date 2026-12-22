@@ -69,7 +69,7 @@ struct MessageRow: View {
 
     private var userText: Text {
         guard let addressee else { return Text(message.content) }
-        return Text("\(Text(verbatim: "@" + addressee).bold()) \(message.content)")
+        return Text("\(Text(verbatim: "@" + addressee).bold()) \(Text(verbatim: message.content))")
     }
 
     /// Remember, Read Aloud and Copy Reply for the long-press menu of the reply text. Values only, so the closures hold no
