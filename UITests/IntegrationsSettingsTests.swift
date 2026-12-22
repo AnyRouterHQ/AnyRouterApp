@@ -35,6 +35,9 @@ final class IntegrationsSettingsTests: XCTestCase {
         XCTAssertTrue(sheet.buttons["Add"].isEnabled, "an address enables Add")
 
         sheet.buttons["Cancel"].tap()
+        let discard = app.alerts["Discard changes?"].buttons["Discard Changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), "a typed address is not thrown away without asking")
+        discard.tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "Cancel closes the sheet")
         XCTAssertTrue(app.navigationBars["Integrations"].exists, "back on the Integrations page")
     }

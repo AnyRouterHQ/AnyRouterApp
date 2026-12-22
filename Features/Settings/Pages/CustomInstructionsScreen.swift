@@ -50,15 +50,18 @@ struct CustomInstructionsScreen: View {
 
 struct ChatInstructionsSheet: View {
     let global: String
+    private let saved: String
     var onSave: (String?) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var text: String
+    @State private var asksToDiscard = false
 
     init(current: String?, global: String, onSave: @escaping (String?) -> Void) {
         self.global = global
         self.onSave = onSave
-        _text = State(initialValue: current ?? "")
+        saved = current ?? ""
+        _text = State(initialValue: saved)
     }
 
     var body: some View {
@@ -81,7 +84,9 @@ struct ChatInstructionsSheet: View {
             .navigationTitle("This Chat")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .cancel) { if text != saved { asksToDiscard = true } else { dismiss() } }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(role: .confirm) {
                         onSave(text)
@@ -91,6 +96,7 @@ struct ChatInstructionsSheet: View {
                 }
             }
         }
+        .asksToDiscard(text != saved, isAsking: $asksToDiscard)
         // Large only: with .medium too, the keyboard raised the sheet to large and the first tap on Done ended editing,
         // the sheet dropped back to medium under the finger and Done never fired (verify-ui 46206321717, PNGs before and
         // after the tap: no save, no dismiss).

@@ -357,6 +357,7 @@ struct AddByLinkSheet: View {
     @State private var format = ModelSource.gguf
     @State private var errorText: String?
     @State private var isBusy = false
+    @State private var asksToDiscard = false
 
     private var repo: String? { SettingsLogic.parseRepo(text) }
 
@@ -389,12 +390,15 @@ struct AddByLinkSheet: View {
             .navigationTitle("Add by link")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { if text.isEmpty { dismiss() } else { asksToDiscard = true } }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add", role: .confirm) { add() }.disabled(repo == nil || isBusy)
                 }
             }
         }
+        .asksToDiscard(!text.isEmpty, isAsking: $asksToDiscard)
         .presentationDetents([.medium])
         .presentationSizing(.form)
     }

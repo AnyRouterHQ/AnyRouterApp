@@ -137,6 +137,12 @@ private struct PresetEditor: View {
     @State private var prompt = ""
     @State private var category: PromptPreset.Category = .explore
     @State private var offersOnPaste = false
+    @State private var asksToDiscard = false
+
+    private var hasChanges: Bool {
+        guard let preset else { return !title.isEmpty || !prompt.isEmpty }
+        return title != preset.title || prompt != preset.prompt || category != preset.category || offersOnPaste != preset.offerOnPaste
+    }
 
     private var canSave: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -176,10 +182,13 @@ private struct PresetEditor: View {
             .navigationTitle(preset == nil ? "New preset" : "Edit preset")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { if hasChanges { asksToDiscard = true } else { dismiss() } }
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Save", role: .confirm) { save() }.disabled(!canSave) }
             }
         }
+        .asksToDiscard(hasChanges, isAsking: $asksToDiscard)
         .onAppear {
             guard let preset else { return }
             title = preset.title

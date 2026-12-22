@@ -21,6 +21,17 @@ final class PresetsSettingsTests: XCTestCase {
         prompt.tap()
         prompt.typeText("Say it in plain words")
         XCTAssertTrue(sheet.buttons["Save"].isEnabled, "a title and a prompt enable Save")
+
+        let question = app.alerts["Discard changes?"]
+        sheet.buttons["Close"].tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "Close asks before it throws the text away")
+        question.buttons["Keep Editing"].tap()
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5))
+        let top = sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+        top.press(forDuration: 0.1, thenDragTo: top.withOffset(CGVector(dx: 0, dy: 500)))
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "so does pulling the sheet down")
+        question.buttons["Keep Editing"].tap()
+        XCTAssertTrue(sheet.exists, "the text is still there to save")
         sheet.buttons["Save"].tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "Save closes the editor")
 

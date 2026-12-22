@@ -65,6 +65,9 @@ final class HubBrowseTests: XCTestCase {
         field.typeText("acme/tiny-model")
         XCTAssertTrue(sheet.buttons["Add"].isEnabled, "a repo id enables Add")
         sheet.buttons["Close"].tap()
+        let discard = app.alerts["Discard changes?"].buttons["Discard Changes"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 5), "Close asks before it throws the text away")
+        discard.tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "Close dismisses the sheet")
     }
 }

@@ -136,7 +136,9 @@ struct AddMCPServerSheet: View {
     @State private var message: String?
     @State private var isError = false
     @State private var isBusy = false
+    @State private var asksToDiscard = false
 
+    private var hasChanges: Bool { !name.isEmpty || !urlText.isEmpty || !token.isEmpty }
     private var canSubmit: Bool { !urlText.trimmingCharacters(in: .whitespaces).isEmpty && !isBusy }
 
     var body: some View {
@@ -166,12 +168,15 @@ struct AddMCPServerSheet: View {
             .navigationTitle("Add MCP server")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { 
+                    Button("Cancel") { if hasChanges { asksToDiscard = true } else { dismiss() } }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") { add() }.disabled(!canSubmit)
                 }
             }
         }
+        .asksToDiscard(hasChanges, isAsking: $asksToDiscard)
         .presentationDetents([.large])
         .presentationSizing(.form)
     }
