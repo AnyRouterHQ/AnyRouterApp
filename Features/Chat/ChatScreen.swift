@@ -10,6 +10,7 @@ struct ChatScreen: View {
     @Environment(AppState.self) private var app
 
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var chat: ChatViewModel?
     /// Names this screen to the store of open chats; two iPad windows are two screens.
@@ -85,7 +86,7 @@ struct ChatScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .animation(.easeInOut(duration: 0.3), value: chat?.messages.isEmpty)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: chat?.messages.isEmpty)
         .task(id: shell.selectedThreadID) {
             prepare()
             applyInbound()
@@ -214,6 +215,7 @@ struct ChatScreen: View {
 private struct ChatContent: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var chat: ChatViewModel
     let presets: PresetStore
     let subtitle: String
@@ -319,7 +321,7 @@ private struct ChatContent: View {
                 .frame(maxWidth: .infinity)
                 .foregroundStyle(.secondary)
                 .contentTransition(.opacity)
-                .animation(.easeInOut(duration: 0.25), value: tip)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: tip)
                 .accessibilityIdentifier("home.subtitle")
             Spacer()
         }

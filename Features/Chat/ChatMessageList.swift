@@ -9,6 +9,7 @@ struct ChatMessageList: View {
     let isTyping: Bool
     let endTyping: () -> Void
     let onFailureAction: (ReplyFailure.Action) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var following = true
     @State private var atBottom = true
     @State private var visibleHeight: CGFloat = 0
@@ -72,7 +73,7 @@ struct ChatMessageList: View {
         guard start > 0 else { return }
         following = false
         anchoredQuestion = nil
-        heldRow = HeldRow(id: ids[start], gap: place.firstRow - place.top)
+        heldRow = HeldRow(id: ids[start], gap: place.firstRow - place.offset.top)
         firstShown = ids[EarlierMessages.pageBefore(start)]
     }
 
@@ -81,6 +82,32 @@ struct ChatMessageList: View {
         let ids = chat.messages.map(\.id)
         guard !ids.isEmpty else { return }
         firstShown = ids[EarlierMessages.start(from: nil, in: ids)]
+    }
+
+    /// In a view of its own with its animation, outside `body`, whose modifier chain is long for the type checker.
+    private func jumpButton(_ proxy: ScrollViewProxy) -> some View {
+        let isShown = ScrollFollow.showsJumpButton(following: following, atBottom: atBottom)
+        return ZStack {
+            if isShown {
+                Button {
+                    following = true
+                    anchoredQuestion = nil
+                    heldRow = nil
+                    let animates = ScrollFollow.animatesJump(
+                        toEnd: place.offset.toEnd, visible: visibleHeight, reduceMotion: reduceMotion)
+                    withAnimation(animates ? .smooth : nil) { proxy.scrollTo("bottom", anchor: .bottom) }
+                } label: {
+                    Label("Jump to latest", systemImage: "arrow.down").labelStyle(.iconOnly)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+                .accessibilityIdentifier("jump-to-latest")
+                .padding(.bottom, 8)
+                .transition(.opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: isShown)
     }
 
     private func probe(_ event: String) {
@@ -194,8 +221,11 @@ struct ChatMessageList: View {
         } action: { _, geometry in
             if Self.probesAnchor { probeGeometry = geometry }
         }
-        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, top in
-            place.top = top
+        .onScrollGeometryChange(for: ListOffset.self) { geometry in
+            let top = geometry.contentOffset.y + geometry.contentInsets.top
+            return ListOffset(top: top, toEnd: geometry.contentSize.height - top - geometry.containerSize.height)
+        } action: { _, offset in
+            place.offset = offset
         }
         // Rows that finish their layout late (photo and file cards, text views) grew the end of the chat after it opened,
         // so the "Reply parts" thread opened about 250 pt short of its end (lane B, screenshots 46075429647). While
@@ -233,24 +263,8 @@ struct ChatMessageList: View {
             ReplyWatcher(message: messages.last) { if following { proxy.scrollTo("bottom", anchor: .bottom) } }
         }
         .overlay(alignment: .bottom) {
-            if ScrollFollow.showsJumpButton(following: following, atBottom: atBottom) {
-                Button {
-                    following = true
-                    anchoredQuestion = nil
-                    heldRow = nil
-                    proxy.scrollTo("bottom", anchor: .bottom)
-                } label: {
-                    Label("Jump to latest", systemImage: "arrow.down").labelStyle(.iconOnly)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                .accessibilityIdentifier("jump-to-latest")
-                .padding(.bottom, 8)
-                .transition(.opacity)
-            }
+            jumpButton(proxy)
         }
-        .animation(.easeInOut(duration: 0.2), value: ScrollFollow.showsJumpButton(following: following, atBottom: atBottom))
         .overlay(alignment: .leading) {
             if Self.probesAnchor {
                 Text(probeGeometry.text(visible: visibleHeight, question: questionHeight, minHeight: lastMinHeight,
@@ -273,11 +287,18 @@ private struct HeldRow: Equatable {
     let gap: CGFloat
 }
 
+private struct ListOffset: Equatable {
+    /// What the top of the view shows, measured in the column.
+    var top: CGFloat = 0
+    /// How much of the chat is below the view.
+    var toEnd: CGFloat = 0
+}
+
 /// Where the list is. A plain class: it changes on every scroll frame, and nothing is redrawn for it.
 @MainActor
 private final class ListPlace {
-    /// What the top of the view shows, and the first row's top, both measured in the column.
-    var top: CGFloat = 0
+    var offset = ListOffset()
+    /// The first row's top, measured in the column.
     var firstRow: CGFloat = 0
     var phase: ScrollPhase = .idle
 }

@@ -82,6 +82,12 @@ struct ScrollFollowTests {
             current: 660, old: CGSize(width: 402, height: 359), new: CGSize(width: 402, height: 500), isTyping: false) == 660)
     }
 
+    @Test func theJumpMovesWhenTheEndIsNearAndIsInstantWhenItIsFar() {
+        #expect(ScrollFollow.animatesJump(toEnd: 1200, visible: 700, reduceMotion: false))
+        #expect(!ScrollFollow.animatesJump(toEnd: 9000, visible: 700, reduceMotion: false))
+        #expect(!ScrollFollow.animatesJump(toEnd: 1200, visible: 700, reduceMotion: true))
+    }
+
     @Test func theJumpButtonShowsOnlyWhenTheEndIsOffScreenAndNothingFollows() {
         #expect(ScrollFollow.showsJumpButton(following: false, atBottom: false))
         #expect(!ScrollFollow.showsJumpButton(following: false, atBottom: true), "at the bottom it never shows")

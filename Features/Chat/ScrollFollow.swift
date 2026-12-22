@@ -18,6 +18,12 @@ enum ScrollFollow {
 
     static func showsJumpButton(following: Bool, atBottom: Bool) -> Bool { !following && !atBottom }
 
+    /// The jump to the end moves there when the end is near, and is there at once when it is far: a long ride past text
+    /// nobody can read says nothing.
+    static func animatesJump(toEnd distance: CGFloat, visible: CGFloat, reduceMotion: Bool) -> Bool {
+        !reduceMotion && distance <= visible * 2
+    }
+
     enum Event: Equatable {
         case messagesChanged(isStreaming: Bool, lastIsQuestion: Bool)
         case streamStarted
