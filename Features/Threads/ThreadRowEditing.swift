@@ -76,6 +76,7 @@ private struct ThreadRowMenu: ViewModifier {
 
 private struct ThreadEditingDialogs: ViewModifier {
     @Binding var editing: ThreadEditing
+    @Environment(AppState.self) private var app: AppState?
     @Environment(ShellModel.self) private var shell
     @Environment(\.modelContext) private var context
 
@@ -107,6 +108,8 @@ private struct ThreadEditingDialogs: ViewModifier {
     private func delete(_ thread: ThreadRecord) {
         let id = thread.id
         ThreadActions.delete(thread, in: context)
+        // A bot whose question was in this chat does not wait for an answer any more.
+        app?.agents.settleRuns()
         shell.threadDeleted(id)
     }
 }

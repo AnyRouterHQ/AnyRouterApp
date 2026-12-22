@@ -55,6 +55,8 @@ enum ThreadActions {
         let id = thread.id
         let runs = try? context.fetch(FetchDescriptor(predicate: #Predicate<AgentRunRecord> { $0.threadID == id }))
         for run in runs ?? [] { context.delete(run) }
+        // The cascade may wait for the next save, and until then a reply does not say that it is gone.
+        for message in thread.messages { context.delete(message) }
         context.delete(thread)
     }
 }

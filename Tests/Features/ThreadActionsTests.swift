@@ -89,6 +89,19 @@ struct ThreadActionsTests {
         #expect(titles == ["B"])
     }
 
+    /// A reply that is still held must say that it is gone before anything saves.
+    @Test func deletingAChatDeletesItsMessagesAtOnce() throws {
+        let context = try context()
+        let thread = ThreadRecord(title: "A")
+        context.insert(thread)
+        let reply = MessageRecord(role: .assistant, content: "hi")
+        thread.messages.append(reply)
+        try context.save()
+        ThreadActions.delete(thread, in: context)
+        #expect(ChatViewModel.isGone(reply))
+        #expect(try context.fetch(FetchDescriptor<MessageRecord>()).isEmpty)
+    }
+
     @Test func deleteAllRemovesThreadsAndTheirMessages() throws {
         let context = try context()
         let thread = ThreadRecord(title: "A")
