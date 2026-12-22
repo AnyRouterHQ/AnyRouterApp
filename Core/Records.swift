@@ -113,7 +113,8 @@ final class MessageRecord {
     var toolsWereOn: Bool? = nil
     /// Attachments of a user message as JSON. Optional so existing stores migrate without a mapping.
     var attachmentsData: Data?
-    /// Where a user message came from: `clipboardOrigin` for a quick action on a copy. Optional so existing stores migrate.
+    /// Where a user message came from: `clipboardOrigin` for a quick action on a copy,
+    /// `choiceOrigin` for a tapped choice, whose words a model wrote. Optional so existing stores migrate.
     var origin: String?
     /// Why this reply did not finish, as JSON. Optional so existing stores migrate without a mapping.
     var failureData: Data?
@@ -136,6 +137,7 @@ final class MessageRecord {
     var artifacts: [ArtifactRecord] = []
 
     static let clipboardOrigin = "clipboard"
+    static let choiceOrigin = "choice"
     var fromClipboard: Bool { origin == Self.clipboardOrigin }
 
     init(id: UUID = UUID(), role: ModelMessage.Role, content: String, createdAt: Date = Date(),

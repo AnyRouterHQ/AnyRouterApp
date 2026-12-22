@@ -9,6 +9,6 @@ extension ChatViewModel {
             fill(input.isEmpty ? text : "\(input)\n\(text)")
             return false
         }
-        return sendQueued(QueueItem(text: text))
+        return sendQueued(QueueItem(text: text, origin: MessageRecord.choiceOrigin))
     }
 }

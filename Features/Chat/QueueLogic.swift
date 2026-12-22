@@ -7,6 +7,8 @@ struct QueueItem: Codable, Equatable, Identifiable, Sendable {
     // Optional, so a queue stored by an older build still decodes.
     var mentions: [QueuedMention]?
     var presetSkill: String?
+    /// `MessageRecord.origin` of the message it becomes.
+    var origin: String?
 
     var mentionItems: [MentionItem] { mentions?.map(\.item) ?? [] }
 }

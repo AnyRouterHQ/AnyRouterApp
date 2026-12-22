@@ -502,6 +502,7 @@ final class ChatViewModel {
         context.insert(user)
         user.thread = thread
         user.attachments = item.attachments
+        user.origin = item.origin
         retriedAfterCompaction = false
         let memory = MemoryStore(context: context).remember(item.text, messageID: user.id, thread: thread, source: model.source, settings: settings)
         _ = startStream(model: model, thread: thread, mentions: item.mentionItems, memory: memory, presetSkill: item.presetSkill)
@@ -735,7 +736,8 @@ final class ChatViewModel {
 
     static func toolContext(for thread: ThreadRecord, modelSource: ModelSource? = nil) -> ToolContext {
         let all = thread.messages.flatMap { $0.attachments }
-        let user = thread.messages.filter { $0.role == .user }
+        // A model wrote the words of a choice, so an address in them is not one the person gave.
+        let user = thread.messages.filter { $0.role == .user && $0.origin != MessageRecord.choiceOrigin }
         let texts = user.flatMap { [$0.content] + $0.attachments.compactMap(\.extractedText) }
         return ToolContext(attachments: all, userTexts: texts, modelSource: modelSource)
     }
