@@ -366,6 +366,13 @@ struct AgentShortcutTests {
         #expect(try await shortcut(rig).run(agent.id) == "Two stories.")
     }
 
+    @Test func theActionGivesACardAsItsWords() async throws {
+        let card = "Your trip:\n\n```card\n{\"kind\":\"figures\",\"items\":[{\"value\":\"€412\",\"label\":\"for two\"}]}\n```"
+        let rig = try await AgentRig([.text(card)])
+        let agent = try rig.makeAgent()
+        #expect(try await shortcut(rig).run(agent.id) == "Your trip:\n\n€412 for two")
+    }
+
     @Test func theActionSaysWhyThereIsNoAnswer() async throws {
         let rig = try await AgentRig([.fail("It broke."), .call("send_note")])
         let agent = try rig.makeAgent()

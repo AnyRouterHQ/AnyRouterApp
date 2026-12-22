@@ -71,7 +71,7 @@ extension AgentStore {
     }
 
     /// What the run wrote in the agent's chat, nil when that is gone.
-    func answer(of run: AgentInstanceRun) -> String? { run.messageID.flatMap(message)?.content }
+    func answer(of run: AgentInstanceRun) -> String? { run.messageID.flatMap(message)?.plainContent }
 
     /// Agents with a run that waits for an answer in a chat of this device. A run of another device is answered there.
     var agentsWaitingHere: Set<String> {
