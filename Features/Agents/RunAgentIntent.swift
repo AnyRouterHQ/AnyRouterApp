@@ -26,7 +26,7 @@ struct AgentEntityQuery: EntityQuery {
     @MainActor
     static func all(in store: AgentStore, isShown: Bool) -> [AgentEntity] {
         guard isShown else { return [] }
-        return store.agents.map { AgentEntity(id: $0.id, name: $0.name) }
+        return store.agents.filter { store.accountBlock($0.id) == nil }.map { AgentEntity(id: $0.id, name: $0.name) }
     }
 }
 

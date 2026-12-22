@@ -81,14 +81,22 @@ final class AgentStore {
     /// The agent is saved to an account that is not the signed-in one. It stays on this device as it is: nothing of it is
     /// read, sent or deleted on AnyRouter until its own account signs in again.
     func belongsToAnotherAccount(_ id: String) -> Bool {
-        guard let saved = agent(id)?.accountID, let owner, owner != AgentOwner.unclaimed else { return false }
-        return saved != owner
+        accountBlock(id) == .otherAccount
+    }
+
+    /// Why the agent may not work here now, nil when it may. One that is saved to an account works only while that account
+    /// is surely the signed-in one, so it never spends the credit of another. Signed out no account is used, and a model of
+    /// this device may run.
+    func accountBlock(_ id: String) -> AgentStoreError? {
+        guard let saved = agent(id)?.accountID, let owner, saved != owner else { return nil }
+        return owner == AgentOwner.unclaimed ? .accountUnknown : .otherAccount
     }
 
     /// Called at every sign-in and sign-out. What was made for an account that never became known turns local, so it does
     /// not go to the next one.
     func accountChanged(signedIn: Bool) {
         sessionCount += 1
+        stopLiveReplies()
         remember(nil)
         for record in stored(AgentInstanceRecord.self) where record.accountID == AgentOwner.unclaimed { makeLocal(record) }
         for item in stored(AgentMemoryItem.self) where item.accountID == AgentOwner.unclaimed {

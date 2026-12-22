@@ -16,7 +16,7 @@ extension AgentStore {
     /// Whether there is enough to tidy and a run could start without the user: the agent is active, of this account, not
     /// at work or waiting for an answer, and within its limit of runs.
     func mayTidy(_ record: AgentInstanceRecord, now: Date) -> Bool {
-        guard record.status == .active, !belongsToAnotherAccount(record.id),
+        guard record.status == .active, accountBlock(record.id) == nil,
             AgentTidyLogic.isDue(tidyNotes(of: record.id), since: record.tidiedAt, now: now)
         else { return false }
         return occupation(of: record.id) == nil && reachedLimit(of: record, now: now) == nil

@@ -61,7 +61,7 @@ final class AgentWakeUps {
         let waiting = store.agentsWaitingHere
         let agents = store.agents
         let sources = agents.map { agent in
-            let mayRun = agent.status == .active && !store.belongsToAnotherAccount(agent.id)
+            let mayRun = agent.status == .active && store.accountBlock(agent.id) == nil
             let schedules = mayRun ? store.schedules(for: agent.id) : []
             let timed = schedules.compactMap { schedule in
                 schedule.timing.map { AgentWakeLogic.Agent.Schedule(id: schedule.id, timing: $0) }

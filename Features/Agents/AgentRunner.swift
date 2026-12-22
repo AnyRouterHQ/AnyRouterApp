@@ -90,6 +90,7 @@ final class AgentRunner {
         await loadModels()
         // The waits above gave everything time to change, so the checks come after them, right before the first word.
         let agent = try store.owned(id)
+        if let block = store.accountBlock(id) { throw block }
         guard agent.status == .active else { throw AgentStoreError.paused }
         store.settleRuns(now: now())
         if let occupation = store.occupation(of: id) { throw occupation }
@@ -256,6 +257,7 @@ final class AgentRunner {
 
     /// Asks in the agent's chat, with nothing awaited, so nobody else can write there first.
     private func begin(_ run: AgentInstanceRun, asking prompt: String, model: ModelDescriptor, online: Bool) throws -> Work {
+        if let block = store.accountBlock(run.agentID) { throw block }
         let threadID = try store.openThread(for: run.agentID, now: now())
         guard let context = store.context, let thread = store.thread(threadID) else { throw AgentStoreError.notFound }
         // The chat keeps the model the user chose for it, also when this run needs the fallback.

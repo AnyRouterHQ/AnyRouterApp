@@ -80,6 +80,7 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
     case notSaved
     case signInFirst
     case otherAccount
+    case accountUnknown
     case setupTooLong
     case busy
     case waitsForAnswer
@@ -103,7 +104,8 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
         case .cannotRunYet: "Agents cannot run by themselves in this version. Open the agent's chat and send a message."
         case .notSaved: "Save this agent to AnyRouter first."
         case .signInFirst: "Sign in to save agents to AnyRouter."
-        case .otherAccount: "This agent is saved to another AnyRouter account. Sign in to that account to sync it."
+        case .otherAccount: "This agent is saved to another AnyRouter account. Sign in to that account to run or sync it."
+        case .accountUnknown: "AnyRouter has not confirmed your account yet. Check your connection and try again in a moment."
         case .setupTooLong: "The goal and the instructions are too long together. Shorten one of them."
         case .busy: "This agent is already working. Wait until it is done, or stop its run."
         case .waitsForAnswer: "This agent waits for your answer. Open its chat to allow or deny what it asks."

@@ -518,8 +518,8 @@ struct AgentStoreTests {
     @Test func everyErrorSaysWhatToDo() {
         let errors: [AgentStoreError] = [
             .notReady, .notFound, .nameMissing, .tooLong(limit: 120), .memoryEmpty, .memoryDuplicate, .memoryFull, .promptMissing,
-            .schedulesFull, .scheduleInvalid, .paused, .cannotRunYet, .notSaved, .signInFirst, .otherAccount, .setupTooLong,
-            .busy, .waitsForAnswer, .dailyLimit(24), .model(.offline), .couldNotStart("No model."),
+            .schedulesFull, .scheduleInvalid, .paused, .cannotRunYet, .notSaved, .signInFirst, .otherAccount, .accountUnknown,
+            .setupTooLong, .busy, .waitsForAnswer, .dailyLimit(24), .model(.offline), .couldNotStart("No model."),
         ]
         #expect(Set(errors.map(\.localizedDescription)).count == errors.count)
         #expect(AgentStoreError.tooLong(limit: 120).localizedDescription.contains("120"))

@@ -110,6 +110,13 @@ extension AgentStore {
         }
     }
 
+    /// Another account signs in or out: what an agent writes now would go on with the wrong key.
+    func stopLiveReplies() {
+        for reply in LiveReplies.shared.ids.compactMap(message) where reply.thread?.agentID != nil {
+            LiveReplies.shared.stop(reply.id)
+        }
+    }
+
     /// Stops a reply that is being written, or gives up one that waits for an answer.
     private func endReply(_ messageID: UUID) throws {
         if LiveReplies.shared.ids.contains(messageID) {
@@ -223,7 +230,7 @@ extension AgentStore {
 
     /// The slots that wait to run, longest wait first. An agent of another account waits for its own.
     func dueRuns(at now: Date) -> [AgentDueRun] {
-        agents.filter { $0.status == .active && !belongsToAnotherAccount($0.id) }.flatMap { agent in
+        agents.filter { $0.status == .active && accountBlock($0.id) == nil }.flatMap { agent in
             schedules(for: agent.id).compactMap { schedule in
                 schedule.timing?.dueSlot(at: now).map {
                     AgentDueRun(agentID: agent.id, scheduleID: schedule.id, prompt: schedule.prompt, slot: $0)

@@ -600,6 +600,10 @@ final class ChatViewModel {
     /// Says why no reply can start now. An agent's chat has one writer at a time, so its run and the user's messages do
     /// not mix.
     private func isBlocked(_ model: ModelDescriptor) -> Bool {
+        if let accountBlock {
+            errorMessage = accountBlock.localizedDescription
+            return true
+        }
         if let thread, thread.agentID != nil, thread.messages.contains(where: { LiveReplies.shared.ids.contains($0.id) }) {
             errorMessage = String(localized: "The agent is working in this chat. Wait until it is done, or stop its run.")
             return true
@@ -608,6 +612,9 @@ final class ChatViewModel {
         errorMessage = OfflineLogic.modelMessage(for: model, suggestion: OfflineLogic.suggestedModel(in: models.models))
         return true
     }
+
+    /// The chat of an agent that may not work with the signed-in account: its memory and the credit belong to two people.
+    private var accountBlock: AgentStoreError? { thread?.agentID.flatMap { agents?.accountBlock($0) } }
 
     /// Drops the message from the relationship first so `messages` is correct before the next save.
     private func remove(_ message: MessageRecord) {
@@ -964,7 +971,7 @@ final class ChatViewModel {
     }
 
     func resumeWaitingRun() {
-        guard phase == .idle, let thread,
+        guard phase == .idle, let thread, accountBlock == nil,
             let run = (try? context.fetch(FetchDescriptor<AgentRunRecord>()))?
                 .first(where: { $0.threadID == thread.id && $0.status == .awaitingApproval }),
             let reply = thread.messages.first(where: { $0.id == run.messageID }),

@@ -167,6 +167,52 @@ struct AgentRunnerTests {
         #expect(await answer.value == .deny)
     }
 
+    // MARK: - Accounts
+
+    @Test func anAgentOfAnotherAccountWorksInNoWay() async throws {
+        let server = AgentServerDouble()
+        let rig = try await AgentRig([.call("send_note")], server: server)
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        try await rig.runner.start(agent.id).task.value
+        let waiting = try newestRun(of: agent, in: rig)
+        try #require(waiting.status == .waitingApproval)
+        rig.now += hour
+        let cases: [(block: AgentStoreError, account: String?)] = [(.accountUnknown, nil), (.otherAccount, "user_b")]
+        for (block, account) in cases {
+            agent.accountID = nil
+            if let account {
+                server.signIn(account)
+                await rig.store.sync()
+            }
+            #expect(rig.store.dueRuns(at: rig.now).count == 1)
+            agent.accountID = "user_a"
+            #expect(rig.store.accountBlock(agent.id) == block)
+            await #expect(throws: block) { try await rig.runner.start(agent.id) }
+            #expect(rig.store.dueRuns(at: rig.now).isEmpty && AgentEntityQuery.all(in: rig.store, isShown: true).isEmpty)
+            let chat = try rig.openChat(of: agent)
+            #expect(chat.phase == .idle && rig.approvals.pending == nil, "the run that waits does not go on")
+            chat.input = "Hello"
+            #expect(chat.send() == nil && chat.errorMessage == block.localizedDescription)
+        }
+        #expect(rig.script.requests.count == 1 && waiting.status == .waitingApproval)
+        agent.accountID = "user_b"
+        let chat = try rig.openChat(of: agent)
+        let isAsked = await waitUntil { rig.approvals.pending != nil }
+        #expect(isAsked, "its own account goes on")
+        chat.leave()
+        await chat.finishReplying()
+    }
+
+    @Test func anotherSignInStopsWhatAgentsWrite() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent()
+        let work = try await startLongRun(rig, agent)
+        rig.store.accountChanged(signedIn: false)
+        await work.task.value
+        #expect(try newestRun(of: agent, in: rig).status == .cancelled && rig.store.occupation(of: agent.id) == nil)
+    }
+
     // MARK: - Schedules
 
     @Test func aDueSlotRunsOnceWithItsPrompt() async throws {
