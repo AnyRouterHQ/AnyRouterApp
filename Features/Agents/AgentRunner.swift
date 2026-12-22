@@ -79,6 +79,8 @@ final class AgentRunner {
     private(set) var isExpired = false
     /// The model at work on an agent's memory.
     private var tidying: Task<String?, Never>?
+    /// When a slot that is held was last looked at, by schedule.
+    private var heldTries: [String: Date] = [:]
     /// When a tidy last began for an agent. Kept for the ones that failed, so they do not begin again with every pass.
     private var tidyTries: [String: Date] = [:]
 
@@ -163,9 +165,10 @@ final class AgentRunner {
 
     private func goThroughDueRuns(in place: Place) async -> Bool {
         isExpired = false
+        recordHeldSlots()
         store.settleRuns(now: now())
         var tried: Set<String> = []
-        while mayGoOn(in: place), let due = store.dueRuns(at: now()).first(where: { !tried.contains($0.scheduleID) }) {
+        while mayGoOn(in: place), let due = store.dueRuns(at: now()).first(where: { !tried.contains($0.scheduleID) && !rests($0) }) {
             tried.insert(due.scheduleID)
             guard let work = await start(due, in: place) else { continue }
             passRunID = work.runID
@@ -176,12 +179,30 @@ final class AgentRunner {
         return !tried.isEmpty || hasTidied
     }
 
+    /// What is missing on this device does not come back within seconds, and looking for it asks the tool servers.
+    private func rests(_ due: AgentDueRun) -> Bool {
+        guard store.isHeld(due), let last = heldTries[due.scheduleID] else { return false }
+        return now().timeIntervalSince(last) < AgentWakeLogic.retryAfter
+    }
+
+    private func recordHeldSlots() {
+        for (due, failure) in store.heldSlotsThatAreOver(at: now()) { fail(due, failure) }
+    }
+
+    private func hold(_ due: AgentDueRun, missing tools: [String] = []) {
+        heldTries[due.scheduleID] = now()
+        try? store.hold(due, missing: tools)
+    }
+
     /// Nil when the slot does not run now: it waits for a better moment, or is used up without a run.
     private func start(_ due: AgentDueRun, in place: Place) async -> Work? {
         // A run that did not fit into a short background task once does not fit the next time either.
         if place == .refresh, store.reserved(for: due) != nil { return nil }
         guard store.occupation(of: due.agentID) == nil, starting.insert(due.agentID).inserted else { return nil }
         defer { starting.remove(due.agentID) }
+        // The run before this one may have taken long enough for the next slot to come.
+        recordHeldSlots()
+        guard store.dueRuns(at: now()).contains(due) else { return nil }
         let online = await isOnline()
         await loadModels()
         let missing = await waitForTools(of: due.agentID, online: online)
@@ -191,12 +212,16 @@ final class AgentRunner {
         switch pick(for: agent, online: online, inBackground: isInBackground) {
         case .success(let found): model = found
         case .failure(let block):
-            if let failure = block.failure(inBackground: isInBackground) { fail(due, failure) }
+            switch block.dueRun(inBackground: isInBackground) {
+            case .waits: break
+            case .isHeld: hold(due)
+            case .fails(let failure): fail(due, failure)
+            }
             return nil
         }
         if !missing.isEmpty {
             // Without a connection nobody could tell that they are gone, so the slot waits.
-            if online { fail(due, .toolsUnavailable) }
+            if online { hold(due, missing: missing) }
             return nil
         }
         if store.reachedLimit(of: agent, now: now()) != nil {

@@ -48,9 +48,31 @@ struct AgentRunnerLogicTests {
 
     @Test func whatPassesByItselfWaitsAndTheRestIsRecorded() {
         let blocks: [AgentModelBlock] = [.offline, .signedOut, .unavailable, .notAllowed, .needsApp]
-        #expect(blocks.map { $0.failure(inBackground: false) } == [nil, .signedOut, .modelUnavailable, .modelUnavailable, nil])
-        #expect(blocks.compactMap { $0.failure(inBackground: true) }.isEmpty, "the app can say it better")
+        #expect(blocks.map { $0.dueRun(inBackground: false) } == [.waits, .fails(.signedOut), .isHeld, .isHeld, .waits])
+        #expect(blocks.allSatisfy { $0.dueRun(inBackground: true) == .waits }, "the app can say it better")
         #expect(Set(blocks.map(\.message)).count == blocks.count)
+    }
+
+    @Test func aHeldSlotWaitsForTheNextOneOrADay() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let hour: TimeInterval = 3_600
+        func held(
+            _ rule: AgentScheduleRule, after seconds: TimeInterval, ran: Date? = nil, from: Date? = nil
+        ) -> AgentRunnerLogic.HeldSlot {
+            let timing = AgentScheduleTiming(
+                rule: rule, timeZone: .gmt, createdAt: start, activeFrom: from ?? start, lastRunAt: ran)
+            return AgentRunnerLogic.heldSlot(start + hour, of: timing, now: start + seconds)
+        }
+        let hourly = AgentScheduleRule.interval(minutes: 60)
+        #expect(held(hourly, after: hour) == .waits && held(hourly, after: 2 * hour) == .isOver)
+        #expect(held(hourly, after: 2 * hour, ran: start) == .isOver, "an earlier slot says nothing about this one")
+        #expect(held(hourly, after: 2 * hour, ran: start + hour) == .isGone, "another device ran it")
+        #expect(held(hourly, after: 2 * hour, from: start + hour + 1) == .isGone, "the schedule was changed since")
+        #expect(held(hourly, after: 60) == .isGone, "the clock went back")
+        let once = AgentScheduleRule.once(start + hour)
+        #expect(held(once, after: 24 * hour) == .waits && held(once, after: 25 * hour) == .isOver)
+        #expect(held(once, after: 25 * hour, ran: start + hour) == .isGone)
+        #expect(AgentRunnerLogic.heldSlot(start, of: nil, now: start) == .isGone, "switched off")
     }
 
     // MARK: - Limits

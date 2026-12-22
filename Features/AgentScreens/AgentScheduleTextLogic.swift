@@ -18,6 +18,11 @@ enum AgentScheduleTextLogic {
         }
     }
 
+    /// Why a slot that is due does not run on this device. `tools` are names; nil means the model.
+    static func held(tools: String?) -> String {
+        "Waiting on this device for \(tools ?? "the agent's model")"
+    }
+
     /// A schedule without a name goes by what it asks.
     static func title(_ title: String, prompt: String) -> String { title.allSatisfy(\.isWhitespace) ? prompt : title }
 

@@ -18,16 +18,23 @@ enum AgentModelBlock: Error, Equatable, Sendable {
         }
     }
 
-    /// How a due run ends that cannot start, or nil when it waits: in the background for the app to open, and for what can
-    /// pass by itself.
-    func failure(inBackground: Bool) -> AgentRunFailure? {
+    /// What becomes of a due run that cannot start. In the background it waits for the app to open.
+    func dueRun(inBackground: Bool) -> AgentDueRunBlock {
         switch self {
-        case _ where inBackground: nil
-        case .offline, .needsApp: nil
-        case .signedOut: .signedOut
-        case .unavailable, .notAllowed: .modelUnavailable
+        case _ where inBackground: .waits
+        case .offline, .needsApp: .waits
+        case .unavailable, .notAllowed: .isHeld
+        case .signedOut: .fails(.signedOut)
         }
     }
+}
+
+enum AgentDueRunBlock: Equatable, Sendable {
+    /// For what can pass by itself.
+    case waits
+    /// Something is missing on this device only, so the slot is left to the user's other ones until the next slot comes.
+    case isHeld
+    case fails(AgentRunFailure)
 }
 
 /// What a run needs to know about the device when it picks its model.
@@ -47,6 +54,24 @@ struct AgentDueRun: Equatable, Sendable {
 }
 
 enum AgentRunnerLogic {
+    enum HeldSlot: Equatable, Sendable {
+        case waits
+        /// The next slot is there and no device has run this one.
+        case isOver
+        /// It has run, or the schedule is not what it was.
+        case isGone
+    }
+
+    /// A time that comes only once has no next slot to end the wait.
+    static let heldOnceLimit: TimeInterval = 86_400
+
+    static func heldSlot(_ slot: Date, of timing: AgentScheduleTiming?, now: Date) -> HeldSlot {
+        guard let timing, slot > timing.activeFrom, let due = timing.dueSlot(at: now), due >= slot else { return .isGone }
+        if let last = timing.lastRunAt, last >= slot { return .isGone }
+        if case .once = timing.rule { return now.timeIntervalSince(slot) >= heldOnceLimit ? .isOver : .waits }
+        return due > slot ? .isOver : .waits
+    }
+
     /// What the agent is asked when the user starts a run without words of their own.
     static let manualPrompt = "Work on your goal now. Then tell me briefly what you did and what comes next."
 

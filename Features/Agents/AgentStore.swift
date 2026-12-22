@@ -185,6 +185,8 @@ final class AgentStore {
                 for thread in try AgentParts.threads(of: id, in: context) { thread.modelID = Self.modelID(clean.modelRef) }
             }
             clean.write(to: record)
+            // With other tools or another model it may run here now, so it is looked at again at once.
+            for schedule in schedules(for: id) { schedule.heldSlot = nil }
             Self.touch(record, now)
         }
     }

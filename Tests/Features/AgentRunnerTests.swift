@@ -309,7 +309,7 @@ struct AgentRunnerTests {
         #expect(rig.script.requests.first?.tools.contains { $0.name == "get_system_status" } == true)
     }
 
-    @Test func aRunWithoutAToolItWasGivenDoesNotStart() async throws {
+    @Test func aSlotWaitsForAToolThatThisDeviceDoesNotHave() async throws {
         let rig = try await AgentRig()
         try rig.useTools([], server: MCPStubProtocol.register { _ in StubResponse(status: 500) })
         let agent = try rig.makeAgent { $0.setup.toolNames = ["get_system_status", "read_attachment"] }
@@ -318,10 +318,27 @@ struct AgentRunnerTests {
         rig.isOnline = false
         await rig.runner.runDue(in: .app)
         #expect(rig.store.runs(for: agent.id).isEmpty && schedule.lastRunAt == nil, "it may be there with a connection")
+        #expect(rig.store.heldText(of: schedule, now: rig.now) == nil)
         rig.isOnline = true
+        let slot = rig.now
         await rig.runner.runDue(in: .app)
-        let run = try newestRun(of: agent, in: rig)
-        #expect(run.status == .failed && run.failure == .toolsUnavailable && schedule.lastRunAt == rig.now)
+        #expect(rig.store.runs(for: agent.id).isEmpty && schedule.lastRunAt == nil && rig.store.dueRuns(at: rig.now).count == 1)
+        let text = rig.store.heldText(of: schedule, now: rig.now)
+        #expect(text == "Waiting on this device for get_system_status", "a built-in tool is always there")
+
+        var looks = 0
+        rig.whileChecking = { looks += 1 }
+        for seconds in [20.0, 860, 20] {
+            rig.now += seconds
+            await rig.runner.runDue(in: .app)
+        }
+        #expect(looks == 1, "it is looked at again after a quarter of an hour, and not with every pass")
+
+        rig.now = slot + hour
+        for _ in 1...2 { await rig.runner.runDue(in: .app) }
+        let failed = rig.store.runs(for: agent.id)
+        #expect(failed.map(\.failure) == [.toolsUnavailable] && failed.first?.dueAt == slot && schedule.lastRunAt == slot)
+        #expect(schedule.heldSlot == slot + hour, "the new slot waits now")
         let missing = AgentStoreError.toolsMissing(["get_system_status"])
         await #expect(throws: missing) { try await rig.runner.start(agent.id) }
         #expect(missing.localizedDescription.contains("get_system_status") && rig.script.requests.isEmpty)
@@ -329,8 +346,9 @@ struct AgentRunnerTests {
         var draft = AgentDraft(agent)
         draft.setup.toolNames = nil
         try rig.store.update(agent.id, with: draft)
-        try await rig.runner.start(agent.id).task.value
-        #expect(rig.script.requests.count == 1, "nothing was chosen, so nothing is missing")
+        await rig.runner.runDue(in: .app)
+        #expect(rig.script.requests.count == 1, "nothing was chosen, so nothing is missing, and the slot runs at once")
+        #expect(schedule.heldSlot == nil && schedule.lastRunAt == slot + hour)
     }
 
     // MARK: - Accounts
@@ -444,18 +462,39 @@ struct AgentRunnerTests {
         let schedule = try rig.addHourlySchedule(to: agent)
         rig.now += hour + 60
         await rig.runner.runDue(in: .app)
+        #expect(rig.store.runs(for: agent.id).isEmpty)
+        #expect(rig.store.heldText(of: schedule, now: rig.now) == "Waiting on this device for the agent's model")
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
         let run = try newestRun(of: agent, in: rig)
         #expect(run.status == .failed && run.failure == .modelUnavailable && run.endedAt == rig.now)
-        #expect(schedule.lastRunAt == rig.now - 60, "the slot is used")
+        #expect(schedule.lastRunAt == rig.now - hour - 60, "the slot before is used")
 
         var draft = AgentDraft(agent)
         (draft.modelRef, draft.setup.maxRunsPerDay) = ("apple/foundation", 1)
         try rig.store.update(agent.id, with: draft)
-        rig.now += hour
+        rig.now += 60
         await rig.runner.runDue(in: .app)
         let limited = try newestRun(of: agent, in: rig)
         #expect(limited.failure == .dailyLimit && !limited.isDirty && rig.script.requests.isEmpty)
         #expect(rig.store.reachedLimit(of: agent, now: rig.now) == 1, "a slot that the limit stopped does not count")
+    }
+
+    @Test func aTimeThatComesOnceWaitsForADay() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent { $0.modelRef = "gguf/gone" }
+        var draft = AgentScheduleDraft()
+        (draft.prompt, draft.rule, draft.timeZoneID) = ("Look for news", .once(rig.now + hour), "UTC")
+        try rig.store.addSchedule(draft, for: agent.id, now: rig.now)
+        rig.now += hour
+        for passed in [0, 23 * hour] {
+            rig.now += passed
+            await rig.runner.runDue(in: .app)
+            #expect(rig.store.runs(for: agent.id).isEmpty && rig.store.dueRuns(at: rig.now).count == 1)
+        }
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        #expect(try newestRun(of: agent, in: rig).failure == .modelUnavailable && rig.store.dueRuns(at: rig.now).isEmpty)
     }
 
     // MARK: - Background time
@@ -646,8 +685,10 @@ struct AgentRunnerTests {
 
     // MARK: - Other devices
 
-    private func savedAgent(_ rig: AgentRig) async throws -> (agent: AgentInstanceRecord, schedule: AgentScheduleRecord) {
-        let agent = try rig.makeAgent { $0.setup.sync = true }
+    private func savedAgent(
+        _ rig: AgentRig, tools: [String]? = nil
+    ) async throws -> (agent: AgentInstanceRecord, schedule: AgentScheduleRecord) {
+        let agent = try rig.makeAgent { ($0.setup.sync, $0.setup.toolNames) = (true, tools) }
         let schedule = try rig.addHourlySchedule(to: agent)
         await rig.store.sync()
         try #require(agent.base != nil && schedule.baseUpdatedAt != nil)
@@ -701,6 +742,35 @@ struct AgentRunnerTests {
         schedule.lastRunAt = nil
         await rig.runner.runDue(in: .app)
         #expect(try newestRun(of: agent, in: rig).failure == .dailyLimit && rig.script.requests.isEmpty)
+    }
+
+    @Test func aSlotThatThisDeviceCannotRunIsLeftToTheOthers() async throws {
+        let server = AgentServerDouble()
+        let rig = try await AgentRig(server: server)
+        try rig.useTools([], server: MCPStubProtocol.register { _ in StubResponse(status: 500) })
+        let (agent, schedule) = try await savedAgent(rig, tools: ["get_system_status"])
+        func runElsewhere(_ id: String, _ slot: Date) {
+            server.putPart("runs", id, of: agent.id, [
+                "scheduleId": .string(schedule.id), "dueAt": .number(Double(AgentInstanceClock.millis(from: slot))),
+                "status": .string("done"), "trigger": .string("schedule"),
+            ])
+        }
+        let first = try #require(rig.store.dueRuns(at: rig.now).first).slot
+        await rig.runner.runDue(in: .app)
+        #expect(schedule.heldSlot == first && !schedule.isDirty && !server.partRequests.contains("POST \(agent.id)/runs"))
+
+        runElsewhere("far", first)
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        #expect(rig.store.runs(for: agent.id).map(\.failure) == [.toolsUnavailable], "nobody has told this device yet")
+        await rig.store.sync()
+        #expect(rig.store.runs(for: agent.id).map(\.id) == ["far"], "the slot did run")
+
+        runElsewhere("later", first + hour)
+        await rig.store.sync()
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        #expect(Set(rig.store.runs(for: agent.id).map(\.id)) == ["far", "later"] && schedule.heldSlot == first + 2 * hour)
     }
 
     @Test func aSlotRunsWhenAnyRouterDoesNotAnswer() async throws {

@@ -43,6 +43,8 @@ struct AgentScheduleTextLogicTests {
     @Test func aScheduleWithoutANameGoesByItsPrompt() {
         #expect(AgentScheduleTextLogic.title("Morning", prompt: "Look for news") == "Morning")
         #expect(AgentScheduleTextLogic.title(" ", prompt: "Look for news") == "Look for news")
+        #expect(AgentScheduleTextLogic.held(tools: "send_note, look_up") == "Waiting on this device for send_note, look_up")
+        #expect(AgentScheduleTextLogic.held(tools: nil) == "Waiting on this device for the agent's model")
     }
 
     @Test func weekdaysAreNamedInTheOrderOfTheWeek() {

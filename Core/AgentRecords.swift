@@ -201,6 +201,11 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     /// `updatedAt` of the server's copy this record last held. Nil until the schedule has reached the server.
     var baseUpdatedAt: Int64?
     var tooLargeEdit: Date?
+    /// The slot that cannot run here because this device does not have a tool or the model. Another one of the user may.
+    /// Local only.
+    var heldSlot: Date?
+    /// The names of the tools that `heldSlot` waits for. Nil when it is the model.
+    var heldTools: String?
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String, title: String, prompt: String, rule: AgentScheduleRule?,

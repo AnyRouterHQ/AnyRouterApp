@@ -40,6 +40,9 @@ struct AgentSchedulesSection: View {
                     Text(AgentScheduleTextLogic.text(schedule.rule, timeZoneID: schedule.timeZoneID))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    if let held = app.agents.heldText(of: schedule) {
+                        Label(held, systemImage: "exclamationmark.triangle").font(.subheadline)
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(.rect)

@@ -438,6 +438,45 @@ extension AgentStore {
         guard let slot, let schedule = scheduleID.flatMap(schedule) else { return }
         schedule.lastRunAt = slot
         schedule.isDirty = true
+        (schedule.heldSlot, schedule.heldTools) = (nil, nil)
+    }
+
+    // MARK: - Slots that this device cannot run
+
+    /// Leaves the slot to the user's other devices. Nothing is sent. No tools means that the model is missing.
+    func hold(_ due: AgentDueRun, missing tools: [String]) throws {
+        let names = tools.isEmpty ? nil : tools.joined(separator: ", ")
+        guard let record = schedule(due.scheduleID), record.heldSlot != due.slot || record.heldTools != names else { return }
+        try change { _ in (record.heldSlot, record.heldTools) = (due.slot, names) }
+    }
+
+    func isHeld(_ due: AgentDueRun) -> Bool { schedule(due.scheduleID)?.heldSlot == due.slot }
+
+    /// What the schedule waits for on this device, nil when nothing holds it up.
+    func heldText(of schedule: AgentScheduleRecord, now: Date = Date()) -> String? {
+        guard let slot = schedule.heldSlot, AgentRunnerLogic.heldSlot(slot, of: schedule.timing, now: now) == .waits else { return nil }
+        return AgentScheduleTextLogic.held(tools: schedule.heldTools)
+    }
+
+    /// The held slots whose wait is over, for the runner to record. A slot that another device ran is let go here.
+    func heldSlotsThatAreOver(at now: Date) -> [(due: AgentDueRun, failure: AgentRunFailure)] {
+        var over: [(due: AgentDueRun, failure: AgentRunFailure)] = []
+        for agent in agents where agent.status == .active && accountBlock(agent.id) == nil {
+            for schedule in schedules(for: agent.id) {
+                guard let slot = schedule.heldSlot else { continue }
+                let end = AgentRunnerLogic.heldSlot(slot, of: schedule.timing, now: now)
+                if end == .waits { continue }
+                let scheduleID: String? = schedule.id
+                let runs = fetch(#Predicate<AgentInstanceRun> { $0.scheduleID == scheduleID }, by: SortDescriptor(\.startedAt))
+                if end == .isOver, !runs.contains(where: { $0.dueAt == slot && !$0.isReserved }) {
+                    let due = AgentDueRun(agentID: agent.id, scheduleID: schedule.id, prompt: schedule.prompt, slot: slot)
+                    over.append((due, schedule.heldTools == nil ? .modelUnavailable : .toolsUnavailable))
+                } else {
+                    try? change { _ in (schedule.heldSlot, schedule.heldTools) = (nil, nil) }
+                }
+            }
+        }
+        return over
     }
 
     // MARK: - Undo of what an agent remembered
