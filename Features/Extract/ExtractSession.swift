@@ -85,7 +85,8 @@ final class ExtractSession {
             // The user may have typed the same name again since.
             guard !self.customFields.contains(where: { $0.name == name }) else { return }
             self.customFields.insert(field, at: min(index, self.customFields.count))
-            self.clearAnswers()
+            // On another preset the answers on show do not come from these fields.
+            if self.preset.isCustom { self.clearAnswers() }
         }
     }
 

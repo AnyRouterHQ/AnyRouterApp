@@ -287,6 +287,18 @@ struct ExtractSessionTests {
         #expect(session.removeCustomField("Nope") == nil)
     }
 
+    @Test func undoOnAnotherPresetKeepsItsAnswers() throws {
+        let session = ExtractSession()
+        session.choosePreset("custom")
+        session.addCustomField("Tip")
+        let undo = try #require(session.removeCustomField("Tip"))
+        session.choosePreset("receipt")
+        session.applyDemo(stage: "fields")
+        undo()
+        #expect(session.fields.count == 5, "the receipt's answers stay")
+        #expect(session.customFields.map(\.name) == ["Tip"])
+    }
+
     @Test func theDemoStagesBuildUp() async throws {
         let session = ExtractSession()
         session.applyDemo(stage: "empty")
