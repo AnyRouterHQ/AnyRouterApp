@@ -775,7 +775,8 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The list, the page of the agent that waits, the page of a saved one with runs, and the form.
+    /// The list, the page of the bot that waits, the page of a saved one with runs, its schedules, the two steps that make
+    /// a bot, and the choice of a face.
     func testAgents() {
         forEachAppearance { app, appearance in
             app.showAgents()
@@ -785,10 +786,22 @@ final class ScreenshotTests: XCTestCase {
             app.goBack(from: "Trip planner", to: "Bots")
             app.showAgent("demo-agent-news", "Morning news")
             capture("agents-page", appearance)
+            app.element("agent.schedules").tap()
+            XCTAssertTrue(app.navigationBars["When It Runs"].waitForExistence(timeout: 10))
+            capture("agents-schedules", appearance)
+            app.goBack(from: "When It Runs", to: "Morning news")
             app.goBack(from: "Morning news", to: "Bots")
             app.element("agents.new").tap()
-            XCTAssertTrue(app.element("agent-form.name").waitForExistence(timeout: 10))
-            capture("agents-form", appearance)
+            let example = app.element("new-bot.example.Morning news")
+            XCTAssertTrue(example.waitForExistence(timeout: 10))
+            example.tap()
+            capture("agents-new", appearance)
+            app.element("new-bot.next").tap()
+            XCTAssertTrue(app.element("agent-form.icon").waitForExistence(timeout: 10))
+            capture("agents-new-check", appearance)
+            app.element("agent-form.icon").tap()
+            XCTAssertTrue(app.element("face.surprise").waitForExistence(timeout: 10))
+            capture("agents-face", appearance)
         }
     }
 

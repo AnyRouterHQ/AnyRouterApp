@@ -4,29 +4,38 @@ enum AgentRoute: Hashable {
     /// Only in the Bots tab. A regular-width window shows the chat beside the sidebar.
     case chat(String)
     case agent(String)
+    case schedules(String)
     case memory(String)
     case runs(String)
     case run(agentID: String, runID: String)
+    case setup(String)
 
     var agentID: String {
         switch self {
-        case .chat(let id), .agent(let id), .memory(let id), .runs(let id), .run(let id, _): id
+        case .chat(let id), .agent(let id), .schedules(let id), .memory(let id), .runs(let id), .run(let id, _), .setup(let id): id
         }
     }
 
     var isChat: Bool { if case .chat = self { true } else { false } }
 }
 
-/// The Bots tab on iPhone, and the sheet that the sidebar row opens on iPad.
+/// The Bots tab on iPhone, and the sheet that the sidebar row opens on iPad. The forms are presented from here and not
+/// from a page, so a page that goes away, such as for a tapped notification, does not take unsaved changes with it.
 struct AgentsSheet: View {
     var isTab = false
 
+    @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
     @Environment(\.dismiss) private var dismiss
+    @State private var isCreating = false
+    /// The bot that was just made. Its chat opens once the form is gone.
+    @State private var createdID: String?
+    @State private var editing: AgentInstanceRecord?
+    @State private var failure: String?
 
     var body: some View {
         NavigationStack(path: Bindable(shell).agentPath) {
-            AgentsScreen { shell.agentPath = [.agent($0)] }
+            AgentsScreen(onCreate: { isCreating = true }, onEdit: { editing = $0 })
                 .toolbar {
                     if !isTab {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
@@ -35,70 +44,75 @@ struct AgentsSheet: View {
                 .navigationDestination(for: AgentRoute.self) { route in
                     switch route {
                     case .chat: ChatDestination().toolbar(.hidden, for: .tabBar)
-                    case .agent(let id): AgentScreen(id: id)
+                    case .agent(let id): AgentScreen(id: id) { editing = $0 }
+                    case .schedules(let id): AgentSchedulesScreen(agentID: id)
                     case .memory(let id): AgentMemoryScreen(agentID: id)
                     case .runs(let id): AgentRunsScreen(agentID: id)
                     case .run(let agentID, let runID): AgentRunScreen(agentID: agentID, runID: runID)
+                    case .setup(let id): AgentSetupScreen(id: id) { editing = $0 }
                     }
                 }
         }
+        .sheet(isPresented: $isCreating, onDismiss: openCreated) {
+            NewBotSheet(draft: app.agents.newBotDraft()) { createdID = $0 }.presentationSizing(.form)
+        }
+        .sheet(item: $editing) { AgentFormSheet(agent: $0).presentationSizing(.form) }
+        .failureAlert($failure)
+    }
+
+    /// The schedules turn on here and not in the form, because that is when iOS asks about notifications.
+    private func openCreated() {
+        guard let id = createdID else { return }
+        createdID = nil
+        shell.openChat(of: id, in: app, failure: $failure)
+        do { try app.agents.turnOnSchedules(of: id) } catch { failure = error.localizedDescription }
     }
 }
 
+/// The user's bots. A tap on a row opens the chat, a tap on the face the bot's page.
 struct AgentsScreen: View {
-    /// Called with the id of an agent the user just made.
-    let onCreate: (String) -> Void
+    let onCreate: () -> Void
+    let onEdit: (AgentInstanceRecord) -> Void
+
+    /// More moving faces than this make a list restless.
+    private static let movingFaces = 3
 
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
-    @State private var creating = false
-    @State private var editing: AgentInstanceRecord?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var deletingID: String?
     @State private var failure: String?
 
-    private var rows: [AgentListLogic.Row] {
-        let store = app.agents
-        return store.agents.map { agent in
-            let isPaused = agent.status == .paused
-            return AgentListLogic.Row(
-                id: agent.id, name: agent.name, icon: agent.icon, isPaused: isPaused,
-                status: AgentListLogic.status(
-                    isPaused: isPaused, isWaiting: store.waitingAgentIDs.contains(agent.id),
-                    lastRun: store.runs(for: agent.id).first, nextDue: store.nextDue(for: agent.id)))
-        }
-    }
-
     var body: some View {
-        let rows = rows
+        let store = app.agents, now = Date.now
+        let agents = Dictionary(store.agents.map { ($0.id, $0) }) { first, _ in first }
+        let rows = AgentListLogic.sorted(store.agents.map { store.row(for: $0, now: now) })
+        let moving = rows.filter { $0.status == .running || store.liveMood(of: $0.id) != nil }.prefix(Self.movingFaces).map(\.id)
         List {
-            if let note = AgentListLogic.syncNote(app.agents.syncState) {
-                Section { ErrorLabel(note).accessibilityIdentifier("agents.sync-error") }
+            if let note = AgentListLogic.syncNote(store.syncState) {
+                ErrorLabel(note).accessibilityIdentifier("agents.sync-error")
             }
-            ForEach(AgentListLogic.sections(rows)) { section in
-                Section(section.group.title) {
-                    ForEach(section.rows) { row($0) }
+            ForEach(rows) { row in
+                if let agent = agents[row.id] {
+                    self.row(row, agent, isStill: !moving.contains(row.id), now: now)
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        .listStyle(.plain)
         .accessibilityIdentifier("agents.list")
         .overlay {
             if rows.isEmpty { empty }
         }
         .navigationTitle("Bots")
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Bot", systemImage: "plus") { creating = true }
-                    .accessibilityIdentifier("agents.new")
+                Button("New Bot", systemImage: "plus", action: onCreate).accessibilityIdentifier("agents.new")
             }
         }
-        .refreshable { await app.agents.sync() }
-        .sheet(isPresented: $creating) {
-            AgentFormSheet(new: app.agents.newBotDraft(), onSave: onCreate).presentationSizing(.form)
+        .refreshable { await store.sync() }
+        .agentDeletion($deletingID) { id in
+            do { try store.delete(id) } catch { failure = error.localizedDescription }
         }
-        .sheet(item: $editing) { AgentFormSheet(agent: $0).presentationSizing(.form) }
-        .agentDeletion($deletingID) { id in attempt { try app.agents.delete(id) } }
         .failureAlert($failure)
     }
 
@@ -106,55 +120,53 @@ struct AgentsScreen: View {
         ContentUnavailableView {
             Label("No bots yet", systemImage: AgentFormLogic.defaultSymbol)
         } description: {
-            Text("Bots work toward a goal, remember what they learn, and can run on a schedule.")
+            Text("A bot does one thing for you, such as finding the news you care about every morning.")
         } actions: {
-            Button("New Bot") { creating = true }
+            Button("New Bot", action: onCreate)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("agents.empty.new")
         }
     }
 
-    private func row(_ row: AgentListLogic.Row) -> some View {
-        NavigationLink(value: AgentRoute.agent(row.id)) {
-            ListRow(row.name, secondary: statusText(row.status)) { AgentIcon(row.icon, id: row.id, size: 36) }
-        }
-        .accessibilityIdentifier("agents.row.\(row.id)")
-        .swipeActions(allowsFullSwipe: false) {
-            // Without the destructive role: that takes the row away at once, before the person confirms.
-            Button("Delete", systemImage: "trash") { deletingID = row.id }.tint(.red)
-            pauseButton(row).tint(.indigo)
-        }
-        .contextMenu {
-            Button("Open Chat", systemImage: "bubble.left.and.bubble.right") {
-                attempt { try shell.select(threadID: app.agents.openThread(for: row.id), closeSidebar: true) }
+    /// Two buttons, so not a `NavigationLink`: the face leads to the page and the rest to the chat.
+    private func row(_ row: AgentListLogic.Row, _ agent: AgentInstanceRecord, isStill: Bool, now: Date) -> some View {
+        HStack(spacing: 12) {
+            Button { shell.agentPath.append(.agent(row.id)) } label: {
+                AgentFace(agent: agent, size: 52, isStill: isStill).contentShape(.rect)
             }
-            Button("Run Now", systemImage: "play") { run(row.id) }
-                .disabled(!app.agents.canRunNow || row.isPaused)
-            Button("Edit", systemImage: "pencil") { editing = app.agents.agent(row.id) }
-            pauseButton(row)
-            Button("Delete", systemImage: "trash", role: .destructive) { deletingID = row.id }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Page of \(row.name)")
+            .accessibilityIdentifier("agents.face.\(row.id)")
+            Button { shell.openChat(of: row.id, in: app, failure: $failure) } label: { text(row, now: now) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the chat")
+                .accessibilityActions { actions(agent) }
+                .accessibilityIdentifier("agents.row.\(row.id)")
         }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 64 }
+        .contextMenu { actions(agent) }
     }
 
-    private func statusText(_ status: AgentListLogic.Status) -> Text {
-        let text = AgentListLogic.text(status, now: .now)
-        guard let symbol = AgentListLogic.symbol(status) else { return Text(text) }
-        return Text("\(Image(systemName: symbol)) \(text)")
-    }
-
-    private func pauseButton(_ row: AgentListLogic.Row) -> some View {
-        Button(row.isPaused ? "Resume" : "Pause", systemImage: row.isPaused ? "play.circle" : "pause.circle") {
-            attempt { try row.isPaused ? app.agents.resume(row.id) : app.agents.pause(row.id) }
+    private func text(_ row: AgentListLogic.Row, now: Date) -> some View {
+        let needsYou = row.status.asksForAttention
+        let date = row.date.map { Text(ThreadListLogic.dateLabel($0, now: now)).font(.subheadline).foregroundStyle(.secondary) }
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(row.name).font(.headline).lineLimit(typeSize > .large ? nil : 1)
+                Spacer(minLength: 8)
+                if !typeSize.isAccessibilitySize { date }
+            }
+            Text(row.line)
+                .font(needsYou ? .subheadline.weight(.semibold) : .subheadline)
+                .foregroundStyle(needsYou ? .primary : .secondary)
+                .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+            if typeSize.isAccessibilitySize { date }
         }
+        .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+        .contentShape(.rect)
     }
 
-    private func run(_ id: String) {
-        Task {
-            do { try await app.agents.runNow(id) } catch { failure = error.localizedDescription }
-        }
-    }
-
-    private func attempt(_ work: () throws -> Void) {
-        do { try work() } catch { failure = error.localizedDescription }
+    private func actions(_ agent: AgentInstanceRecord) -> AgentActions {
+        AgentActions(app: app, shell: shell, agent: agent, onEdit: onEdit, deletingID: $deletingID, failure: $failure)
     }
 }

@@ -18,6 +18,9 @@ outlasts one run, wakes by itself, remembers, and can be reached from more than 
 | Runs | `AgentInstanceRun` | `/runs` |
 | Schedules | `AgentScheduleRecord` | `/schedules` |
 
+`icon` holds the face of a bot as text: version, body, color, eyes and an optional SF Symbol, such as
+`a1.block.violet.tall.newspaper` (D45). A plain SF Symbol name from before is still valid.
+
 Rules:
 
 - **The model runs from the device.** Apple's on-device model costs nothing and has no usage plan, so it is the default for a

@@ -1,19 +1,15 @@
 import SwiftUI
 
-/// One agent: what it does now, its schedules, memory and runs.
+/// One bot: its face, what it does or needs, and what a person does most. The rest is one page away.
 struct AgentScreen: View {
     let id: String
+    let onEdit: (AgentInstanceRecord) -> Void
 
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
     @Environment(\.dismiss) private var dismiss
-    @State private var editing: AgentInstanceRecord?
-    @State private var schedule: AgentScheduleEditing?
     @State private var deletingID: String?
-    @State private var asksAboutCopy = false
     @State private var failure: String?
-
-    private static let recentRuns = 5
 
     var body: some View {
         if let agent = app.agents.agent(id) {
@@ -26,88 +22,65 @@ struct AgentScreen: View {
     private func content(_ agent: AgentInstanceRecord) -> some View {
         let runs = app.agents.runs(for: id)
         return List {
+            header(agent)
             ForEach(runs.filter { $0.status == .waitingApproval }) { waitingSection($0) }
-            header(agent, lastRun: runs.first)
             actions(agent, running: runs.first { $0.status == .running })
-            AgentSchedulesSection(agentID: id, editor: $schedule, failure: $failure)
-            memorySection
-            runsSection(runs)
-            setupSection(agent)
-            savingSection(agent)
+            more(agent, runs: runs)
         }
         .listStyle(.insetGrouped)
-        .formSwitches()
         .accessibilityIdentifier("agent.page")
         .navigationTitle(agent.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { menu(agent) }
-        }
-        .sheet(item: $editing) { AgentFormSheet(agent: $0).presentationSizing(.form) }
-        .sheet(item: $schedule) { AgentScheduleSheet(agentID: id, schedule: $0.schedule).presentationSizing(.form) }
-        // On the list: on its section, each row would present its own.
-        .confirmationDialog(
-            "Keep or delete the copy on AnyRouter?", isPresented: $asksAboutCopy, titleVisibility: .visible
-        ) {
-            Button("Keep the Copy") { stopSaving(deletingCopy: false) }
-                .accessibilityIdentifier("agent.saving.keep")
-            Button("Delete the Copy", role: .destructive) { stopSaving(deletingCopy: true) }
-                .accessibilityIdentifier("agent.saving.delete")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The bot stays on this device either way. If you delete the copy, your other devices lose the bot.")
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    AgentActions(
+                        app: app, shell: shell, agent: agent, opensAndRuns: false, onEdit: onEdit, deletingID: $deletingID,
+                        failure: $failure)
+                } label: {
+                    Label("More", systemImage: "ellipsis")
+                }
+                .accessibilityIdentifier("agent.menu")
+            }
         }
         .agentDeletion($deletingID) { id in
-            attempt {
+            do {
                 try app.agents.delete(id)
                 dismiss()
+            } catch {
+                failure = error.localizedDescription
             }
         }
         .failureAlert($failure)
     }
 
-    private func menu(_ agent: AgentInstanceRecord) -> some View {
-        Menu {
-            Button("Edit", systemImage: "pencil") { editing = agent }
-                .accessibilityIdentifier("agent.edit")
-            if agent.status == .paused {
-                Button("Resume", systemImage: "play.circle") { attempt { try app.agents.resume(id) } }
-                    .accessibilityIdentifier("agent.resume")
-            } else {
-                Button("Pause", systemImage: "pause.circle") { attempt { try app.agents.pause(id) } }
-                    .accessibilityIdentifier("agent.pause")
-            }
-            Button("Delete", systemImage: "trash", role: .destructive) { deletingID = id }
-                .accessibilityIdentifier("agent.delete")
-        } label: {
-            Label("More", systemImage: "ellipsis")
-        }
-        .accessibilityIdentifier("agent.menu")
-    }
-
     // MARK: - Sections
 
-    private func waitingSection(_ run: AgentInstanceRun) -> some View {
-        Section("Waiting for Your Approval") {
-            if let summary = run.summary { Text(summary) }
-            Button("Review", systemImage: "hand.raised") { openChat() }
-                .accessibilityIdentifier("agent.review")
-            Button("Stop Run", systemImage: "stop.circle", role: .destructive) { attempt { try app.agents.stopRun(run.id) } }
-                .accessibilityIdentifier("agent.waiting.stop")
+    private func header(_ agent: AgentInstanceRecord) -> some View {
+        Section {
+            VStack(spacing: 8) {
+                AgentFace(agent: agent, size: 88).accessibilityHidden(true)
+                Text(AgentListLogic.text(app.agents.status(of: agent), now: .now))
+                    .font(.headline)
+                    .accessibilityIdentifier("agent.status")
+                if !agent.setup.goal.isEmpty {
+                    Text(agent.setup.goal).foregroundStyle(.secondary).accessibilityIdentifier("agent.goal")
+                }
+            }
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
         }
+        .listRowBackground(Color.clear)
     }
 
-    private func header(_ agent: AgentInstanceRecord, lastRun: AgentInstanceRun?) -> some View {
-        let status = AgentListLogic.status(
-            isPaused: agent.status == .paused, isWaiting: app.agents.waitingAgentIDs.contains(id), lastRun: lastRun,
-            nextDue: app.agents.nextDue(for: id))
-        return Section {
-            ListRow(agent.name, subtitle: AgentListLogic.text(status, now: .now)) { AgentIcon(agent.icon, id: agent.id, size: 52) }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("agent.status")
-            if !agent.setup.goal.isEmpty {
-                Text(agent.setup.goal).accessibilityIdentifier("agent.goal")
-            }
+    /// The answer itself is given in the chat, where the bot says why it asks.
+    private func waitingSection(_ run: AgentInstanceRun) -> some View {
+        Section("Needs Your OK") {
+            if let question = app.agents.question(of: run) { Text(question).accessibilityIdentifier("agent.question") }
+            Button("Answer in Chat", systemImage: "hand.raised") { openChat() }
+                .accessibilityIdentifier("agent.review")
+            Button("Stop Run", systemImage: "stop.circle", role: .destructive) { stop(run) }
+                .accessibilityIdentifier("agent.waiting.stop")
         }
     }
 
@@ -117,12 +90,10 @@ struct AgentScreen: View {
             Button("Open Chat", systemImage: "bubble.left.and.bubble.right") { openChat() }
                 .accessibilityIdentifier("agent.open-chat")
             if let running {
-                Button("Stop Run", systemImage: "stop.circle", role: .destructive) {
-                    attempt { try app.agents.stopRun(running.id) }
-                }
-                .accessibilityIdentifier("agent.stop")
+                Button("Stop Run", systemImage: "stop.circle", role: .destructive) { stop(running) }
+                    .accessibilityIdentifier("agent.stop")
             } else {
-                Button("Run Now", systemImage: "play") { run() }
+                Button("Run Now", systemImage: "play") { app.agents.runNow(id, failure: $failure) }
                     .disabled(!app.agents.canRunNow || isPaused)
                     .accessibilityIdentifier("agent.run-now")
             }
@@ -135,113 +106,31 @@ struct AgentScreen: View {
         }
     }
 
-    private var memorySection: some View {
-        Section {
-            NavigationLink(value: AgentRoute.memory(id)) {
-                LabeledContent {
-                    Text(app.agents.memory(for: id).count, format: .number)
-                } label: {
-                    Label("Memory", systemImage: "brain")
-                }
-            }
-            .accessibilityIdentifier("agent.memory")
-        }
-    }
-
-    private func runsSection(_ runs: [AgentInstanceRun]) -> some View {
-        Section("Runs") {
-            if runs.isEmpty {
-                Text("No runs yet").foregroundStyle(.secondary).accessibilityIdentifier("agent.runs.empty")
-            }
-            ForEach(runs.prefix(Self.recentRuns)) { run in
-                NavigationLink(value: AgentRoute.run(agentID: id, runID: run.id)) { AgentRunRow(run: run) }
-                    .accessibilityIdentifier("agent.run.row")
-            }
-            if runs.count > Self.recentRuns {
-                NavigationLink("All Runs", value: AgentRoute.runs(id)).accessibilityIdentifier("agent.runs.all")
-            }
-        }
-    }
-
-    private func setupSection(_ agent: AgentInstanceRecord) -> some View {
-        Section {
-            LabeledContent("Model", value: AgentFormLogic.modelName(agent.modelRef, in: app.models.models))
-            LabeledContent("Tools", value: AgentFormLogic.toolsText(agent.setup.toolNames))
-            Button("Edit Bot") { editing = agent }
-                .accessibilityIdentifier("agent.edit-row")
-        } header: {
-            Text("Setup")
-        } footer: {
-            if !AgentFormLogic.runsInBackground(agent.modelRef), agent.setup.fallbackModelRef == nil {
-                Text(AgentFormLogic.localModelNote)
-            }
-        }
-    }
-
-    private func savingSection(_ agent: AgentInstanceRecord) -> some View {
-        let isOn = agent.setup.sync
+    private func more(_ agent: AgentInstanceRecord, runs: [AgentInstanceRun]) -> some View {
+        let schedules = app.agents.schedules(for: id)
         return Section {
-            if isOn || app.account.state.isSignedIn {
-                Toggle("Save to AnyRouter", isOn: Binding(get: { isOn }, set: { setSaving($0) }))
-                    .accessibilityIdentifier("agent.saving")
-            } else {
-                AgentSignInButton(failure: $failure) { attempt { try app.agents.startSaving(id) } }
-            }
-        } footer: {
-            Text(AgentFormLogic.savingNote(
-                isOn: isOn, isOfAnotherAccount: app.agents.belongsToAnotherAccount(id),
-                hasUnsentChanges: app.agents.hasUnsentChanges(id), isTooLarge: app.agents.isTooLargeToSave(id)))
+            row("When It Runs", "clock", .schedules(id), value: AgentScheduleTextLogic.count(schedules.count(where: \.isEnabled)))
+                .accessibilityIdentifier("agent.schedules")
+            row("Runs", "clock.arrow.circlepath", .runs(id), value: runs.count.formatted())
+                .accessibilityIdentifier("agent.runs")
+            row("Memory", "brain", .memory(id), value: app.agents.memory(for: id).count.formatted())
+                .accessibilityIdentifier("agent.memory")
+            row("Setup", "slider.horizontal.3", .setup(id), value: AgentFormLogic.modelName(agent.modelRef, in: app.models.models))
+                .accessibilityIdentifier("agent.setup")
+        }
+    }
+
+    private func row(_ title: String, _ symbol: String, _ route: AgentRoute, value: String) -> some View {
+        NavigationLink(value: route) {
+            LabeledContent { Text(value) } label: { Label(title, systemImage: symbol) }
         }
     }
 
     // MARK: - Actions
 
-    private func openChat() {
-        attempt { try shell.select(threadID: app.agents.openThread(for: id), closeSidebar: true) }
-    }
+    private func openChat() { shell.openChat(of: id, in: app, failure: $failure) }
 
-    private func run() {
-        Task {
-            do { try await app.agents.runNow(id) } catch { failure = error.localizedDescription }
-        }
-    }
-
-    private func setSaving(_ on: Bool) {
-        if on {
-            attempt { try app.agents.startSaving(id) }
-        } else if app.agents.hasServerCopy(id) {
-            asksAboutCopy = true
-        } else {
-            stopSaving(deletingCopy: false)
-        }
-    }
-
-    private func stopSaving(deletingCopy: Bool) {
-        attempt { try app.agents.stopSaving(id, deletingCopy: deletingCopy) }
-    }
-
-    private func attempt(_ work: () throws -> Void) {
-        do { try work() } catch { failure = error.localizedDescription }
-    }
-}
-
-struct AgentSignInButton: View {
-    @Binding var failure: String?
-    let onSignIn: () -> Void
-    @Environment(AppState.self) private var app
-
-    var body: some View {
-        Button("Sign in to save this bot to AnyRouter", systemImage: "person.crop.circle") {
-            Task {
-                do {
-                    try await app.account.signIn()
-                    // A cancelled sign-in returns without an error.
-                    if app.account.state.isSignedIn { onSignIn() }
-                } catch {
-                    failure = error.localizedDescription
-                }
-            }
-        }
-        .accessibilityIdentifier("agent.sign-in")
+    private func stop(_ run: AgentInstanceRun) {
+        do { try app.agents.stopRun(run.id) } catch { failure = error.localizedDescription }
     }
 }

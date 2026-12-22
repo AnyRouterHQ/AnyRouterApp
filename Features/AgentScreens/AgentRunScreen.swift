@@ -6,10 +6,18 @@ struct AgentRunsScreen: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
-        List(app.agents.runs(for: agentID)) { run in
+        let runs = app.agents.runs(for: agentID)
+        List(runs) { run in
             NavigationLink(value: AgentRoute.run(agentID: agentID, runID: run.id)) { AgentRunRow(run: run) }
+                .accessibilityIdentifier("agent.run.row")
         }
         .listStyle(.insetGrouped)
+        .overlay {
+            if runs.isEmpty {
+                ContentUnavailableView(
+                    "No runs yet", systemImage: "clock.arrow.circlepath", description: Text("A run starts with Run Now or a schedule."))
+            }
+        }
         .accessibilityIdentifier("agent-runs")
         .navigationTitle("Runs")
         .navigationBarTitleDisplayMode(.inline)
@@ -59,15 +67,15 @@ struct AgentRunScreen: View {
 
     private func actions(_ run: AgentInstanceRun) -> some View {
         Section {
-            Button(run.status == .waitingApproval ? "Review" : "Open Chat", systemImage: "bubble.left.and.bubble.right") {
-                attempt { try shell.select(threadID: app.agents.openThread(for: agentID), closeSidebar: true) }
+            Button(run.status == .waitingApproval ? "Answer in Chat" : "Open Chat", systemImage: "bubble.left.and.bubble.right") {
+                shell.openChat(of: agentID, in: app, failure: $failure)
             }
             .accessibilityIdentifier("agent-run.open-chat")
             if !run.status.isFinal {
                 Button("Stop Run", systemImage: "stop.circle", role: .destructive) { attempt { try app.agents.stopRun(run.id) } }
                     .accessibilityIdentifier("agent-run.stop")
             } else if run.status != .done {
-                Button("Run Again", systemImage: "arrow.clockwise") { runAgain() }
+                Button("Run Again", systemImage: "arrow.clockwise") { app.agents.runNow(agentID, failure: $failure) }
                     .disabled(!app.agents.canRunNow || app.agents.agent(agentID)?.status == .paused)
                     .accessibilityIdentifier("agent-run.again")
             }
@@ -76,12 +84,6 @@ struct AgentRunScreen: View {
 
     private func modelName(_ run: AgentInstanceRun) -> String? {
         run.modelRef.map { AgentFormLogic.modelName($0, in: app.models.models) }
-    }
-
-    private func runAgain() {
-        Task {
-            do { try await app.agents.runNow(agentID) } catch { failure = error.localizedDescription }
-        }
     }
 
     private func attempt(_ work: () throws -> Void) {

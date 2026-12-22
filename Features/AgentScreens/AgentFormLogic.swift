@@ -15,6 +15,11 @@ enum AgentFormLogic {
     /// The store asks for a name only. Without a goal an agent has nothing to work toward, so the form asks for both.
     static func canSave(_ draft: AgentDraft) -> Bool { !isBlank(draft.name) && !isBlank(draft.setup.goal) }
 
+    /// The short form of `savingNote`, before a bot is made.
+    static func whereSaved(_ isOn: Bool) -> String {
+        isOn ? "This bot is saved to your AnyRouter account. You can change that in More Options." : "This bot stays on this device."
+    }
+
     static func savingNote(
         isOn: Bool, isOfAnotherAccount: Bool = false, hasUnsentChanges: Bool = false, isTooLarge: Bool = false
     ) -> String {
@@ -51,6 +56,16 @@ enum AgentFormLogic {
         guard let modelRef, modelRef != AppleFoundationEngine.modelID else { return "Apple Intelligence" }
         if let model = models.first(where: { $0.id == modelRef }) { return model.shortName }
         return modelRef.split(separator: "/").suffix(1).joined()
+    }
+
+    /// "Morning news" is copied as "Morning news 2", and that one as "Morning news 3".
+    static func copyName(of name: String, besides taken: [String]) -> String {
+        var words = name.split(separator: " ").map(String.init)
+        if words.count > 1, words[words.count - 1].allSatisfy(\.isNumber) { words.removeLast() }
+        let base = AgentLimits.clip(words.joined(separator: " "), to: AgentLimits.nameLength - 6)
+        var number = 2
+        while taken.contains("\(base) \(number)") { number += 1 }
+        return "\(base) \(number)"
     }
 
     // MARK: - Tools

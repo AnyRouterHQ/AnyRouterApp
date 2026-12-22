@@ -37,7 +37,7 @@ extension DemoData {
         context.insert(trip)
         let waiting = AgentInstanceRun(agentID: trip.id, trigger: .manual, modelRef: trip.modelRef, now: now.addingTimeInterval(-600))
         waiting.status = .waitingApproval
-        waiting.summary = "Wants to set an alarm for the ticket sale."
+        waiting.summary = "Set an alarm for the ticket sale"
         context.insert(waiting)
 
         let reading = demoAgent("reading", "Reading list", "a1.ribbon.green.tall.books.vertical", "Keep my reading list short and in order.", now)

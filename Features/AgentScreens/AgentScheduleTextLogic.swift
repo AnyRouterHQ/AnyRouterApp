@@ -25,6 +25,40 @@ enum AgentScheduleTextLogic {
         return "Waiting on this device for \(tools ?? "the bot's model")"
     }
 
+    /// For the row that leads to the schedules. Only those that are on count.
+    static func count(_ schedules: Int) -> String {
+        schedules == 0 ? "When you ask" : schedules == 1 ? "1 schedule" : "\(schedules) schedules"
+    }
+
+    /// What turning a schedule on leads to: how often it runs, what that costs, and that the time is not exact.
+    static func meaning(_ rule: AgentScheduleRule, setup: AgentConfig, modelRef: String?) -> String {
+        [runs(rule, limit: setup.maxRunsPerDay), cost(modelRef, fallback: setup.fallbackModelRef),
+         "iOS decides the exact time, so a run can start later."].joined(separator: " ")
+    }
+
+    private static func runs(_ rule: AgentScheduleRule, limit: Int) -> String {
+        switch rule {
+        case .once: return "This is 1 run."
+        case .daily: return "This is 1 run a day."
+        case .weekly(let weekdays, _, _): return weekdays.count == 1 ? "This is 1 run a week." : "This is \(weekdays.count) runs a week."
+        case .interval(let minutes):
+            let runs = 1_440 / max(minutes, 1)
+            if runs < 1 { return "This is less than 1 run a day." }
+            if runs > limit { return "This is up to \(runs) runs a day, and this bot stops at \(limit)." }
+            return runs == 1 ? "This is up to 1 run a day." : "This is up to \(runs) runs a day."
+        }
+    }
+
+    /// A model that needs the open app runs scheduled work only through its fallback.
+    private static func cost(_ modelRef: String?, fallback: String?) -> String {
+        let model = AgentFormLogic.runsInBackground(modelRef) ? modelRef : fallback
+        guard AgentFormLogic.runsInBackground(modelRef) || fallback != nil else {
+            return "Its model works only while the app is open, so a run waits until then."
+        }
+        return model.flatMap(AgentRunnerLogic.source) == .anyrouter
+            ? "Each run uses your AnyRouter plan and credit." : "Its model runs on this device and costs nothing."
+    }
+
     /// A schedule without a name goes by what it asks.
     static func title(_ title: String, prompt: String) -> String { title.allSatisfy(\.isWhitespace) ? prompt : title }
 

@@ -38,7 +38,7 @@ struct BotAvatarView: View {
     }
 
     var body: some View {
-        let mark = mark
+        let mark = self.mark
         ZStack {
             ZStack {
                 AvatarLayer(drawing: AvatarDrawing.outline(avatar.body)).fill(color)

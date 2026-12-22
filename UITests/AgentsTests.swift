@@ -10,11 +10,11 @@ extension XCUIApplication {
         XCTAssertTrue(navigationBars["Bots"].waitForExistence(timeout: 10), "Bots opens")
     }
 
-    /// `name` is the title of the page.
+    /// A tap on the face of a bot opens its page. `name` is the title of the page.
     func showAgent(_ id: String, _ name: String) {
-        let row = element("agents.row." + id)
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(name) is listed")
-        row.tap()
+        let face = element("agents.face." + id)
+        XCTAssertTrue(face.waitForExistence(timeout: 10), "\(name) is listed")
+        face.tap()
         XCTAssertTrue(navigationBars[name].waitForExistence(timeout: 10), "the page of \(name) opens")
     }
 }
@@ -40,7 +40,7 @@ final class AgentsTests: XCTestCase {
     func testTheListSaysWhatEachAgentDoesAndPutsTheWaitingOneFirst() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
-        let words = [trip: "Waiting for your approval", news: "Next:", prices: "Last run failed", reading: "Paused"]
+        let words = [trip: "Needs your OK: Set an alarm", news: "Three new stories", prices: "no credit left", reading: "Paused"]
         for (id, text) in words {
             let row = app.element("agents.row." + id)
             XCTAssertTrue(row.waitForExistence(timeout: 10), "\(id) is listed")
@@ -53,15 +53,24 @@ final class AgentsTests: XCTestCase {
         }
     }
 
-    func testAnAgentThatWaitsOpensItsChatToBeAnswered() {
+    func testATapOnABotOpensItsChatAndBackGoesToTheList() {
+        let app = XCUIApplication.launchedOnDemoData()
+        app.showAgents()
+        app.element("agents.row." + news).tap()
+        XCTAssertTrue(app.element(UITestIDs.composerInput).waitForExistence(timeout: 10), "the chat opens")
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Bots"].waitForExistence(timeout: 5), "Back leads to the bots and not to the chats")
+    }
+
+    func testAnAgentThatWaitsIsAnsweredInItsChat() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
         app.showAgent(trip, "Trip planner")
-        XCTAssertTrue(app.labelled(containing: "Wants to set an alarm").waitForExistence(timeout: 5), "the page says what it waits for")
+        XCTAssertTrue(app.labelled(containing: "Set an alarm").waitForExistence(timeout: 5), "the page says what it waits for")
         XCTAssertFalse(app.element("agent.run-now").isEnabled, "a run cannot start before this device can run agents")
         app.element("agent.review").tap()
-        XCTAssertTrue(app.element(UITestIDs.composerInput).waitForExistence(timeout: 10), "Review goes to the chat")
-        XCTAssertFalse(app.element("agent.page").exists, "the Bots sheet is closed")
+        XCTAssertTrue(app.element(UITestIDs.composerInput).waitForExistence(timeout: 10), "the question is answered in the chat")
     }
 
     func testAPausedAgentCanBeResumed() {
@@ -78,38 +87,56 @@ final class AgentsTests: XCTestCase {
             "a resumed agent says when it runs next")
     }
 
-    func testANewAgentNeedsAGoalAndOpensOnItsPage() {
+    func testABotIsMadeFromOneSentenceAndItsChatOpens() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
         app.element("agents.new").tap()
+        let sentence = app.element("new-bot.sentence")
+        XCTAssertTrue(sentence.waitForExistence(timeout: 10), "the form opens")
+        XCTAssertFalse(app.element("new-bot.next").isEnabled, "a bot needs something to do")
+        sentence.tap()
+        sentence.typeText("Every Monday at 10, water plants")
+        app.element("new-bot.next").tap()
         let name = app.element("agent-form.name")
-        XCTAssertTrue(name.waitForExistence(timeout: 10), "the form opens")
-        let save = app.element("agent-form.save")
-        name.tap()
-        name.typeText("Plant helper")
-        XCTAssertFalse(save.isEnabled, "an agent without a goal has nothing to do")
-        let goal = app.element("agent-form.goal")
-        goal.tap()
-        goal.typeText("Keep my plants alive")
-        XCTAssertTrue(FlowWait.until { save.isEnabled })
-        save.tap()
-        XCTAssertTrue(app.navigationBars["Plant helper"].waitForExistence(timeout: 10), "the new agent opens")
-        app.goBack(from: "Plant helper", to: "Bots")
-        XCTAssertTrue(app.labelled(containing: "Plant helper").waitForExistence(timeout: 5), "the new agent is listed")
+        XCTAssertTrue(name.waitForExistence(timeout: 10), "a page shows what was understood")
+        XCTAssertEqual(name.value as? String, "Water plants")
+        let meaning = app.element("new-bot.meaning")
+        app.scrollPage(under: app.navigationBars["Check Your Bot"], until: meaning)
+        XCTAssertTrue(app.words(of: meaning).contains("1 run a week"), "it says what the schedule means before anything runs")
+        app.element("new-bot.create").tap()
+        XCTAssertTrue(app.element(UITestIDs.composerInput).waitForExistence(timeout: 15), "the chat of the new bot opens")
+    }
+
+    func testABotCanBeDuplicatedFromALongPress() {
+        let app = XCUIApplication.launchedOnDemoData()
+        app.showAgents()
+        let row = app.element("agents.row." + prices)
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.press(forDuration: 1)
+        let duplicate = app.buttons["Duplicate"]
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 5), "a long press lists what can be done")
+        duplicate.tap()
+        XCTAssertTrue(app.navigationBars["Price watch 2"].waitForExistence(timeout: 10), "the copy opens")
     }
 
     func testAScheduleAndAMemoryCanBeAdded() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
         app.showAgent(trip, "Trip planner")
-        scroll(app, on: "Trip planner", to: "agent.schedules.add").tap()
+        scroll(app, on: "Trip planner", to: "agent.schedules").tap()
+        let add = app.element("agent.schedules.add")
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "the schedules have a page")
+        add.tap()
         let prompt = app.element("schedule-form.prompt")
         XCTAssertTrue(prompt.waitForExistence(timeout: 10), "the schedule form opens")
         XCTAssertFalse(app.element("schedule-form.save").isEnabled, "a schedule needs something to do")
         prompt.tap()
         prompt.typeText("Look for cheaper flights")
         app.element("schedule-form.save").tap()
-        XCTAssertTrue(app.labelled(containing: "Look for cheaper flights").waitForExistence(timeout: 5), "the schedule is listed")
+        let isOn = app.switches["Look for cheaper flights"]
+        XCTAssertTrue(isOn.waitForExistence(timeout: 5), "the schedule is listed")
+        XCTAssertTrue(FlowWait.until { isOn.value as? String == "1" }, "it is on once the form is gone")
+        app.goBack(from: "When It Runs", to: "Trip planner")
 
         scroll(app, on: "Trip planner", to: "agent.memory").tap()
         XCTAssertTrue(app.navigationBars["Memory"].waitForExistence(timeout: 5))
@@ -124,11 +151,30 @@ final class AgentsTests: XCTestCase {
         XCTAssertTrue(app.labelled(containing: "No flights before nine").waitForExistence(timeout: 5), "the memory is listed")
     }
 
+    func testTurningAScheduleOnSaysHowOftenItRuns() {
+        let app = XCUIApplication.launchedOnDemoData()
+        app.showAgents()
+        app.showAgent(news, "Morning news")
+        scroll(app, on: "Morning news", to: "agent.schedules").tap()
+        let toggle = app.element("agent.schedule.switch.demo-schedule-news")
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.flipSwitch(toggle), "off needs no question")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        let turnOn = app.alerts.buttons["Turn On"]
+        XCTAssertTrue(turnOn.waitForExistence(timeout: 5), "it asks before anything runs")
+        XCTAssertTrue(app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 run a day")).firstMatch.exists)
+        XCTAssertEqual(toggle.value as? String, "0", "the switch waits for the answer")
+        turnOn.tap()
+        XCTAssertTrue(FlowWait.until { toggle.value as? String == "1" }, "the schedule is on")
+    }
+
     func testTurningSavingOffAsksAboutTheCopyOnAnyRouter() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
         app.showAgent(news, "Morning news")
-        let saving = scroll(app, on: "Morning news", to: "agent.saving")
+        scroll(app, on: "Morning news", to: "agent.setup").tap()
+        XCTAssertTrue(app.navigationBars["Setup"].waitForExistence(timeout: 10))
+        let saving = scroll(app, on: "Setup", to: "agent.saving")
         XCTAssertEqual(saving.value as? String, "1", "Morning news is saved")
         saving.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         let keep = app.buttons["Keep the Copy"]

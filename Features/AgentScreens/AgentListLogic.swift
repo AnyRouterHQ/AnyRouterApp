@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Bots list: one status line for each agent, and the section it stands in.
+/// The Bots list: what each bot does or needs, in one line and as a face, and the order the bots stand in.
 enum AgentListLogic {
     enum Status: Equatable {
         case waiting
@@ -9,18 +9,20 @@ enum AgentListLogic {
         case failed(AgentRunFailure)
         case next(Date)
         case idle
-    }
 
-    enum Group: CaseIterable, Identifiable {
-        case waiting, active, paused
-
-        var id: Self { self }
-
-        var title: String {
+        /// Bots that need the user stand first, paused ones last.
+        var rank: Int {
             switch self {
-            case .waiting: "Needs You"
-            case .active: "Active"
-            case .paused: "Paused"
+            case .waiting: 0
+            case .running, .failed, .next, .idle: 1
+            case .paused: 2
+            }
+        }
+
+        var asksForAttention: Bool {
+            switch self {
+            case .waiting, .failed: true
+            case .running, .paused, .next, .idle: false
             }
         }
     }
@@ -28,17 +30,10 @@ enum AgentListLogic {
     struct Row: Equatable, Identifiable {
         var id: String
         var name: String
-        var icon: String?
-        var isPaused: Bool
         var status: Status
-
-        var group: Group { status == .waiting ? .waiting : isPaused ? .paused : .active }
-    }
-
-    struct Section: Equatable, Identifiable {
-        var group: Group
-        var rows: [Row]
-        var id: Group { group }
+        var line: String
+        /// When the bot last did something, nil when it never did.
+        var date: Date?
     }
 
     /// What matters most comes first: an answer the user owes, work going on, then why nothing happens.
@@ -51,32 +46,59 @@ enum AgentListLogic {
         return nextDue.map(Status.next) ?? .idle
     }
 
-    /// Sections without agents are left out. The agents keep their order.
-    static func sections(_ rows: [Row]) -> [Section] {
-        Group.allCases.compactMap { group in
-            let own = rows.filter { $0.group == group }
-            return own.isEmpty ? nil : Section(group: group, rows: own)
+    /// Within a rank the latest news is on top. Bots without any keep their order.
+    static func sorted(_ rows: [Row]) -> [Row] {
+        func isBefore(_ first: Row, _ second: Row) -> Bool {
+            if first.status.rank != second.status.rank { return first.status.rank < second.status.rank }
+            guard let date = first.date else { return false }
+            guard let other = second.date else { return true }
+            return date > other
+        }
+        return rows.sorted(by: isBefore)
+    }
+
+    /// The one line of a row. `question` is what a waiting bot wants to do, `summary` what its last run said.
+    static func line(
+        _ status: Status, question: String?, summary: String?, goal: String, now: Date, calendar: Calendar = .current
+    ) -> String {
+        switch status {
+        case .waiting: "Needs your OK" + (question.map { ": \($0)" } ?? "")
+        case .running: "Working"
+        case .paused: "Paused"
+        case .failed(let failure): "Stopped: \(AgentRunTextLogic.shortReason(failure))"
+        case .next, .idle: summary ?? (goal.isEmpty ? text(status, now: now, calendar: calendar) : goal)
         }
     }
 
+    /// The state in words, on the bot's page.
     static func text(_ status: Status, now: Date, calendar: Calendar = .current) -> String {
         switch status {
-        case .waiting: "Waiting for your approval"
-        case .running: "Running now"
+        case .waiting: "Waits for your OK"
+        case .running: "Working now"
         case .paused: "Paused. It won't run until you resume it."
-        case .failed(let failure): "Last run failed: \(AgentRunTextLogic.shortReason(failure))"
+        case .failed(let failure): "Last run stopped: \(AgentRunTextLogic.shortReason(failure))"
         case .next(let date): "Next: \(AgentScheduleTextLogic.next(date, now: now, calendar: calendar))"
-        case .idle: "No runs planned"
+        case .idle: "Runs when you ask"
         }
     }
 
-    /// The states that ask for attention carry a symbol. The rest is plain text.
-    static func symbol(_ status: Status) -> String? {
-        switch status {
-        case .waiting: AgentRunTextLogic.state(.waitingApproval).symbol
-        case .running: AgentRunTextLogic.state(.running).symbol
-        case .failed: AgentRunTextLogic.state(.failed).symbol
-        case .paused, .next, .idle: nil
+    // MARK: - Face
+
+    /// How far a reply that is being written has got.
+    static func mood(ofReply text: String, steps: [ToolStep]) -> BotMood {
+        if let last = steps.last, last.result == nil { return .working }
+        return text.isEmpty ? .thinking : .talking
+    }
+
+    /// `reply` is the reply being written on this device now, in a run or in the chat. `isJustDone` holds for a moment.
+    static func mood(_ status: Status, reply: BotMood?, isJustDone: Bool) -> BotMood {
+        let now = reply ?? (isJustDone ? .done : nil)
+        return switch status {
+        case .waiting: .needsYou
+        case .running: now ?? .working
+        case .paused: now ?? .asleep
+        case .failed: reply ?? .problem
+        case .next, .idle: now ?? .idle
         }
     }
 

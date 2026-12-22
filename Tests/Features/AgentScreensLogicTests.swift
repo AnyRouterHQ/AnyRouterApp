@@ -49,6 +49,41 @@ struct AgentScheduleTextLogicTests {
         #expect(AgentScheduleTextLogic.held(tools: "look_up", needsSignIn: true) == "Waiting on this device for look_up")
     }
 
+    private func meaning(
+        _ rule: AgentScheduleRule, limit: Int = 24, model: String? = AppleFoundationEngine.modelID, fallback: String? = nil
+    ) -> String {
+        var setup = AgentConfig()
+        (setup.maxRunsPerDay, setup.fallbackModelRef) = (limit, fallback)
+        return AgentScheduleTextLogic.meaning(rule, setup: setup, modelRef: model)
+    }
+
+    /// Said before a schedule is turned on, so nobody finds out from a bill how often it ran.
+    @Test func aScheduleSaysHowOftenItRuns() {
+        #expect(meaning(.once(date(3, 14))).hasPrefix("This is 1 run."))
+        #expect(meaning(.daily(hour: 9, minute: 0)).hasPrefix("This is 1 run a day."))
+        #expect(meaning(.weekly(weekdays: [1], hour: 9, minute: 0)).hasPrefix("This is 1 run a week."))
+        #expect(meaning(.weekly(weekdays: [1, 4], hour: 9, minute: 0)).hasPrefix("This is 2 runs a week."))
+        #expect(meaning(.interval(minutes: 360)).hasPrefix("This is up to 4 runs a day."))
+        #expect(meaning(.interval(minutes: 1_440)).hasPrefix("This is up to 1 run a day."))
+        #expect(meaning(.interval(minutes: 2_880)).hasPrefix("This is less than 1 run a day."))
+        #expect(meaning(.interval(minutes: 60), limit: 5).hasPrefix("This is up to 24 runs a day, and this bot stops at 5."))
+        #expect(meaning(.daily(hour: 9, minute: 0)).hasSuffix("iOS decides the exact time, so a run can start later."))
+    }
+
+    @Test func aScheduleSaysWhatItsRunsCost() {
+        let daily = AgentScheduleRule.daily(hour: 9, minute: 0), cloud = "anyrouter/openai/gpt-5", local = "gguf/demo/gemma.gguf"
+        for model in [nil, AppleFoundationEngine.modelID] {
+            #expect(meaning(daily, model: model).contains("costs nothing"))
+        }
+        #expect(meaning(daily, model: cloud).contains("uses your AnyRouter plan and credit"))
+        #expect(meaning(daily, model: local).contains("only while the app is open"))
+        #expect(meaning(daily, model: local, fallback: cloud).contains("uses your AnyRouter plan and credit"), "the fallback does the run")
+    }
+
+    @Test func schedulesThatAreOnAreCounted() {
+        #expect([0, 1, 3].map(AgentScheduleTextLogic.count) == ["When you ask", "1 schedule", "3 schedules"])
+    }
+
     @Test func weekdaysAreNamedInTheOrderOfTheWeek() {
         #expect(AgentScheduleTextLogic.days(Set(1...7), calendar: calendar()) == "Every day")
         #expect(AgentScheduleTextLogic.days(Set(1...5), calendar: calendar()) == "Weekdays")
@@ -189,33 +224,73 @@ struct AgentRunTextLogicTests {
         run.status = .failed
         run.failure = .noCredit
         let status = AgentListLogic.status(isPaused: false, isWaiting: false, lastRun: run, nextDue: nil)
-        #expect(AgentListLogic.text(status, now: date(5, 12)) == "Last run failed: no credit left")
-        #expect(AgentListLogic.symbol(status) != nil)
+        #expect(AgentListLogic.text(status, now: date(5, 12)) == "Last run stopped: no credit left")
+        #expect(line(status, summary: "All good") == "Stopped: no credit left", "an old result does not hide the problem")
+        #expect(status.asksForAttention)
+    }
+
+    private func line(
+        _ status: AgentListLogic.Status, question: String? = nil, summary: String? = nil, goal: String = "Tell me the news"
+    ) -> String {
+        AgentListLogic.line(status, question: question, summary: summary, goal: goal, now: date(5, 12), calendar: calendar())
+    }
+
+    /// One line, and what the user has to do comes before what the bot is for.
+    @Test func aRowSaysOneThing() {
+        #expect(line(.waiting, question: "Set an alarm", summary: "Found it") == "Needs your OK: Set an alarm")
+        #expect(line(.waiting) == "Needs your OK")
+        #expect(line(.running, summary: "Found it") == "Working")
+        #expect(line(.paused, summary: "Found it") == "Paused")
+        #expect(line(.idle, summary: "Found it") == "Found it")
+        #expect(line(.next(date(6, 9))) == "Tell me the news", "a bot that never ran says what it is for")
+        #expect(line(.next(date(6, 9)), goal: "") == "Next: not before 09:00 tomorrow")
     }
 
     @Test func eachStateHasItsLine() {
         let now = date(5, 12)
         func text(_ status: AgentListLogic.Status) -> String { AgentListLogic.text(status, now: now, calendar: calendar()) }
-        #expect(text(.waiting) == "Waiting for your approval")
-        #expect(text(.running) == "Running now")
+        #expect(text(.waiting) == "Waits for your OK")
+        #expect(text(.running) == "Working now")
         #expect(text(.paused) == "Paused. It won't run until you resume it.")
         #expect(text(.next(date(6, 9))) == "Next: not before 09:00 tomorrow")
-        #expect(text(.idle) == "No runs planned")
-        #expect(AgentListLogic.symbol(.waiting) != AgentListLogic.symbol(.running))
-        for quiet in [AgentListLogic.Status.paused, .idle, .next(now)] { #expect(AgentListLogic.symbol(quiet) == nil) }
+        #expect(text(.idle) == "Runs when you ask")
+        for quiet in [AgentListLogic.Status.running, .paused, .idle, .next(now)] { #expect(!quiet.asksForAttention) }
     }
 
-    @Test func agentsThatNeedAnAnswerStandFirst() {
-        func row(_ id: String, _ status: AgentListLogic.Status, paused: Bool = false) -> AgentListLogic.Row {
-            .init(id: id, name: id, icon: nil, isPaused: paused, status: status)
+    @Test func botsThatNeedAnAnswerStandFirstAndPausedOnesLast() {
+        func row(_ id: String, _ status: AgentListLogic.Status, _ date: Date? = nil) -> AgentListLogic.Row {
+            .init(id: id, name: id, status: status, line: "", date: date)
         }
-        let sections = AgentListLogic.sections([
-            row("a", .idle), row("b", .paused, paused: true), row("c", .waiting, paused: true), row("d", .failed(.offline)),
+        let rows = AgentListLogic.sorted([
+            row("new", .idle), row("paused", .paused, date(9, 9)), row("old", .failed(.offline), date(3, 9)),
+            row("waiting", .waiting), row("latest", .running, date(5, 9)), row("newer", .next(date(6, 9))),
         ])
-        #expect(sections.map(\.id) == [.waiting, .active, .paused])
-        #expect(sections.map(\.group.title) == ["Needs You", "Active", "Paused"])
-        #expect(sections.map { $0.rows.map(\.id) } == [["c"], ["a", "d"], ["b"]])
-        #expect(AgentListLogic.sections([row("a", .idle)]).map(\.group.id) == [.active], "an empty section has no header")
+        #expect(rows.map(\.id) == ["waiting", "latest", "old", "new", "newer", "paused"], "bots without news keep their order")
+    }
+
+    // MARK: - Face
+
+    @Test func aReplyShowsOnTheFace() {
+        let open = ToolStep(call: ToolCall(id: "1", name: "search", argumentsJSON: "{}"))
+        var closed = open
+        closed.result = ToolResult(callID: "1", name: "search", text: "Found it", isError: false)
+        #expect(AgentListLogic.mood(ofReply: "", steps: []) == .thinking)
+        #expect(AgentListLogic.mood(ofReply: "Hello", steps: [closed, open]) == .working)
+        #expect(AgentListLogic.mood(ofReply: "Hello", steps: [closed]) == .talking)
+    }
+
+    @Test func theFaceFollowsTheState() {
+        func mood(_ status: AgentListLogic.Status, reply: BotMood? = nil, done: Bool = false) -> BotMood {
+            AgentListLogic.mood(status, reply: reply, isJustDone: done)
+        }
+        let states: [AgentListLogic.Status] = [.waiting, .running, .paused, .failed(.offline), .idle]
+        let moods = states.map { mood($0) }
+        #expect(moods == [.needsYou, .working, .asleep, .problem, .idle])
+        #expect(mood(.waiting, reply: .talking) == .needsYou, "the question is not hidden by the words before it")
+        #expect(mood(.paused, reply: .talking) == .talking, "a paused bot still answers in its chat")
+        #expect(mood(.next(date(6, 9)), done: true) == .done)
+        #expect(mood(.failed(.offline), done: true) == .problem, "a run that failed is not done")
+        #expect(mood(.failed(.offline), reply: .thinking) == .thinking)
     }
 
     @Test func onlyAFailedSyncIsMentioned() {
@@ -273,6 +348,19 @@ struct AgentFormLogicTests {
         #expect(AgentFormLogic.savingNote(isOn: true, hasUnsentChanges: true).hasSuffix("Some changes are not sent yet."))
         #expect(AgentFormLogic.savingNote(isOn: true, isTooLarge: true).contains("too large for AnyRouter. It is not saved"))
         #expect(AgentFormLogic.savingNote(isOn: true, isOfAnotherAccount: true).contains("another AnyRouter account"))
+    }
+
+    @Test func aNewBotSaysWhereItWillBe() {
+        #expect(AgentFormLogic.whereSaved(true).contains("AnyRouter account"))
+        #expect(AgentFormLogic.whereSaved(false) == "This bot stays on this device.")
+    }
+
+    @Test func aCopyGetsTheNextFreeNumber() {
+        #expect(AgentFormLogic.copyName(of: "Morning news", besides: ["Morning news"]) == "Morning news 2")
+        #expect(AgentFormLogic.copyName(of: "Morning news 2", besides: ["Morning news 2", "Morning news 3"]) == "Morning news 4")
+        #expect(AgentFormLogic.copyName(of: "2026", besides: []) == "2026 2", "a name that is a number stays")
+        let long = String(repeating: "a", count: AgentLimits.nameLength)
+        #expect(AgentFormLogic.copyName(of: long, besides: []).utf16.count <= AgentLimits.nameLength)
     }
 
     @Test func deletingSaysWhatGoesAndWhatStays() {

@@ -135,6 +135,10 @@ final class AccessibilityAuditTests: XCTestCase {
             audit(app, "agents", appearance)
             app.showAgent("demo-agent-news", "Morning news")
             audit(app, "agent-page", appearance)
+            app.goBack(from: "Morning news", to: "Bots")
+            app.element("agents.new").tap()
+            XCTAssertTrue(app.element("new-bot.sentence").waitForExistence(timeout: 10))
+            audit(app, "new-bot", appearance)
         }
     }
 

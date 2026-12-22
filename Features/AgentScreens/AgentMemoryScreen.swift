@@ -19,6 +19,7 @@ struct AgentMemoryScreen: View {
     @Environment(AppState.self) private var app
     @State private var editor: Editor?
     @State private var text = ""
+    @State private var deleting: AgentMemoryItem?
     @State private var failure: String?
 
     var body: some View {
@@ -57,9 +58,21 @@ struct AgentMemoryScreen: View {
                 .textInputAutocapitalization(.sentences)
                 .accessibilityIdentifier("agent-memory.field")
             Button("Save") { save(editor) }
+            // Also here, so deleting is not only behind a long press.
+            if case .edit(let item) = editor { Button("Delete", role: .destructive) { deleting = item } }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("Keep it short. It goes to the model the bot runs on.")
+        }
+        .confirmationDialog(
+            "Delete this memory?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible, presenting: deleting
+        ) { item in
+            Button("Delete Memory", role: .destructive) { attempt { try app.agents.deleteMemory(item) } }
+                .accessibilityIdentifier("agent-memory.delete.confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            Text(item.text)
         }
         .failureAlert($failure)
     }
@@ -94,13 +107,17 @@ struct AgentMemoryScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(.primary)
-        .swipeActions {
-            Button(role: .destructive) { attempt { try app.agents.deleteMemory(item) } } label: {
-                Label("Delete", systemImage: "trash")
-            }
-            .destructiveSwipe()
-        }
+        .contextMenu { actions(item) }
+        .accessibilityActions { actions(item) }
         .accessibilityIdentifier("agent-memory.row")
+    }
+
+    @ViewBuilder private func actions(_ item: AgentMemoryItem) -> some View {
+        Button("Edit", systemImage: "pencil") { open(.edit(item)) }
+        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = item.text }
+        Section {
+            Button("Delete", systemImage: "trash", role: .destructive) { deleting = item }
+        }
     }
 
     private func open(_ next: Editor) {
