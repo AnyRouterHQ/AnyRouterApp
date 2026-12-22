@@ -933,11 +933,13 @@ final class ChatViewModel {
                 if let plan = autoPlan, !(await self.fold(plan, model: model, thread: thread)) {
                     self.compactionNote = String(localized: "Could not shorten the conversation. It was sent as it is.")
                 }
-                if let plan = groundingPlan,
+                if let plan = groundingPlan, !Self.isGone(assistant),
                     let results = await self.ground(query: plan.query, context: plan.context, assistant: assistant) {
                     question?.injectedContext = PromptAssembler.injectedContext(results, question?.injectedContext)
                     try? self.save(self.context)
                 }
+                // The chat was deleted while its summary was written or the web was searched.
+                if Self.isGone(assistant) || Self.isGone(thread) { return self.abandon(replyID) }
                 // The request as the chat is saved now. The system message stays as it was: a summary goes with the first
                 // kept question.
                 let sent = ReplyStreamLogic.prompt(
@@ -1277,7 +1279,9 @@ final class ChatViewModel {
             id: UUID().uuidString, name: WebSearchBinding.name,
             argumentsJSON: JSONValue.object(["query": .string(query)]).jsonString())
         assistant.toolSteps.append(ToolStep(call: call, result: nil, sourceID: ToolSourceCatalog.anyRouter.id))
-        guard let answer = await webSearch.search(query, context) else {
+        let found = await webSearch.search(query, context)
+        if Self.isGone(assistant) { return nil }
+        guard let answer = found else {
             assistant.toolSteps.removeAll { $0.call.id == call.id }
             return nil
         }

@@ -12,12 +12,19 @@ private final class SearchLog: @unchecked Sendable {
     func add(_ query: String, _ context: ToolContext) { lock.withLock { raw.append((query, context)) } }
 }
 
+/// What happens to the chat while the web is searched.
+@MainActor
+private final class SearchHook {
+    var run: () -> Void = {}
+}
+
 @MainActor
 struct PreSearchChatTests {
     private struct Rig {
         let vm: ChatViewModel
         let engine: ScriptedEngine
         let log: SearchLog
+        let searching: SearchHook
     }
 
     private let answer = ToolResult(
@@ -37,14 +44,16 @@ struct PreSearchChatTests {
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
         let log = SearchLog()
+        let searching = SearchHook()
         let searcher = PreSearcher(isOn: { _ in on }, search: { query, context in
             log.add(query, context)
+            searching.run()
             return answer
         })
         let vm = ChatViewModel(
             thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()),
             models: models, isOnline: { online }, webSearch: searcher)
-        return Rig(vm: vm, engine: engine, log: log)
+        return Rig(vm: vm, engine: engine, log: log, searching: searching)
     }
 
     private func send(_ text: String, on r: Rig) async {
@@ -114,6 +123,19 @@ struct PreSearchChatTests {
         #expect(r.log.queries.count == 1)
         #expect(r.vm.messages.last?.toolSteps.isEmpty == true)
         #expect(r.engine.messagesSeen.lastTexts == ["What is the latest Swift release?"])
+    }
+
+    /// SwiftData traps on a record that is read or written after it was deleted.
+    @Test func aChatDeletedDuringTheSearchAsksNoModel() async throws {
+        let r = try await rig(answer: answer)
+        r.searching.run = { [vm = r.vm] in
+            guard let thread = vm.thread, let context = thread.modelContext else { return }
+            context.delete(thread)
+            try? context.save()
+        }
+        await send("What is the latest Swift release?", on: r)
+        #expect(r.log.queries.count == 1 && r.vm.thread == nil && !r.vm.isBusy)
+        #expect(r.engine.messagesSeen.lastTexts.isEmpty)
     }
 
     @Test func aFailedSearchShowsAFailedRowAndAddsNoContext() async throws {
