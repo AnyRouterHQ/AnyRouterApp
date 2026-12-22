@@ -21,6 +21,10 @@ struct ArtifactViewer: View {
     let record: ArtifactRecord?
     @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var asksToDelete = false
+    /// The record is deleted once this page is gone: the page reads it until then.
+    @State private var deletesOnClose = false
     @State private var asksToPublish = false
     @State private var isPublishing = false
     @State private var publishError: String?
@@ -69,6 +73,26 @@ struct ArtifactViewer: View {
                             .accessibilityIdentifier("artifacts.source")
                     }
                 }
+                if let title = ArtifactListLogic.deleteTitle(current) {
+                    ToolbarSpacer(.flexible, placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) {
+                        Button { asksToDelete = true } label: { Image(systemName: "trash") }
+                            .accessibilityLabel(title)
+                            .accessibilityIdentifier("artifacts.delete")
+                    }
+                }
+            }
+            .alert("Delete “\(item.title)”?", isPresented: $asksToDelete) {
+                Button("Delete from This Device", role: .destructive) {
+                    deletesOnClose = true
+                    dismiss()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(ArtifactListLogic.deleteMessage(current))
+            }
+            .onDisappear {
+                if deletesOnClose, let record { try? ArtifactStore(context: context).delete(record) }
             }
             .alert("Publish to AnyRouter?", isPresented: $asksToPublish) {
                 Button("Publish") { publish() }

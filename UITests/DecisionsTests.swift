@@ -52,9 +52,19 @@ final class DecisionsTests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let saved = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'apps-saved-'")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 5), "the saved app is on the list")
-        saved.swipeLeft()
-        app.buttons["Delete"].tap()
-        XCTAssertTrue(saved.waitForNonExistence(timeout: 5), "swipe to delete removes it")
+        app.choose("Delete", fromMenuOf: saved)
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 5), "Delete in the menu removes it")
+        app.buttons["undo"].tap()
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "Undo puts it back")
+
+        saved.tap()
+        let page = app.navigationBars["Refunds"]
+        XCTAssertTrue(page.waitForExistence(timeout: 10), "a tap opens the saved app")
+        let delete = app.buttons["decisions-delete-app"]
+        app.scrollPage(under: page, until: delete)
+        delete.tap()
+        XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 5), "deleting it from its page goes back to the list")
+        XCTAssertTrue(saved.waitForNonExistence(timeout: 5), "and it is gone")
     }
 
     func testRecentOpensTheListOfEarlierRunsAndCloseReturns() {

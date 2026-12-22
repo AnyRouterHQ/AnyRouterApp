@@ -63,6 +63,14 @@ final class ArtifactStore {
             id: record.localID, title: record.title, kind: record.kind, files: paths.count, revision: record.revision)
     }
 
+    /// Removes the artifact and its files from this device. A page on AnyRouter stays.
+    func delete(_ record: ArtifactRecord) throws {
+        let id = record.localID
+        context.delete(record)
+        try context.save()
+        files.delete(id)
+    }
+
     /// Sends the artifact's files through `send` and keeps the AnyRouter id, version and visibility it answers with. The
     /// view asks the user before every call. Nothing on the record changes when the send fails.
     func publish(_ record: ArtifactRecord, send: @Sendable (ArtifactUpload) async throws -> PublishedArtifact) async throws {

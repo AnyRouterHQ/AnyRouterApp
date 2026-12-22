@@ -6,6 +6,7 @@ struct IntegrationsSettingsView: View {
 
     @State private var showsAdd = false
     @State private var detail: ToolSource?
+    @State private var removing: ToolSource?
 
     private var store: IntegrationsStore { app.integrations }
 
@@ -30,6 +31,17 @@ struct IntegrationsSettingsView: View {
         // The model list carries the tools capability, so it is read again when the switch moves.
         .onChange(of: settings.onDeviceTools) { Task { await app.models.refresh() } }
         .navigationDestination(item: $detail) { ToolSourceScreen(source: $0) }
+        .confirmationDialog(
+            "Remove \(removing?.title ?? "server")?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible, presenting: removing
+        ) { source in
+            Button("Remove", role: .destructive) {
+                if let server = source.server { store.removeServer(server) }
+            }
+        } message: { _ in
+            Text("Its saved token is deleted from this device.")
+        }
         .sheet(isPresented: $showsAdd) { AddMCPServerSheet().formSwitches() }
         .task { await store.refreshAll() }
     }
@@ -51,11 +63,14 @@ struct IntegrationsSettingsView: View {
 
     private func customSection(_ sources: [ToolSource]) -> some View {
         Section {
-            ForEach(sources) { source in ToolSourceRow(source: source) { detail = $0 } }
-                .onDelete { offsets in
-                    let doomed = offsets.compactMap { sources[$0].server }
-                    doomed.forEach { store.removeServer($0) }
-                }
+            ForEach(sources) { source in
+                ToolSourceRow(source: source) { detail = $0 }
+                    .rowActions {
+                        Button("Details", systemImage: "info.circle") { detail = source }
+                    } delete: {
+                        Button("Remove", systemImage: "trash", role: .destructive) { removing = source }
+                    }
+            }
             Button("Add MCP server") { showsAdd = true }
         } header: {
             Text(ToolSource.Group.custom.title)

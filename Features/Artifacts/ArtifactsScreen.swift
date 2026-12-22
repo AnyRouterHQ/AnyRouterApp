@@ -22,6 +22,7 @@ struct ArtifactsScreen: View {
     @State private var remote = ArtifactListLogic.RemoteState.loading
     @State private var query = ""
     @State private var signInError: String?
+    @State private var deleting: ArtifactListItem?
 
     var body: some View {
         let signedIn = app.account.state.isSignedIn
@@ -55,6 +56,15 @@ struct ArtifactsScreen: View {
         .navigationDestination(for: ArtifactListItem.self) { item in
             ArtifactViewer(item: item, record: records.first { $0.localID == item.localID })
         }
+        .confirmationDialog(
+            "Delete “\(deleting?.title ?? "artifact")”?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible, presenting: deleting
+        ) { item in
+            Button("Delete from This Device", role: .destructive) { delete(item) }
+        } message: { item in
+            Text(ArtifactListLogic.deleteMessage(item))
+        }
     }
 
     private func row(_ item: ArtifactListItem) -> some View {
@@ -71,14 +81,9 @@ struct ArtifactsScreen: View {
             }
         }
         .accessibilityIdentifier("artifacts.row.\(item.id)")
-        .swipeActions {
-            if let id = item.localID, let title = ArtifactListLogic.deleteTitle(item) {
-                Button(role: .destructive) { delete(id) } label: { Label(title, systemImage: "trash") }
-            }
-            if let url = ArtifactListLogic.shareURL(item) {
-                ShareLink(item: url) { Label("Share Link", systemImage: "square.and.arrow.up") }
-            }
-        }
+        // Open and Share Link are buttons on the artifact's page, so VoiceOver needs only Delete here.
+        .accessibilityActions { deleteButton(item) }
+        // Not `rowActions`: this menu has a preview.
         .contextMenu {
             if let url = item.url {
                 Link(destination: url) { Label("Open on AnyRouter", systemImage: "safari") }
@@ -86,15 +91,20 @@ struct ArtifactsScreen: View {
             if let url = ArtifactListLogic.shareURL(item) {
                 ShareLink(item: url) { Label("Share Link", systemImage: "square.and.arrow.up") }
             }
-            if let id = item.localID, let title = ArtifactListLogic.deleteTitle(item) {
-                Button(role: .destructive) { delete(id) } label: { Label(title, systemImage: "trash") }
-            }
+            Section { deleteButton(item) }
         } preview: {
             // A long press previews the artifact. The preview is its own window, so it is handed what the viewer reads.
             ArtifactPreviewBody(item: item, record: records.first { $0.localID == item.localID })
                 .frame(idealWidth: 340, idealHeight: 460)
                 .environment(app)
                 .environment(settings)
+        }
+    }
+
+    @ViewBuilder
+    private func deleteButton(_ item: ArtifactListItem) -> some View {
+        if let title = ArtifactListLogic.deleteTitle(item) {
+            Button(title, systemImage: "trash", role: .destructive) { deleting = item }
         }
     }
 
@@ -139,10 +149,8 @@ struct ArtifactsScreen: View {
         }
     }
 
-    private func delete(_ id: UUID) {
-        guard let record = records.first(where: { $0.localID == id }) else { return }
-        context.delete(record)
-        try? context.save()
-        ArtifactFiles.shared.delete(id)
+    private func delete(_ item: ArtifactListItem) {
+        guard let record = records.first(where: { $0.localID == item.localID }) else { return }
+        try? ArtifactStore(context: context).delete(record)
     }
 }

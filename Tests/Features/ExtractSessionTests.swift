@@ -277,8 +277,14 @@ struct ExtractSessionTests {
         session.setKind(.money, ofCustomField: "Tip")
         session.setKind(.date, ofCustomField: "Nope")
         #expect(session.activeFields.map(\.kind) == [.money, .text])
-        session.removeCustomFields(at: IndexSet(integer: 0))
+        let undo = try #require(session.removeCustomField("Tip"))
         #expect(session.activeFields.map(\.name) == ["Order number"])
+        undo()
+        #expect(session.activeFields.map(\.name) == ["Tip", "Order number"], "Undo puts it back in its place")
+        #expect(session.activeFields.first?.kind == .money, "with the kind the user chose")
+        undo()
+        #expect(session.activeFields.count == 2, "a name is in the list once")
+        #expect(session.removeCustomField("Nope") == nil)
     }
 
     @Test func theDemoStagesBuildUp() async throws {

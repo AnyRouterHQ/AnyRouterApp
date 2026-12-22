@@ -165,15 +165,24 @@ struct DecisionsStoreTests {
         #expect(store.selectedModel?.wireID == "anyrouter/decision")
     }
 
-    @Test func questionsCanBeAddedAndDeleted() {
+    @Test func questionsCanBeAddedRemovedAndPutBack() throws {
         let store = newStore()
         for name in ["a", "b", "c"] {
             store.addQuestion()
             store.questions[store.questions.count - 1].prompt = name
         }
-        store.deleteQuestions(at: IndexSet(integer: 1))
-        #expect(store.questions.map(\.prompt) == ["a", "c"])
         #expect(store.questions.allSatisfy { $0.kind == .yesNo })
+        let middle = store.questions[1].id
+        let undo = try #require(store.removeQuestion(middle))
+        #expect(store.questions.map(\.prompt) == ["a", "c"])
+        undo()
+        #expect(store.questions.map(\.prompt) == ["a", "b", "c"])
+
+        let undoLast = try #require(store.removeQuestion(store.questions[2].id))
+        store.questions = []
+        undoLast()
+        #expect(store.questions.map(\.prompt) == ["c"], "its place can be gone by the time of the undo")
+        #expect(store.removeQuestion(middle) == nil)
     }
 
     @Test func aScoreQuestionStartsWithTenLevels() {
@@ -471,6 +480,27 @@ struct DecisionsStoreTests {
         let app = try #require(records.first?.app)
         #expect(app.title == "Refunds" && app.questions.map(\.prompt) == ["Is it urgent?"] && app.samples.first?.text == "Please refund my order")
         #expect(DecisionAppsLogic.problem(with: app) == nil)
+        withExtendedLifetime(container) {}
+    }
+
+    @Test func aDeletedAppComesBackWithUndoInItsOldPlace() async throws {
+        let (container, context) = try makeContext()
+        let store = await makeStore(context: context)
+        #expect(store.saveApp(named: "Refunds") == nil)
+        let record = try #require(try context.fetch(FetchDescriptor<SavedDecisionApp>()).first)
+        record.createdAt = Date(timeIntervalSince1970: 5)
+        let app = try #require(record.app)
+
+        store.deleteApp("another")
+        #expect(store.undo == nil)
+        store.deleteApp(app.id)
+        #expect(try context.fetchCount(FetchDescriptor<SavedDecisionApp>()) == 0)
+        let notice = try #require(store.undo)
+        #expect(notice.text == "Refunds deleted")
+        notice.undo()
+        let back = try #require(try context.fetch(FetchDescriptor<SavedDecisionApp>()).first)
+        #expect(back.app == app, "its runs still open it, and its row is the same")
+        #expect(back.createdAt == Date(timeIntervalSince1970: 5), "the list is sorted by this date")
         withExtendedLifetime(container) {}
     }
 

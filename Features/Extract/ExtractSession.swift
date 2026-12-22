@@ -76,9 +76,17 @@ final class ExtractSession {
         clearAnswers()
     }
 
-    func removeCustomFields(at offsets: IndexSet) {
-        customFields.remove(atOffsets: offsets)
+    /// Takes a field out. What it returns puts the field back in its place.
+    func removeCustomField(_ name: String) -> (@MainActor () -> Void)? {
+        guard let index = customFields.firstIndex(where: { $0.name == name }) else { return nil }
+        let field = customFields.remove(at: index)
         clearAnswers()
+        return {
+            // The user may have typed the same name again since.
+            guard !self.customFields.contains(where: { $0.name == name }) else { return }
+            self.customFields.insert(field, at: min(index, self.customFields.count))
+            self.clearAnswers()
+        }
     }
 
     func setKind(_ kind: FieldSpec.Kind, ofCustomField name: String) {

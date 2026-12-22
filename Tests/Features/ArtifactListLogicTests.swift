@@ -158,10 +158,12 @@ struct ArtifactListLogicTests {
         #expect(ArtifactListLogic.shareURL(item(.local(deviceID))) == nil)
     }
 
-    @Test func theSwipeDeletesADeviceArtifactAndOnlyRemovesAPublishedOnesCopy() {
+    @Test func deletingADeviceArtifactIsForGoodAndAPublishedOneKeepsItsPage() {
         #expect(ArtifactListLogic.deleteTitle(item(.local(deviceID))) == "Delete")
         #expect(ArtifactListLogic.deleteTitle(item(.both(local: deviceID, remote: "r1"))) == "Remove")
         #expect(ArtifactListLogic.deleteTitle(item(.remote("r1"))) == nil)
+        #expect(ArtifactListLogic.deleteMessage(item(.local(deviceID))).contains("cannot be undone"))
+        #expect(ArtifactListLogic.deleteMessage(item(.both(local: deviceID, remote: "r1"))).contains("The page on AnyRouter stays"))
         #expect(item(.remote("r1")).localID == nil && item(.remote("r1")).id == "r1" && item(.local(deviceID)).remoteID == nil)
     }
 

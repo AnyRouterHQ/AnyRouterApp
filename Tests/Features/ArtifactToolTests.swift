@@ -102,6 +102,15 @@ struct ArtifactStoreTests {
         #expect(try store().record(record.localID) === record)
     }
 
+    @Test func deleteRemovesTheRecordAndEveryFile() throws {
+        let store = store()
+        let record = try made(store)
+        let id = record.localID
+        try store.delete(record)
+        #expect(try store.record(id) == nil)
+        #expect(files.data(of: "index.html", in: id) == nil && files.data(of: "app.js", in: id) == nil)
+    }
+
     @Test func aStoreWithoutAClockStampsTheCurrentDate() throws {
         let before = Date()
         let store = ArtifactStore(context: context, files: files)

@@ -10,6 +10,8 @@ struct DecisionRunnerScreen: View {
     @State private var showsSaveApp = false
     @State private var appName = ""
     @State private var saveError: String?
+    @State private var undo: UndoNotice?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         @Bindable var store = app.decisions
@@ -34,6 +36,15 @@ struct DecisionRunnerScreen: View {
             }
             if let saveError { Section { ErrorLabel(saveError) } }
             resultSections(store)
+            if let current = store.app, store.savedApps.contains(where: { $0.id == current.id }) {
+                Section {
+                    Button("Delete App", role: .destructive) {
+                        dismiss()
+                        store.deleteApp(current.id)
+                    }
+                    .accessibilityIdentifier("decisions-delete-app")
+                }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(store.app?.title ?? "Custom decision")
@@ -48,6 +59,7 @@ struct DecisionRunnerScreen: View {
                     .accessibilityIdentifier("decisions-recent")
             }
         }
+        .undoBar($undo)
         .bottomActionBar(id: "decisions-run", isEnabled: store.canRun) {
             focus = nil
             Task { await store.run() }
@@ -127,8 +139,12 @@ struct DecisionRunnerScreen: View {
                 }
             }
         } else {
-            ForEach(store.questions) { $question in QuestionRow(question: $question, focus: $focus) }
-                .onDelete { store.wrappedValue.deleteQuestions(at: $0) }
+            ForEach(store.questions) { $question in
+                QuestionRow(question: $question, focus: $focus) {
+                    focus = nil
+                    undo = store.wrappedValue.removeQuestion(question.id).map { UndoNotice(text: "Question removed", undo: $0) }
+                }
+            }
             Menu {
                 Button("Yes/No", systemImage: "checkmark.circle") { store.wrappedValue.addQuestion(.yesNo) }
                 Button("Choice", systemImage: "list.bullet") { store.wrappedValue.addQuestion(.choice) }
@@ -194,9 +210,24 @@ private enum DecisionField: Hashable {
 private struct QuestionRow: View {
     @Binding var question: QuestionDraft
     var focus: FocusState<DecisionField?>.Binding
+    let onRemove: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // The menu is on this line only: a long press in the text fields below selects text.
+            HStack(spacing: 8) {
+                Text("Question").font(.subheadline).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button(role: .destructive, action: onRemove) {
+                    Label("Remove question", systemImage: "trash").labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("decisions-remove-question")
+            }
+            .contentShape(.rect)
+            .contextMenu { Button("Remove", systemImage: "trash", role: .destructive, action: onRemove) }
             Picker("Type", selection: $question.kind) {
                 ForEach(QuestionDraft.Kind.allCases) { Text($0.title).tag($0) }
             }

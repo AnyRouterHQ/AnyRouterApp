@@ -195,6 +195,12 @@ enum ArtifactListLogic {
         }
     }
 
+    static func deleteMessage(_ item: ArtifactListItem) -> String {
+        item.remoteID == nil
+            ? "Its files are removed from this device. This cannot be undone."
+            : "The copy on this device is removed. The page on AnyRouter stays."
+    }
+
     /// How the app draws an artifact when its row is tapped. From the files on the device: a page and an SVG in a web
     /// view with no network, the Markdown kinds as formatted text, a sheet as a table, code as its source. A diagram, a
     /// React component, a whiteboard, a design board and an animation need AnyRouter's viewer: it draws them once they

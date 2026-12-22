@@ -14,6 +14,9 @@ final class DecisionsStore {
     private(set) var apps: [DecisionApp] = []
     private(set) var appsError: String?
     var savedApps: [DecisionApp] = []
+    /// The Undo for a deleted app. It is kept here because the delete can come from the app's page and the Undo shows on
+    /// the list behind it.
+    var undo: UndoNotice?
     var isSignedIn = true
     private(set) var app: DecisionApp?
     var state = ""
@@ -122,11 +125,29 @@ final class DecisionsStore {
         }
     }
 
+    func deleteApp(_ id: String) {
+        guard let context, let record = try? context.fetch(FetchDescriptor<SavedDecisionApp>()).first(where: { $0.app?.id == id }),
+              let app = record.app else { return }
+        let createdAt = record.createdAt
+        context.delete(record)
+        try? context.save()
+        undo = UndoNotice(text: "\(app.title) deleted") {
+            guard let back = try? SavedDecisionApp(app: app, createdAt: createdAt) else { return }
+            context.insert(back)
+            try? context.save()
+        }
+    }
+
     func addQuestion(_ kind: QuestionDraft.Kind = .yesNo) {
         questions.append(QuestionDraft(kind: kind, list: kind == .rubric ? DecisionsLogic.defaultLevels : ""))
     }
 
-    func deleteQuestions(at offsets: IndexSet) { questions.remove(atOffsets: offsets) }
+    /// Takes a question out. What it returns puts the question back in its place.
+    func removeQuestion(_ id: QuestionDraft.ID) -> (@MainActor () -> Void)? {
+        guard let index = questions.firstIndex(where: { $0.id == id }) else { return nil }
+        let question = questions.remove(at: index)
+        return { self.questions.insert(question, at: min(index, self.questions.count)) }
+    }
 
     func addImages(_ sources: [Data]) async {
         let room = DecisionsLogic.slots(adding: sources.count, held: images.count)

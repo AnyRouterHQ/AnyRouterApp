@@ -14,7 +14,7 @@ struct AppsSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            AppsScreen(showsRecent: $showsRecent, listsArtifacts: isTab)
+            AppsScreen(showsRecent: $showsRecent, listsArtifacts: isTab) { path.append($0) }
                 .toolbar {
                     if !isTab {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
@@ -81,15 +81,15 @@ struct AppRunnerEntry: View {
 
 struct AppsScreen: View {
     @Environment(AppState.self) private var app
-    @Environment(\.modelContext) private var context
     @Query(sort: \SavedDecisionApp.createdAt, order: .reverse) private var saved: [SavedDecisionApp]
     @Environment(ShellModel.self) private var shell
     @Binding var showsRecent: Bool
     /// The Apps tab carries the Bots row, and the Artifacts row the chat drawer used to have.
     var listsArtifacts = false
+    let open: (AppsRoute) -> Void
 
     var body: some View {
-        let store = app.decisions
+        @Bindable var store = app.decisions
         let signedIn = app.account.state.isSignedIn
         List {
             if let error = store.appsError {
@@ -108,16 +108,21 @@ struct AppsScreen: View {
             ForEach(AppsLogic.sections(bundled: store.apps, saved: saved.compactMap { $0.app })) { section in
                 Section(section.title) {
                     ForEach(section.entries) { entry in
-                        AppRow(model: AppsLogic.row(entry, signedIn: signedIn), route: entry.route)
-                            .swipeActions {
-                                if case .saved(let savedApp) = entry {
-                                    Button(role: .destructive) { delete(savedApp) } label: { Label("Delete", systemImage: "trash") }
-                                }
+                        let row = AppRow(model: AppsLogic.row(entry, signedIn: signedIn), route: entry.route)
+                        if case .saved(let savedApp) = entry {
+                            row.rowActions {
+                                Button("Open", systemImage: "arrow.up.forward.app") { open(entry.route) }
+                            } delete: {
+                                Button("Delete", systemImage: "trash", role: .destructive) { store.deleteApp(savedApp.id) }
                             }
+                        } else {
+                            row
+                        }
                     }
                 }
             }
         }
+        .undoBar($store.undo)
         .navigationTitle("Apps")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -127,11 +132,5 @@ struct AppsScreen: View {
             }
         }
         .onChange(of: saved.map(\.id), initial: true) { store.savedApps = saved.compactMap { $0.app } }
-    }
-
-    private func delete(_ savedApp: DecisionApp) {
-        guard let record = saved.first(where: { $0.app?.id == savedApp.id }) else { return }
-        context.delete(record)
-        try? context.save()
     }
 }

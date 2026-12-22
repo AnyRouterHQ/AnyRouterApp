@@ -144,6 +144,19 @@ final class ArtifactsFlowTests: XCTestCase {
         audit(app, "published viewer")
     }
 
+    func testAnArtifactIsDeletedFromItsPageAfterAsking() {
+        let app = XCUIApplication.launchedOnDemoData()
+        openArtifacts(app)
+        XCTAssertTrue(app.element(notesRow).waitForExistence(timeout: 10))
+        XCTAssertTrue(open(app, row: notesRow, title: "Launch notes"), "the notes open")
+        app.buttons["artifacts.delete"].tap()
+        let confirm = app.alerts.buttons["Delete from This Device"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "deleting files asks first")
+        confirm.tap()
+        XCTAssertTrue(app.navigationBars["Artifacts"].waitForExistence(timeout: 5), "back on the list")
+        XCTAssertTrue(app.element(notesRow).waitForNonExistence(timeout: 5), "the artifact is gone")
+    }
+
     func testSignedOutTheDeviceRowsStayAndAnyRouterAsksForSignIn() {
         let app = XCUIApplication.launchedOnDemoData(extra: ["-ARDemoSignedOut", "YES"])
         openArtifacts(app)

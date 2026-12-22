@@ -26,6 +26,8 @@ struct ExtractScreen: View {
     @State private var showsAddField = false
     @State private var newFieldName = ""
     @State private var showsModelPicker = false
+    @State private var undo: UndoNotice?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isSignedIn: Bool {
         if case .signedIn = app.account.state { return true }
@@ -47,7 +49,7 @@ struct ExtractScreen: View {
             .onChange(of: session.selectedFieldID) {
                 guard let offset = session.selectedRange?.lowerBound,
                       let line = ExtractLogic.lineID(containing: offset, in: session.lines) else { return }
-                withAnimation { proxy.scrollTo(line, anchor: .center) }
+                withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(line, anchor: .center) }
             }
         }
         .navigationTitle("Extract")
@@ -58,6 +60,7 @@ struct ExtractScreen: View {
                 ToolbarItem(placement: .topBarTrailing) { ShareLink(item: ExtractLogic.exported(session.fields)) }
             }
         }
+        .undoBar($undo)
         .bottomActionBar(id: "extract-run", isEnabled: session.canExtract) {
             Task { await session.extract() }
         } label: {
@@ -154,12 +157,7 @@ struct ExtractScreen: View {
             }
             .accessibilityIdentifier("extract-preset")
             if session.preset.isCustom {
-                ForEach(session.customFields) { field in
-                    Picker(field.name, selection: Binding(get: { field.kind }, set: { session.setKind($0, ofCustomField: field.name) })) {
-                        ForEach(FieldSpec.Kind.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                }
-                .onDelete { session.removeCustomFields(at: $0) }
+                ForEach(session.customFields) { customField($0) }
                 Button { showsAddField = true } label: { Label("Add field", systemImage: "plus") }
                     .accessibilityIdentifier("extract-add-field")
             }
@@ -168,6 +166,27 @@ struct ExtractScreen: View {
         } footer: {
             if !session.preset.isCustom { Text(session.preset.fields.map(\.name).joined(separator: ", ")) }
         }
+    }
+
+    private func customField(_ field: FieldSpec) -> some View {
+        HStack(spacing: 8) {
+            Picker(field.name, selection: Binding(get: { field.kind }, set: { session.setKind($0, ofCustomField: field.name) })) {
+                ForEach(FieldSpec.Kind.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Button(role: .destructive) { remove(field) } label: {
+                Label("Remove \(field.name)", systemImage: "trash").labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.borderless)
+        }
+        .rowActions {
+            Button("Remove", systemImage: "trash", role: .destructive) { remove(field) }
+        }
+    }
+
+    private func remove(_ field: FieldSpec) {
+        undo = session.removeCustomField(field.name).map { UndoNotice(text: "\(field.name) removed", undo: $0) }
     }
 
     private var resultSection: some View {
