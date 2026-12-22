@@ -1,7 +1,7 @@
 import XCTest
 
 /// "Scroll to bottom not working" (operator): a long chat opens at its end, and the jump arrow brings the end into view
-/// and goes away. The end is the last reply's footer (Regenerate shows only there) sitting above the composer. With a
+/// and goes away. The end is the last reply's footer sitting above the composer. With a
 /// LazyVStack the jump landed on estimated row heights and the last row was not even laid out (bisect 46129022686).
 @MainActor
 final class ScrollEndTests: XCTestCase {
@@ -19,7 +19,10 @@ final class ScrollEndTests: XCTestCase {
 
     private func assertAtTheEnd(_ app: XCUIApplication, _ what: String) {
         sleep(2)
-        let end = app.buttons["reply.regenerate"]
+        // The More button of the last reply in the list.
+        let menus = app.buttons.matching(identifier: "reply.more")
+        XCTAssertTrue(menus.firstMatch.waitForExistence(timeout: 5), "\(what): the replies have a footer")
+        let end = menus.element(boundBy: menus.count - 1)
         let input = app.descendants(matching: .any)["composer.input"]
         XCTAssertTrue(end.waitForExistence(timeout: 5), "\(what): the last reply's footer exists")
         XCTAssertTrue(end.isHittable, "\(what): the last reply's footer is on screen, not under the composer (footer \(end.frame), field \(input.frame))")

@@ -1,27 +1,27 @@
 import SwiftUI
 
+/// The quiet row under a reply: Copy, what the reply used (sources, memories), and one menu with everything else.
 struct ReplyFooterRow: View {
     let message: MessageRecord
     let footer: ReplyFooter
     var onRegenerate: () -> Void
+    var onReport: () -> Void
 
     @Environment(AppState.self) private var app
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var showsSources = false
     @State private var showsDetails = false
     @State private var showsMemories = false
 
     var body: some View {
-        Group {
-            if ReplyFooterLayout.preferred(isAccessibilitySize: typeSize.isAccessibilitySize) == .stacked {
-                stacked
-            } else {
-                ViewThatFits(in: .horizontal) {
-                    inline
-                    stacked
-                }
-            }
+        HStack(spacing: 0) {
+            CopyButton(text: message.content, iconFont: .title3, symbol: "square.on.square", tint: .primary)
+                .hoverEffect(.highlight)
+                .accessibilityIdentifier("reply.copy")
+            if isReading { stopReadingButton }
+            sourcesButton
+            memoriesButton
+            moreMenu
         }
         .sheet(isPresented: $showsSources) { SourcesSheet(sources: footer.sources) }
         .sheet(isPresented: $showsMemories) { MemoriesUsedSheet(hits: message.memoryHits) }
@@ -30,115 +30,60 @@ struct ReplyFooterRow: View {
         }
     }
 
-    private var inline: some View {
-        HStack(spacing: 0) {
-            icons
-            caption
-                .frame(minWidth: ReplyFooterLayout.minCaptionWidth, idealWidth: ReplyFooterLayout.minCaptionWidth,
-                       maxWidth: .infinity, alignment: .leading)
-            moreButton
-        }
+    private var isReading: Bool { app.speaker.speakingID == message.id }
+
+    private func toggleReading() {
+        app.speaker.toggle(messageID: message.id, text: message.content, hub: app.voice)
     }
 
-    private var stacked: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                icons
-                Spacer(minLength: 0)
-                moreButton
+    /// Only while this reply is read aloud, so the voice can be stopped without opening the menu.
+    private var stopReadingButton: some View {
+        Button { toggleReading() } label: { FooterIcon(name: "stop.circle") }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.primary)
+            .hoverEffect(.highlight)
+            .accessibilityLabel("Stop reading")
+            .accessibilityIdentifier("reply.stopReading")
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Section {
+                ForEach(footer.menu.filter { $0 != .report }, id: \.self) { menuItem($0) }
+            } header: {
+                if let model = footer.model { Text(model) }
             }
-            caption
-                .padding(.bottom, 4)
+            Section { menuItem(.report) }
+        } label: {
+            FooterIcon(name: "ellipsis")
         }
-    }
-
-    private var icons: some View {
-        HStack(spacing: 0) {
-            actions
-            sourcesButton
-            memoriesButton
-        }
+        .foregroundStyle(.primary)
+        .hoverEffect(.highlight)
+        .accessibilityLabel("More")
+        .accessibilityHint("Shows what you can do with this reply")
+        .accessibilityIdentifier("reply.more")
     }
 
     @ViewBuilder
-    private var caption: some View {
-        if footer.showsMore {
-            Button { showsDetails = true } label: { captionLabel.frame(minHeight: 44).contentShape(.rect) }
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-                .accessibilityHint("Shows all the details of this reply")
-                .accessibilityIdentifier("response-details")
-        } else if footer.caption != nil || footer.summary.showsAppleLogo {
-            captionLabel.frame(minHeight: 44)
-        }
-    }
-
-    private var captionLabel: some View {
-        HStack(spacing: 4) {
-            if footer.summary.showsAppleLogo {
-                Image(systemName: "apple.logo")
-                    .font(.title3)
-                    .accessibilityLabel(footer.summary.model == "Apple Cloud" ? "Apple Foundation, cloud" : "Apple Foundation")
-            }
-            if let text = footer.caption {
-                Text(text).lineLimit(typeSize.isAccessibilitySize ? nil : 1).truncationMode(.tail)
-            }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 8)
-    }
-
-    @ViewBuilder
-    private var moreButton: some View {
-        if footer.showsMore {
-            Button { showsDetails = true } label: { FooterIcon(name: "ellipsis") }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.primary)
-                .hoverEffect(.highlight)
-                .accessibilityLabel("More")
-                .accessibilityHint("Shows all the details of this reply")
-                .accessibilityIdentifier("reply.more")
-        }
-    }
-
-    @ViewBuilder
-    private var actions: some View {
-        ForEach(footer.actions, id: \.self) { action in
-            switch action {
-            case .copy:
-                CopyButton(text: message.content, iconFont: .title3, symbol: "square.on.square", tint: .primary)
-                    .hoverEffect(.highlight)
-                    .accessibilityIdentifier("reply.copy")
-            case .share:
-                ShareLink(item: message.content) {
-                    FooterIcon(name: "square.and.arrow.up")
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.primary)
-                .hoverEffect(.highlight)
-                .accessibilityLabel("Share")
+    private func menuItem(_ action: ReplyFooter.Action) -> some View {
+        switch action {
+        case .share:
+            ShareLink(item: message.content) { Label("Share", systemImage: "square.and.arrow.up") }
                 .accessibilityIdentifier("reply.share")
-            case .readAloud:
-                let reading = app.speaker.speakingID == message.id
-                Button { app.speaker.toggle(messageID: message.id, text: message.content, hub: app.voice) } label: {
-                    FooterIcon(name: reading ? "stop.circle" : "speaker.wave.2")
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.primary)
-                .hoverEffect(.highlight)
-                .accessibilityLabel(reading ? "Stop reading" : "Read aloud")
-                .accessibilityIdentifier("reply.readAloud")
-            case .regenerate:
-                Button(action: onRegenerate) {
-                    FooterIcon(name: "arrow.clockwise")
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(.primary)
-                .hoverEffect(.highlight)
-                .accessibilityLabel("Regenerate")
-                .accessibilityIdentifier("reply.regenerate")
+        case .readAloud:
+            Button(isReading ? "Stop Reading" : "Read Aloud", systemImage: isReading ? "stop.circle" : "speaker.wave.2") {
+                toggleReading()
             }
+            .accessibilityIdentifier("reply.readAloud")
+        case .regenerate:
+            Button("Regenerate", systemImage: "arrow.clockwise", action: onRegenerate)
+                .accessibilityIdentifier("reply.regenerate")
+        case .details:
+            Button("Details", systemImage: "info.circle") { showsDetails = true }
+                .accessibilityIdentifier("response-details")
+        case .report:
+            Button("Report", systemImage: "flag", action: onReport)
+                .accessibilityIdentifier("reply.report")
         }
     }
 

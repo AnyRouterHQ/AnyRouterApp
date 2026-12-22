@@ -467,8 +467,14 @@ final class ScreenshotTests: XCTestCase {
             let sources = app.buttons["reply.sources"].firstMatch
             XCTAssertTrue(sources.waitForExistence(timeout: 5))
             XCTAssertEqual(sources.label, "5 sources", "six results, one of them the same page twice")
-            XCTAssertTrue(app.buttons["reply.share"].exists, "Share is an icon in the footer row")
             capture("reply-sources", appearance)
+            app.buttons["reply.more"].firstMatch.tap()
+            let share = app.descendants(matching: .any)["reply.share"]
+            XCTAssertTrue(share.waitForExistence(timeout: 5), "Share is in the reply's menu")
+            waitUntilHittable(share)
+            capture("reply-menu", appearance)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            XCTAssertTrue(share.waitForNonExistence(timeout: 5), "a tap outside closes the menu")
             sources.tap()
             XCTAssertTrue(app.navigationBars["Sources"].waitForExistence(timeout: 5))
             let first = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "docs.example.com")).firstMatch
@@ -508,15 +514,15 @@ final class ScreenshotTests: XCTestCase {
             showSidebar(app)
             tapRow(app.staticTexts["Switch models in a chat"])
             XCTAssertTrue(app.staticTexts["chat.event.model"].waitForExistence(timeout: 10), "the switch note sits between the replies")
-            // A free cloud reply, a paid one and a local one, each with its own footer line.
-            let paid = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "$0.0004")).firstMatch
-            XCTAssertTrue(paid.waitForExistence(timeout: 5), "the paid reply shows its price")
-            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Gemma 4 E2B")).firstMatch.exists, "the local reply has a line")
-            let free = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Nemotron 3.5")).firstMatch
-            XCTAssertTrue(free.exists, "the free reply has a line too")
-            XCTAssertFalse(free.label.contains("$"), "a free reply shows no price")
+            // A free cloud reply, a paid one and a local one, each with its own footer.
+            let menus = app.buttons.matching(identifier: "reply.more")
+            XCTAssertTrue(FlowWait.until(5) { menus.count == 3 }, "each of the three replies has its menu, found \(menus.count)")
             capture("response-footer", appearance)
-            paid.tap()
+            menus.element(boundBy: 1).tap()
+            let details = app.descendants(matching: .any)["response-details"]
+            XCTAssertTrue(details.waitForExistence(timeout: 5), "the menu offers the details")
+            waitUntilHittable(details)
+            details.tap()
             XCTAssertTrue(app.buttons["reply.details.copy-all"].waitForExistence(timeout: 5), "the details sheet opens")
             capture("response-details", appearance)
             // Request ID is the last section of a lazy list in a half-height sheet: it is built once scrolled to.

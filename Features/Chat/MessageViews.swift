@@ -107,7 +107,7 @@ struct MessageRow: View {
             ForEach(parts) { part in
                 switch part {
                 case .reasoning(let trace, let isStreaming): ReasoningRow(trace: trace, isStreaming: isStreaming)
-                case .toolStep(let calls): ToolChainView(steps: calls, answerStarted: answerStarted)
+                case .toolStep(let calls): ToolChainView(steps: calls)
                 case .subagent(let subagent): SubagentCard(subagent: subagent)
                 case .text(let text):
                     MarkdownReply(text: text).environment(\.replyMenuActions, replyMenu)
@@ -161,7 +161,7 @@ struct MessageRow: View {
                 showsDetails: showsDetails, requestedName: message.modelName, requestedID: message.modelID,
                 metadata: message.metadata, steps: steps,
                 reasoningMs: message.reasoning?.durationMs) {
-                ReplyFooterRow(message: message, footer: footer, onRegenerate: onRegenerate)
+                ReplyFooterRow(message: message, footer: footer, onRegenerate: onRegenerate) { report.asking = true }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

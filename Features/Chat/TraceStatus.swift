@@ -18,6 +18,4 @@ enum TraceStatus: Equatable, Sendable {
         case .cancelled: String(localized: "Cancelled")
         }
     }
-
-    var staysVisible: Bool { self == .failed || self == .denied }
 }

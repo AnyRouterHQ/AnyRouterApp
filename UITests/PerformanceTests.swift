@@ -88,7 +88,7 @@ final class PerformanceTests: XCTestCase {
             // isHittable is not a key path XCUITest predicates accept (bakeoff perf 46065091039 failed on it), so filter here.
             app.buttons.matching(NSPredicate(format: "label == %@", "New chat")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
             send("Write something long", in: app)
-            XCTAssertTrue(app.buttons["Regenerate"].waitForExistence(timeout: 90), "reply did not finish")
+            XCTAssertTrue(app.buttons["reply.more"].firstMatch.waitForExistence(timeout: 90), "reply did not finish")
         }
         app.terminate()
     }

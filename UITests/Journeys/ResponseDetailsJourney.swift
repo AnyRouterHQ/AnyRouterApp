@@ -42,16 +42,28 @@ final class ResponseDetailsJourney: JourneyCase {
         sleep(1)
     }
 
+    /// Opens the reply's menu, looks for Details, and closes the menu again.
+    private func menuOffersDetails(_ app: XCUIApplication) -> Bool {
+        let more = app.buttons["reply.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "the reply has its menu")
+        more.tap()
+        let share = app.descendants(matching: .any)["reply.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "the menu opens")
+        let offers = app.descendants(matching: .any)["response-details"].exists
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertTrue(waitGone(share, timeout: 5), "the menu closes")
+        return offers
+    }
+
     func testResponseDetailsToggleShowsHidesAndPersists() {
         runPasses { app, pass in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             send("Hello there", app)
-            let details = app.descendants(matching: .any)["response-details"]
-            XCTAssertTrue(details.waitForExistence(timeout: 5), "details line is shown by default")
+            XCTAssertTrue(menuOffersDetails(app), "a reply offers its details by default")
             step("details-default-on")
 
             setToggle(false, in: "Hello there", app)
-            XCTAssertTrue(waitGone(details, timeout: 5), "turning the toggle off hides the line at once")
+            XCTAssertFalse(menuOffersDetails(app), "turning the toggle off takes the details away at once")
             step("details-hidden")
             app.terminate()
 
@@ -59,11 +71,11 @@ final class ResponseDetailsJourney: JourneyCase {
             XCTAssertTrue(relaunched.buttons["Model"].waitForExistence(timeout: 15))
             send("Hello again", relaunched)
             sleep(1)
-            XCTAssertFalse(relaunched.descendants(matching: .any)["response-details"].exists, "the choice survives a relaunch")
+            XCTAssertFalse(menuOffersDetails(relaunched), "the choice survives a relaunch")
             step("relaunch-details-still-hidden")
 
             setToggle(true, in: "Hello again", relaunched)
-            XCTAssertTrue(relaunched.descendants(matching: .any)["response-details"].waitForExistence(timeout: 5), "turning it back on shows the line")
+            XCTAssertTrue(menuOffersDetails(relaunched), "turning it back on brings the details back")
             step("details-back-on")
         }
     }

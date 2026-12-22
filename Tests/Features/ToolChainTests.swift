@@ -17,13 +17,13 @@ struct ToolChainTests {
     }
 
     @Test func rowsKeepTheOrderOfTheCalls() {
-        let chain = ToolChain(steps: [makeStep("b"), makeStep("a"), makeStep("c")], answerStarted: false)
+        let chain = ToolChain(steps: [makeStep("b"), makeStep("a"), makeStep("c")])
         #expect(chain.rows.map(\.id) == ["b", "a", "c"])
     }
 
     @Test func aCallWithoutAResultIsRunningThenDoneOrFailedOrCancelled() {
         func status(_ result: ToolResult?) -> TraceStatus {
-            ToolChain(steps: [makeStep("1", result: result)], answerStarted: false).rows[0].status
+            ToolChain(steps: [makeStep("1", result: result)]).rows[0].status
         }
         #expect(status(nil) == .running)
         #expect(status(ok("1")) == .done)
@@ -33,59 +33,51 @@ struct ToolChainTests {
 
     @Test func aDeniedCallIsItsOwnStatusAndSaysSo() {
         let step = makeStep("1", result: failed("1", text: ToolResult.deniedText))
-        #expect(ToolChain(steps: [step], answerStarted: false).rows[0].status == .denied)
+        #expect(ToolChain(steps: [step]).rows[0].status == .denied)
         #expect(ToolRowLogic.title(for: step).hasSuffix(" not allowed"))
     }
 
-    /// A folded chain hides the calls that worked, never the ones that failed or were not allowed.
-    @Test func failedAndDeniedCallsStayVisibleAfterTheChainFolds() {
+    /// The steps are one line from the first call on; only what waits for the person stays under it.
+    @Test func theFoldedLineKeepsOnlyTheCallsThatWaitForThePerson() {
+        let settings = ToolResult(callID: "photos", name: "find_photos", text: "off", isError: true, display: .openSettings)
         let steps = [
             makeStep("ok", result: ok("ok")), makeStep("bad", result: failed("bad")),
-            makeStep("no", result: failed("no", text: ToolResult.deniedText)),
-            makeStep("stop", result: failed("stop", text: ToolRowLogic.cancelledText)),
+            makeStep("photos", "find_photos", result: settings), makeStep("ask"), makeStep("running"),
         ]
-        let folded = ToolChain(steps: steps, answerStarted: true)
-        #expect(folded.isCollapsed)
-        #expect(folded.foldedRows.map(\.id) == ["bad", "no"])
-        #expect(ToolChain(steps: steps, answerStarted: false).foldedRows.count == 4, "open, every call is a row")
+        let chain = ToolChain(steps: steps, asking: "ask")
+        #expect(chain.foldedRows.map(\.id) == ["photos", "ask"])
+        #expect(chain.rows.count == 5, "open, every call is a row")
+        #expect(chain.status == .awaitingApproval)
+        let quiet = ToolChain(steps: steps, asking: "a call of another reply")
+        #expect(quiet.foldedRows.map(\.id) == ["photos"])
+        #expect(quiet.status == .running)
     }
 
     @Test func everyTraceStatusHasWordsForVoiceOver() {
         let all: [TraceStatus] = [.running, .awaitingApproval, .done, .failed, .denied, .cancelled]
         #expect(Set(all.map(\.accessibilityText)).count == all.count)
-        #expect(all.filter(\.staysVisible) == [.failed, .denied])
     }
 
-    @Test func theChainStaysOpenUntilTheAnswerStarts() {
-        let steps = [makeStep("1", result: ok("1")), makeStep("2", result: ok("2"))]
-        #expect(!ToolChain(steps: steps, answerStarted: false).isCollapsed)
-        #expect(ToolChain(steps: steps, answerStarted: true).isCollapsed)
+    @Test func aFinishedChainIsNamedByWhatItDidAndSaysWhatWentWrong() {
+        let good = makeStep("1", result: ok("1"))
+        let bad = makeStep("2", result: failed("2"))
+        let refused = makeStep("3", result: failed("3", text: ToolResult.deniedText))
+        #expect(ToolChain(steps: [good]).heading == "Searched the web")
+        #expect(ToolChain(steps: [good]).status == nil)
+        #expect(ToolChain(steps: [good, bad]).heading == "Searched the web (1 failed)")
+        #expect(ToolChain(steps: [good, refused]).heading == "Searched the web (1 not allowed)")
+        #expect(ToolChain(steps: [good, bad, refused]).heading == "Searched the web (1 failed, 1 not allowed)")
     }
 
-    @Test func aRunningCallKeepsTheChainOpenEvenAfterTheAnswerStarted() {
-        let steps = [makeStep("1", result: ok("1")), makeStep("2")]
-        #expect(!ToolChain(steps: steps, answerStarted: true).isCollapsed)
-    }
-
-    @Test func noCallsIsNeverACollapsedChain() {
-        #expect(!ToolChain(steps: [], answerStarted: true).isCollapsed)
-    }
-
-    @Test func aFinishedChainIsNamedByWhatItDidAndFailuresAreCountedAtTheEnd() {
-        let one = [makeStep("1", result: ok("1"))]
-        #expect(ToolChain.heading(steps: one, failed: 0, running: false) == "Searched the web")
-        let oneFailed = [makeStep("1", result: ok("1")), makeStep("2", result: failed("2"))]
-        #expect(ToolChain.heading(steps: oneFailed, failed: 1, running: false) == "Searched the web (1 failed)")
-    }
-
-    @Test func aRunningChainSaysHowManyToolsAreInUse() {
-        #expect(ToolChain(steps: [makeStep("1")], answerStarted: false).heading == "Using 1 tool")
-        #expect(ToolChain(steps: [makeStep("1"), makeStep("2")], answerStarted: false).heading == "Using 2 tools")
+    @Test func aRunningChainSaysWhatRunsNow() {
+        let running = makeStep("2", args: #"{"query":"swift 7"}"#)
+        #expect(ToolChain(steps: [makeStep("1", result: ok("1")), running]).heading == "Searching the web for “swift 7”")
+        #expect(ToolChain(steps: [makeStep("1"), makeStep("2")]).heading == "Using 2 tools")
     }
 
     @Test func aRowNamesTheToolAndSummarisesItsArgument() {
         let search = makeStep("1", args: #"{"query":"swift 7"}"#)
-        let row = ToolChain(steps: [search], answerStarted: false).rows[0]
+        let row = ToolChain(steps: [search]).rows[0]
         #expect(row.name == "Web search")
         #expect(row.summary == "swift 7")
         #expect(row.icon == .symbol("magnifyingglass"))
@@ -121,7 +113,7 @@ struct ToolChainTests {
 
     /// Same icon as Settings > Integrations and the @ list: the source's logo for a tool it lists.
     @Test func aListedToolShowsItsSourcesLogoAndTitle() {
-        let row = ToolChain(steps: [makeStep("1", "web_search_exa", args: #"{"query":"actors"}"#)], answerStarted: false).rows[0]
+        let row = ToolChain(steps: [makeStep("1", "web_search_exa", args: #"{"query":"actors"}"#)]).rows[0]
         #expect(row.icon == ToolSourceCatalog.exa.icon)
         #expect(row.icon == .asset("Logo-exa"))
         #expect(row.name == "Search the web")
@@ -146,7 +138,7 @@ struct ToolChainTests {
 
     @Test func theSourceNotedAtCallTimeDecidesTheIcon() {
         func icon(_ name: String, _ source: String?) -> ToolSource.Icon {
-            ToolChain(steps: [sourcedStep(name, source: source)], answerStarted: false).rows[0].icon
+            ToolChain(steps: [sourcedStep(name, source: source)]).rows[0].icon
         }
         // AnyRouter tools show the AnyRouter mark, whatever they are called.
         #expect(icon("get_credits", ToolSourceCatalog.anyRouter.id) == ToolSourceCatalog.anyRouter.icon)
@@ -300,7 +292,7 @@ struct ToolChainTests {
         let failed = ToolStep(call: ToolCall(id: "1", name: "calculator", argumentsJSON: "{}"),
                               result: ToolResult(callID: "1", name: "calculator", text: "Division by zero.", isError: true))
         #expect(ToolRowLogic.resultHint(for: failed) == nil)
-        #expect(ToolChain(steps: [finished("calculator", text: "4")], answerStarted: false).rows[0].resultHint == "= 4")
+        #expect(ToolChain(steps: [finished("calculator", text: "4")]).rows[0].resultHint == "= 4")
     }
 
     @Test func aJSONResultIsIndentedAndOtherTextIsNot() {

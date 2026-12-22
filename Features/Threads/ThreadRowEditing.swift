@@ -30,28 +30,30 @@ private struct ThreadRowMenu: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                pinButton.tint(.gray)
-            }
-            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                // Without the destructive role: that takes the row away at once, before the person confirms.
-                deleteButton(role: nil).tint(.red)
-                archiveButton.tint(.indigo)
-            }
             .contextMenu {
-                pinButton
-                Button { editing.beginRename(thread) } label: { Label("Rename", systemImage: "pencil") }
-                    .accessibilityIdentifier("thread.menu.rename")
-                ShareLink(item: ThreadShareItem(thread), preview: SharePreview(thread.title)) {
-                    Label("Share", systemImage: "square.and.arrow.up")
-                }
-                .accessibilityIdentifier("thread.menu.share")
-                archiveButton
-                deleteButton(role: .destructive)
+                actions
             } preview: {
                 ThreadMenuPreview(thread: thread)
             }
+            .accessibilityActions { actions }
             .sensoryFeedback(.impact(weight: .light), trigger: thread.isPinned)
+    }
+
+    /// No swipes: they hide what a row can do and get in the way of the swipe back. The long press menu
+    /// and the VoiceOver actions are the same list.
+    @ViewBuilder
+    private var actions: some View {
+        Button { editing.beginRename(thread) } label: { Label("Rename", systemImage: "pencil") }
+            .accessibilityIdentifier("thread.menu.rename")
+        ShareLink(item: ThreadShareItem(thread), preview: SharePreview(thread.title)) {
+            Label("Share", systemImage: "square.and.arrow.up")
+        }
+        .accessibilityIdentifier("thread.menu.share")
+        pinButton
+        archiveButton
+        Divider()
+        Button(role: .destructive) { editing.deleting = thread } label: { Label("Delete", systemImage: "trash") }
+            .accessibilityIdentifier("thread.menu.delete")
     }
 
     private var pinButton: some View {
@@ -59,11 +61,6 @@ private struct ThreadRowMenu: ViewModifier {
             Label(thread.isPinned ? "Unpin" : "Pin", systemImage: thread.isPinned ? "pin.slash" : "pin")
         }
         .accessibilityIdentifier("thread.menu.pin")
-    }
-
-    private func deleteButton(role: ButtonRole?) -> some View {
-        Button(role: role) { editing.deleting = thread } label: { Label("Delete", systemImage: "trash") }
-            .accessibilityIdentifier("thread.menu.delete")
     }
 
     private var archiveButton: some View {

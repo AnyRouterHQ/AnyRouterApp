@@ -3,28 +3,26 @@ import UIKit
 
 struct ToolChainView: View {
     let steps: [ToolStep]
-    let answerStarted: Bool
+    /// False inside a subagent's card, which is one line itself until it is opened.
+    var folds = true
     @State private var isOpen = false
+    @Environment(AppState.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let chain = ToolChain(steps: steps, answerStarted: answerStarted)
-        if chain.isCollapsed {
+        let chain = ToolChain(steps: steps, asking: app.toolApprovals.pending?.request.call.id)
+        if folds {
             // The same row as reasoning and subagents: a symbol, one line of words, a chevron. A DisclosureGroup would tint it.
             VStack(alignment: .leading, spacing: 0) {
                 Button { isOpen.toggle() } label: {
-                    TraceRow(symbol: "wrench.and.screwdriver", isExpanded: isOpen) {
+                    TraceRow(symbol: "wrench.and.screwdriver", status: chain.status, isExpanded: isOpen) {
                         Text(chain.heading).lineLimit(2).multilineTextAlignment(.leading)
                     }
                 }
                 .buttonStyle(.plain)
                 .accessibilityHint(isOpen ? "Hides the steps" : "Shows the steps")
                 .accessibilityIdentifier("tool.chain")
-                if isOpen {
-                    rows(chain.rows).padding(.leading, TraceRowMetrics.contentInset)
-                } else {
-                    rows(chain.foldedRows).padding(.leading, TraceRowMetrics.contentInset)
-                }
+                rows(isOpen ? chain.rows : chain.foldedRows).padding(.leading, TraceRowMetrics.contentInset)
             }
             .animation(reduceMotion ? nil : .snappy, value: isOpen)
         } else {

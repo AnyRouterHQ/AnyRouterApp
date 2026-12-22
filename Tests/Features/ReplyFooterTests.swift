@@ -32,52 +32,43 @@ struct ReplyFooterTests {
         #expect(make(content: "") == nil)
     }
 
-    @Test func theRowHasCopyShareAndReadAloud() throws {
-        let footer = try #require(make())
-        #expect(footer.actions == [.copy, .share, .readAloud])
-    }
-
-    @Test func regenerateComesLastAndOnlyWhenOffered() throws {
-        let footer = try #require(make(regenerate: true))
-        #expect(footer.actions == [.copy, .share, .readAloud, .regenerate])
+    /// Report ends the menu, and what cannot run is not in it.
+    @Test func theMenuHoldsWhatTheReplyCanDo() throws {
+        let plain = try #require(make())
+        #expect(plain.menu == [.share, .readAloud, .report])
+        let last = try #require(make(regenerate: true, metadata: timed()))
+        #expect(last.menu == [.share, .readAloud, .regenerate, .details, .report])
     }
 
     @Test func theLabelNamesTheModelThatServedTheReplyBehindARouter() throws {
         var metadata = ResponseMetadata()
         metadata.servedModelName = "Nemotron 3.5 Bolt E4B"
         let footer = try #require(make(name: "AnyRouter", id: ModelDescriptor.autoRouterID, metadata: metadata))
-        #expect(footer.summary.model == "Nemotron 3.5")
+        #expect(footer.model == "Nemotron 3.5")
     }
 
     @Test func theLabelFallsBackToTheRequestedName() throws {
         let f1 = try #require(make(name: "Claude Haiku 4.5"))
-        #expect(f1.summary.model == "Haiku 4.5")
+        #expect(f1.model == "Haiku 4.5")
     }
 
     @Test func theLabelFallsBackToANameMadeFromTheServedId() throws {
         var metadata = ResponseMetadata()
         metadata.servedModelID = "nvidia/nemotron-3.5-bolt-e4b"
         let f2 = try #require(make(metadata: metadata))
-        #expect(f2.summary.model == "Nemotron 3.5")
+        #expect(f2.model == "Nemotron 3.5")
     }
 
     @Test func theLabelFallsBackToANameMadeFromTheRequestedId() throws {
         let f3 = try #require(make(id: "openai/gpt-6.2-sol"))
-        #expect(f3.summary.model == "Gpt 6.2 Sol")
-    }
-
-    @Test func anAppleReplyShowsTheLogoInsteadOfTheWord() throws {
-        let footer = try #require(make(name: "Apple Intelligence"))
-        #expect(footer.summary.showsAppleLogo)
-        let cloud = FooterSummary(model: "Apple Cloud")
-        #expect(cloud.showsAppleLogo)
+        #expect(f3.model == "Gpt 6.2 Sol")
     }
 
     @Test func noNameAnywhereMeansNoLabel() throws {
         let f4 = try #require(make())
-        #expect(f4.summary.model == nil)
+        #expect(f4.model == nil)
         let f5 = try #require(make(name: ""))
-        #expect(f5.summary.model == nil)
+        #expect(f5.model == nil)
     }
 
     private func meta(
@@ -99,44 +90,30 @@ struct ReplyFooterTests {
     @Test func withTheSettingOffOnlyTheNameStaysAndNothingOpens() throws {
         let metadata = meta(cost: "0.0012", completion: 84, ttft: 400, total: 2400)
         let footer = try #require(make(details: false, name: "Claude Haiku 4.5", metadata: metadata))
-        #expect(footer.caption == "Haiku 4.5")
+        #expect(footer.model == "Haiku 4.5")
         #expect(footer.details == nil)
-        #expect(!footer.showsMore)
+        #expect(!footer.menu.contains(.details))
     }
 
-    @Test func theSheetOpensWhenSomethingIsStored() throws {
-        #expect(try #require(make(metadata: timed())).showsMore)
-        #expect(try #require(make()).showsMore == false)
-        #expect(try #require(make(metadata: ResponseMetadata())).showsMore == false)
+    @Test func detailsAreOfferedOnlyWhenSomethingIsStored() throws {
+        func offersDetails(metadata: ResponseMetadata? = nil, steps: [ToolStep] = []) throws -> Bool {
+            let footer = try #require(make(metadata: metadata, steps: steps))
+            return footer.menu.contains(.details)
+        }
+        #expect(try offersDetails(metadata: timed()))
+        #expect(try !offersDetails())
+        #expect(try !offersDetails(metadata: ResponseMetadata()))
         let call = ToolCall(id: "c", name: "calculator", argumentsJSON: "{}")
         let step = ToolStep(call: call, result: ToolResult(callID: "c", name: "calculator", text: "2", isError: false))
-        #expect(try #require(make(steps: [step])).showsMore, "tool calls alone are worth a sheet")
+        #expect(try offersDetails(steps: [step]), "tool calls alone are worth a sheet")
     }
 
-    @Test func theRowCaptionIsOnlyTheModelNameAndCostAndSpeedLiveInTheSheet() throws {
+    @Test func costAndSpeedLiveInTheSheet() throws {
         let metadata = meta(cost: "0.0012", completion: 84, ttft: 400, total: 2400)
         let footer = try #require(make(name: "Claude Haiku 4.5", metadata: metadata))
-        #expect(footer.caption == "Haiku 4.5", "no price or speed on the row")
         let rows = footer.details?.sections.flatMap(\.rows).map(\.label) ?? []
-        #expect(rows.contains("Cost"), "the sheet still has the cost")
-    }
-
-    @Test func theMoreButtonShowsOnlyWhenTheSheetHasSomething() throws {
-        #expect(try #require(make(metadata: timed())).showsMore)
-        #expect(try #require(make()).showsMore == false)
-        #expect(try #require(make(details: false, name: "Claude Haiku 4.5", metadata: timed())).showsMore == false)
-    }
-
-    @Test func theAppleLogoReplacesTheWordInTheCaption() throws {
-        #expect(try #require(make(name: "Apple Intelligence")).caption == nil)
-        #expect(FooterSummary(model: "Apple Cloud").captionWithoutAppleWord == "Cloud")
-        #expect(FooterSummary(model: nil).captionWithoutAppleWord == nil)
-    }
-
-    @Test func accessibilityTextSizesStackTheCaptionUnderTheIcons() {
-        #expect(ReplyFooterLayout.preferred(isAccessibilitySize: true) == .stacked)
-        #expect(ReplyFooterLayout.preferred(isAccessibilitySize: false) == .inline)
-        #expect(ReplyFooterLayout.minCaptionWidth > 0)
+        #expect(rows.contains("Cost"))
+        #expect(rows.contains("Speed"))
     }
 
     @Test func sourcesFollowTheOrderOfTheCallsAndOfTheResults() throws {

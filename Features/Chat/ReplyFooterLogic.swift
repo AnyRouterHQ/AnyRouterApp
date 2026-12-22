@@ -1,30 +1,7 @@
 import Foundation
 
-struct FooterSummary: Equatable {
-    var model: String?
-
-    var showsAppleLogo: Bool { model == "Apple" || model == "Apple Cloud" }
-
-    var captionWithoutAppleWord: String? {
-        switch model {
-        case "Apple": nil
-        case "Apple Cloud": "Cloud"
-        default: model
-        }
-    }
-}
-
-enum ReplyFooterLayout: Equatable {
-    case inline
-    case stacked
-
-    static let minCaptionWidth: CGFloat = 72
-
-    static func preferred(isAccessibilitySize: Bool) -> ReplyFooterLayout { isAccessibilitySize ? .stacked : .inline }
-}
-
 struct ReplyFooter: Equatable {
-    enum Action: Hashable, Sendable { case copy, share, readAloud, regenerate }
+    enum Action: Hashable, Sendable { case share, readAloud, regenerate, details, report }
 
     struct Source: Equatable, Identifiable, Sendable {
         let title: String
@@ -50,14 +27,12 @@ struct ReplyFooter: Equatable {
         }
     }
 
-    var actions: [Action]
-    var summary: FooterSummary
+    /// What the More menu holds, in order. Copy is not here: it has its own button.
+    var menu: [Action]
+    /// The model that wrote the reply, on top of the menu.
+    var model: String?
     var sources: [Source]
     var details: ReplyDetails?
-
-    var caption: String? { summary.captionWithoutAppleWord }
-
-    var showsMore: Bool { details != nil }
 
     static let maxFavicons = 3
 
@@ -80,15 +55,16 @@ struct ReplyFooter: Equatable {
         reasoningMs: Int? = nil
     ) -> ReplyFooter? {
         guard !isStreaming, !content.isEmpty else { return nil }
-        var actions: [Action] = [.copy, .share, .readAloud]
-        if showsRegenerate { actions.append(.regenerate) }
         let name = displayName(requestedName: requestedName, requestedID: requestedID, metadata: metadata)
         let label = name.map(ModelShortLabel.make).flatMap { $0.isEmpty ? nil : $0 }
         let all = ReplyDetails.make(
             requestedName: requestedName, requestedID: requestedID, metadata: metadata, steps: steps, reasoningMs: reasoningMs)
-        return ReplyFooter(
-            actions: actions, summary: FooterSummary(model: label),
-            sources: ReplySources.extract(from: steps), details: showsDetails && !all.isEmpty ? all : nil)
+        let details = showsDetails && !all.isEmpty ? all : nil
+        var menu: [Action] = [.share, .readAloud]
+        if showsRegenerate { menu.append(.regenerate) }
+        if details != nil { menu.append(.details) }
+        menu.append(.report)
+        return ReplyFooter(menu: menu, model: label, sources: ReplySources.extract(from: steps), details: details)
     }
 
     static func displayName(requestedName: String?, requestedID: String?, metadata: ResponseMetadata?) -> String? {

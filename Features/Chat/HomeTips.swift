@@ -4,7 +4,7 @@ enum HomeTips {
     static let all: [String] = [
         "Long-press a message to copy it",
         "Ask me to explain anything like you're five",
-        "Swipe a chat in the sidebar to pin or delete it",
+        "Long-press a chat in the list to pin, share or delete it",
         "Pull down on the model list to refresh it",
         "Tap the model name to switch models",
         "Small on-device models work without a connection",
