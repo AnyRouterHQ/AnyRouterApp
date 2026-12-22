@@ -6,9 +6,14 @@ struct OnboardingLocalStep: View {
 
     var onFinish: () -> Void
 
+    @State private var isWaiting = false
+
     private var hub: any ModelHubService { app.hub }
     private var recommended: LocalModelEntry? { OnboardingLogic.recommendedLocal(in: hub.catalog) }
     private var localState: DownloadState { recommended.map { hub.downloadState(for: $0.id) } ?? .notInstalled }
+    private var isReady: Bool {
+        isWaiting && OnboardingLogic.isReady(.local, models: models.models, local: recommended)
+    }
 
     var body: some View {
         Form {
@@ -34,11 +39,12 @@ struct OnboardingLocalStep: View {
         .navigationTitle("On-device")
         .navigationBarTitleDisplayMode(.inline)
         // The one primary action in the bottom bar; the scroll edge effect gives it depth, no painted band (review #7).
-        .bottomActionBar(id: "onboarding.local.continue", isEnabled: localState == .installed, action: finish) {
-            Text("Continue")
+        .bottomActionBar(id: "onboarding.local.continue", isEnabled: localState == .installed && !isWaiting, action: finish) {
+            if isWaiting { ProgressView().accessibilityLabel("Loading your models") } else { Text("Continue") }
         } accessory: {
-            EmptyView()
+            if isWaiting { StartNowButton(action: onFinish) }
         }
+        .onChange(of: isReady) { if isReady { open() } }
         .task { await hub.reload() }
     }
 
@@ -70,13 +76,29 @@ struct OnboardingLocalStep: View {
         }
     }
 
+    /// Opens the chat when the model is listed; `refresh` also loads cloud lists, which this step does not need.
     private func finish() {
+        isWaiting = true
         Task {
             await models.refresh()
-            if let id = OnboardingLogic.modelID(for: .local, models: models.models, local: recommended) {
-                models.select(modelID: id)
-            }
-            onFinish()
+            if isWaiting { open() }
         }
+    }
+
+    private func open() {
+        isWaiting = false
+        models.select(modelID: OnboardingLogic.modelID(for: .local, models: models.models, local: recommended))
+        onFinish()
+    }
+}
+
+/// The way into the app while something is still loading.
+struct StartNowButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Text("Start Now").frame(minWidth: 44, minHeight: 44).contentShape(.rect) }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("onboarding.startNow")
     }
 }

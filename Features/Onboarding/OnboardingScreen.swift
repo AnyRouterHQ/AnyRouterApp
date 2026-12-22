@@ -10,9 +10,17 @@ struct OnboardingScreen: View {
     @State private var failure: String?
     @State private var showsSignIn = false
     @State private var showsLocalStep = false
+    /// The way in the user chose, until its model is listed.
+    @State private var waitingFor: OnboardingLogic.Choice?
+    /// The user went on without an account while a sign-in was still running, so it must not pull them back.
+    @State private var leftSignIn = false
 
     private var appleAvailable: Bool { models.models.contains { $0.source == .apple && $0.isInstalled } }
     private var signedIn: Bool { app.account.state.isSignedIn }
+    private var isReady: Bool {
+        guard let waitingFor else { return false }
+        return OnboardingLogic.isReady(waitingFor, models: models.models, local: nil)
+    }
 
     var body: some View {
         NavigationStack {
@@ -31,6 +39,7 @@ struct OnboardingScreen: View {
                         .navigationDestination(isPresented: $showsLocalStep) { OnboardingLocalStep(onFinish: onFinish) }
                 }
         }
+        .onChange(of: isReady) { if isReady { open() } }
     }
 
     /// One page, no carousel: what the app is, in three rows, and one button.
@@ -84,28 +93,40 @@ struct OnboardingScreen: View {
                 if let failure {
                     Text(failure).font(.footnote).foregroundStyle(.red).multilineTextAlignment(.center)
                 }
-                Button { signedIn ? finishWithCloud() : authorize(.signIn) } label: {
-                    Group {
-                        if authorizing {
-                            HStack(spacing: 8) { ProgressView(); Text("Opening AnyRouter…") }
-                        } else {
-                            Text("Sign in with AnyRouter")
-                        }
+                if waitingFor == nil {
+                    waysIn
+                } else {
+                    ProgressView("Loading your models…").accessibilityIdentifier("onboarding.loading")
+                    StartNowButton {
+                        waitingFor = nil
+                        onFinish()
                     }
-                    .frame(maxWidth: .infinity)
-                    .prominentLabel()
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(authorizing)
-                .accessibilityIdentifier("onboarding.signIn")
-                Button("Use on-device only") { useOnDevice() }
-                    .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
-                    .disabled(authorizing)
-                    .accessibilityIdentifier("onboarding.onDevice")
             }
         }
+    }
+
+    @ViewBuilder
+    private var waysIn: some View {
+        Button { signedIn ? load(.cloud) : authorize(.signIn) } label: {
+            Group {
+                if authorizing {
+                    HStack(spacing: 8) { ProgressView(); Text("Opening AnyRouter…") }
+                } else {
+                    Text("Sign in with AnyRouter")
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .prominentLabel()
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(authorizing)
+        .accessibilityIdentifier("onboarding.signIn")
+        Button("Use on-device only") { useOnDevice() }
+            .buttonStyle(.borderless)
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("onboarding.onDevice")
     }
 
     private static let readableWidth: CGFloat = 560
@@ -116,6 +137,7 @@ struct OnboardingScreen: View {
         guard !authorizing else { return }
         failure = nil
         authorizing = true
+        leftSignIn = false
         Task {
             do {
                 try await app.account.signIn(mode: mode)
@@ -126,26 +148,33 @@ struct OnboardingScreen: View {
             }
             authorizing = false
             guard failure == nil, app.account.state.isSignedIn else { return }
-            // The model picker reads the plan from the summary.
-            await app.account.refreshSummary()
-            await finish(.cloud)
+            // The model picker reads the plan from the summary; the chat does not wait for it.
+            Task { await app.account.refreshSummary() }
+            if leftSignIn { await models.refresh() } else { load(.cloud) }
         }
     }
 
     private func useOnDevice() {
+        leftSignIn = true
         switch OnboardingLogic.onDeviceRoute(appleAvailable: appleAvailable) {
-        case .chat(let choice): Task { await finish(choice) }
+        case .chat(let choice): load(choice)
         case .pickLocal: showsLocalStep = true
         }
     }
 
-    private func finishWithCloud() { Task { await finish(.cloud) } }
-
-    private func finish(_ choice: OnboardingLogic.Choice) async {
-        await models.refresh()
-        if let id = OnboardingLogic.modelID(for: choice, models: models.models, local: nil) {
-            models.select(modelID: id)
+    /// Opens the chat as soon as the chosen model is listed, or when the lists are in without it (no network).
+    private func load(_ choice: OnboardingLogic.Choice) {
+        waitingFor = choice
+        Task {
+            await models.refresh()
+            if waitingFor != nil { open() }
         }
+    }
+
+    private func open() {
+        guard let choice = waitingFor else { return }
+        waitingFor = nil
+        models.select(modelID: OnboardingLogic.modelID(for: choice, models: models.models, local: nil))
         onFinish()
     }
 }

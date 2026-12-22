@@ -79,6 +79,19 @@ struct OnboardingLogicTests {
         #expect(OnboardingLogic.modelID(for: .local, models: models, local: local) == "gguf/org/m/f.gguf")
     }
 
+    /// The chat opens on the first list that has the chosen model, so a slow cloud list does not hold up a local one.
+    @Test func aChoiceIsReadyOnceItsOwnModelCanAnswer() {
+        let apple = testModel(id: "apple/foundation", source: .apple)
+        #expect(OnboardingLogic.isReady(.apple, models: [apple], local: nil))
+        #expect(!OnboardingLogic.isReady(.cloud, models: [apple], local: nil), "the cloud list is not in yet")
+        let signedOut = testModel(id: "anyrouter/x/y", source: .anyrouter, installed: false)
+        #expect(!OnboardingLogic.isReady(.cloud, models: [apple, signedOut], local: nil), "a public list is not a signed-in one")
+        #expect(OnboardingLogic.isReady(.cloud, models: [apple, testModel(id: "anyrouter/x/y", source: .anyrouter)], local: nil))
+        let local = entry("gguf/org/m/f.gguf", size: 1)
+        #expect(!OnboardingLogic.isReady(.local, models: [apple], local: local))
+        #expect(!OnboardingLogic.isReady(.local, models: [apple], local: nil))
+    }
+
     @Test func theWelcomePageNamesThreeEnginesInPlainWords() {
         let rows = OnboardingLogic.welcomeRows
         let titles = rows.map(\.title)

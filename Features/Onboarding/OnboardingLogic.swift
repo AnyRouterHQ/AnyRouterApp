@@ -39,6 +39,12 @@ enum OnboardingLogic {
         appleAvailable ? .chat(.apple) : .pickLocal
     }
 
+    /// The chosen model can answer now, so the chat can open without waiting for the lists that are still loading.
+    static func isReady(_ choice: Choice, models: [ModelDescriptor], local: LocalModelEntry?) -> Bool {
+        let id = modelID(for: choice, models: models, local: local)
+        return models.contains { $0.id == id && $0.isInstalled }
+    }
+
     static func modelID(for choice: Choice, models: [ModelDescriptor], local: LocalModelEntry?) -> String? {
         switch choice {
         case .apple: models.first { $0.source == .apple && $0.isInstalled }?.id
