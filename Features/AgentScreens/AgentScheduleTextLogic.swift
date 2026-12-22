@@ -22,7 +22,7 @@ enum AgentScheduleTextLogic {
     /// only need a sign-in.
     static func held(tools: String?, needsSignIn: Bool = false) -> String {
         if tools == nil, needsSignIn { return "Sign in to AnyRouter to run this on this device" }
-        return "Waiting on this device for \(tools ?? "the agent's model")"
+        return "Waiting on this device for \(tools ?? "the bot's model")"
     }
 
     /// A schedule without a name goes by what it asks.
