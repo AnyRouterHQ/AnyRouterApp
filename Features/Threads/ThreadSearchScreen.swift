@@ -21,12 +21,12 @@ struct ThreadSearchScreen: View {
 
     var body: some View {
         let results = ThreadSearchLogic.results(in: threads, query: query)
+        let all = ThreadListLogic.sections(from: threads, recentLimit: nil, includesBots: !AgentsEntry.isShown)
         NavigationStack(path: $path) {
             List {
                 if isBlank {
                     ThreadSections(
-                        sections: ThreadListLogic.sections(from: threads, recentLimit: nil), now: .now,
-                        summaries: summaries, editing: $editing
+                        sections: all, now: .now, summaries: summaries, editing: $editing
                     ) { shell.openFromSearch(threadID: $0) }
                     if !archived.isEmpty {
                         Section {
@@ -50,12 +50,10 @@ struct ThreadSearchScreen: View {
                 }
             }
             .overlay {
-                if results.isEmpty && (!isBlank || archived.isEmpty) {
-                    if isBlank {
-                        ContentUnavailableView("No chats yet", systemImage: "bubble.left")
-                    } else {
-                        ContentUnavailableView.search(text: query)
-                    }
+                if isBlank {
+                    if all.isEmpty && archived.isEmpty { ContentUnavailableView("No chats yet", systemImage: "bubble.left") }
+                } else if results.isEmpty {
+                    ContentUnavailableView.search(text: query)
                 }
             }
             .threadEditingDialogs($editing)

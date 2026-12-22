@@ -71,15 +71,12 @@ struct ThreadRowLogicTests {
 
     @Test func anAgentsChatNamesTheAgentOnce() {
         let badge = AgentBadge(name: "Morning news", icon: "newspaper")
-        #expect(ThreadRowLogic.agentName(badge, title: "Morning news") == nil, "the title says it already")
-        #expect(ThreadRowLogic.agentName(badge, title: "Tuesday") == "Morning news")
-        #expect(ThreadRowLogic.agentName(nil, title: "Tuesday") == nil)
-        #expect(ThreadRowLogic.line(agentName: "Morning news", text: "Three stories") == "Morning news · Three stories")
-        #expect(ThreadRowLogic.line(agentName: nil, text: "Three stories") == "Three stories")
-        #expect(ThreadRowLogic.line(agentName: nil, text: nil) == nil)
-        #expect(ThreadRowLogic.spokenAgent(badge, title: "Morning news") == "Bot")
-        #expect(ThreadRowLogic.spokenAgent(badge, title: "Tuesday") == "Bot Morning news")
-        #expect(ThreadRowLogic.spokenAgent(nil, title: "Tuesday") == nil)
+        #expect(ThreadRowLogic.line(bot: "Bot", text: "Three stories") == "Bot · Three stories")
+        #expect(ThreadRowLogic.line(bot: nil, text: "Three stories") == "Three stories")
+        #expect(ThreadRowLogic.line(bot: nil, text: nil) == nil)
+        #expect(ThreadRowLogic.botLabel(badge, title: "Morning news") == "Bot", "the title says the name already")
+        #expect(ThreadRowLogic.botLabel(badge, title: "Tuesday") == "Bot Morning news")
+        #expect(ThreadRowLogic.botLabel(nil, title: "Tuesday") == nil)
         #expect(ThreadRowLogic.spokenDetails(date: "09:41", isPinned: false, agent: "Bot", preview: "Hi", modelName: nil)
                 == "09:41, Bot, Hi")
     }

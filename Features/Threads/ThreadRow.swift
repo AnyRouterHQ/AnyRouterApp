@@ -22,7 +22,7 @@ struct ThreadRow: View {
     func spokenDetails(agent: AgentBadge?) -> String {
         let summary = summaries.summary(of: thread)
         return ThreadRowLogic.spokenDetails(
-            date: date, isPinned: thread.isPinned, agent: ThreadRowLogic.spokenAgent(agent, title: thread.title),
+            date: date, isPinned: thread.isPinned, agent: ThreadRowLogic.botLabel(agent, title: thread.title),
             preview: snippet ?? summary.preview, modelName: summary.modelName)
     }
 
@@ -50,7 +50,7 @@ struct ThreadRow: View {
                     // The title is the row's one element: VoiceOver reads the rest as its value.
                     .accessibilityValue(spokenDetails(agent: agent))
                 details(preview: ThreadRowLogic.line(
-                    agentName: ThreadRowLogic.agentName(agent, title: thread.title), text: snippet ?? summary.preview))
+                    bot: ThreadRowLogic.botLabel(agent, title: thread.title), text: snippet ?? summary.preview))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)

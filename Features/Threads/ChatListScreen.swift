@@ -13,7 +13,7 @@ struct ChatListScreen: View {
     @State private var now = Date.now
 
     var body: some View {
-        let sections = ThreadListLogic.sections(from: threads, recentLimit: nil)
+        let sections = ThreadListLogic.sections(from: threads, recentLimit: nil, includesBots: !AgentsEntry.isShown)
         List {
             ThreadSections(sections: sections, now: now, summaries: summaries, editing: $editing) { id in
                 shell.select(threadID: id, closeSidebar: false)
@@ -42,8 +42,7 @@ struct ChatListScreen: View {
         ContentUnavailableView {
             Label("No chats yet", systemImage: "bubble.left")
         } description: {
-            // Every chat the query returns is archived when the sections are empty.
-            Text(ThreadListLogic.emptyMessage(hasArchived: !threads.isEmpty))
+            Text(ThreadListLogic.emptyMessage(hasArchived: threads.contains(where: \.isArchived)))
         } actions: {
             Button { shell.newChat(closeSidebar: false) } label: { Text("New chat").prominentLabel() }
                 .buttonStyle(.borderedProminent)

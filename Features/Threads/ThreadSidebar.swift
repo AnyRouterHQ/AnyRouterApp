@@ -14,7 +14,7 @@ struct ThreadSidebar: View {
     @State private var summaries = ThreadSummaries()
 
     private var sections: ThreadListLogic.Sections {
-        ThreadListLogic.sections(from: threads)
+        ThreadListLogic.sections(from: threads, includesBots: !AgentsEntry.isShown)
     }
 
     private var selection: Binding<UUID?> {

@@ -42,6 +42,24 @@ struct ThreadListLogicTests {
         #expect(s.pinned.count == 12)
     }
 
+    /// The Bots tab lists every bot, so its chat would be there twice.
+    @Test func theChatOfABotIsNotInTheListsButSearchFindsIt() throws {
+        let c = try makeContext()
+        let plain = thread(c, "Trip to Lisbon", age: 10)
+        let bot = thread(c, "Morning news", messages: ["Any news on ferries?"])
+        let pinnedBot = thread(c, "Price watch", pinned: true)
+        bot.agentID = "a"
+        pinnedBot.agentID = "b"
+        let all = [plain, bot, pinnedBot]
+        let sections = ThreadListLogic.sections(from: all, recentLimit: nil, includesBots: false)
+        #expect(sections.pinned.isEmpty)
+        #expect(sections.recent.map(\.title) == ["Trip to Lisbon"])
+        #expect(ThreadListLogic.sections(from: [bot], includesBots: false).isEmpty, "the list then says there are no chats")
+        #expect(ThreadSearchLogic.results(in: all, query: "ferries").map(\.thread.title) == ["Morning news"])
+        bot.isArchived = true
+        #expect(ThreadListLogic.archived(from: all).map(\.title) == ["Morning news"], "archived chats of bots stay listed there")
+    }
+
     @Test func titleFromFirstMessage() {
         #expect(ThreadListLogic.title(fromFirstMessage: "Hello\nsecond line") == "Hello")
         #expect(ThreadListLogic.title(fromFirstMessage: "   ") == "New chat")

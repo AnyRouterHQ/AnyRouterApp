@@ -41,17 +41,15 @@ enum ThreadRowLogic {
         return String(line.prefix(previewLength))
     }
 
-    /// The agent behind a chat. Its chat starts out titled with its name, which is then not said twice.
-    static func agentName(_ badge: AgentBadge?, title: String) -> String? { badge?.name == title ? nil : badge?.name }
-
-    /// VoiceOver cannot see the icon, so the word "Bot" tells the chat from a plain one.
-    static func spokenAgent(_ badge: AgentBadge?, title: String) -> String? {
+    /// The word "Bot" tells a bot's chat from a plain one, on screen and in VoiceOver. The chat starts out titled with the
+    /// bot's name, which is then not said twice.
+    static func botLabel(_ badge: AgentBadge?, title: String) -> String? {
         badge.map { $0.name == title ? String(localized: "Bot") : String(localized: "Bot \($0.name)") }
     }
 
     /// The line after the date.
-    static func line(agentName: String?, text: String?) -> String? {
-        let parts = [agentName, text].compactMap { $0 }
+    static func line(bot: String?, text: String?) -> String? {
+        let parts = [bot, text].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
