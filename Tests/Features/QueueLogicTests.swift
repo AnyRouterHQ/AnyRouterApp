@@ -128,6 +128,7 @@ struct QueueLogicTests {
             MentionItem(kind: .plugin(sourceID: "exa"), title: "Exa", trailing: "Plugin", icon: .asset("Logo-exa")),
             MentionItem(kind: .file(attachmentID: UUID(), filename: "a.txt"), title: "a.txt", trailing: "File", icon: .symbol("doc.text")),
             MentionItem(kind: .preset(presetID: "p"), title: "P", trailing: "Preset", icon: .symbol("star")),
+            MentionItem(kind: .bot(id: "b", face: "tag"), title: "Scout", trailing: "", icon: .symbol("at")),
         ]
         let stored = QueueItem(text: "later", mentions: items.map { QueuedMention($0) }, presetSkill: "read-link")
         let back = try JSONDecoder().decode(QueueItem.self, from: JSONEncoder().encode(stored))
@@ -135,6 +136,7 @@ struct QueueLogicTests {
         #expect(back.presetSkill == "read-link")
         #expect(back.mentionItems.map(\.kind) == items.map(\.kind))
         #expect(back.mentionItems[0].title == "Exa", "the hint names the plugin")
+        #expect(back.mentionItems.last == items.last)
     }
 
     @Test func aQueuedMessageStoredByAnOlderBuildStillDecodes() throws {

@@ -285,6 +285,16 @@ struct ShellModelTests {
         #expect(shell.agentPath == [.chat("a")], "the pages of another bot are not behind it")
     }
 
+    @Test func thePagesOfAChannelAreNotBehindTheChatOfABot() {
+        let (shell, chat) = shellWithBot()
+        shell.openAgents([
+            .channel("c"), .channelPage("c"), .channelMember(channelID: "c", botID: "a"), .channelLimits("c"), .channelRequest("r"),
+            .channelWork("t"), .agent("a"),
+        ])
+        shell.select(threadID: chat, closeSidebar: true)
+        #expect(shell.agentPath == [.agent("a"), .chat("a")])
+    }
+
     @Test func theHeaderOfABotsChatOpensItsPageWithBackToTheChat() {
         let (shell, chat) = shellWithBot()
         shell.select(threadID: chat, closeSidebar: true)

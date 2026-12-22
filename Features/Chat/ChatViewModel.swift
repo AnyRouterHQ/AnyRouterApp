@@ -75,6 +75,8 @@ final class ChatViewModel {
     @ObservationIgnored private let approver: (any ToolApproving)?
     /// The app's agents, so an agent's chat works with its memory, tools and limits, and its run follows the reply.
     @ObservationIgnored let agents: AgentStore?
+    /// Set in the chat of a channel: its bots answer there, so this chat has no model and sends nothing to one itself.
+    @ObservationIgnored let channel: ChannelChat?
     /// Nobody is there to answer: a call that has to ask first parks the reply, and its card shows when the chat opens.
     @ObservationIgnored var isUnattended = false
     @ObservationIgnored private(set) var isParked = false
@@ -98,6 +100,7 @@ final class ChatViewModel {
          attachments: AttachmentStore = .shared,
          drafts: ChatDraftStore? = nil,
          agents: AgentStore? = nil,
+         channel: ChannelChat? = nil,
          save: @escaping (ModelContext) throws -> Void = { try $0.save() },
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.save = save
@@ -108,6 +111,7 @@ final class ChatViewModel {
             return BotApprover(base: base) { agents.agent(id)?.name }
         }
         self.agents = agents
+        self.channel = channel
         self.isOnline = isOnline
         self.skipsToolsOffline = skipsToolsOffline
         self.connectTools = connectTools
@@ -184,7 +188,7 @@ final class ChatViewModel {
         (thread?.messages ?? []).sorted { $0.createdAt < $1.createdAt }
     }
 
-    var isStreaming: Bool { phase == .streaming }
+    var isStreaming: Bool { phase == .streaming || channel?.isWorking == true }
 
     /// Something still goes on here that has to end before the chat may be dropped.
     var isBusy: Bool { phase != .idle || sendsWhenActive || ingesting > 0 }
@@ -195,7 +199,7 @@ final class ChatViewModel {
 
     private var resolution: ModelStore.Resolution { models.resolve(preferred: preferredModelID) }
 
-    var model: ModelDescriptor? { resolution.model }
+    var model: ModelDescriptor? { channel == nil ? resolution.model : nil }
 
     var modelNotice: String? {
         let resolution = resolution
@@ -307,7 +311,7 @@ final class ChatViewModel {
 
     var canSend: Bool { phase == .idle && hasContent }
 
-    var canQueue: Bool { phase == .streaming && hasContent }
+    var canQueue: Bool { isStreaming && hasContent }
 
     private var hasContent: Bool {
         ingesting == 0 && (!input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pending.isEmpty)
@@ -352,6 +356,8 @@ final class ChatViewModel {
             input = cleaned
             ownText = cleaned
         }
+        // One bot answers alone, so another one takes its place.
+        if item.botID != nil { mentions = [] }
         if !mentions.contains(where: { $0.id == item.id }) { mentions.append(item) }
         draftChanged()
     }
@@ -406,7 +412,7 @@ final class ChatViewModel {
     }
 
     var canRegenerate: Bool {
-        guard phase == .idle, let last = messages.last else { return false }
+        guard phase == .idle, channel == nil, let last = messages.last else { return false }
         return last.role == .assistant || last.role == .user
     }
 
@@ -423,6 +429,10 @@ final class ChatViewModel {
     func send() -> Task<Void, Never>? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         guard canSend else { return nil }
+        if let channel {
+            ask(channel)
+            return nil
+        }
         guard let model = self.model else {
             errorMessage = "Choose a model first."
             return nil
@@ -471,6 +481,19 @@ final class ChatViewModel {
         return routing
     }
 
+    /// The channel keeps the order itself, so a message can be sent while an earlier one is worked on.
+    private func ask(_ channel: ChannelChat) {
+        do {
+            try channel.ask(input, mentions: mentions, origin: inputOrigin)
+        } catch {
+            errorMessage = error.localizedDescription
+            return
+        }
+        errorMessage = nil
+        (input, inputOrigin, mentions) = ("", nil, [])
+        saveDraft()
+    }
+
     @discardableResult
     func composerFocused() -> Task<Void, Never>? {
         let id = thread?.id ?? draftThreadID
@@ -480,6 +503,7 @@ final class ChatViewModel {
     }
 
     func enqueue() {
+        if let channel, canQueue { return ask(channel) }
         guard canQueue, let thread, let adopted = adoptPending(into: thread.id) else { return }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let item = QueueItem(text: text, attachments: adopted, mentions: mentions.map { QueuedMention($0) },
@@ -639,6 +663,7 @@ final class ChatViewModel {
     }
 
     func stop() {
+        if let channel { return channel.stop() }
         if let toolWait {
             toolWait.task.cancel()
             giveUpWaitingRun()

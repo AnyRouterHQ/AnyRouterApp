@@ -18,6 +18,13 @@ struct ChatScreen: View {
     @State private var showsInstructions = false
     @State private var showsRename = false
     @State private var renameText = ""
+    @State private var isShown = false
+
+    /// A bot of a channel asks, and this chat is behind another tab or the Bots sheet. A dialog of a hidden screen can go away
+    /// without a choice, which counts as a no. The question waits in its channel.
+    private var isAskedElsewhere: Bool {
+        app.toolApprovals.pending?.request.asker != nil && (!isShown || shell.isAgentsPresented)
+    }
 
     var body: some View {
         Group {
@@ -95,7 +102,11 @@ struct ChatScreen: View {
             prepare()
             applyInbound()
         }
-        .onDisappear { OpenChatsStore.shared.close(screen: screenID) }
+        .onAppear { isShown = true }
+        .onDisappear {
+            isShown = false
+            OpenChatsStore.shared.close(screen: screenID)
+        }
         // On a window that already shows the fresh chat the task above does not run again.
         .onChange(of: shell.inbound?.id) { applyInbound() }
         // A chat restored at launch can open before the device models are listed; its waiting run goes on once they are.
@@ -103,7 +114,7 @@ struct ChatScreen: View {
         // An agent's run that stopped to ask while its chat is open shows its card at once.
         .onChange(of: app.agents.waitingAgentIDs) { chat?.resumeWaitingRun() }
         .toolApprovalDialog(app.toolApprovals) { callID in
-            chat?.messages.last?.toolSteps.contains { $0.call.id == callID } ?? false
+            isAskedElsewhere || chat?.messages.last?.toolSteps.contains { $0.call.id == callID } ?? false
         }
         .alert("Rename chat", isPresented: $showsRename) {
             TextField("Title", text: $renameText)

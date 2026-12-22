@@ -12,6 +12,8 @@ struct MessageRow: View {
     var statusNote: String?
     var onFailureAction: (ReplyFailure.Action) -> Void
     var canAskCloud: Bool
+    /// The bot of a channel that the user wrote this to.
+    var addressee: String?
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var context
@@ -20,7 +22,9 @@ struct MessageRow: View {
     init(message: MessageRecord, isStreamingThis: Bool, showsRegenerate: Bool,
          onRegenerate: @escaping () -> Void, showsDetails: Bool = true,
          loadingModelName: String? = nil, statusNote: String? = nil,
-         onFailureAction: @escaping (ReplyFailure.Action) -> Void = { _ in }, canAskCloud: Bool = false) {
+         onFailureAction: @escaping (ReplyFailure.Action) -> Void = { _ in }, canAskCloud: Bool = false,
+         addressee: String? = nil) {
+        self.addressee = addressee
         self.onFailureAction = onFailureAction
         self.canAskCloud = canAskCloud
         self.loadingModelName = loadingModelName
@@ -52,7 +56,7 @@ struct MessageRow: View {
                 }
                 if !message.attachments.isEmpty { MessageAttachments(attachments: message.attachments) }
                 if !message.content.isEmpty {
-                    Text(message.content)
+                    userText
                         .font(.body)
                         .textSelection(.enabled)
                         .padding(.horizontal, 14)
@@ -61,6 +65,11 @@ struct MessageRow: View {
                 }
             }
         }
+    }
+
+    private var userText: Text {
+        guard let addressee else { return Text(message.content) }
+        return Text("\(Text(verbatim: "@" + addressee).bold()) \(message.content)")
     }
 
     /// Remember, Read Aloud and Copy Reply for the long-press menu of the reply text. Values only, so the closures hold no

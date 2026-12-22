@@ -119,7 +119,8 @@ struct ChatMessageList: View {
         let messages = chat.messages
         let lastID = messages.last?.id
         // From all the messages: a change of model shows against the reply before it, also when that one is not laid out.
-        let events = ChatEvents.make(messages: messages, compactions: chat.compactions)
+        // In a channel every bot has its own model, so a change says nothing.
+        let events = chat.channel == nil ? ChatEvents.make(messages: messages, compactions: chat.compactions) : ChatEvents()
         let start = EarlierMessages.start(from: firstShown, in: messages.map(\.id))
         let shown = messages[start...]
         let firstID = shown.first?.id
@@ -153,8 +154,10 @@ struct ChatMessageList: View {
                         loadingModelName: message.id == lastID ? chat.loadingModelName : nil,
                         statusNote: message.id == lastID ? chat.statusNote : nil,
                         onFailureAction: onFailureAction,
-                        canAskCloud: message.id == lastID && chat.escalationModel != nil
+                        canAskCloud: message.id == lastID && chat.escalationModel != nil,
+                        addressee: message.addresseeID.flatMap { chat.channel?.store.botName($0) }
                     )
+                    .modifier(ChannelMessageParts(channel: chat.channel, message: message))
                     .modifier(RowMarks(place: message.id == firstID ? place : nil,
                                        heldGap: message.id == heldRow?.id ? heldRow?.gap : nil))
                     // The last turn is at least one view tall, so a new question can settle at the top (decision D27).

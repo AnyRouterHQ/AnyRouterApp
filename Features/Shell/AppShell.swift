@@ -98,7 +98,7 @@ private struct PhoneShell: View {
             Tab(RootTab.chats.title, systemImage: RootTab.chats.systemImage, value: RootTab.chats) { ChatsTab() }
             if AgentsEntry.isShown {
                 Tab(RootTab.bots.title, systemImage: RootTab.bots.systemImage, value: RootTab.bots) { AgentsSheet(isTab: true) }
-                    .badge(app.agents.waitingCount)
+                    .badge(app.agents.waitingCountWithChannels)
             }
             Tab(RootTab.apps.title, systemImage: RootTab.apps.systemImage, value: RootTab.apps) { AppsSheet(isTab: true) }
             Tab(RootTab.models.title, systemImage: RootTab.models.systemImage, value: RootTab.models) { HubSheet(showsClose: false) }

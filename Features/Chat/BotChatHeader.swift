@@ -1,13 +1,14 @@
 import SwiftUI
 
 /// The head of a bot's chat: its face, its name and a small mark for where its model runs. A tap opens the bot's page. The
-/// model itself is picked in the More menu.
+/// model itself is picked in the More menu. The chat of a channel has the same head with a few faces.
 struct BotChatHeader<Face: View>: View {
     let name: String
     /// What VoiceOver says in place of the face: "Working now", "Paused…".
     let state: String
     /// Nil while the chat has no model.
     let place: ChatHeaderLogic.ModelPlace?
+    var isChannel = false
     let action: () -> Void
     @ViewBuilder let face: Face
 
@@ -31,8 +32,8 @@ struct BotChatHeader<Face: View>: View {
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
         .accessibilityValue(state)
-        .accessibilityHint("Opens the page of this bot")
-        .accessibilityIdentifier("chat.bot")
+        .accessibilityHint(isChannel ? "Opens the page of this channel" : "Opens the page of this bot")
+        .accessibilityIdentifier(isChannel ? "chat.channel" : "chat.bot")
     }
 }
 

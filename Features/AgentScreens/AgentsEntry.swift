@@ -13,7 +13,7 @@ struct AgentsEntry: View {
     var minHeight: CGFloat = 44
 
     var body: some View {
-        let waiting = app.agents.waitingCount
+        let waiting = app.agents.waitingCountWithChannels
         Button { shell.open(.agents, closeSidebar: false) } label: {
             Label("Bots", systemImage: AgentFormLogic.defaultSymbol)
                 .fixedSize(horizontal: false, vertical: true)

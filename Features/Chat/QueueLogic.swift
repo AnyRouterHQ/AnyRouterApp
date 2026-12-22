@@ -18,12 +18,14 @@ enum QueuedMention: Codable, Equatable, Sendable {
     case plugin(sourceID: String, title: String)
     case file(attachmentID: UUID, filename: String)
     case preset(presetID: String)
+    case bot(id: String, name: String, face: String?)
 
     init(_ item: MentionItem) {
         switch item.kind {
         case .plugin(let sourceID): self = .plugin(sourceID: sourceID, title: item.title)
         case .file(let attachmentID, let filename): self = .file(attachmentID: attachmentID, filename: filename)
         case .preset(let presetID): self = .preset(presetID: presetID)
+        case .bot(let id, let face): self = .bot(id: id, name: item.title, face: face)
         }
     }
 
@@ -35,6 +37,8 @@ enum QueuedMention: Codable, Equatable, Sendable {
             MentionItem(kind: .file(attachmentID: attachmentID, filename: filename), title: filename, trailing: ComposerMention.fileLabel, icon: .symbol("at"))
         case .preset(let presetID):
             MentionItem(kind: .preset(presetID: presetID), title: presetID, trailing: ComposerMention.presetLabel, icon: .symbol("at"))
+        case .bot(let id, let name, let face):
+            MentionItem(kind: .bot(id: id, face: face), title: name, trailing: "", icon: .symbol("at"))
         }
     }
 }

@@ -5,6 +5,8 @@ struct MentionItem: Identifiable, Hashable, Sendable {
         case plugin(sourceID: String)
         case file(attachmentID: UUID, filename: String)
         case preset(presetID: String)
+        /// A bot of the channel, with its stored face.
+        case bot(id: String, face: String?)
     }
 
     var kind: Kind
@@ -27,6 +29,7 @@ struct MentionItem: Identifiable, Hashable, Sendable {
         case .plugin(let sourceID): "plugin/\(sourceID)"
         case .file(let attachmentID, _): "file/\(attachmentID.uuidString)"
         case .preset(let presetID): "preset/\(presetID)"
+        case .bot(let id, _): "bot/\(id)"
         }
     }
 
@@ -34,9 +37,11 @@ struct MentionItem: Identifiable, Hashable, Sendable {
         switch kind {
         case .plugin(let sourceID): sourceID
         case .file: ToolSourceCatalog.device.id
-        case .preset: nil
+        case .preset, .bot: nil
         }
     }
+
+    var botID: String? { if case .bot(let id, _) = kind { id } else { nil } }
 }
 
 enum ComposerMention {
@@ -45,6 +50,7 @@ enum ComposerMention {
     static let presetLabel = "Preset"
     static let fileLabel = "File"
     static let maxFiles = 8
+    static let botPrompt = "Choose who answers"
     static let noToolsReason = "This model has no tools"
 
     static func query(in text: String) -> String? {

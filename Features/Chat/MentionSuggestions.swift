@@ -3,6 +3,8 @@ import SwiftUI
 struct MentionSuggestions: View {
     let items: [MentionItem]
     let glassNamespace: Namespace.ID
+    let prompt: String
+    let emptyText: String
     var onClose: (() -> Void)?
     let onPick: (MentionItem) -> Void
 
@@ -12,7 +14,7 @@ struct MentionSuggestions: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(ComposerMention.prompt).font(.subheadline).foregroundStyle(.secondary)
+                Text(prompt).font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
                 if let onClose {
                     Button(role: .close, action: onClose)
@@ -23,7 +25,7 @@ struct MentionSuggestions: View {
             .padding(.top, 12)
             .padding(.bottom, 4)
             if items.isEmpty {
-                Text("No plugin or file matches.")
+                Text(emptyText)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
                     .padding(.horizontal, 16)
@@ -31,7 +33,7 @@ struct MentionSuggestions: View {
                 List(items) { item in
                     Button { onPick(item) } label: {
                         HStack {
-                            Label { Text(item.title) } icon: { ToolSourceIcon(icon: item.icon) }
+                            Label { Text(item.title) } icon: { MentionIcon(item: item) }
                             Spacer()
                             Text(item.detail).font(.subheadline).foregroundStyle(.secondary)
                         }
@@ -56,6 +58,14 @@ struct MentionSuggestions: View {
     }
 }
 
+private struct MentionIcon: View {
+    let item: MentionItem
+
+    var body: some View {
+        if case .bot(let id, let face) = item.kind { AgentIcon(face, id: id) } else { ToolSourceIcon(icon: item.icon) }
+    }
+}
+
 struct MentionChips: View {
     let mentions: [MentionItem]
     let onRemove: (MentionItem) -> Void
@@ -66,7 +76,7 @@ struct MentionChips: View {
                 ForEach(mentions) { item in
                     Button { onRemove(item) } label: {
                         HStack(spacing: 6) {
-                            Label { Text(item.title) } icon: { ToolSourceIcon(icon: item.icon) }
+                            Label { Text(item.title) } icon: { MentionIcon(item: item) }
                             Image(systemName: "xmark").font(.caption)
                         }
                     }

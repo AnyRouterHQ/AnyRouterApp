@@ -6,7 +6,7 @@ struct Composer: View {
     @Bindable var model: ChatViewModel
     var hasModel: Bool
     var presets: PresetStore?
-    /// The bot this chat belongs to; the field then names who gets the message.
+    /// The bot or the channel this chat belongs to; the field then names who gets the message.
     var botName: String?
     @State private var showsPresets = false
     @State private var showsPasteDetails = false
@@ -74,7 +74,10 @@ struct Composer: View {
             VStack(spacing: 8) {
                 if let query = mentionQuery ?? (showsPluginList ? "" : nil) {
                     let close: (() -> Void)? = mentionQuery == nil ? { showsPluginList = false } : nil
-                    MentionSuggestions(items: ComposerMention.filter(mentionRows, query: query), glassNamespace: glassSpace, onClose: close) { item in
+                    MentionSuggestions(
+                        items: ComposerMention.filter(mentionRows, query: query), glassNamespace: glassSpace,
+                        prompt: mentionPrompt, emptyText: mentionEmptyText, onClose: close
+                    ) { item in
                         if case .preset(let id) = item.kind {
                             if let preset = presets?.preset(id: id) { model.choosePreset(preset) }
                         } else {
@@ -143,7 +146,8 @@ struct Composer: View {
                         .padding(.top)
                 }
                 HStack(alignment: .bottom, spacing: 8) {
-                    plusMenu
+                    // A message to a channel is text only.
+                    if !isChannel { plusMenu }
                     HStack(alignment: .bottom, spacing: 6) {
                         TextField("", text: $model.input, selection: $selection,
                                   prompt: Text(prompt), axis: .vertical)
@@ -348,7 +352,12 @@ struct Composer: View {
         mentionRows.isEmpty ? nil : ComposerMention.query(in: model.input)
     }
 
+    private var isChannel: Bool { model.channel != nil }
+    private var mentionPrompt: String { isChannel ? ComposerMention.botPrompt : ComposerMention.prompt }
+    private var mentionEmptyText: String { isChannel ? "No bot matches." : "No plugin or file matches." }
+
     private var mentionRows: [MentionItem] {
+        if let channel = model.channel { return channel.mentionItems }
         let modelSource = model.model?.source
         let chosen = Set(model.mentions.map(\.id))
         return ComposerMention.items(

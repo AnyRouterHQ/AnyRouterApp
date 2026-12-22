@@ -9,10 +9,20 @@ enum AgentRoute: Hashable {
     case runs(String)
     case run(agentID: String, runID: String)
     case setup(String)
+    case channel(String)
+    case channelPage(String)
+    case channelMember(channelID: String, botID: String)
+    case channelLimits(String)
+    /// All the work behind one answer, by the id of its request.
+    case channelRequest(String)
+    /// The work of one bot, by the id of its task.
+    case channelWork(String)
 
-    var agentID: String {
+    /// The bot whose page or chat this is, nil for the pages of a channel.
+    var agentID: String? {
         switch self {
         case .chat(let id), .agent(let id), .schedules(let id), .memory(let id), .runs(let id), .run(let id, _), .setup(let id): id
+        case .channel, .channelPage, .channelMember, .channelLimits, .channelRequest, .channelWork: nil
         }
     }
 
@@ -31,11 +41,17 @@ struct AgentsSheet: View {
     /// The bot that was just made. Its chat opens once the form is gone.
     @State private var createdID: String?
     @State private var editing: AgentInstanceRecord?
+    @State private var isCreatingChannel = false
+    /// The channel that was just made, as `createdID`.
+    @State private var createdChannelID: String?
+    @State private var editingChannel: ChannelRecord?
     @State private var failure: String?
 
     var body: some View {
         NavigationStack(path: Bindable(shell).agentPath) {
-            AgentsScreen(onCreate: { isCreating = true }, onEdit: { editing = $0 })
+            AgentsScreen(
+                onCreate: { isCreating = true }, onEdit: { editing = $0 }, onCreateChannel: { isCreatingChannel = true },
+                onEditChannel: { editingChannel = $0 })
                 .toolbar {
                     if !isTab {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
@@ -50,6 +66,12 @@ struct AgentsSheet: View {
                     case .runs(let id): AgentRunsScreen(agentID: id)
                     case .run(let agentID, let runID): AgentRunScreen(agentID: agentID, runID: runID)
                     case .setup(let id): AgentSetupScreen(id: id) { editing = $0 }
+                    case .channel(let id): ChannelScreen(id: id).id(id).toolbar(.hidden, for: .tabBar)
+                    case .channelPage(let id): ChannelPage(id: id) { editingChannel = $0 }
+                    case .channelMember(let channelID, let botID): ChannelMemberScreen(channelID: channelID, botID: botID)
+                    case .channelLimits(let id): ChannelLimitsScreen(id: id)
+                    case .channelRequest(let id): ChannelRequestScreen(id: id)
+                    case .channelWork(let taskID): ChannelWorkScreen(taskID: taskID)
                     }
                 }
         }
@@ -57,6 +79,10 @@ struct AgentsSheet: View {
             NewBotSheet(draft: app.agents.newBotDraft()) { createdID = $0 }.presentationSizing(.form)
         }
         .sheet(item: $editing) { AgentFormSheet(agent: $0).presentationSizing(.form) }
+        .sheet(isPresented: $isCreatingChannel, onDismiss: openCreatedChannel) {
+            NewChannelSheet { createdChannelID = $0 }.presentationSizing(.form)
+        }
+        .sheet(item: $editingChannel) { ChannelFormSheet(channel: $0).presentationSizing(.form) }
         .failureAlert($failure)
     }
 
@@ -67,12 +93,20 @@ struct AgentsSheet: View {
         shell.openChat(of: id, in: app, failure: $failure)
         do { try app.agents.turnOnSchedules(of: id) } catch { failure = error.localizedDescription }
     }
+
+    private func openCreatedChannel() {
+        guard let id = createdChannelID else { return }
+        createdChannelID = nil
+        shell.agentPath = [.channel(id)]
+    }
 }
 
-/// The user's bots. A tap on a row opens the chat, a tap on the face the bot's page.
+/// The user's bots and channels in one list. A tap on a row opens the chat, a tap on the face the page.
 struct AgentsScreen: View {
     let onCreate: () -> Void
     let onEdit: (AgentInstanceRecord) -> Void
+    let onCreateChannel: () -> Void
+    let onEditChannel: (ChannelRecord) -> Void
 
     /// More moving faces than this make a list restless.
     private static let movingFaces = 3
@@ -81,12 +115,15 @@ struct AgentsScreen: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var deletingID: String?
+    @State private var deletingChannelID: String?
     @State private var failure: String?
 
     var body: some View {
         let store = app.agents, now = Date.now
         let agents = Dictionary(store.agents.map { ($0.id, $0) }) { first, _ in first }
-        let rows = AgentListLogic.sorted(store.agents.map { store.row(for: $0, now: now) })
+        let listed = ChannelsEntry.isShown ? store.channels : []
+        let channels = Dictionary(listed.map { ($0.id, $0) }) { first, _ in first }
+        let rows = AgentListLogic.sorted(store.agents.map { store.row(for: $0, now: now) } + listed.map { store.row(for: $0) })
         let moving = rows.filter { $0.status == .running || store.isReplying($0.id) }.prefix(Self.movingFaces).map(\.id)
         List {
             if let note = AgentListLogic.syncNote(store.syncState) {
@@ -95,6 +132,8 @@ struct AgentsScreen: View {
             ForEach(rows) { row in
                 if let agent = agents[row.id] {
                     self.row(row, agent, isStill: !moving.contains(row.id), now: now)
+                } else if let channel = channels[row.id] {
+                    self.row(row, channel, now: now)
                 }
             }
         }
@@ -106,13 +145,26 @@ struct AgentsScreen: View {
         .navigationTitle("Bots")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Bot", systemImage: "plus", action: onCreate).accessibilityIdentifier("agents.new")
+                if ChannelsEntry.isShown {
+                    Menu {
+                        Button("New Bot", systemImage: AgentFormLogic.defaultSymbol, action: onCreate)
+                            .accessibilityIdentifier("agents.new.bot")
+                        Button("New Channel", systemImage: ChannelFormLogic.symbol, action: onCreateChannel)
+                            .accessibilityIdentifier("agents.new.channel")
+                    } label: {
+                        Label("New", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("agents.new")
+                } else {
+                    Button("New Bot", systemImage: "plus", action: onCreate).accessibilityIdentifier("agents.new")
+                }
             }
         }
         .refreshable { await store.sync() }
         .agentDeletion($deletingID) { id in
             do { try store.delete(id) } catch { failure = error.localizedDescription }
         }
+        .channelDeletion($deletingChannelID, failure: $failure)
         .failureAlert($failure)
     }
 
@@ -147,6 +199,24 @@ struct AgentsScreen: View {
         .contextMenu { actions(agent) }
     }
 
+    private func row(_ row: AgentListLogic.Row, _ channel: ChannelRecord, now: Date) -> some View {
+        HStack(spacing: 12) {
+            Button { shell.agentPath.append(.channelPage(row.id)) } label: {
+                ChannelFaces(ids: channel.memberIDs, size: 52).contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Page of \(row.name)")
+            .accessibilityIdentifier("channels.face.\(row.id)")
+            Button { shell.agentPath.append(.channel(row.id)) } label: { text(row, now: now) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens the channel")
+                .accessibilityActions { actions(channel) }
+                .accessibilityIdentifier("channels.row.\(row.id)")
+        }
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 64 }
+        .contextMenu { actions(channel) }
+    }
+
     private func text(_ row: AgentListLogic.Row, now: Date) -> some View {
         let needsYou = row.status.asksForAttention
         let date = row.date.map { Text(ThreadListLogic.dateLabel($0, now: now)).font(.subheadline).foregroundStyle(.secondary) }
@@ -168,5 +238,10 @@ struct AgentsScreen: View {
 
     private func actions(_ agent: AgentInstanceRecord) -> AgentActions {
         AgentActions(app: app, shell: shell, agent: agent, onEdit: onEdit, deletingID: $deletingID, failure: $failure)
+    }
+
+    private func actions(_ channel: ChannelRecord) -> ChannelActions {
+        ChannelActions(
+            app: app, shell: shell, channel: channel, onEdit: onEditChannel, deletingID: $deletingChannelID, failure: $failure)
     }
 }
