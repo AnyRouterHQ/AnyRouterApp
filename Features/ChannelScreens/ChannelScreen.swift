@@ -132,7 +132,8 @@ private struct ChannelNoticeCard: View {
 
     @Environment(AppState.self) private var app
     @State private var isAdding = false
-    @State private var isAgreeing = false
+    /// The bot that the open agreement is about. The notice goes on to the next bot while the sheet closes.
+    @State private var agreeing: ChannelMentionLogic.Bot?
     @State private var failure: String?
 
     var body: some View {
@@ -147,11 +148,9 @@ private struct ChannelNoticeCard: View {
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("channel.notice")
-        .sheet(isPresented: $isAdding) { ChannelAddBotSheet(channel: channel).presentationSizing(.form) }
-        .sheet(isPresented: $isAgreeing) {
-            if case .needsAgreement(let id, let name) = notice {
-                ChannelAgreementSheet(names: [name]) { try agree(id, canSeeEarlier: $0) }
-            }
+        .sheet(isPresented: $isAdding) { ChannelAddBotSheet(channelID: channel.id).presentationSizing(.form) }
+        .sheet(item: $agreeing) { bot in
+            ChannelAgreementSheet(names: [bot.name]) { try agree(bot.id, canSeeEarlier: $0) }
         }
         .failureAlert($failure)
     }
@@ -168,7 +167,7 @@ private struct ChannelNoticeCard: View {
                     }
                 }
             case .paused: Button("Resume") { attempt { try app.resumeChannel(channel.id) } }
-            case .needsAgreement: Button("Review") { isAgreeing = true }
+            case .needsAgreement(let id, let name): Button("Review") { agreeing = ChannelMentionLogic.Bot(id: id, name: name) }
             }
         }
         .buttonStyle(.bordered)

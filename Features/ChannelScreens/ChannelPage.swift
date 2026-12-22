@@ -41,7 +41,7 @@ struct ChannelPage: View {
                 .accessibilityIdentifier("channel.menu")
             }
         }
-        .sheet(isPresented: $isAdding) { ChannelAddBotSheet(channel: channel).presentationSizing(.form) }
+        .sheet(isPresented: $isAdding) { ChannelAddBotSheet(channelID: id).presentationSizing(.form) }
         .channelDeletion($deletingID, failure: $failure) { shell.agentPath = [] }
         .failureAlert($failure)
     }

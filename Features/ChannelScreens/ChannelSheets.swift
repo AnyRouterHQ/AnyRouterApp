@@ -30,7 +30,7 @@ struct ChannelBotChoice: View {
 
 /// Adds one or more of the user's bots to a channel.
 struct ChannelAddBotSheet: View {
-    let channel: ChannelRecord
+    let channelID: String
 
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -40,7 +40,7 @@ struct ChannelAddBotSheet: View {
     @State private var failure: String?
 
     var body: some View {
-        let members = app.agents.members(of: channel.id)
+        let members = app.agents.members(of: channelID)
         let others = app.agents.agents.filter { bot in !members.contains { $0.id == bot.id } }
         let room = ChannelLimits.members.upperBound - members.count - chosen.count
         NavigationStack {
@@ -94,8 +94,9 @@ struct ChannelAddBotSheet: View {
     }
 
     private func save(canSeeEarlier: Bool) throws {
-        let left = app.agents.members(of: channel.id).map(\.id), hadLead = left.contains(channel.leadID)
-        try app.agents.editChannel(channel.id) { draft in
+        let left = app.agents.members(of: channelID).map(\.id)
+        let hadLead = app.agents.channel(channelID).map { left.contains($0.leadID) } ?? false
+        try app.agents.editChannel(channelID) { draft in
             for id in chosen {
                 let isCloud = app.agents.isInCloud(id)
                 draft.members[id] = ChannelMember(since: .now, canSeeEarlier: isCloud && canSeeEarlier, allowsCloud: isCloud)
@@ -103,7 +104,7 @@ struct ChannelAddBotSheet: View {
             // The one that led is gone, so the first bot that is there leads. The page of a bot changes it.
             if !hadLead { draft.leadID = left.first ?? chosen.first }
         }
-        if !hadLead { try app.resumeChannel(channel.id) }
+        if !hadLead { try app.resumeChannel(channelID) }
     }
 }
 
