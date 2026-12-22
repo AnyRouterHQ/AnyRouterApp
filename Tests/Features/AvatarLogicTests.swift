@@ -29,7 +29,7 @@ struct AvatarLogicTests {
         let long = BotAvatar(.bubble, .graphite, .square, mark: "chart.line.uptrend.xyaxis")
         #expect(long.code.hasSuffix(".chart.line.uptrend.xyaxis"))
         for body in AvatarBody.allCases {
-            for symbol in AgentFormLogic.symbols { #expect(BotAvatar(body, .graphite, .square, mark: symbol).code.count <= 64) }
+            for symbol in BotAvatar.marks { #expect(BotAvatar(body, .graphite, .square, mark: symbol).code.count <= 64) }
         }
         #expect(BotAvatar(.round, .teal, mark: String(repeating: "x", count: 60)).code == "a1.round.teal.tall")
     }
@@ -88,6 +88,17 @@ struct AvatarLogicTests {
         #expect(copy.body != .block && copy.body != .round)
         #expect(!original.looksLike(copy))
         #expect(original.looksLike(BotAvatar(.block, .violet)), "eyes and marks do not tell two bots apart in a list")
+    }
+
+    @Test func theNoteNamesABotThatLooksTheSame() {
+        let block = BotAvatar(.block, .violet), team = [
+            NamedFace(name: "Scout", avatar: block.with(eyes: .wide)), NamedFace(name: "Penny", avatar: BotAvatar(.leaf, .green)),
+        ]
+        #expect(BotAvatar.note(for: block, besides: team) == "Looks like Scout.")
+        #expect(BotAvatar.note(for: BotAvatar(.leaf, .teal), besides: team) == "Penny has the same shape in another color.")
+        let leaves = team + [NamedFace(name: "Mia", avatar: BotAvatar(.leaf, .pink))]
+        #expect(BotAvatar.note(for: BotAvatar(.leaf, .teal), besides: leaves)?.contains("have the same shape") == true)
+        #expect(BotAvatar.note(for: BotAvatar(.crown, .teal), besides: team) == nil)
     }
 
     @Test func surpriseIsAnotherFaceThatIsFree() {

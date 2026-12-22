@@ -85,6 +85,11 @@ struct AgentFormSheet: View {
         .failureAlert($failure)
     }
 
+    /// The stored text changes only when a part is chosen, so parts of a newer version stay as they are until then.
+    private var avatar: Binding<BotAvatar> {
+        Binding(get: { BotAvatar(icon: draft.icon, id: agentID ?? "") }, set: { draft.icon = $0.code })
+    }
+
     // MARK: - Sections
 
     private var nameSection: some View {
@@ -92,9 +97,9 @@ struct AgentFormSheet: View {
             TextField("Name", text: $draft.name)
                 .accessibilityIdentifier("agent-form.name")
             NavigationLink {
-                AgentIconPicker(symbol: $draft.icon)
+                BotFacePicker(avatar: avatar, others: app.agents.faces(besides: agentID))
             } label: {
-                LabeledContent("Icon") { AgentIcon(draft.icon) }
+                LabeledContent("Face") { AgentIcon(draft.icon, id: agentID ?? "", size: 36) }
             }
             .accessibilityIdentifier("agent-form.icon")
         }
@@ -228,38 +233,6 @@ struct AgentFormSheet: View {
         } catch {
             failure = error.localizedDescription
         }
-    }
-}
-
-private struct AgentIconPicker: View {
-    @Binding var symbol: String?
-    @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 56
-
-    var body: some View {
-        ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: side), spacing: 12)], spacing: 12) {
-                ForEach(AgentFormLogic.symbols, id: \.self) { name in
-                    let isChosen = name == (symbol ?? AgentFormLogic.defaultSymbol)
-                    Button {
-                        symbol = name == AgentFormLogic.defaultSymbol ? nil : name
-                        dismiss()
-                    } label: {
-                        AgentIcon(name).frame(minWidth: 44, minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
-                    .overlay(alignment: .topTrailing) {
-                        if isChosen { Image(systemName: "checkmark.circle.fill").imageScale(.small).accessibilityHidden(true) }
-                    }
-                    .accessibilityLabel(name.replacingOccurrences(of: ".", with: " "))
-                    .accessibilityAddTraits(isChosen ? .isSelected : [])
-                    .accessibilityIdentifier("agent-icon.\(name)")
-                }
-            }
-            .padding()
-        }
-        .navigationTitle("Icon")
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

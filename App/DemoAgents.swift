@@ -8,7 +8,7 @@ extension DemoData {
     static func insertAgents(in context: ModelContext, at now: Date) {
         let zone = TimeZone.current.identifier
 
-        let news = demoAgent("news", "Morning news", "newspaper", "Tell me what changed in AI policy since yesterday.", now)
+        let news = demoAgent("news", "Morning news", "a1.block.violet.tall.newspaper", "Tell me what changed in AI policy since yesterday.", now)
         // The one agent that is saved, so turning saving off asks what happens to its copy.
         news.setup.sync = true
         news.accountID = AgentOwner.unclaimed
@@ -33,21 +33,21 @@ extension DemoData {
             context.insert(run)
         }
 
-        let trip = demoAgent("trip", "Trip planner", "airplane", "Plan a week in Lisbon in May under 1,500 euros.", now)
+        let trip = demoAgent("trip", "Trip planner", "a1.sign.blue.tall.airplane", "Plan a week in Lisbon in May under 1,500 euros.", now)
         context.insert(trip)
         let waiting = AgentInstanceRun(agentID: trip.id, trigger: .manual, modelRef: trip.modelRef, now: now.addingTimeInterval(-600))
         waiting.status = .waitingApproval
         waiting.summary = "Wants to set an alarm for the ticket sale."
         context.insert(waiting)
 
-        let reading = demoAgent("reading", "Reading list", "books.vertical", "Keep my reading list short and in order.", now)
+        let reading = demoAgent("reading", "Reading list", "a1.ribbon.green.tall.books.vertical", "Keep my reading list short and in order.", now)
         reading.status = .paused
         context.insert(reading)
         context.insert(AgentScheduleRecord(
             id: "demo-schedule-reading", agentID: reading.id, title: "Weekend", prompt: "Pick one thing to read.",
             rule: .weekly(weekdays: [6, 7], hour: 10, minute: 30), timeZoneID: zone, now: now))
 
-        let prices = demoAgent("prices", "Price watch", "tag", "Tell me when the camera costs less than 900 euros.", now)
+        let prices = demoAgent("prices", "Price watch", "a1.ticket.orange.tall.tag", "Tell me when the camera costs less than 900 euros.", now)
         prices.modelRef = "anyrouter/openai/gpt-5"
         context.insert(prices)
         context.insert(AgentScheduleRecord(

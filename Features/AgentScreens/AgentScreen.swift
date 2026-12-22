@@ -102,7 +102,7 @@ struct AgentScreen: View {
             isPaused: agent.status == .paused, isWaiting: app.agents.waitingAgentIDs.contains(id), lastRun: lastRun,
             nextDue: app.agents.nextDue(for: id))
         return Section {
-            ListRow(agent.name, subtitle: AgentListLogic.text(status, now: .now)) { AgentIcon(agent.icon) }
+            ListRow(agent.name, subtitle: AgentListLogic.text(status, now: .now)) { AgentIcon(agent.icon, id: agent.id, size: 52) }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("agent.status")
             if !agent.setup.goal.isEmpty {

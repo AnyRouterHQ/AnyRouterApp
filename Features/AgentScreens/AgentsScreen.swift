@@ -84,7 +84,7 @@ struct AgentsScreen: View {
         }
         .refreshable { await app.agents.sync() }
         .sheet(isPresented: $creating) {
-            AgentFormSheet(new: app.agents.newDraft(), onSave: onCreate).presentationSizing(.form)
+            AgentFormSheet(new: app.agents.newBotDraft(), onSave: onCreate).presentationSizing(.form)
         }
         .sheet(item: $editing) { AgentFormSheet(agent: $0).presentationSizing(.form) }
         .agentDeletion($deletingID) { id in attempt { try app.agents.delete(id) } }
@@ -105,7 +105,7 @@ struct AgentsScreen: View {
 
     private func row(_ row: AgentListLogic.Row) -> some View {
         NavigationLink(value: AgentRoute.agent(row.id)) {
-            ListRow(row.name, secondary: statusText(row.status)) { AgentIcon(row.icon) }
+            ListRow(row.name, secondary: statusText(row.status)) { AgentIcon(row.icon, id: row.id, size: 36) }
         }
         .accessibilityIdentifier("agents.row.\(row.id)")
         .swipeActions(allowsFullSwipe: false) {

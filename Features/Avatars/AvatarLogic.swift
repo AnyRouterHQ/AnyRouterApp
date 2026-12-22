@@ -53,6 +53,14 @@ struct BotAvatar: Hashable, Sendable {
         AvatarColor.allCases.filter { body != .plus || $0 != .red }
     }
 
+    /// What a bot is good at, as SF Symbols.
+    static let marks = [
+        "newspaper", "airplane", "tag", "books.vertical", "book", "magnifyingglass", "creditcard", "checkmark", "pencil", "calendar",
+        "envelope", "chart.bar", "chart.line.uptrend.xyaxis", "graduationcap", "lightbulb", "briefcase", "dollarsign.circle", "cart",
+        "clock", "bell", "map", "house", "fork.knife", "heart", "figure.run", "leaf", "cloud.sun", "music.note", "film",
+        "gamecontroller", "camera", "globe", "hammer", "curlybraces",
+    ]
+
     // MARK: - Stored text
 
     /// A mark that does not fit is left out.
@@ -138,8 +146,21 @@ struct BotAvatar: Hashable, Sendable {
     /// The same body and color are hard to tell apart in a list.
     func looksLike(_ other: BotAvatar) -> Bool { body == other.body && color == other.color }
 
+    /// Says which bot is easy to mix up with this one.
+    static func note(for avatar: BotAvatar, besides others: [NamedFace]) -> String? {
+        if let twin = others.first(where: { $0.avatar.looksLike(avatar) }) { return "Looks like \(twin.name)." }
+        let same = others.filter { $0.avatar.body == avatar.body }.map(\.name)
+        return same.isEmpty ? nil : "\(same.formatted()) \(same.count == 1 ? "has" : "have") the same shape in another color."
+    }
+
     func with(body: AvatarBody) -> BotAvatar { BotAvatar(body, color, eyes, mark: mark) }
     func with(color: AvatarColor) -> BotAvatar { BotAvatar(body, color, eyes, mark: mark) }
     func with(eyes: AvatarEyes) -> BotAvatar { BotAvatar(body, color, eyes, mark: mark) }
     func with(mark: String?) -> BotAvatar { BotAvatar(body, color, eyes, mark: mark) }
+}
+
+/// Another bot of the user, for telling faces apart.
+struct NamedFace: Equatable, Sendable {
+    var name: String
+    var avatar: BotAvatar
 }
