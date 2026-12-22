@@ -50,5 +50,25 @@ struct RichGuideTests {
         #expect(ThreadRowLogic.summary(of: thread).preview == "Here: €412 for two")
         #expect(ThreadShareText.text(for: thread) == "# Trip\n\nAssistant:\nHere:\n\n€412 for two\n")
         #expect(AgentRunOutcomeLogic.summary(of: card) == "Here:\n\n€412 for two")
+        #expect(ThreadSearchLogic.results(in: [thread], query: "€412").map(\.snippet) == ["Here: €412 for two"])
+        #expect(ThreadSearchLogic.results(in: [thread], query: "figures").isEmpty, "nobody saw that word")
+    }
+
+    @Test func aTitleAndASummaryAreWrittenFromTheWords() throws {
+        let apple = testModel()
+        let exchange = [ModelMessage(role: .user, content: "What does it cost?"), ModelMessage(role: .assistant, content: card)]
+        let title = try #require(TitleLogic.plan(source: .firstMessage, messages: exchange, chat: apple, models: [apple], isOnline: true))
+        let chat = exchange + exchange + exchange
+        let summary = ChatSummaryLogic.action(
+            messages: chat, compactionSummary: nil, summarizedAt: nil, changedAt: Date(), chat: apple, models: [apple], isOnline: true)
+        guard case .ask(let plan) = summary else {
+            Issue.record("the chat is long enough for a summary")
+            return
+        }
+        let fold = try #require(CompactionLogic.plan(messages: chat, compaction: nil, window: nil, keepRecent: 0))
+        for request in [title.messages, plan.messages, CompactionLogic.request(for: fold).messages] {
+            let text = try #require(request.first?.content)
+            #expect(text.contains("€412 for two") && !text.contains("figures"))
+        }
     }
 }

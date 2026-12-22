@@ -25,7 +25,7 @@ enum TitleLogic {
         guard source == .firstMessage, let reply = messages.first(where: { $0.role == .assistant && !isBlank($0.content) }) else { return nil }
         guard let model = engineModel(chat: chat, models: models, isOnline: isOnline) else { return nil }
         let question = messages.first { $0.role == .user && !isBlank($0.content) }
-        let parts: [String?] = [question.map { "User: " + excerpt($0.content) }, "Assistant: " + excerpt(reply.content)]
+        let parts: [String?] = [question.map { "User: " + excerpt($0.content) }, "Assistant: " + excerpt(reply.withCardsAsText.content)]
         let text = "Conversation:\n" + parts.compactMap { $0 }.joined(separator: "\n") + "\n\nTitle:"
         return TitlePlan(model: model, system: systemPrompt, messages: [ModelMessage(role: .user, content: text)])
     }

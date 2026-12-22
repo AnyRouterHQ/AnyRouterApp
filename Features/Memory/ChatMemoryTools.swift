@@ -64,7 +64,7 @@ final class ChatMemoryTools {
             guard let other = message.thread, other.id != currentID else { return false }
             return crossAllowed || MemoryToolLogic.isCloudChat(replyModelIDs: other.messages.filter { $0.role == .assistant }.map(\.modelID))
         }
-        let ranked = MemoryRecallLogic.rank(query, allowed.map { MemoryRecallLogic.Candidate(id: $0.id, text: $0.content) })
+        let ranked = MemoryRecallLogic.rank(query, allowed.map { MemoryRecallLogic.Candidate(id: $0.id, text: $0.plainContent) })
         var seenThreads = Set<UUID>()
         var chats: [MemoryToolLogic.FoundChat] = []
         let summaries = try MemoryStore(context: context).all().filter { $0.kind == .chatSummary }
@@ -73,7 +73,7 @@ final class ChatMemoryTools {
             chats.append(MemoryToolLogic.FoundChat(
                 title: other.title, date: message.createdAt,
                 summary: summaries.first { $0.sourceThreadID == other.id }?.text,
-                excerpt: MemoryToolLogic.excerpt(message.content, query: query)))
+                excerpt: MemoryToolLogic.excerpt(message.plainContent, query: query)))
         }
         return MemoryToolLogic.render(chats: chats)
     }

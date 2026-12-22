@@ -36,7 +36,7 @@ enum ChatSummaryLogic {
         guard let model = TitleLogic.engineModel(chat: chat, models: models, isOnline: isOnline),
               model.source != .gguf, model.source != .mlx else { return .skip }
         let lines = messages.suffix(maxMessages).map { message in
-            (message.role == .user ? "User: " : "Assistant: ") + String(message.content.prefix(maxExcerpt))
+            (message.role == .user ? "User: " : "Assistant: ") + String(message.withCardsAsText.content.prefix(maxExcerpt))
         }
         let text = "Conversation:\n" + lines.joined(separator: "\n") + "\n\nSummary:"
         return .ask(ChatSummaryPlan(model: model, system: systemPrompt, messages: [ModelMessage(role: .user, content: text)]))

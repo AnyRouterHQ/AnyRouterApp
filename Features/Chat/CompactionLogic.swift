@@ -106,7 +106,7 @@ enum CompactionLogic {
         }
         var chosen: [ModelMessage] = []
         for message in candidates {
-            let cost = TokenCountLogic.estimate(clipped(message.content)) + PromptAssembler.perMessageTokens
+            let cost = TokenCountLogic.estimate(clipped(message)) + PromptAssembler.perMessageTokens
             if chosen.count >= minimumToFold, used + cost > budget { break }
             chosen.append(message)
             used += cost
@@ -122,7 +122,7 @@ enum CompactionLogic {
         text += "New messages:\n"
         for message in plan.messages {
             let speaker = message.role == .user ? "User" : "Assistant"
-            text += "\(speaker): \(clipped(message.content))\n"
+            text += "\(speaker): \(clipped(message))\n"
         }
         text += "\nWrite the updated summary."
         return (structured ? structuredSummarizerPrompt : summarizerPrompt, [ModelMessage(role: .user, content: text)])
@@ -165,7 +165,8 @@ enum CompactionLogic {
             : String(localized: "\(droppedCount) earlier messages shortened")
     }
 
-    private static func clipped(_ text: String) -> String {
-        text.count > maxMessageCharacters ? String(text.prefix(maxMessageCharacters)) + "…" : text
+    private static func clipped(_ message: ModelMessage) -> String {
+        let text = message.withCardsAsText.content
+        return text.count > maxMessageCharacters ? String(text.prefix(maxMessageCharacters)) + "…" : text
     }
 }

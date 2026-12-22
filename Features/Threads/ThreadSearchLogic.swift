@@ -19,7 +19,7 @@ enum ThreadSearchLogic {
         }
         return newestFirst.compactMap { thread in
             let found = thread.messages.sorted { $0.createdAt < $1.createdAt }
-                .lazy.compactMap { snippet(in: $0.content, foldedNeedle: needle) }.first
+                .lazy.compactMap { snippet(in: $0.plainContent, foldedNeedle: needle) }.first
             guard found != nil || fold(thread.title).contains(needle) else { return nil }
             return Hit(thread: thread, snippet: found)
         }

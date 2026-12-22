@@ -30,12 +30,28 @@ enum RichText {
 
     /// Without the characters that change what a line seems to say: control characters, marks that turn the reading
     /// direction, and characters with no shape. The joiner inside an emoji or a Persian
-    /// word stays. The flags of England, Scotland and Wales are spelled with hidden letters, so they become a black flag.
+    /// word stays, and so do the hidden letters that spell the flag of England, Scotland or Wales.
     static func withoutHiddenCharacters(_ text: String) -> String {
         var kept = String.UnicodeScalarView()
-        kept.append(contentsOf: text.unicodeScalars.filter { !isHidden($0) })
+        var rest = text.unicodeScalars[...]
+        while let scalar = rest.first {
+            if scalar == blackFlag, let flag = flags.first(where: { rest.starts(with: $0) }) {
+                kept.append(contentsOf: flag)
+                rest = rest.dropFirst(flag.count)
+            } else {
+                if !isHidden(scalar) { kept.append(scalar) }
+                rest = rest.dropFirst()
+            }
+        }
         return String(kept)
     }
+
+    private static let blackFlag: Unicode.Scalar = "\u{1F3F4}"
+    private static let flags = [
+        "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}",
+        "\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}",
+        "\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}",
+    ].map(\.unicodeScalars)
 
     private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {

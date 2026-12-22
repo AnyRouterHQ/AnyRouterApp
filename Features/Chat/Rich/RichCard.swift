@@ -391,7 +391,14 @@ extension RichCard {
 
 extension RichCard.Cells {
     /// The rows with tabs between the cells, which a spreadsheet takes as a table.
-    var pasted: String { ([columns] + rows).map { $0.joined(separator: "\t") }.joined(separator: "\n") }
+    var pasted: String { ([columns] + rows).map { $0.map(Self.inert).joined(separator: "\t") }.joined(separator: "\n") }
+
+    /// A spreadsheet runs a cell that starts with one of these marks as a formula, and a model wrote the cell. A plain
+    /// number with its sign stays a number.
+    private static func inert(_ cell: String) -> String {
+        guard let first = cell.first, "=+-@".contains(first) else { return cell }
+        return cell.wholeMatch(of: /[+-]\p{Sc}?[0-9][0-9.,]* ?[%\p{Sc}]?/) == nil ? "'" + cell : cell
+    }
 
     /// The columns of numbers, which line up at their end. A column is one when each cell that is filled starts with a
     /// number, after its sign or currency.

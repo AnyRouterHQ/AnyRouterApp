@@ -38,6 +38,17 @@ struct RichCardTests {
         #expect(cells.pasted == "Year\tTakes\tFrom\tNote\tNone\n2021\t2 h\t€26\t2 stops\t\n2022\t3 h\t-€1.5\tdirect\t")
     }
 
+    /// Pasted in a spreadsheet, a formula could send the sheet away.
+    @Test(arguments: [
+        ("=HYPERLINK(\"https://evil.example\")", true), ("+1+2", true), ("-2+cmd|x", true), ("@SUM(A1)", true), ("-", true),
+        ("-7", false), ("+3.5%", false), ("-€1,200.50", false), ("-12 €", false), ("2 stops", false), ("a=b", false), ("", false),
+    ])
+    func aCopiedCellIsNoFormula(cell: String, isQuoted: Bool) {
+        let cells = RichCard.Cells(columns: ["Name", cell], rows: [["x", cell]])
+        let copied = isQuoted ? "'" + cell : cell
+        #expect(cells.pasted == "Name\t\(copied)\nx\t\(copied)")
+    }
+
     @Test func aChartReadsNumbersAlsoInQuotes() {
         let json = #"{"kind":"chart","style":"line","unit":"km","points":[{"label":"Mon","value":5.5},{"label":"Tue","value":"-7"}]}"#
         let graph = RichCard.Graph(style: .line, unit: "km", points: [
@@ -140,6 +151,15 @@ struct RichCardTests {
         #expect(RichText.withoutHiddenCharacters("a\n\tb\u{2066}") == "a\n\tb")
         #expect(RichText.withoutHiddenCharacters("Yes\u{E0068}\u{E0069}\u{2063}\u{200F}\u{3164}\u{00AD}") == "Yes", "words nobody can see")
         #expect(RichText.withoutHiddenCharacters("می\u{200C}خواهم ❤\u{FE0F}") == "می\u{200C}خواهم ❤\u{FE0F}", "the joiner is part of the word")
+    }
+
+    @Test func theFlagsOfEnglandScotlandAndWalesStay() {
+        let flags = "🏴󠁧󠁢󠁥󠁮󠁧󠁿 🏴󠁧󠁢󠁳󠁣󠁴󠁿 🏴󠁧󠁢󠁷󠁬󠁳󠁿"
+        #expect(flags.unicodeScalars.count == 23, "each flag has six hidden letters")
+        #expect(RichText.plain(flags) == flags)
+        #expect(RichText.plain("🏴\u{E0068}\u{E0069}\u{E007F} x") == "🏴 x", "other hidden letters go")
+        #expect(RichText.plain(flags + "\u{E0068}\u{E0069}") == flags)
+        #expect(RichText.plain("\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}") == "", "hidden letters without the flag")
     }
 
     @Test(arguments: [
