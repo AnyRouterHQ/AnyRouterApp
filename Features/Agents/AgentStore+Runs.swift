@@ -10,6 +10,8 @@ enum AgentRunClaim: Equatable, Sendable {
     /// Another device has the slot, or the schedule was deleted.
     case taken
     case paused, overLimit
+    /// AnyRouter takes no more changes for a moment. It may still have given the slot to another device, so the slot waits.
+    case later
 }
 
 /// What puts the chat and the schedule of a run back when it is cut short.
@@ -367,10 +369,11 @@ extension AgentStore {
     }
 
     /// Asks AnyRouter for the slot, so no other device of the user runs it too.
-    func claim(_ start: AgentRunStart, of id: String, waiting seconds: Double = 5) async -> AgentRunClaim {
+    func claim(_ start: AgentRunStart, of id: String, now: Date, waiting seconds: Double = 5) async -> AgentRunClaim {
         guard let record = agent(id), record.setup.sync, record.base != nil, let account = record.accountID, owner == account,
             let client, let tokens
         else { return .unknown }
+        guard mayAsk(at: now) else { return .later }
         let isScheduleThere = start.scheduleId.flatMap(schedule)?.baseUpdatedAt != nil
         do {
             _ = try await withDeadline(seconds) { try await client.acting(as: account).startRun(start, of: id, tokens: tokens) }
@@ -384,6 +387,9 @@ extension AgentStore {
             }
         } catch AnyRouterError.http(status: 404, message: _) {
             return isScheduleThere ? .taken : .unknown
+        } catch let limited as AgentRateLimited {
+            if owner == account { leaveAlone(until: now.addingTimeInterval(limited.wait)) }
+            return .later
         } catch {
             return .unknown
         }
@@ -393,7 +399,8 @@ extension AgentStore {
     func reserve(_ run: AgentInstanceRun, isOnServer: Bool) throws {
         try change { context in
             run.isReserved = true
-            (run.isOnServer, run.isDirty) = (isOnServer, !isOnServer)
+            // AnyRouter does not know yet what a try that was cut short has cost.
+            (run.isOnServer, run.isDirty) = (isOnServer, !isOnServer || run.cutShort > 0)
             context.insert(run)
         }
     }

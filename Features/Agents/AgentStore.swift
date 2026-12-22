@@ -110,6 +110,8 @@ final class AgentStore {
         }
         exchange = exchange == .syncing ? .syncing : .idle(last: nil)
         (nextAutomaticSync, continuesAt) = (.distantPast, nil)
+        // A cloud model may have been missing for want of a sign-in, so the slots that wait are looked at again at once.
+        for schedule in stored(AgentScheduleRecord.self) { schedule.heldSlot = nil }
         try? context?.save()
         refresh()
         if signedIn { Task { await sync() } }
@@ -295,7 +297,7 @@ final class AgentStore {
     /// `syncState` says how it went.
     func sync(now: Date = Date()) async {
         guard let client, let tokens, let context, isSignedIn(), exchange != .syncing else { return }
-        if let continuesAt, now < continuesAt { return }
+        guard mayAsk(at: now) else { return }
         exchange = .syncing
         (nextAutomaticSync, continuesAt) = (now.addingTimeInterval(300), nil)
         let session = sessionCount
@@ -312,8 +314,7 @@ final class AgentStore {
             if AgentSyncer.isRefusal(error) { nextAutomaticSync = now.addingTimeInterval(1_800) }
             if let limited = error as? AgentRateLimited, session == sessionCount {
                 // The wait counts from the answer, and a long sync began minutes before it.
-                let next = now.addingTimeInterval((ContinuousClock.now - started) / .seconds(1) + limited.wait)
-                (nextAutomaticSync, continuesAt) = (next, next)
+                leaveAlone(until: now.addingTimeInterval((ContinuousClock.now - started) / .seconds(1) + limited.wait))
             }
         }
         refresh()
@@ -323,6 +324,11 @@ final class AgentStore {
             await sync(now: now)
         }
     }
+
+    /// AnyRouter asked for time. It counts for each user, so a sync and the claim of a slot wait together.
+    func leaveAlone(until date: Date) { (nextAutomaticSync, continuesAt) = (date, date) }
+
+    func mayAsk(at now: Date) -> Bool { now >= continuesAt ?? .distantPast }
 
     /// A server that does not know a field or a route yet answers 400 or 404, and its words are not for a user.
     private static func words(for error: any Error) -> String {

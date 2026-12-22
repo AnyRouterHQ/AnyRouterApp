@@ -229,11 +229,7 @@ final class AgentRunner {
         switch pick(for: agent, online: online, inBackground: isInBackground) {
         case .success(let found): model = found
         case .failure(let block):
-            switch block.dueRun(inBackground: isInBackground) {
-            case .waits: break
-            case .isHeld: hold(due)
-            case .fails(let failure): fail(due, failure)
-            }
+            if block.dueRun(inBackground: isInBackground) == .isHeld { hold(due) }
             return nil
         }
         if !missing.isEmpty {
@@ -248,9 +244,10 @@ final class AgentRunner {
         var run = store.reserved(for: due) ?? makeRun(for: due)
         run.modelRef = model.id
         if !run.isOnServer {
-            let claim = online ? await store.claim(run.start, of: due.agentID) : .unknown
+            let claim = online ? await store.claim(run.start, of: due.agentID, now: now()) : .unknown
             switch claim {
             case .claimed, .unknown: break
+            case .later: return nil
             case .taken, .paused:
                 try? store.skip(due, now: now())
                 return nil

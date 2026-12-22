@@ -134,6 +134,8 @@ enum AgentInstanceClock {
     /// When all of the agent's memory was last read, and not only what changed. Nil: never, as long as AnyRouter has the agent.
     /// This device's clock.
     var memoryListedAt: Date?
+    /// Deleted memory items that came since a read of the changes last got to the end.
+    var memoryDeletes: Int = 0
     /// The user stopped saving the agent and asked for its copy on AnyRouter to be deleted; the server has not confirmed yet.
     var isCopyDeletionPending: Bool = false
     /// When the agent's memory was last tidied on this device. Local only.

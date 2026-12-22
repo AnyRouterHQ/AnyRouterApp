@@ -497,6 +497,20 @@ struct AgentRunnerTests {
         #expect(rig.store.reachedLimit(of: agent, now: rig.now) == 1, "a slot that the limit stopped does not count")
     }
 
+    @Test func aCloudModelWaitsForASignIn() async throws {
+        let rig = try await AgentRig([.text("Done.")])
+        let agent = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
+        let schedule = try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        #expect(rig.store.runs(for: agent.id).isEmpty && schedule.heldSlot == rig.now)
+        #expect(rig.store.heldText(of: schedule, now: rig.now) == "Waiting on this device for the agent's model")
+        rig.store.isSignedIn = { true }
+        rig.store.accountChanged(signedIn: true)
+        await rig.runner.runDue(in: .app)
+        #expect(try newestRun(of: agent, in: rig).status == .done, "at once, and not at the next look")
+    }
+
     @Test func aTimeThatComesOnceWaitsForADay() async throws {
         let rig = try await AgentRig()
         let agent = try rig.makeAgent { $0.modelRef = "gguf/gone" }
@@ -777,6 +791,25 @@ struct AgentRunnerTests {
         #expect(run.id == kept.id && run.status == .done && run.inputTokens == 90)
     }
 
+    @Test func whatATryCostIsSentWhenItsClaimHadNoAnswer() async throws {
+        let server = AgentServerDouble()
+        let rig = try await AgentRig(
+            [usedRound("remember", #"{"text":"Likes tea"}"#), .hang([.text("Half an")])], server: server)
+        let (agent, _) = try await savedAgent(rig)
+        server.refuse("POST \(agent.id)/runs", status: 500)
+        let pass = try await startHalfAPass(rig, agent, in: .processing)
+        rig.runner.expire()
+        _ = await pass.value
+        server.refuse("POST \(agent.id)/runs", status: nil)
+        await rig.store.sync()
+        await rig.store.sync()
+        let kept = try #require(try rig.context.fetch(FetchDescriptor<AgentInstanceRun>()).first)
+        #expect(kept.isReserved && kept.isOnServer && !kept.isDirty && kept.inputTokens == 90)
+        #expect(server.part("runs", kept.id)?["usage"]?.object?["input"] == .number(90))
+        try rig.store.reserve(kept, isOnServer: true)
+        #expect(kept.isDirty, "a claim says nothing about the cost")
+    }
+
     /// AnyRouter counts each run it gets as one of today. The runs from before would leave none for the schedule.
     @Test func anAgentThatIsSavedLaterStillHasItsRunsOfTheDay() async throws {
         let server = AgentServerDouble()
@@ -796,6 +829,24 @@ struct AgentRunnerTests {
         await rig.runner.runDue(in: .app)
         let run = try newestRun(of: agent, in: rig)
         #expect(run.scheduleID == schedule.id && run.status == .done && run.isOnServer)
+    }
+
+    @Test func aSlotWaitsWhileAnyRouterTakesNoMoreChanges() async throws {
+        let server = AgentServerDouble()
+        let rig = try await AgentRig([.text("Done.")], server: server)
+        let (agent, schedule) = try await savedAgent(rig)
+        server.takeOnly(0)
+        await rig.runner.runDue(in: .app)
+        #expect(server.requests.last == "limited" && rig.store.runs(for: agent.id).isEmpty)
+        #expect(schedule.lastRunAt == nil && schedule.heldSlot == nil)
+        server.takeOnly(nil)
+        rig.now += 59
+        await rig.runner.runDue(in: .app)
+        #expect(!server.partRequests.contains("POST \(agent.id)/runs") && rig.script.requests.isEmpty)
+        rig.now += 1
+        await rig.runner.runDue(in: .app)
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.status == .done && run.isOnServer)
     }
 
     @Test func aSlotOfAnotherDeviceIsLeftToIt() async throws {
@@ -867,12 +918,13 @@ struct AgentRunnerTests {
         let rig = try await AgentRig(server: server)
         let (agent, _) = try await savedAgent(rig)
         let start = AgentInstanceRun(id: "r1", agentID: agent.id, trigger: .manual).start
-        #expect(await rig.store.claim(start, of: "nobody") == .unknown)
+        #expect(await rig.store.claim(start, of: "nobody", now: rig.now) == .unknown)
         server.refuse("POST \(agent.id)/runs", status: 404)
-        #expect(await rig.store.claim(start, of: agent.id) == .unknown, "the server knows no runs yet, or not this agent")
+        let missing = await rig.store.claim(start, of: agent.id, now: rig.now)
+        #expect(missing == .unknown, "the server knows no runs yet, or not this agent")
         server.refuse("POST \(agent.id)/runs", status: 409, code: "something_new")
-        #expect(await rig.store.claim(start, of: agent.id) == .unknown)
+        #expect(await rig.store.claim(start, of: agent.id, now: rig.now) == .unknown)
         server.refuse("POST \(agent.id)/runs", status: nil)
-        #expect(await rig.store.claim(start, of: agent.id) == .claimed)
+        #expect(await rig.store.claim(start, of: agent.id, now: rig.now) == .claimed)
     }
 }

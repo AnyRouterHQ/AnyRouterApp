@@ -186,6 +186,24 @@ struct AgentPartsSyncTests {
         #expect(try context.fetchCount(FetchDescriptor<AgentMemoryItem>()) == 0)
     }
 
+    /// A read that stops at its page limit goes on with the next sync, and AnyRouter may forget deletes in between.
+    @Test func deletesAreCountedUntilAReadGetsToTheEnd() async throws {
+        server.put("a")
+        server.putPart("memory", "first", of: "a", fact("Likes tea"))
+        try await sync()
+        server.forgetPart("memory", "first")
+        for index in 0..<800 { server.putPart("memory", "n\(index)", of: "a", fact("Fact \(index)")) }
+        for index in 0..<AgentPartsSyncer.keptDeletes {
+            server.putPart("memory", "m\(index)", of: "a", fact("x"))
+            server.deletePart("memory", "m\(index)")
+        }
+        try await sync()
+        let agent = try #require(try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first)
+        #expect(try agent.memoryDeletes > 0 && agent.memoryDeletes < AgentPartsSyncer.keptDeletes && item("first") != nil)
+        try await sync()
+        #expect(try agent.memoryDeletes == 0 && item("first") == nil && item("n799") != nil)
+    }
+
     @Test func whatIsTooLargeIsSentOnceForEachEdit() async throws {
         server.put("a")
         let note = remember("m", "Long")

@@ -103,33 +103,38 @@ final class AgentPartsSyncer {
     private func pullMemory(of agent: String) async throws {
         // A clock that was set back makes the last read one of the future.
         let age = try agentRecord(agent)?.memoryListedAt.map { abs($0.timeIntervalSinceNow) }
-        if let age, age < Self.fullReadEvery, try await readMemory(of: agent, isFull: false) < Self.keptDeletes { return }
-        _ = try await readMemory(of: agent, isFull: true)
+        if let age, age < Self.fullReadEvery {
+            try await readMemory(of: agent, isFull: false)
+            guard let deletes = try agentRecord(agent)?.memoryDeletes, deletes >= Self.keptDeletes else { return }
+        }
+        try await readMemory(of: agent, isFull: true)
     }
 
-    /// Reads what changed since the last time, or everything. Returns how many deleted items came. The place is kept after
-    /// each page, so a read that stops goes on from there.
-    private func readMemory(of agent: String, isFull: Bool) async throws -> Int {
-        guard var newest = try agentRecord(agent)?.memorySince else { return 0 }
+    /// Reads what changed since the last time, or everything. The place is kept after each page, so a read that stops goes on
+    /// from there, and with it the count of deleted items: until a read gets to the end, AnyRouter may forget more of them.
+    private func readMemory(of agent: String, isFull: Bool) async throws {
+        guard var newest = try agentRecord(agent)?.memorySince else { return }
         let since = isFull ? nil : newest
         var listed: Set<String> = []
-        var deleted = 0
         var cursor: String?
         for _ in 0..<AgentInstancesClient.maxPages {
             let page = try await client.memory(of: agent, since: since, cursor: cursor, tokens: tokens)
+            var deleted = 0
             for remote in page.items {
                 try take(remote, from: agent)
                 newest = max(newest, remote.updatedAt)
                 if remote.deletedAt == nil { listed.insert(remote.id) } else { deleted += 1 }
             }
-            try agentRecord(agent)?.memorySince = newest
+            guard let record = try agentRecord(agent) else { return }
+            record.memorySince = newest
+            record.memoryDeletes += deleted
             cursor = page.nextCursor
             if cursor == nil {
                 if isFull { try compareMemory(of: agent, with: listed) }
-                break
+                if isFull || record.memoryDeletes < Self.keptDeletes { record.memoryDeletes = 0 }
+                return
             }
         }
-        return deleted
     }
 
     /// `listed` is every item that AnyRouter has for the agent. One that it had and that is not there was deleted long ago. An
@@ -369,7 +374,8 @@ final class AgentPartsSyncer {
         }
         guard let run = try storedRun(id) else { return true }
         let sent = run.updatedAt
-        if run.status != .running || !isNew {
+        // A try that was cut short has cost something, and the next sync would read back that it cost nothing.
+        if run.status != .running || !isNew || run.cutShort > 0 {
             do {
                 _ = try await client.changeRun(id, run.change, of: agent, tokens: tokens)
             } catch let refused as AgentRefused where refused.code == .runFinal {

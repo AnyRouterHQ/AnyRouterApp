@@ -48,7 +48,7 @@ struct AgentRunnerLogicTests {
 
     @Test func whatPassesByItselfWaitsAndTheRestIsRecorded() {
         let blocks: [AgentModelBlock] = [.offline, .signedOut, .unavailable, .notAllowed, .needsApp]
-        #expect(blocks.map { $0.dueRun(inBackground: false) } == [.waits, .fails(.signedOut), .isHeld, .isHeld, .waits])
+        #expect(blocks.map { $0.dueRun(inBackground: false) } == [.waits, .isHeld, .isHeld, .isHeld, .waits])
         #expect(blocks.allSatisfy { $0.dueRun(inBackground: true) == .waits }, "the app can say it better")
         #expect(Set(blocks.map(\.message)).count == blocks.count)
     }

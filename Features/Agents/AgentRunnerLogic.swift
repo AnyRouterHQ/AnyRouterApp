@@ -23,8 +23,7 @@ enum AgentModelBlock: Error, Equatable, Sendable {
         switch self {
         case _ where inBackground: .waits
         case .offline, .needsApp: .waits
-        case .unavailable, .notAllowed: .isHeld
-        case .signedOut: .fails(.signedOut)
+        case .unavailable, .notAllowed, .signedOut: .isHeld
         }
     }
 }
@@ -34,7 +33,6 @@ enum AgentDueRunBlock: Equatable, Sendable {
     case waits
     /// Something is missing on this device only, so the slot is left to the user's other ones until the next slot comes.
     case isHeld
-    case fails(AgentRunFailure)
 }
 
 /// What a run needs to know about the device when it picks its model.

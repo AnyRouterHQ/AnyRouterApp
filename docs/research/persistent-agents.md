@@ -51,13 +51,15 @@ Rules:
   was turned on again, stays in the history of this device only. One that ends later is sent, also when it ran offline.
 - **A sync that sends too much goes on later.** 429 `rate_limited` stops it. When `Retry-After` has passed and the app is open, it
   goes on with what is left: an item that was sent is no longer waiting, and the place in the memory is kept after each page.
+  The claim of a slot waits for the same time, and its run does not start without an answer.
 - **What is too large waits for an edit.** After 413 the same version is not sent again. It stays on the device, the others go on,
   and the agent's page says that it is not saved. Each request holds one item, so there is nothing to split.
 - **A device that was away for long reads all of the memory.** AnyRouter forgets which items were deleted, so at the first sync of an
-  agent, 30 days after the last full read, and when as many deleted items come as AnyRouter remembers, the app reads without
-  `since` and compares. An item that is missing goes only when AnyRouter had it and nothing about it waits to be sent. A shared
-  one goes only when an agent this device knew before is still there; otherwise it stays, as below. A list that was not read to its
-  end removes nothing. Schedules always come whole, so the same comparison happens at each sync.
+  agent, 30 days after the last full read, and when as many deleted items come as AnyRouter remembers, in one read or in several
+  that did not get to the end, the app reads without `since` and compares. An item that is missing goes only when AnyRouter had it
+  and nothing about it waits to be sent. A shared one goes only when an agent this device knew before is still there; otherwise it
+  stays, as below. A list that was not read to its end removes nothing. Schedules always come whole, so the same comparison
+  happens at each sync.
 - **An open run is followed however old it is,** past the pages that have nothing new. One that is missing from the whole list had
   ended and was dropped, so it goes, unless this device wrote it.
 - **A delete wins over an edit.** AnyRouter does not take an edit of a deleted memory item or schedule, so the edit goes. Undo in
@@ -202,11 +204,14 @@ agent's thread, saving the same resumable run state the chat saves.
   nobody is signed in: then it has no key to use, only a model on the device.
 - **Tools first.** After a cold launch a run waits up to 10 seconds for the tool servers. A run that the user starts fails at once
   when a tool that they chose for the agent is still missing, and says which. Without a connection a slot waits.
-- **A slot waits for a device that can run it.** When a tool or the model is missing on this device only, a slot is not claimed and
-  nothing about it is sent, so another device can run it. The schedule's row says what this device waits for. A device looks again
-  at most every 15 minutes. When no device ran the slot before the next one comes, the old one ends once as `failed` with
+- **A slot waits for a device that can run it.** When a tool or the model is missing on this device only, which includes an
+  AnyRouter model while nobody is signed in, a slot is not claimed and nothing about it is sent, so another device can run it. The
+  schedule's row says what this device waits for. A device looks again at most every 15 minutes, and at once after a sign-in or an
+  edit of the agent. When no device ran the slot before the next one comes, the old one ends once as `failed` with
   `tools_unavailable` or `model_unavailable`, and the new one takes over. A one-time schedule waits for 24 hours.
 - **After an approval.** A call that waited for the user's answer waits for its own server in the same way before it is asked again.
+  Meanwhile the chat is busy, as with the card on the screen: a message is queued, Stop ends the reply, and leaving the chat keeps
+  the question for the next time.
 
 ## Memory
 
