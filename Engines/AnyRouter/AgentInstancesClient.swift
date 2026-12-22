@@ -1,8 +1,8 @@
 import Foundation
 
-/// `GET /instances`: one cursor page of the signed-in user's agent instances.
+/// `GET /instances`: one cursor page of the signed-in user's agents, as summaries.
 struct AgentInstancePage: Equatable, Sendable {
-    var items: [AgentInstanceDTO]
+    var items: [AgentInstanceSummary]
     var nextCursor: String?
 }
 
@@ -60,8 +60,7 @@ struct AgentInstancesClient: Sendable {
     }
 
     /// `PATCH /instances/:id`. The sync layer always has the whole local document, so this sends the editable
-    /// fields; `config`/`memory`/`metadata` replace the server document when present, and omitted optionals are
-    /// sent as null to clear them.
+    /// fields; `config` and `metadata` replace the server's, and omitted optionals are sent as null to clear them.
     func update(id: String, patch instance: AgentInstanceDTO, tokens: any TokenStoring) async throws -> AgentInstanceDTO {
         let body = try Self.patchBody(instance)
         let request = try await makeRequest(
@@ -135,7 +134,6 @@ struct AgentInstancesClient: Sendable {
         var body: [String: Any] = [
             "name": dto.name,
             "config": dto.config.mapValues { jsonValue($0) },
-            "memory": jsonValue(dto.memory),
             "metadata": dto.metadata.mapValues { jsonValue($0) },
         ]
         body["description"] = stringOrNull(dto.description)
@@ -179,13 +177,13 @@ struct AgentInstancesClient: Sendable {
     }
 
     private struct Envelope: Decodable, Sendable {
-        var items: [AgentInstanceDTO]
+        var items: [AgentInstanceSummary]
         var nextCursor: String?
 
         /// Missing `items` is an empty page; an absent or null cursor is the last page.
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
-            items = try c.decodeIfPresent([AgentInstanceDTO].self, forKey: .items) ?? []
+            items = try c.decodeIfPresent([AgentInstanceSummary].self, forKey: .items) ?? []
             nextCursor = try c.decodeIfPresent(String.self, forKey: .nextCursor)
         }
 

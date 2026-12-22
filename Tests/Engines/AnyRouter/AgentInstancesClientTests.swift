@@ -32,13 +32,11 @@ struct AgentInstancesClientTests {
         AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" })
     }
 
-    @Test func listDecodesItemsCursorDefaultsAndTheSessionToken() async throws {
+    @Test func listDecodesSummariesTheCursorAndSendsTheSessionToken() async throws {
         let page = ##"""
         {"items":[
-          {"id":"a1","name":"Bot A","description":"First","icon":"bot","modelRef":"anyrouter/auto",
-           "config":{"temperature":0.7},"memory":[{"role":"user","text":"hi"}],"metadata":{"k":"v"},
-           "authConfigured":true,"authHint":"sk-...1234","createdAt":1700000000000,"updatedAt":1700000001000},
-          {"id":"a2","name":"Bot B"}
+          {"id":"a1","name":"Bot A","description":"First","authConfigured":true,"createdAt":1700000000000,"updatedAt":1700000001000},
+          {"id":"a2","name":"Bot B","updatedAt":5}
         ],"nextCursor":"cursor-2"}
         """##
         let api = StubbedAPI { request in
@@ -50,26 +48,24 @@ struct AgentInstancesClientTests {
         }
 
         let result = try await client(api).list(tokens: tokens)
-        #expect(result.items.map(\.id) == ["a1", "a2"])
+        #expect(result.items == [
+            AgentInstanceSummary(id: "a1", name: "Bot A", updatedAt: 1700000001000),
+            AgentInstanceSummary(id: "a2", name: "Bot B", updatedAt: 5),
+        ])
         #expect(result.nextCursor == "cursor-2")
+    }
 
-        let first = result.items[0]
-        #expect(first.name == "Bot A" && first.description == "First" && first.icon == "bot")
-        #expect(first.modelRef == "anyrouter/auto" && first.authConfigured == true && first.authHint == "sk-...1234")
-        #expect(first.createdAt == 1700000000000 && first.updatedAt == 1700000001000)
-        #expect(first.config == ["temperature": .number(0.7)])
-        #expect(first.memory == .array([.object(["role": .string("user"), "text": .string("hi")])]))
-        #expect(first.metadata == ["k": .string("v")])
-
-        let missing = result.items[1]
-        #expect(missing.description == nil && missing.icon == nil && missing.modelRef == nil && missing.authHint == nil)
-        #expect(missing.config == [:] && missing.memory == .array([]) && missing.metadata == [:])
-        #expect(missing.authConfigured == false && missing.createdAt == 0 && missing.updatedAt == 0)
+    @Test func aSummaryDoesNotDecodeAsAnInstance() throws {
+        #expect(throws: AnyRouterError.badResponse) {
+            _ = try AgentInstancesClient.decodeInstance(Data(##"{"id":"a1","name":"Bot","updatedAt":5}"##.utf8))
+        }
+        let sparse = try AgentInstancesClient.decodeInstance(Data(##"{"id":"a1","name":"Bot","config":{}}"##.utf8))
+        #expect(sparse == AgentInstanceDTO(id: "a1", name: "Bot"))
     }
 
     @Test func listSendsTheCursorAndPagesAppend() async throws {
-        let firstPage = ##"{"items":[{"id":"a1","name":"One"}],"nextCursor":"c2"}"##
-        let secondPage = ##"{"items":[{"id":"a2","name":"Two"}],"nextCursor":null}"##
+        let firstPage = ##"{"items":[{"id":"a1","name":"One","updatedAt":1}],"nextCursor":"c2"}"##
+        let secondPage = ##"{"items":[{"id":"a2","name":"Two","updatedAt":1}],"nextCursor":null}"##
         let api = StubbedAPI { request in
             let query = request.url?.query ?? ""
             guard request.url?.path == "/api/v1/agent/instances", request.httpMethod == "GET",
@@ -96,7 +92,7 @@ struct AgentInstancesClientTests {
     @Test func createPostsTheClientUUIDAndReturnsTheInstance() async throws {
         let dto = AgentInstanceDTO(
             id: "11111111-1111-1111-1111-111111111111", name: "New Bot", description: "d",
-            config: ["k": .string("v")], memory: .array([.string("m")]), metadata: ["m": .bool(true)],
+            config: ["k": .string("v")], metadata: ["m": .bool(true)],
             createdAt: 1, updatedAt: 2)
         let expectedBody = try AgentInstancesClient.createBody(dto)
 
@@ -110,7 +106,7 @@ struct AgentInstancesClientTests {
             }
             let answer = ##"""
             {"id":"11111111-1111-1111-1111-111111111111","name":"New Bot","description":"d",
-             "config":{"k":"v"},"memory":["m"],"metadata":{"m":true},"authConfigured":false,
+             "config":{"k":"v"},"metadata":{"m":true},"authConfigured":false,
              "createdAt":1,"updatedAt":2}
             """##
             return StubRegistry.Reply(status: 201, body: Data(answer.utf8))
@@ -118,7 +114,7 @@ struct AgentInstancesClientTests {
 
         let created = try await client(api).create(dto, tokens: tokens)
         #expect(created.id == dto.id && created.name == "New Bot" && created.description == "d")
-        #expect(created.config == ["k": .string("v")] && created.memory == .array([.string("m")]))
+        #expect(created.config == ["k": .string("v")] && created.metadata == ["m": .bool(true)])
     }
 
     @Test func updatePatchesTheInstanceDocument() async throws {
@@ -142,7 +138,7 @@ struct AgentInstancesClientTests {
             guard request.url?.path == "/api/v1/agent/instances/a1" && request.httpMethod == "GET" else {
                 return StubRegistry.Reply(status: 400)
             }
-            return StubRegistry.Reply(body: Data(##"{"id":"a1","name":"One"}"##.utf8))
+            return StubRegistry.Reply(body: Data(##"{"id":"a1","name":"One","config":{}}"##.utf8))
         }
         let one = try await client(api).get(id: "a1", tokens: tokens)
         #expect(one.id == "a1" && one.name == "One")
@@ -183,7 +179,7 @@ struct AgentInstancesClientTests {
         #expect(!text.contains("secret") && !text.contains("ciphertext"))
 
         // A payload that wrongly includes a secret is ignored, not stored.
-        let leaked = Data(##"{"id":"a1","name":"Bot","secret":"leak","ciphertext":"abc"}"##.utf8)
+        let leaked = Data(##"{"id":"a1","name":"Bot","config":{},"secret":"leak","ciphertext":"abc"}"##.utf8)
         let decoded = try JSONDecoder().decode(AgentInstanceDTO.self, from: leaked)
         #expect(decoded.id == "a1" && decoded.name == "Bot" && decoded.authHint == nil)
     }
@@ -250,7 +246,6 @@ struct AgentInstancesClientTests {
                 "arr": .array([.string("x")]),
                 "obj": .object(["a": .string("b")]),
             ],
-            memory: .object(["k": .number(1)]),
             metadata: ["n": .null], createdAt: 1, updatedAt: 2)
         let data = try AgentInstancesClient.patchBody(dto)
         let raw = try JSONSerialization.jsonObject(with: data)
@@ -265,8 +260,7 @@ struct AgentInstancesClientTests {
         #expect(config["str"] as? String == "s")
         #expect((config["arr"] as? [Any])?.count == 1)
         #expect((config["obj"] as? [String: Any])?["a"] as? String == "b")
-        let memory = try #require(body["memory"] as? [String: Any])
-        #expect((memory["k"] as? NSNumber)?.intValue == 1)
+        #expect(body["memory"] == nil, "memory is not part of the instance document")
         #expect((body["metadata"] as? [String: Any])?["n"] is NSNull)
     }
 
@@ -278,7 +272,7 @@ struct AgentInstancesClientTests {
             _ = try AgentInstancesClient.decodePage(Data("[]".utf8))
         }
         let emptyCursor = try AgentInstancesClient.decodePage(
-            Data(##"{"items":[{"id":"a1","name":"A"}],"nextCursor":""}"##.utf8))
+            Data(##"{"items":[{"id":"a1","name":"A","updatedAt":1}],"nextCursor":""}"##.utf8))
         #expect(emptyCursor.nextCursor == nil)
         let noItems = try AgentInstancesClient.decodePage(Data(#"{}"#.utf8))
         #expect(noItems.items.isEmpty && noItems.nextCursor == nil)

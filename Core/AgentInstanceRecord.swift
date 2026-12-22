@@ -1,12 +1,19 @@
 import Foundation
 import SwiftData
 
-/// One persistent agent instance as AnyRouter stores it (`/api/v1/agent/instances`). Timestamps are integer
-/// milliseconds since 1970. The auth secret is write-only: it never appears here, only `authConfigured`/`authHint`.
+/// One row of `GET /agent/instances`. The list carries no documents, so a summary has its own type: it can say that an
+/// agent changed, and nothing can write it over the agent's stored `config` or `metadata`.
+struct AgentInstanceSummary: Decodable, Equatable, Sendable, Identifiable {
+    var id: String
+    var name: String
+    var updatedAt: Int64
+}
+
+/// One persistent agent as `GET /agent/instances/:id` returns it. Timestamps are integer milliseconds since 1970. The
+/// auth secret is write-only: it never appears here, only `authConfigured`/`authHint`.
 ///
-/// The open-ended documents (`config`, `memory`, `metadata`) stay untyped as `JSONValue`, so a field the app does not
-/// know yet still decodes and is sent back unchanged. Missing or null fields fall back to the defaults, so old and new
-/// payloads both decode.
+/// `config` and `metadata` stay untyped as `JSONValue`, so a field the app does not know yet still decodes and is sent
+/// back unchanged.
 struct AgentInstanceDTO: Codable, Equatable, Sendable, Identifiable {
     var id: String
     var name: String
@@ -14,8 +21,6 @@ struct AgentInstanceDTO: Codable, Equatable, Sendable, Identifiable {
     var icon: String? = nil
     var modelRef: String? = nil
     var config: [String: JSONValue] = [:]
-    /// Normally a JSON array; kept as a whole document so an object-shaped `memory` decodes as well.
-    var memory: JSONValue = .array([])
     var metadata: [String: JSONValue] = [:]
     var authConfigured: Bool = false
     var authHint: String? = nil
@@ -23,15 +28,14 @@ struct AgentInstanceDTO: Codable, Equatable, Sendable, Identifiable {
     var updatedAt: Int64 = 0
 
     enum CodingKeys: String, CodingKey {
-        case id, name, description, icon, modelRef, config, memory, metadata
+        case id, name, description, icon, modelRef, config, metadata
         case authConfigured, authHint, createdAt, updatedAt
     }
 }
 
 extension AgentInstanceDTO {
-    /// Stored JSON outlives app versions: a field the server omits (or sends null)
-    /// falls back to its default instead of failing the whole decode. Mirrors the
-    /// `decodeIfPresent` pattern in ChatAttachment and PromptPreset.
+    /// `config` must be there: a payload without it is a summary, and reading it as an empty document would erase the
+    /// agent's setup. The other fields fall back to their defaults.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
@@ -40,13 +44,45 @@ extension AgentInstanceDTO {
             description: try c.decodeIfPresent(String.self, forKey: .description),
             icon: try c.decodeIfPresent(String.self, forKey: .icon),
             modelRef: try c.decodeIfPresent(String.self, forKey: .modelRef),
-            config: try c.decodeIfPresent([String: JSONValue].self, forKey: .config) ?? [:],
-            memory: try c.decodeIfPresent(JSONValue.self, forKey: .memory) ?? .array([]),
+            config: try c.decode([String: JSONValue].self, forKey: .config),
             metadata: try c.decodeIfPresent([String: JSONValue].self, forKey: .metadata) ?? [:],
             authConfigured: try c.decodeIfPresent(Bool.self, forKey: .authConfigured) ?? false,
             authHint: try c.decodeIfPresent(String.self, forKey: .authHint),
             createdAt: try c.decodeIfPresent(Int64.self, forKey: .createdAt) ?? 0,
             updatedAt: try c.decodeIfPresent(Int64.self, forKey: .updatedAt) ?? 0)
+    }
+
+    /// The fields a user edits, without the ones the server owns.
+    func hasSameContent(as other: AgentInstanceDTO) -> Bool {
+        name == other.name && description == other.description && icon == other.icon && modelRef == other.modelRef
+            && config == other.config && metadata == other.metadata
+    }
+
+    /// `local` and `remote` both started from `base`. A field only one side changed keeps that change; a field both sides
+    /// changed goes to the later edit. `config` and `metadata` merge key by key, so a new goal on one device and a new
+    /// tool list on another both survive.
+    static func merged(base: AgentInstanceDTO, local: AgentInstanceDTO, remote: AgentInstanceDTO) -> AgentInstanceDTO {
+        let localIsLater = local.updatedAt > remote.updatedAt
+        func pick<T: Equatable>(_ base: T, _ local: T, _ remote: T) -> T {
+            if local == base { return remote }
+            if remote == base { return local }
+            return localIsLater ? local : remote
+        }
+        func pickKeys(_ path: KeyPath<AgentInstanceDTO, [String: JSONValue]>) -> [String: JSONValue] {
+            var result: [String: JSONValue] = [:]
+            for key in Set(local[keyPath: path].keys).union(remote[keyPath: path].keys) {
+                result[key] = pick(base[keyPath: path][key], local[keyPath: path][key], remote[keyPath: path][key])
+            }
+            return result
+        }
+        var result = remote
+        result.name = pick(base.name, local.name, remote.name)
+        result.description = pick(base.description, local.description, remote.description)
+        result.icon = pick(base.icon, local.icon, remote.icon)
+        result.modelRef = pick(base.modelRef, local.modelRef, remote.modelRef)
+        result.config = pickKeys(\.config)
+        result.metadata = pickKeys(\.metadata)
+        return result
     }
 }
 
@@ -71,40 +107,36 @@ enum AgentInstanceClock {
     var icon: String?
     var modelRef: String?
     var configJSON: Data?
-    var memoryJSON: Data?
     var metadataJSON: Data?
     var authConfigured: Bool
     var authHint: String?
     var createdAt: Date
+    /// The last edit: this device's clock for a local edit, the server's time after a sync.
     var updatedAt: Date
-    /// Unpushed local create/update/delete. A pull preserves and pushes a dirty record instead of overwriting it.
+    /// Unpushed local create or update. A sync merges into a dirty record instead of overwriting it.
     var isDirty: Bool
     /// Non-nil while a local delete is waiting to reach the server; the record is purged once the server confirms it.
     var deletedAt: Date?
     var lastSyncedAt: Date?
+    /// The document as the server last had it, as JSON. Nil until the agent has reached the server.
+    var baseJSON: Data?
 
     init(
         id: String, name: String, detailDescription: String? = nil, icon: String? = nil, modelRef: String? = nil,
-        configJSON: Data? = nil, memoryJSON: Data? = nil, metadataJSON: Data? = nil,
         authConfigured: Bool = false, authHint: String? = nil,
-        createdAt: Date = Date(), updatedAt: Date = Date(),
-        isDirty: Bool = false, deletedAt: Date? = nil, lastSyncedAt: Date? = nil
+        createdAt: Date = Date(), updatedAt: Date = Date(), isDirty: Bool = false, deletedAt: Date? = nil
     ) {
         self.id = id
         self.name = name
         self.detailDescription = detailDescription
         self.icon = icon
         self.modelRef = modelRef
-        self.configJSON = configJSON
-        self.memoryJSON = memoryJSON
-        self.metadataJSON = metadataJSON
         self.authConfigured = authConfigured
         self.authHint = authHint
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.isDirty = isDirty
         self.deletedAt = deletedAt
-        self.lastSyncedAt = lastSyncedAt
     }
 
     var config: [String: JSONValue] {
@@ -112,46 +144,50 @@ enum AgentInstanceClock {
         set { configJSON = try? JSONEncoder().encode(newValue) }
     }
 
-    var memory: JSONValue {
-        get { memoryJSON.flatMap { try? JSONDecoder().decode(JSONValue.self, from: $0) } ?? .array([]) }
-        set { memoryJSON = try? JSONEncoder().encode(newValue) }
-    }
-
     var metadata: [String: JSONValue] {
         get { metadataJSON.flatMap { try? JSONDecoder().decode([String: JSONValue].self, from: $0) } ?? [:] }
         set { metadataJSON = try? JSONEncoder().encode(newValue) }
     }
 
+    var base: AgentInstanceDTO? {
+        get { baseJSON.flatMap { try? JSONDecoder().decode(AgentInstanceDTO.self, from: $0) } }
+        set { baseJSON = newValue.flatMap { try? JSONEncoder().encode($0) } }
+    }
+
     func makeDTO() -> AgentInstanceDTO {
         AgentInstanceDTO(
             id: id, name: name, description: detailDescription, icon: icon, modelRef: modelRef,
-            config: config, memory: memory, metadata: metadata,
+            config: config, metadata: metadata,
             authConfigured: authConfigured, authHint: authHint,
             createdAt: AgentInstanceClock.millis(from: createdAt),
             updatedAt: AgentInstanceClock.millis(from: updatedAt))
     }
 
-    /// Writes a remote document onto the record and clears local sync state: the server is now the source of truth.
-    func apply(_ dto: AgentInstanceDTO, syncedAt: Date = Date()) {
-        name = dto.name
-        detailDescription = dto.description
-        icon = dto.icon
-        modelRef = dto.modelRef
-        config = dto.config
-        memory = dto.memory
-        metadata = dto.metadata
-        authConfigured = dto.authConfigured
-        authHint = dto.authHint
-        createdAt = AgentInstanceClock.date(fromMillis: dto.createdAt)
-        updatedAt = AgentInstanceClock.date(fromMillis: dto.updatedAt)
-        isDirty = false
-        deletedAt = nil
+    /// Brings the server's document in. Without a local change the record becomes that document; otherwise the two merge
+    /// against what they both started from, and the record stays dirty while it holds something the server does not.
+    /// A waiting delete is left waiting.
+    func merge(_ remote: AgentInstanceDTO, base: AgentInstanceDTO? = nil, syncedAt: Date = Date()) {
+        let local = makeDTO()
+        let merged = AgentInstanceDTO.merged(
+            base: base ?? self.base ?? (isDirty ? remote : local), local: local, remote: remote)
+        name = merged.name
+        detailDescription = merged.description
+        icon = merged.icon
+        modelRef = merged.modelRef
+        config = merged.config
+        metadata = merged.metadata
+        authConfigured = remote.authConfigured
+        authHint = remote.authHint
+        createdAt = AgentInstanceClock.date(fromMillis: remote.createdAt)
+        isDirty = !merged.hasSameContent(as: remote)
+        if !isDirty { updatedAt = AgentInstanceClock.date(fromMillis: remote.updatedAt) }
+        self.base = remote
         lastSyncedAt = syncedAt
     }
 
     static func make(from dto: AgentInstanceDTO, syncedAt: Date = Date()) -> AgentInstanceRecord {
         let record = AgentInstanceRecord(id: dto.id, name: dto.name)
-        record.apply(dto, syncedAt: syncedAt)
+        record.merge(dto, syncedAt: syncedAt)
         return record
     }
 }

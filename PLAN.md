@@ -219,7 +219,6 @@ Open: Moonshine streaming STT for Vietnamese and English once the language is kn
 
 **Persistent agents** (`docs/research/persistent-agents.md`)
 
-- PA1 A pull must not blank an agent: the list returns summaries only, and the store writes them over `config`.
 - PA2 Records, sync and client for memory items, runs and schedules.
 - PA3 `AgentRunner`: background tasks, notifications, approvals that wait, limits, the "Run agent" intent.
 - PA4 Agents UI: list, create and edit, chat, memory, schedules, run history.

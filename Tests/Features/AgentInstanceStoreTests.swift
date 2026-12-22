@@ -3,198 +3,189 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
-private func readBody(_ request: URLRequest) -> Data {
-    let stream = request.httpBodyStream
-    var data = request.httpBody ?? Data()
-    if let stream {
-        stream.open()
-        var buffer = [UInt8](repeating: 0, count: 4096)
-        while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
-            if count <= 0 { break }
-            data.append(buffer, count: count)
-        }
-        stream.close()
-    }
-    return data
-}
-
 @MainActor
 struct AgentInstanceStoreTests {
-    private final class Seen: @unchecked Sendable {
-        private let lock = NSLock()
-        private var entries: [String] = []
-        private var storedBody: [String: String]?
+    private let server = AgentServerDouble()
+    private let context: ModelContext
 
-        func add(_ entry: String) { lock.withLock { entries.append(entry) } }
-        var all: [String] { lock.withLock { entries } }
-        func setBody(_ value: [String: String]?) { lock.withLock { storedBody = value } }
-        var body: [String: String]? { lock.withLock { storedBody } }
+    init() throws { context = ModelContext(try ModelContainer.anyRouter(inMemory: true)) }
+
+    private func makeStore(tokens: FakeTokens = FakeTokens("sk-ar-test")) -> AgentInstanceStore {
+        let api = server.makeAPI()
+        return AgentInstanceStore(
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" }),
+            tokens: tokens, context: context)
     }
 
-    private func client(_ api: StubbedAPI) -> AgentInstancesClient {
-        AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" })
+    private func record(_ id: String) throws -> AgentInstanceRecord? {
+        try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first { $0.id == id }
     }
 
-    private func makeContext() throws -> ModelContext {
-        ModelContext(try ModelContainer.anyRouter(inMemory: true))
+    @Test func aSyncReadsTheWholeAgentAndASecondOneReadsOnlyTheList() async throws {
+        server.put("a", config: ["goal": .string("Watch the news")])
+        let store = makeStore()
+        await store.sync()
+        #expect(store.lastError == nil && store.instances.map(\.id) == ["a"])
+        #expect(try record("a")?.config == ["goal": .string("Watch the news")])
+        await store.sync()
+        #expect(server.requests == ["GET", "GET a", "GET"])
     }
 
-    @Test func pullUpsertsRemoteInstancesAndClearsDirty() async throws {
-        let remote = ##"""
-        {"items":[
-          {"id":"r1","name":"Remote","config":{"k":"v"},"memory":[{"m":1}],"updatedAt":200},
-          {"id":"r2","name":"Remote 2","updatedAt":300}
-        ],"nextCursor":null}
-        """##
-        let api = StubbedAPI { request in
-            guard request.url?.path == "/api/v1/agent/instances", request.httpMethod == "GET" else {
-                return StubRegistry.Reply(status: 400)
-            }
-            return StubRegistry.Reply(body: Data(remote.utf8))
+    /// The bug this layer had: the list has no `config`, a pull wrote the missing field over the agent's, and the next
+    /// edit sent the blank to the server.
+    @Test func aSyncAndThenAnEditKeepTheConfigOnBothSides() async throws {
+        server.put("a", config: ["goal": .string("Watch the news")])
+        let store = makeStore()
+        await store.sync()
+        await store.sync()
+        let agent = try #require(try record("a"))
+        agent.name = "Renamed"
+        agent.updatedAt = Date()
+        agent.isDirty = true
+        await store.sync()
+        #expect(server.name(of: "a") == "Renamed" && server.config(of: "a") == ["goal": .string("Watch the news")])
+        #expect(!agent.isDirty && agent.config == ["goal": .string("Watch the news")])
+    }
+
+    @Test func editsOnTwoDevicesMerge() async throws {
+        server.put("a", config: ["goal": .string("old"), "sync": .bool(true)])
+        let store = makeStore()
+        await store.sync()
+        let agent = try #require(try record("a"))
+        agent.config["goal"] = .string("new")
+        agent.isDirty = true
+        server.put("a", name: "Renamed elsewhere", config: ["goal": .string("old"), "sync": .bool(false)])
+        await store.sync()
+        #expect(server.name(of: "a") == "Renamed elsewhere")
+        #expect(server.config(of: "a") == ["goal": .string("new"), "sync": .bool(false)])
+        #expect(agent.name == "Renamed elsewhere" && !agent.isDirty)
+    }
+
+    @Test func anAgentWhoseNewerCopyCannotBeReadIsNotPushed() async throws {
+        server.put("a", config: ["goal": .string("old")])
+        server.put("b")
+        let store = makeStore()
+        await store.sync()
+        for agent in try context.fetch(FetchDescriptor<AgentInstanceRecord>()) {
+            agent.name = "Edited"
+            agent.isDirty = true
         }
-        let context = try makeContext()
-        let store = AgentInstanceStore(client: client(api), tokens: FakeTokens("sk-ar-test"), context: context)
-        await store.pull()
+        server.put("a", config: ["goal": .string("theirs")])
+        server.refuse("GET a", status: 500)
+        await store.sync()
+        #expect(store.lastError == "Refused 500")
+        #expect(server.config(of: "a") == ["goal": .string("theirs")] && !server.requests.contains("PATCH a"))
+        #expect(try record("a")?.isDirty == true)
+        #expect(server.name(of: "b") == "Edited", "one refused agent does not hold the others back")
+        server.refuse("GET a", status: nil)
+        await store.sync()
+        #expect(store.lastError == nil && server.name(of: "a") == "Edited")
+        #expect(server.config(of: "a") == ["goal": .string("theirs")])
+    }
+
+    @Test func anAgentMissingFromTheListIsRemovedOnlyWhenTheServerSaysItIsGone() async throws {
+        server.put("moved")
+        server.put("gone")
+        let store = makeStore()
+        await store.sync()
+        server.leaveOutOfTheList("moved")
+        server.remove("gone")
+        await store.sync()
+        #expect(store.instances.map(\.id) == ["moved"] && store.lastError == nil)
+    }
+
+    @Test func aListThatNeverEndsRemovesNothing() async throws {
+        server.put("a")
+        let store = makeStore()
+        await store.sync()
+        server.remove("a")
+        server.neverFinishTheList()
+        await store.sync()
+        #expect(store.instances.map(\.id) == ["a"])
+        #expect(server.requests.suffix(AgentInstancesClient.maxPages).allSatisfy { $0 == "GET" })
+    }
+
+    @Test func aNewAgentIsCreatedAndADeletedOneGoesAway() async throws {
+        server.put("old")
+        let store = makeStore()
+        await store.sync()
+        context.insert(AgentInstanceRecord(id: "new", name: "New", isDirty: true))
+        try record("old")?.deletedAt = Date()
+        await store.sync()
+        #expect(server.name(of: "new") == "New" && server.name(of: "old") == nil)
+        #expect(store.instances.map(\.id) == ["new"])
+        #expect(try record("new")?.isDirty == false)
+        #expect(try record("old") == nil)
+    }
+
+    @Test func aRetriedCreateSendsTheEditsMadeSince() async throws {
+        server.put("a", name: "First try")
+        server.leaveOutOfTheList("a")
+        context.insert(AgentInstanceRecord(id: "a", name: "Edited since", isDirty: true))
+        await makeStore().sync()
+        #expect(server.requests == ["GET", "POST", "PATCH a"])
+        #expect(server.name(of: "a") == "Edited since")
+        #expect(try record("a")?.isDirty == false)
+    }
+
+    @Test func anEditOutlivesADeleteOnAnotherDevice() async throws {
+        server.put("a", config: ["goal": .string("g")])
+        let store = makeStore()
+        await store.sync()
+        let agent = try #require(try record("a"))
+        agent.name = "Still wanted"
+        agent.isDirty = true
+        server.remove("a")
+        await store.sync()
+        await store.sync()
+        #expect(server.name(of: "a") == "Still wanted" && server.config(of: "a") == ["goal": .string("g")])
+    }
+
+    @Test func aChangeMadeAfterADeleteBringsTheAgentBack() async throws {
+        server.put("a")
+        let store = makeStore()
+        await store.sync()
+        try record("a")?.deletedAt = AgentInstanceClock.date(fromMillis: 2_500)
+        server.put("a", name: "Changed later")
+        await store.sync()
+        #expect(store.instances.map(\.name) == ["Changed later"])
+        // Deleted here after everything the server has, and already gone there: the 404 counts as done.
+        try record("a")?.deletedAt = Date()
+        server.refuse("DELETE a", status: 404)
+        await store.sync()
+        #expect(try record("a") == nil)
         #expect(store.lastError == nil)
-        #expect(store.instances.map(\.id).sorted() == ["r1", "r2"])
-        let records = try context.fetch(FetchDescriptor<AgentInstanceRecord>())
-        #expect(records.count == 2)
-        #expect(records.first { $0.id == "r1" }?.config == ["k": .string("v")])
-        #expect(records.first { $0.id == "r1" }?.memory == .array([.object(["m": .number(1)])]))
-        #expect(records.allSatisfy { !$0.isDirty })
     }
 
-    @Test func pullKeepsANewerDirtyLocalRecordAndPushesThePatch() async throws {
-        let seen = Seen()
-        let api = StubbedAPI { request in
-            if request.httpMethod == "GET" {
-                return StubRegistry.Reply(
-                    body: Data(##"{"items":[{"id":"a1","name":"Remote","updatedAt":100}],"nextCursor":null}"##.utf8))
-            }
-            seen.add("\(request.httpMethod ?? "") \(request.url?.path ?? "")")
-            return StubRegistry.Reply(
-                body: Data(##"{"id":"a1","name":"Local edit","updatedAt":500}"##.utf8))
-        }
-        let context = try makeContext()
-        context.insert(AgentInstanceRecord(
-            id: "a1", name: "Local edit",
-            createdAt: AgentInstanceClock.date(fromMillis: 100),
-            updatedAt: AgentInstanceClock.date(fromMillis: 400),
-            isDirty: true))
-        try context.save()
-
-        let store = AgentInstanceStore(client: client(api), tokens: FakeTokens("sk-ar-test"), context: context)
-        await store.pull()
-
-        #expect(seen.all == ["PATCH /api/v1/agent/instances/a1"])
-        #expect(store.instances.first?.name == "Local edit")
-        let fetched = try context.fetch(FetchDescriptor<AgentInstanceRecord>())
-        let record = try #require(fetched.first { $0.id == "a1" })
-        #expect(!record.isDirty)
-        #expect(record.updatedAt == AgentInstanceClock.date(fromMillis: 500))
-    }
-
-    @Test func pushPendingCreatesADirtyRecordAndDeletesATombstone() async throws {
-        let seen = Seen()
-        let api = StubbedAPI { request in
-            seen.add("\(request.httpMethod ?? "") \(request.url?.path ?? "")")
-            if request.httpMethod == "DELETE" { return StubRegistry.Reply(status: 204, body: Data()) }
-            return StubRegistry.Reply(
-                body: Data(##"{"id":"c1","name":"New","updatedAt":50}"##.utf8))
-        }
-        let context = try makeContext()
-        context.insert(AgentInstanceRecord(
-            id: "c1", name: "New", updatedAt: AgentInstanceClock.date(fromMillis: 40), isDirty: true))
-        context.insert(AgentInstanceRecord(id: "d1", name: "Gone", isDirty: true, deletedAt: Date()))
-        try context.save()
-
-        let store = AgentInstanceStore(client: client(api), tokens: FakeTokens("sk-ar-test"), context: context)
-        await store.pushPending()
-
-        #expect(Set(seen.all) == [
-            "POST /api/v1/agent/instances", "DELETE /api/v1/agent/instances/d1",
-        ])
-        #expect(store.instances.map(\.id) == ["c1"])
-        let remaining = try context.fetch(FetchDescriptor<AgentInstanceRecord>())
-        #expect(remaining.map(\.id) == ["c1"])
-        #expect(remaining.first?.isDirty == false)
-    }
-
-    @Test func pullDeletesCleanLocalRecordsMissingFromTheFullRemoteSet() async throws {
-        let api = StubbedAPI { request in
-            guard request.httpMethod == "GET" else { return StubRegistry.Reply(status: 400) }
-            return StubRegistry.Reply(body: Data(##"{"items":[],"nextCursor":null}"##.utf8))
-        }
-        let context = try makeContext()
-        context.insert(AgentInstanceRecord(id: "gone", name: "Gone", isDirty: false))
-        try context.save()
-
-        let store = AgentInstanceStore(client: client(api), tokens: FakeTokens("sk-ar-test"), context: context)
-        await store.pull()
-
-        #expect(try context.fetch(FetchDescriptor<AgentInstanceRecord>()).isEmpty)
-        #expect(store.instances.isEmpty)
-    }
-
-    @Test func putAuthSendsTheSecretAndUpdatesTheLocalNonSecretHint() async throws {
-        let seen = Seen()
-        let api = StubbedAPI { request in
-            seen.add("\(request.httpMethod ?? "") \(request.url?.path ?? "")")
-            let data = readBody(request)
-            seen.setBody((try? JSONSerialization.jsonObject(with: data)) as? [String: String])
-            return StubRegistry.Reply(
-                status: 200, body: Data(##"{"ok":true,"authConfigured":true,"authHint":"hint"}"##.utf8))
-        }
-        let context = try makeContext()
+    @Test func putAuthSendsTheSecretAndKeepsOnlyTheHint() async throws {
         context.insert(AgentInstanceRecord(id: "a1", name: "Bot"))
-        try context.save()
-
-        let store = AgentInstanceStore(client: client(api), tokens: FakeTokens("sk-ar-test"), context: context)
+        let api = StubbedAPI { request in
+            let body = (try? JSONSerialization.jsonObject(with: agentRequestBody(request))) as? [String: String]
+            let isRight = request.httpMethod == "PUT" && request.url?.path == "/api/v1/agent/instances/a1/auth"
+                && body == ["secret": "sk-secret", "hint": "hint"]
+            return StubRegistry.Reply(status: isRight ? 200 : 400, body: Data("{}".utf8))
+        }
+        let store = AgentInstanceStore(
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" }),
+            tokens: FakeTokens("sk-ar-test"), context: context)
         await store.putAuth(id: "a1", secret: "sk-secret", hint: "hint")
-
-        #expect(seen.all == ["PUT /api/v1/agent/instances/a1/auth"])
-        #expect(seen.body == ["secret": "sk-secret", "hint": "hint"])
-        #expect(store.lastError == nil)
-        #expect(store.instances.first?.authConfigured == true && store.instances.first?.authHint == "hint")
-        let fetched = try context.fetch(FetchDescriptor<AgentInstanceRecord>())
-        let record = try #require(fetched.first { $0.id == "a1" })
-        #expect(record.authConfigured == true && record.authHint == "hint")
+        #expect(store.lastError == nil && store.instances.first?.authHint == "hint")
+        #expect(try record("a1")?.authConfigured == true)
+        await store.putAuth(id: "a1", secret: "wrong")
+        #expect(store.lastError == "Request failed (HTTP 400).")
     }
 
     @Test func signedOutAndSessionErrorsAreReportedWithoutARequest() async throws {
-        let api = StubbedAPI { _ in
-            Issue.record("no request")
-            return StubRegistry.Reply(status: 500)
-        }
-        let context = try makeContext()
-        let signedOut = AgentInstanceStore(client: client(api), tokens: FakeTokens(nil), context: context)
-        await signedOut.pull()
+        let signedOut = makeStore(tokens: FakeTokens(nil))
+        await signedOut.sync()
         #expect(signedOut.lastError == AnyRouterError.signedOut.errorDescription)
-
-        let noSessionClient = AgentInstancesClient(
-            config: api.config, session: api.session,
-            sessionToken: { throw ClerkSignInFailure.message("ended") })
+        let api = server.makeAPI()
         let noSession = AgentInstanceStore(
-            client: noSessionClient, tokens: FakeTokens("sk-ar-test"), context: context)
-        await noSession.pull()
+            client: AgentInstancesClient(
+                config: api.config, session: api.session, sessionToken: { throw ClerkSignInFailure.message("ended") }),
+            tokens: FakeTokens("sk-ar-test"), context: context)
+        await noSession.sync()
         #expect(noSession.lastError == AgentInstancesClient.sessionNeededText)
-
-        // A dirty record makes pushPending actually reach the client and hit the same session error.
-        context.insert(AgentInstanceRecord(id: "dirty", name: "Dirty", isDirty: true))
-        try context.save()
-        await noSession.pushPending()
-        #expect(noSession.lastError == AgentInstancesClient.sessionNeededText)
-    }
-
-    @Test func aPullErrorIsReportedAndLeavesRecordsAlone() async throws {
-        let api = StubbedAPI { _ in
-            StubRegistry.Reply(status: 500, body: Data(##"{"error":{"message":"Boom"}}"##.utf8))
-        }
-        let context = try makeContext()
-        let store = AgentInstanceStore(client: client(api), tokens: FakeTokens("sk-ar-test"), context: context)
-        await store.pull()
-        #expect(store.lastError == "Boom")
-        #expect(store.instances.isEmpty)
+        #expect(server.requests.isEmpty)
     }
 }

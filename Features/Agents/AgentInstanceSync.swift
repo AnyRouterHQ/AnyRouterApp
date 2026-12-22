@@ -2,128 +2,60 @@ import Foundation
 import Observation
 import SwiftData
 
-/// The sync-relevant value snapshot of a local `AgentInstanceRecord`. The merge works on these so it stays free of
-/// SwiftData and networking and is easy to unit test. Timestamps are integer milliseconds, as on the wire.
+/// What a sync needs to know about one local `AgentInstanceRecord`, without SwiftData.
 struct AgentInstanceSync: Equatable, Sendable, Identifiable {
     var id: String
-    /// The local field values. `document.updatedAt` is the last server timestamp for a synced record, 0 for a create
-    /// that has not reached the server.
-    var document: AgentInstanceDTO
-    /// The local last-write clock (the record's `updatedAt`); compared against the remote `updatedAt` for LWW.
-    var clock: Int64
-    var isDirty: Bool = false
+    /// `updatedAt` of the server's document this record last held. Nil until the agent has reached the server.
+    var baseUpdatedAt: Int64?
+    var isDirty = false
     /// Non-nil while a local delete is waiting to reach the server; the value is the delete time.
     var deletedAt: Int64? = nil
-    var lastSyncedAt: Int64? = nil
 }
 
-/// What a pull/push decided to do. The local lists are applied to SwiftData; the push lists are sent to AnyRouter.
-/// Each instance id lands in at most one list.
+/// What a listing says to do before the local changes are pushed.
 struct AgentInstancePlan: Equatable, Sendable {
-    /// Remote-wins documents to write into local records (clean, no tombstone).
-    var toUpsertLocal: [AgentInstanceDTO] = []
-    /// Local record ids to remove without a server call: a remote delete, or a tombstone the server no longer lists.
-    var toDeleteLocal: [String] = []
-    /// Local creates to POST (client UUID makes them idempotent).
-    var toPushCreate: [AgentInstanceDTO] = []
-    /// Local updates to PATCH (the whole editable document).
-    var toPushPatch: [AgentInstanceDTO] = []
-    /// Local tombstones to DELETE on the server.
-    var toPushDelete: [String] = []
+    /// Read in full, then merge into the local record.
+    var toFetch: [String] = []
+    /// Not in the listing. The list is ordered by time and moves while it is paged, so a missing agent is asked for by
+    /// id, and only a 404 removes it from the device.
+    var toConfirm: [String] = []
+    /// Deleted here before the server ever had it: nothing to ask.
+    var toPurge: [String] = []
 }
 
-/// Pure last-write-wins reconciliation between the cursor pages of `GET /agent/instances` and the local records.
-/// No networking, no SwiftData: the store maps records to `AgentInstanceSync` and applies the result.
+/// Compares the summaries of `GET /agent/instances` with the local records. No networking, no SwiftData. Whether the
+/// server's copy moved on is judged by the server's clock alone, so a phone with a wrong clock loses nothing.
 enum AgentInstanceMerge {
-    /// Merges the COMPLETE remote set (every cursor page) against all local sync states. The full set matters for
-    /// remote deletes: a clean local id absent from it was deleted on another device. LWW compares the record and
-    /// tombstone clocks against the remote `updatedAt`; no separate "now" is needed.
-    static func merge(remote: [AgentInstanceDTO], local: [AgentInstanceSync]) -> AgentInstancePlan {
+    /// `isComplete` is false when the paging stopped before the last page. An agent missing from half a list says nothing.
+    static func plan(remote: [AgentInstanceSummary], isComplete: Bool, local: [AgentInstanceSync]) -> AgentInstancePlan {
         var plan = AgentInstancePlan()
-        let remoteByID = Dictionary(
-            remote.filter { !$0.id.isEmpty }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let localByID = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-
-        for id in Set(remoteByID.keys).union(localByID.keys) {
-            let remoteDTO = remoteByID[id]
-            let state = localByID[id]
-
-            // Local tombstone: a pending delete.
-            if let state, let deletedAt = state.deletedAt {
-                if let remoteDTO {
-                    if deletedAt >= remoteDTO.updatedAt {
-                        // The local delete is newer and the server still lists the instance: push the DELETE and keep
-                        // the tombstone until it succeeds. Do not resurrect the row from the remote copy.
-                        plan.toPushDelete.append(id)
-                    } else {
-                        // The remote was updated after the delete (recreated/undeleted on another device): remote wins.
-                        plan.toUpsertLocal.append(remoteDTO)
-                    }
-                } else {
-                    // The server no longer lists it: the deletion has reconciled (or there was never a server copy).
-                    // Purge the local tombstone without another call.
-                    plan.toDeleteLocal.append(id)
-                }
+        let states = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var listed: Set<String> = []
+        for summary in remote where listed.insert(summary.id).inserted {
+            guard let state = states[summary.id] else {
+                plan.toFetch.append(summary.id)
                 continue
             }
-
-            if let remoteDTO, let state {
-                // Both sides, not tombstoned.
-                if state.isDirty && state.clock > remoteDTO.updatedAt {
-                    // Unpushed local edit is newer: preserve it and push the whole document. The pull does not overwrite.
-                    plan.toPushPatch.append(state.document)
-                } else if remoteDTO.updatedAt >= state.clock {
-                    // Remote is newer or equal. For a clean record this is the normal remote update; for a dirty local
-                    // edit whose clock is behind the server, strict LWW lets the remote supersede it and clears dirty.
-                    plan.toUpsertLocal.append(remoteDTO)
-                }
-                // else: a clean local record somehow ahead of the server; keep it, nothing to push.
-                continue
-            }
-
-            if let remoteDTO {
-                // Remote only: an instance from another device the local store has never seen.
-                plan.toUpsertLocal.append(remoteDTO)
-                continue
-            }
-
-            // Local only.
-            guard let state else { continue }
-            if state.isDirty {
-                // A dirty create/update the full remote set does not list. POST with the client UUID is idempotent:
-                // it creates the missing instance or retries an earlier create without a duplicate.
-                plan.toPushCreate.append(state.document)
-            } else {
-                // Clean local record absent from the full remote set: deleted on another device.
-                plan.toDeleteLocal.append(id)
+            let movedOn = summary.updatedAt > (state.baseUpdatedAt ?? 0)
+            if let deletedAt = state.deletedAt {
+                // Changed on another device after it was deleted here: the change wins. Otherwise the delete goes out.
+                if state.baseUpdatedAt != nil, movedOn, summary.updatedAt > deletedAt { plan.toFetch.append(summary.id) }
+            } else if movedOn {
+                plan.toFetch.append(summary.id)
             }
         }
-
-        return plan
-    }
-
-    /// Local-only pending pushes (no fresh remote page): tombstones DELETE, never-synced dirty records POST, the rest
-    /// PATCH. Used by `pushPending()` after local edits; `merge(remote:local:)` is the pull path and is smarter about
-    /// remote deletes and conflicts.
-    static func pushActions(local: [AgentInstanceSync]) -> AgentInstancePlan {
-        var plan = AgentInstancePlan()
-        for state in local {
-            if state.deletedAt != nil {
-                plan.toPushDelete.append(state.id)
-            } else if state.isDirty {
-                if state.lastSyncedAt == nil || state.document.updatedAt == 0 {
-                    plan.toPushCreate.append(state.document)
-                } else {
-                    plan.toPushPatch.append(state.document)
-                }
+        for state in local where isComplete && !listed.contains(state.id) {
+            if state.baseUpdatedAt == nil {
+                if state.deletedAt != nil { plan.toPurge.append(state.id) }
+            } else if !state.isDirty, state.deletedAt == nil {
+                plan.toConfirm.append(state.id)
             }
         }
         return plan
     }
 }
 
-/// Thin SwiftData + client wrapper around `AgentInstanceMerge`. Not wired into the UI yet; a later macOS-verified step
-/// attaches it to the app's model container and an Agents screen. Most behavior lives in the pure merge enum.
+/// Thin SwiftData + client wrapper around `AgentInstanceMerge`. Not wired into the UI yet.
 @MainActor @Observable
 final class AgentInstanceStore {
     private(set) var instances: [AgentInstanceDTO] = []
@@ -147,61 +79,61 @@ final class AgentInstanceStore {
 
     func attach(_ context: ModelContext) { self.context = context }
 
-    /// Pulls every cursor page, merges LWW, applies remote wins and remote deletes, then pushes local changes.
-    func pull() async {
-        guard tokens.token() != nil else {
-            lastError = AnyRouterError.signedOut.errorDescription
-            return
-        }
+    /// Reads what changed on AnyRouter, merges it in, then pushes what changed here.
+    func sync() async {
+        guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         do {
-            let remote = try await fetchAllPages()
-            let local = loadSyncStates()
-            let plan = AgentInstanceMerge.merge(remote: remote, local: local)
-            applyLocal(plan)
-            try await execute(plan)
-            try? context?.save()
-            instances = loadDTOs()
+            try await exchange()
             lastError = nil
         } catch {
             lastError = Self.errorText(error)
         }
+        do { try context?.save() } catch { lastError = Self.errorText(error) }
+        instances = records().filter { $0.deletedAt == nil }.map { $0.makeDTO() }
     }
 
-    /// Pushes local creates/updates/deletes without a fresh pull. Called after local edits and at the end of a pull.
-    func pushPending() async {
-        guard tokens.token() != nil else {
-            lastError = AnyRouterError.signedOut.errorDescription
-            return
+    /// An answer that refuses one agent does not stop the others; the last refusal is thrown at the end. No network or no
+    /// session stops the exchange. What was not sent stays waiting on the device.
+    private func exchange() async throws {
+        guard tokens.token() != nil else { throw AnyRouterError.signedOut }
+        var refusal: AnyRouterError?
+        let listing = try await list()
+        let plan = AgentInstanceMerge.plan(remote: listing.items, isComplete: listing.isComplete, local: states())
+        for record in records() where plan.toPurge.contains(record.id) { context?.delete(record) }
+        var unread: Set<String> = []
+        for id in plan.toFetch + plan.toConfirm {
+            do {
+                try await fetch(id)
+            } catch let error as AnyRouterError {
+                unread.insert(id)
+                refusal = error
+            }
         }
-        do {
-            let actions = AgentInstanceMerge.pushActions(local: loadSyncStates())
-            try await execute(actions)
-            try? context?.save()
-            instances = loadDTOs()
-            lastError = nil
-        } catch {
-            lastError = Self.errorText(error)
+        // An agent whose newer copy could not be read is not pushed: the push would replace what was not seen.
+        let waiting = records().filter { $0.isDirty || $0.deletedAt != nil }.map(\.id)
+        for id in waiting where !unread.contains(id) {
+            do {
+                try await push(id)
+            } catch let error as AnyRouterError {
+                refusal = error
+            }
         }
+        if let refusal { throw refusal }
     }
 
     /// Stores the write-only credential for an agent and records the non-secret hint locally.
-    /// The secret is never stored on the record; a later pull brings the server's state.
+    /// The secret is never stored on the record; a later sync brings the server's state.
     func putAuth(id: String, secret: String, hint: String? = nil) async {
-        guard tokens.token() != nil else {
-            lastError = AnyRouterError.signedOut.errorDescription
-            return
-        }
         do {
             try await client.putAuth(id: id, secret: secret, hint: hint, tokens: tokens)
-            if let record = allRecords().first(where: { $0.id == id }) {
+            if let record = stored(id) {
                 record.authConfigured = true
                 record.authHint = hint
-                record.lastSyncedAt = Date()
             }
-            try? context?.save()
-            instances = loadDTOs()
+            try context?.save()
+            instances = records().filter { $0.deletedAt == nil }.map { $0.makeDTO() }
             lastError = nil
         } catch {
             lastError = Self.errorText(error)
@@ -215,86 +147,81 @@ final class AgentInstanceStore {
 
     // MARK: - Private
 
-    private func fetchAllPages() async throws -> [AgentInstanceDTO] {
-        var all: [AgentInstanceDTO] = []
+    private func list() async throws -> (items: [AgentInstanceSummary], isComplete: Bool) {
+        var all: [AgentInstanceSummary] = []
         var cursor: String?
         for _ in 0..<AgentInstancesClient.maxPages {
             let page = try await client.list(limit: pageSize, cursor: cursor, tokens: tokens)
             all.append(contentsOf: page.items)
             cursor = page.nextCursor
-            if cursor == nil { break }
+            if cursor == nil { return (all, true) }
         }
-        return all
+        return (all, false)
     }
 
-    private func allRecords() -> [AgentInstanceRecord] {
+    private func records() -> [AgentInstanceRecord] {
         guard let context else { return [] }
         return (try? context.fetch(FetchDescriptor<AgentInstanceRecord>())) ?? []
     }
 
-    private func loadSyncStates() -> [AgentInstanceSync] {
-        allRecords().map { record in
+    private func stored(_ id: String) -> AgentInstanceRecord? { records().first { $0.id == id } }
+
+    private func states() -> [AgentInstanceSync] {
+        records().map { record in
             AgentInstanceSync(
-                id: record.id,
-                document: record.makeDTO(),
-                clock: AgentInstanceClock.millis(from: record.updatedAt),
-                isDirty: record.isDirty,
-                deletedAt: record.deletedAt.map { AgentInstanceClock.millis(from: $0) },
-                lastSyncedAt: record.lastSyncedAt.map { AgentInstanceClock.millis(from: $0) })
+                id: record.id, baseUpdatedAt: record.base?.updatedAt, isDirty: record.isDirty,
+                deletedAt: record.deletedAt.map { AgentInstanceClock.millis(from: $0) })
         }
     }
 
-    private func loadDTOs() -> [AgentInstanceDTO] {
-        allRecords().filter { $0.deletedAt == nil }.map { $0.makeDTO() }
-    }
-
-    private func applyLocal(_ plan: AgentInstancePlan) {
-        guard let context else { return }
-        var byID = Dictionary(allRecords().map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let syncedAt = Date()
-
-        for dto in plan.toUpsertLocal {
-            if let record = byID[dto.id] {
-                record.apply(dto, syncedAt: syncedAt)
-            } else {
-                let record = AgentInstanceRecord.make(from: dto, syncedAt: syncedAt)
-                context.insert(record)
-                byID[dto.id] = record
+    /// Reads one agent in full and merges it. The record is looked up after the answer, so an edit or a delete made
+    /// while the request was out counts.
+    private func fetch(_ id: String) async throws {
+        do {
+            let remote = try await client.get(id: id, tokens: tokens)
+            guard let record = stored(id) else {
+                context?.insert(AgentInstanceRecord.make(from: remote))
+                return
             }
-        }
-        for id in plan.toDeleteLocal {
-            if let record = byID.removeValue(forKey: id) {
-                context.delete(record)
+            if let deletedAt = record.deletedAt {
+                guard remote.updatedAt > AgentInstanceClock.millis(from: deletedAt) else { return }
+                record.deletedAt = nil
             }
+            record.merge(remote)
+        } catch AnyRouterError.http(status: 404, message: _) {
+            // Deleted on another device. An edit made here since then keeps the agent, and the next push creates it again.
+            guard let record = stored(id) else { return }
+            if record.isDirty { record.base = nil } else { context?.delete(record) }
         }
-        try? context.save()
     }
 
-    /// Sends the push lists and settles the records: a successful create/update applies the server document (clearing
-    /// dirty and the tombstone), and a successful delete purges the tombstone.
-    private func execute(_ plan: AgentInstancePlan) async throws {
-        for dto in plan.toPushCreate {
-            let saved = try await client.create(dto, tokens: tokens)
-            markPushed(id: dto.id, response: saved)
+    /// Sends one agent's waiting change. Every answer merges against what was sent, so an edit made while the request was
+    /// out stays and stays dirty. The record is looked up again after each answer: it may be gone.
+    private func push(_ id: String) async throws {
+        guard let waiting = stored(id) else { return }
+        if waiting.deletedAt != nil {
+            do {
+                try await client.delete(id: id, tokens: tokens)
+            } catch AnyRouterError.http(status: 404, message: _) {
+                // Already gone on the server.
+            }
+            if let record = stored(id) { context?.delete(record) }
+            return
         }
-        for dto in plan.toPushPatch {
-            let saved = try await client.update(id: dto.id, patch: dto, tokens: tokens)
-            markPushed(id: dto.id, response: saved)
+        if waiting.base == nil {
+            let sent = waiting.makeDTO()
+            let saved = try await client.create(sent, tokens: tokens)
+            // A retried create answers with the row the first try made. It may lack edits made since, so they stay dirty.
+            stored(id)?.merge(saved, base: saved.hasSameContent(as: sent) ? sent : saved)
         }
-        for id in plan.toPushDelete {
-            try await client.delete(id: id, tokens: tokens)
-            markDeleted(id: id)
+        guard let changed = stored(id), changed.isDirty, changed.deletedAt == nil else { return }
+        let sent = changed.makeDTO()
+        do {
+            let saved = try await client.update(id: id, patch: sent, tokens: tokens)
+            stored(id)?.merge(saved, base: sent)
+        } catch AnyRouterError.http(status: 404, message: _) {
+            // Deleted on another device while it was edited here. The edit keeps the agent: the next sync creates it again.
+            stored(id)?.base = nil
         }
-        try? context?.save()
-    }
-
-    private func markPushed(id: String, response: AgentInstanceDTO) {
-        guard let record = allRecords().first(where: { $0.id == id }) else { return }
-        record.apply(response, syncedAt: Date())
-    }
-
-    private func markDeleted(id: String) {
-        guard let record = allRecords().first(where: { $0.id == id }) else { return }
-        context?.delete(record)
     }
 }
