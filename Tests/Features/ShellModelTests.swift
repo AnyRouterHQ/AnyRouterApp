@@ -285,6 +285,21 @@ struct ShellModelTests {
         #expect(shell.agentPath == [.chat("a")], "the pages of another bot are not behind it")
     }
 
+    @Test func theHeaderOfABotsChatOpensItsPageWithBackToTheChat() {
+        let (shell, chat) = shellWithBot()
+        shell.select(threadID: chat, closeSidebar: true)
+        shell.openBotPage("a")
+        #expect(shell.agentPath == [.chat("a"), .agent("a")])
+        shell.openAgents([.agent("a")])
+        shell.select(threadID: chat, closeSidebar: true)
+        shell.openBotPage("a")
+        #expect(shell.agentPath == [.agent("a")], "a chat opened from the page goes back to it, not to a second one")
+        shell.select(threadID: chat, closeSidebar: true)
+        shell.layoutChanged(isRegular: true)
+        shell.openBotPage("a")
+        #expect(shell.isAgentsPresented && shell.agentPath == [.agent("a")], "a wide window shows the page over the chat")
+    }
+
     @Test func aWideWindowShowsBotsAsASheetAndTheirChatsBesideTheSidebar() {
         let (shell, chat) = shellWithBot()
         shell.openAgents([.agent("a")])

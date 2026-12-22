@@ -34,7 +34,7 @@ struct ThreadRow: View {
             if !typeSize.isAccessibilitySize {
                 Group {
                     if let agent {
-                        AgentIcon(agent.icon, size: 28)
+                        AgentIcon(agent.icon, id: thread.agentID, size: 28)
                     } else {
                         ModelLogo(brand: summary.modelID.map { ModelBrand.resolve(id: $0) } ?? .unknown, size: markSize)
                     }

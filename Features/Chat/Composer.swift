@@ -6,6 +6,8 @@ struct Composer: View {
     @Bindable var model: ChatViewModel
     var hasModel: Bool
     var presets: PresetStore?
+    /// The bot this chat belongs to; the field then names who gets the message.
+    var botName: String?
     @State private var showsPresets = false
     @State private var showsPasteDetails = false
     @State private var showsPhotos = false
@@ -33,6 +35,11 @@ struct Composer: View {
     @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 44
     private let fieldInset: CGFloat = 2
     private var plusSize: CGFloat { buttonSize + 2 * fieldInset }
+
+    private var prompt: String {
+        if !hasModel { return String(localized: "Choose a model to start") }
+        return botName.map { String(localized: "Message \($0)") } ?? String(localized: "Ask anything")
+    }
 
     // Outside `body`: inline, this binding put the modifier chain past the type checker's time limit (CI 46059650902).
     private var offerDownloadTitle: String { offerDownload.map(OfflineLogic.downloadQuestion) ?? "" }
@@ -139,7 +146,7 @@ struct Composer: View {
                     plusMenu
                     HStack(alignment: .bottom, spacing: 6) {
                         TextField("", text: $model.input, selection: $selection,
-                                  prompt: Text(hasModel ? "Ask anything" : "Choose a model to start"), axis: .vertical)
+                                  prompt: Text(prompt), axis: .vertical)
                             .font(.body)
                             .lineLimit(1...6)
                             .focused(focused)

@@ -9,4 +9,15 @@ struct ChatHeaderLogicTests {
         #expect(ChatHeaderLogic.title("  ", hasReply: true) == nil)
         #expect(ChatHeaderLogic.title(" Trip ", hasReply: true) == "Trip")
     }
+
+    @Test func onlyACloudModelIsMarkedAsCloud() {
+        for source in [ModelSource.apple, .gguf, .mlx] {
+            let place = ChatHeaderLogic.ModelPlace(source)
+            #expect(place.text == "Runs on this device", "\(source) sends nothing away")
+            #expect(place.symbol == "iphone")
+        }
+        let cloud = ChatHeaderLogic.ModelPlace(.anyrouter)
+        #expect(cloud.text == "Runs in the cloud")
+        #expect(cloud.symbol == "cloud")
+    }
 }

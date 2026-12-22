@@ -150,6 +150,13 @@ final class ShellModel {
         }
     }
 
+    /// The page of the bot whose chat is open. In the tab it stands on the chat, so Back leads to the chat again; a chat
+    /// that was opened from the page goes back to it.
+    func openBotPage(_ agentID: String) {
+        let page = AgentRoute.agent(agentID)
+        openAgents(hasSettingsTab ? Array(agentPath.prefix(while: { $0 != page })) + [page] : [page])
+    }
+
     /// The window took the other layout. Bots moves between its tab and its sheet, and a bot's chat into the one chat
     /// that a regular-width window shows.
     func layoutChanged(isRegular: Bool) {

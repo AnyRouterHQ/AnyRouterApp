@@ -35,7 +35,7 @@ struct ChatScreen: View {
             // leading item the bar sized it once from its first layout and cut it to "Vi" (operator, device).
             // The start screen has only the model name; it sits at the leading edge too (issue 79).
             ToolbarItem(placement: .principal) {
-                modelTitle.frame(maxWidth: .infinity, alignment: .leading)
+                header.frame(maxWidth: .infinity, alignment: .leading)
             }
                 .sharedBackgroundVisibility(.hidden)
             // The plus is taken by the composer's attach menu, so New chat uses the system compose symbol.
@@ -54,6 +54,10 @@ struct ChatScreen: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
+                        if bot != nil {
+                            Button("Choose Model", systemImage: "cpu") { shell.isModelPickerPresented = true }
+                                .accessibilityIdentifier("chat.choose-model")
+                        }
                         Button("Rename", systemImage: "pencil") {
                             renameText = chat?.thread?.title ?? ""
                             showsRename = true
@@ -123,14 +127,30 @@ struct ChatScreen: View {
         ChatHeaderLogic.title(chat?.thread?.title, hasReply: chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false)
     }
 
-    private var modelTitle: some View {
-        ModelTitle(
-            name: chat?.model?.shortName,
-            title: headerTitle,
-            tag: InstructionsLogic.headerTag(chat: chat?.chatInstructions),
-            isLoading: models.isLoading,
-            isLeading: true
-        ) { shell.isModelPickerPresented = true }
+    /// The bot this chat belongs to. Nil in a plain chat, and once the bot is deleted.
+    private var bot: AgentInstanceRecord? { chat?.thread?.agentID.flatMap { app.agents.agent($0) } }
+
+    @ViewBuilder
+    private var title: some View {
+        // No tag for instructions: every bot's chat has them, they are its goal.
+        if let bot {
+            BotChatHeader(
+                name: bot.name, state: AgentListLogic.text(app.agents.status(of: bot), now: .now),
+                place: (chat?.model?.source).map(ChatHeaderLogic.ModelPlace.init),
+                action: { shell.openBotPage(bot.id) }
+            ) {
+                AgentFace(agent: bot, size: 32).accessibilityHidden(true)
+            }
+        } else {
+            ModelTitle(
+                name: chat?.model?.shortName, title: headerTitle,
+                tag: InstructionsLogic.headerTag(chat: chat?.chatInstructions), isLoading: models.isLoading, isLeading: true
+            ) { shell.isModelPickerPresented = true }
+        }
+    }
+
+    private var header: some View {
+        title
             // A popover under the title on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
             .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
                 ModelPickerSheet(currentID: chat?.model?.id, showsClose: sizeClass != .regular) { chat?.choose($0) }
@@ -224,10 +244,13 @@ private struct ChatContent: View {
     @State private var tip: String?
     @State private var showsCloudNotice = false
 
+    private var bot: AgentInstanceRecord? { chat.thread?.agentID.flatMap { app.agents.agent($0) } }
+
     var body: some View {
         Group {
             if chat.messages.isEmpty {
-                emptyState
+                // A chat whose bot is deleted starts like any other.
+                if let bot { BotHelloView(agentID: bot.id) } else { emptyState }
             } else {
                 ChatMessageList(chat: chat, showsDetails: showsDetails, isTyping: composerFocused,
                                 endTyping: { composerFocused = false }, onFailureAction: handle)
@@ -237,7 +260,7 @@ private struct ChatContent: View {
         // The composer floats on glass over the list. As a bar (not a plain inset) it also gets the system's scroll
         // edge effect, so messages blur and fade beneath it like they do under the top bar.
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            Composer(model: chat, hasModel: chat.model != nil, presets: presets, focused: $composerFocused)
+            Composer(model: chat, hasModel: chat.model != nil, presets: presets, botName: bot?.name, focused: $composerFocused)
         }
         .refreshesMemory(app.memory, activity: chat.memoryActivity)
         .environment(chat)
