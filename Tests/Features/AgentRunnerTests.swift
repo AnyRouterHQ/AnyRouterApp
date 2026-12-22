@@ -1,7 +1,24 @@
 import Foundation
 import SwiftData
 import Testing
+import UIKit
 @testable import AnyRouter
+
+@MainActor
+private final class RunTimeLog {
+    var over: AgentRunTime.Over?
+    var stops = 0
+    var ended: [Int] = []
+
+    func makeTime(_ id: UIBackgroundTaskIdentifier) -> AgentRunTime {
+        AgentRunTime(
+            begin: { over in
+                self.over = over
+                return id
+            },
+            finish: { self.ended.append($0.rawValue) }, whenOver: { self.stops += 1 })
+    }
+}
 
 @MainActor
 struct AgentRunnerTests {
@@ -681,6 +698,39 @@ struct AgentRunnerTests {
         await started.task.value
         let run = try newestRun(of: local, in: rig)
         #expect(run.status == .failed && run.failure == .outOfTime, "a run that the user started says so and does not vanish")
+    }
+
+    @Test func leavingTheAppIsNoticed() async throws {
+        let rig = try await AgentRig()
+        let center = NotificationCenter()
+        rig.runner.watchApp(through: center)
+        let agent = try rig.makeAgent { $0.modelRef = "gguf/small" }
+        let work = try await startLongRun(rig, agent)
+        rig.isInForeground = false
+        center.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        await work.task.value
+        #expect(try newestRun(of: agent, in: rig).failure == .outOfTime)
+    }
+
+    /// iOS closes an app that keeps its background task after the time is over.
+    @Test func theTimeAfterLeavingIsGivenBackOnce() async {
+        let log = RunTimeLog()
+        let time = log.makeTime(UIBackgroundTaskIdentifier(rawValue: 7))
+        log.over?()
+        #expect(log.stops == 1 && log.ended.isEmpty, "the run gets a moment to end")
+        let isEnded = await waitUntil { !log.ended.isEmpty }
+        time.end()
+        #expect(isEnded && log.ended == [7])
+    }
+
+    @Test func aRunThatEndsInTimeGivesTheRestBack() {
+        let log = RunTimeLog()
+        let time = log.makeTime(UIBackgroundTaskIdentifier(rawValue: 7))
+        time.end()
+        time.end()
+        #expect(log.ended == [7])
+        log.makeTime(.invalid).end()
+        #expect(log.ended == [7], "iOS gave no time")
     }
 
     // MARK: - Other devices

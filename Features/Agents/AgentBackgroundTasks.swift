@@ -18,7 +18,12 @@ enum AgentBackgroundTask: String, CaseIterable {
         for kind in allCases {
             _ = BGTaskScheduler.shared.register(forTaskWithIdentifier: kind.rawValue, using: .main) { task in
                 nonisolated(unsafe) let launched = task
-                MainActor.assumeIsolated { AgentBackgroundWork(launched).start(in: kind.place) }
+                MainActor.assumeIsolated {
+                    let work = AgentBackgroundWork(AppState.shared.agentWakeUps) { launched.setTaskCompleted(success: $0) }
+                    // iOS calls this on a queue of its own, so nothing about it may be isolated.
+                    launched.expirationHandler = { @Sendable in Task { await work.expire() } }
+                    work.start(in: kind.place)
+                }
             }
         }
     }
@@ -26,28 +31,32 @@ enum AgentBackgroundTask: String, CaseIterable {
 
 /// One launch by iOS for background time. It has to be told when the work is over, once, also when time runs out.
 @MainActor
-private final class AgentBackgroundWork {
-    private var task: BGTask?
+final class AgentBackgroundWork {
+    private let wakeUps: AgentWakeUps?
+    private let grace: Duration
+    private var complete: ((Bool) -> Void)?
 
-    init(_ task: BGTask) { self.task = task }
+    /// `grace` is the time to take the run back. A request that does not end must not hold the app up longer than iOS allows.
+    init(_ wakeUps: AgentWakeUps?, grace: Duration = .seconds(2), complete: @escaping (Bool) -> Void) {
+        self.wakeUps = wakeUps
+        self.grace = grace
+        self.complete = complete
+    }
 
     func start(in place: AgentRunner.Place) {
-        guard let wakeUps = AppState.shared.agentWakeUps else { return finish(success: true) }
-        // iOS calls this on a queue of its own, so nothing about it may be isolated.
-        task?.expirationHandler = { @Sendable in
-            Task { @MainActor in
-                wakeUps.expire()
-                // Time to take the run back. A request that does not end must not hold the app up longer than iOS allows.
-                try? await Task.sleep(for: .seconds(2))
-                self.finish(success: false)
-            }
-        }
-        Task { self.finish(success: await wakeUps.run(in: place)) }
+        guard let wakeUps else { return finish(success: true) }
+        Task { finish(success: await wakeUps.run(in: place)) }
+    }
+
+    func expire() async {
+        wakeUps?.expire()
+        try? await Task.sleep(for: grace)
+        finish(success: false)
     }
 
     private func finish(success: Bool) {
-        task?.setTaskCompleted(success: success)
-        task = nil
+        complete?(success)
+        complete = nil
     }
 }
 

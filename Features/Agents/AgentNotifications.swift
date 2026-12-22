@@ -41,7 +41,9 @@ final class AgentNoteMailbox {
 
     func post(_ agentID: String) { self.agentID = agentID }
 
-    func take() -> String? {
+    /// Nothing while no window is in front, and nothing as long as agents are hidden.
+    func take(isActive: Bool, isShown: Bool = AgentsEntry.isShown) -> String? {
+        guard isShown, isActive else { return nil }
         defer { agentID = nil }
         return agentID
     }

@@ -13,11 +13,21 @@ struct UnattendedApprover: ToolApproving {
 /// The time that iOS leaves an app after the user goes away, about half a minute, so a run can still finish. Before it is
 /// over, `whenOver` takes a run back that did not.
 @MainActor
-private final class AgentRunTime {
-    private var id = UIBackgroundTaskIdentifier.invalid
+final class AgentRunTime {
+    typealias Over = @MainActor @Sendable () -> Void
 
-    init(whenOver: @escaping @MainActor () -> Void) {
-        id = UIApplication.shared.beginBackgroundTask(withName: "Agent run") { [weak self] in
+    private var id = UIBackgroundTaskIdentifier.invalid
+    private let finish: @MainActor (UIBackgroundTaskIdentifier) -> Void
+
+    init(
+        begin: @MainActor (@escaping Over) -> UIBackgroundTaskIdentifier = { over in
+            UIApplication.shared.beginBackgroundTask(withName: "Agent run") { over() }
+        },
+        finish: @escaping @MainActor (UIBackgroundTaskIdentifier) -> Void = { UIApplication.shared.endBackgroundTask($0) },
+        whenOver: @escaping @MainActor () -> Void
+    ) {
+        self.finish = finish
+        id = begin { [weak self] in
             whenOver()
             Task { [weak self] in
                 // A moment for the run to end. iOS closes an app that keeps its background task much longer.
@@ -29,7 +39,7 @@ private final class AgentRunTime {
 
     func end() {
         guard id != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(id)
+        finish(id)
         id = .invalid
     }
 }
@@ -157,6 +167,13 @@ final class AgentRunner {
     func appLeft() {
         guard !isInForeground() else { return }
         for (id, run) in going where run.isLocal { store.cutShort(id, run.cut) }
+    }
+
+    /// Calls `appLeft` from now on.
+    func watchApp(through center: NotificationCenter = .default) {
+        _ = center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.appLeft() }
+        }
     }
 
     /// Asked again before each step, because a pass that began in the open app goes on when the user leaves. What is still
@@ -364,7 +381,7 @@ final class AgentRunner {
         let runID = run.id
         going[runID] = Going(isLocal: AgentRunnerLogic.isLocal(model.id), cut: cut)
         // The time that iOS gives a background task has its own end, which `expire` hears of.
-        let time = place.isBackground ? nil : AgentRunTime { [weak store] in store?.cutShort(runID, cut) }
+        let time = place.isBackground ? nil : AgentRunTime(whenOver: { [weak store] in store?.cutShort(runID, cut) })
         let task = Task {
             defer {
                 time?.end()

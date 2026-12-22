@@ -241,11 +241,7 @@ final class AppState {
             missingTools: { [tools] in await tools.missingTools(of: $0, within: $1) },
             isOnline: { [network] in await network.currentlyOnline() })
         agentRunner = runner
-        _ = NotificationCenter.default.addObserver(
-            forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
-        ) { [weak runner] _ in
-            MainActor.assumeIsolated { runner?.appLeft() }
-        }
+        runner.watchApp()
         agentStore.startRun = { [weak runner] id in _ = try await runner?.start(id) }
         if AgentsEntry.isShown {
             agentWakeUps = AgentWakeUps(

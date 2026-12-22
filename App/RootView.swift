@@ -131,7 +131,7 @@ private struct AgentWork: ViewModifier {
             }
             // A task, so it comes after the chat that a launch or a return after a long time opens.
             .task(id: Tap(agentID: AgentNoteMailbox.shared.agentID, isActive: scenePhase == .active)) {
-                guard AgentsEntry.isShown, scenePhase == .active, let agentID = AgentNoteMailbox.shared.take(),
+                guard let agentID = AgentNoteMailbox.shared.take(isActive: scenePhase == .active),
                     let threadID = try? app.agents.openThread(for: agentID)
                 else { return }
                 shell.useTheApp()

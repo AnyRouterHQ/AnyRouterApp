@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UserNotifications
 @testable import AnyRouter
 
 struct AgentWakeLogicTests {
@@ -254,11 +255,54 @@ struct AgentWakeUpsTests {
         #expect(!isDone && scheduler.next == rig.now + 900, "iOS is asked again soon")
     }
 
+    // MARK: - Background time
+
+    @Test func iOSHearsOnceThatTheWorkIsDone() async throws {
+        let rig = try await AgentRig([.text("One.")])
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        var results: [Bool] = []
+        let work = AgentBackgroundWork(makeWakeUps(for: rig), grace: .zero) { results.append($0) }
+        work.start(in: .refresh)
+        let isDone = await waitUntil { !results.isEmpty }
+        #expect(isDone && rig.store.runs(for: agent.id).map(\.summary) == ["One."])
+        await work.expire()
+        #expect(results == [true], "a second answer stops the app")
+    }
+
+    @Test func iOSHearsOnceThatTimeRanOut() async throws {
+        let rig = try await AgentRig([.hang([.text("Half an")])])
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        var results: [Bool] = []
+        let work = AgentBackgroundWork(makeWakeUps(for: rig), grace: .milliseconds(20)) { results.append($0) }
+        work.start(in: .processing)
+        let isWriting = await waitUntil { (try? rig.chatMessages(of: agent).last?.content) == "Half an" }
+        try #require(isWriting)
+        await work.expire()
+        #expect(results == [false])
+        let isTakenBack = await waitUntil {
+            rig.store.occupation(of: agent.id) == nil && rig.store.dueRuns(at: rig.now).count == 1
+        }
+        #expect(isTakenBack)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(results == [false])
+    }
+
+    @Test func withoutWakeUpsBackgroundTimeIsGivenBack() {
+        var results: [Bool] = []
+        AgentBackgroundWork(nil) { results.append($0) }.start(in: .refresh)
+        #expect(results == [true])
+    }
+
     @Test func aTappedNoteIsTakenOnce() {
         let mailbox = AgentNoteMailbox()
         mailbox.post("a")
-        #expect(mailbox.take() == "a")
-        #expect(mailbox.take() == nil)
+        #expect(mailbox.take(isActive: false, isShown: true) == nil, "no window is there to open the chat")
+        #expect(mailbox.take(isActive: true, isShown: true) == "a")
+        #expect(mailbox.take(isActive: true, isShown: true) == nil)
     }
 }
 
@@ -283,6 +327,19 @@ struct AgentsHiddenTests {
         #expect((app.agentWakeUps != nil) == AgentsEntry.isShown)
         #expect((app.agents.onChange != nil) == AgentsEntry.isShown && (app.agents.onScheduleTurnedOn != nil) == AgentsEntry.isShown)
         #expect(RunAgentIntent.isDiscoverable == AgentsEntry.isReleased)
+    }
+
+    /// The tests run inside the app, so its launch is over.
+    @Test func theLaunchAsksIOSForNothingWhileAgentsAreHidden() {
+        let isListening = UNUserNotificationCenter.current().delegate is AgentNoteDelegate
+        #expect(isListening == AgentsEntry.isShown)
+    }
+
+    @Test func aTappedNoteOpensNothingWhileAgentsAreHidden() {
+        let mailbox = AgentNoteMailbox()
+        mailbox.post("a")
+        #expect(mailbox.take(isActive: true, isShown: false) == nil)
+        #expect(mailbox.take(isActive: true) == (AgentsEntry.isShown ? "a" : nil))
     }
 
     @Test func theActionOffersAndRunsNothingWhileAgentsAreHidden() async throws {
