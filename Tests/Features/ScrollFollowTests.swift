@@ -62,12 +62,24 @@ struct ScrollFollowTests {
     @Test func theLastRowIsMeasuredWithoutTheKeyboard() {
         let phone = CGSize(width: 402, height: 660)
         let keyboardUp = CGSize(width: 402, height: 359)
-        #expect(ScrollFollow.keyboardFreeHeight(current: 0, old: .zero, new: phone) == 660, "the first height is taken")
-        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: phone, new: keyboardUp) == 660, "the keyboard takes none")
-        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: keyboardUp, new: phone) == 660, "nor gives any back")
-        #expect(ScrollFollow.keyboardFreeHeight(current: 359, old: keyboardUp, new: phone) == 660, "first seen with it up")
-        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: phone, new: CGSize(width: 874, height: 300)) == 300,
+        #expect(ScrollFollow.keyboardFreeHeight(current: 0, old: .zero, new: phone, isTyping: true) == 660, "the first height is taken")
+        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: phone, new: keyboardUp, isTyping: true) == 660, "the keyboard takes none")
+        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: keyboardUp, new: phone, isTyping: true) == 660, "nor gives any back")
+        #expect(ScrollFollow.keyboardFreeHeight(current: 359, old: keyboardUp, new: phone, isTyping: true) == 660, "first seen with it up")
+        #expect(ScrollFollow.keyboardFreeHeight(current: 660, old: phone, new: CGSize(width: 874, height: 300), isTyping: true) == 300,
                 "a new width (rotation) starts over")
+    }
+
+    /// A chat opens before its composer is measured. The last row must fit the list as it ends up, or the end of a short
+    /// chat is empty space with the messages above the screen (screenshots 51022719615).
+    @Test func aListThatGetsShorterWithoutTheKeyboardIsMeasuredAgain() {
+        let firstLayout = CGSize(width: 402, height: 760)
+        let withComposer = CGSize(width: 402, height: 520)
+        #expect(ScrollFollow.keyboardFreeHeight(current: 760, old: firstLayout, new: withComposer, isTyping: false) == 520)
+        #expect(ScrollFollow.keyboardFreeHeight(current: 520, old: withComposer, new: firstLayout, isTyping: false) == 760)
+        // After a send the field loses the focus first, then the keyboard goes down step by step.
+        #expect(ScrollFollow.keyboardFreeHeight(
+            current: 660, old: CGSize(width: 402, height: 359), new: CGSize(width: 402, height: 500), isTyping: false) == 660)
     }
 
     @Test func theJumpButtonShowsOnlyWhenTheEndIsOffScreenAndNothingFollows() {

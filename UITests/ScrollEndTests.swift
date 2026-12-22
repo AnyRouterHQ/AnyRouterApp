@@ -50,4 +50,21 @@ final class ScrollEndTests: XCTestCase {
         long.tap()
         assertAtTheEnd(app, "opened from the sidebar")
     }
+
+    /// A short chat opened from the list shows its last question and reply, not the empty room under them (the last turn
+    /// is one view tall, screenshots 51022719615).
+    func testAShortChatOpenedFromTheListShowsItsLastReply() {
+        let app = launch()
+        let short = app.staticTexts["Switch models in a chat"]
+        app.revealSidebar(whenVisible: short)
+        short.tap()
+        // A selectable text carries its words as the value or the label (ScrollJumpTests).
+        let words = "And one that runs on this phone?"
+        let question = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", words, words)).firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 10), "the chat opens")
+        sleep(2)
+        let bar = app.navigationBars.firstMatch.frame
+        XCTAssertGreaterThanOrEqual(question.frame.minY, bar.maxY - 1, "the last question is under the top bar, not above the screen (\(question.frame))")
+    }
 }

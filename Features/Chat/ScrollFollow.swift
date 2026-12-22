@@ -43,13 +43,18 @@ enum ScrollFollow {
         }
     }
 
-    /// The height the last row's minimum is measured against: the list's height without the keyboard. The keyboard only
-    /// takes height away, so at one width the tallest container seen is the keyboard-free one; a new width (a rotation, a
-    /// resized window) starts over. Measured with the keyboard up, the row was too short once it went down: the scroll
-    /// view clamped the offset to the shorter content before the row grew, and no later scroll moved it (verify-ui
-    /// 46196494107).
-    static func keyboardFreeHeight(current: CGFloat, old: CGSize, new: CGSize) -> CGFloat {
-        old.width == new.width && current > 0 ? max(current, new.height) : new.height
+    /// The height the last row's minimum is measured against: the list's height without the keyboard. The keyboard takes
+    /// height away only while the message field has the focus, so then the tallest container seen is the keyboard-free
+    /// one; a new width (a rotation, a resized window) starts over. Measured with the keyboard up, the row was too short
+    /// once it went down: the scroll view clamped the offset to the shorter content before the row grew, and no later
+    /// scroll moved it (verify-ui 46196494107).
+    /// Without the focus a shorter container is the real one: the first layout of an opened chat comes before the
+    /// composer and its chips are measured. Keeping that taller height made the last row too long, so a short chat opened
+    /// with its messages above the screen (screenshots 51022719615).
+    static func keyboardFreeHeight(current: CGFloat, old: CGSize, new: CGSize, isTyping: Bool) -> CGFloat {
+        guard old.width == new.width, current > 0 else { return new.height }
+        // The keyboard going down after a send only gives height back, so growth keeps the tallest height.
+        return !isTyping && new.height < old.height ? new.height : max(current, new.height)
     }
 
     static func lastRowMinHeight(visible: CGFloat, question: CGFloat?, spacing: CGFloat, trailing: CGFloat) -> CGFloat {

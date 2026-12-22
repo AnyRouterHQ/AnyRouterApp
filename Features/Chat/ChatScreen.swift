@@ -445,7 +445,8 @@ private struct ChatContent: View {
         // 46188122456); without the keyboard, so the last row is long enough before the keyboard goes down.
         .onScrollGeometryChange(for: CGSize.self) { $0.containerSize } action: { old, size in
             probe("vh\(Int(size.height))\(anchoredQuestion == nil ? "" : "a")")
-            visibleHeight = ScrollFollow.keyboardFreeHeight(current: visibleHeight, old: old, new: size)
+            visibleHeight = ScrollFollow.keyboardFreeHeight(
+                current: visibleHeight, old: old, new: size, isTyping: composerFocused)
             if let anchoredQuestion { proxy.scrollTo(anchoredQuestion, anchor: .top) }
         }
         .onScrollGeometryChange(for: AnchorProbeGeometry.self) { geometry in
