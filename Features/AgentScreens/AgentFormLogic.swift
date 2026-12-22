@@ -7,7 +7,8 @@ enum AgentFormLogic {
         "wand.and.stars", "newspaper", "book", "books.vertical", "graduationcap", "lightbulb", "briefcase", "chart.bar",
         "chart.line.uptrend.xyaxis", "dollarsign.circle", "tag", "cart", "calendar", "clock", "bell", "envelope", "airplane",
         "map", "house", "fork.knife", "heart", "figure.run", "leaf", "cloud.sun", "music.note", "film", "gamecontroller",
-        "camera", "globe", "magnifyingglass", "hammer", "chevron.left.forwardslash.chevron.right",
+        "camera", "globe", "magnifyingglass", "hammer", "curlybraces", "creditcard",
+        "checkmark", "pencil",
     ]
 
     static let modelNote = "Apple's on-device model has no cost and no usage plan. AnyRouter models use your account's plan and credit."

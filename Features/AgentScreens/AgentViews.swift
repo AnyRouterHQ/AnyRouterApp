@@ -1,22 +1,37 @@
 import SwiftUI
 
-/// An agent's symbol. A name this iOS version does not have (typed on another device) shows the default one.
+/// A bot's face at rest, for rows that only name the bot. Without the bot's id, a bot that has no face yet shows its symbol.
 struct AgentIcon: View {
-    let symbol: String?
-    @ScaledMetric private var size: CGFloat
+    private let icon: String?
+    private let id: String?
+    private let size: CGFloat
+    @ScaledMetric private var symbolSize: CGFloat
 
-    init(_ symbol: String?, size: CGFloat = 22) {
-        self.symbol = symbol
-        _size = ScaledMetric(wrappedValue: size, relativeTo: .body)
+    init(_ icon: String?, id: String? = nil, size: CGFloat = 28) {
+        self.icon = icon
+        self.id = id
+        self.size = size
+        _symbolSize = ScaledMetric(wrappedValue: size, relativeTo: .body)
     }
 
-    private var name: String {
-        guard let symbol, UIImage(systemName: symbol) != nil else { return AgentFormLogic.defaultSymbol }
-        return symbol
+    private var avatar: BotAvatar? {
+        if let id { return BotAvatar(icon: icon, id: id) }
+        guard let icon, BotAvatar.isCode(icon) else { return nil }
+        return BotAvatar(icon: icon, id: "")
+    }
+
+    /// A name this iOS version does not have (typed on another device) shows the default one.
+    private var symbol: String {
+        guard let icon, UIImage(systemName: icon) != nil else { return AgentFormLogic.defaultSymbol }
+        return icon
     }
 
     var body: some View {
-        Image(systemName: name).resizable().scaledToFit().frame(width: size, height: size)
+        if let avatar {
+            BotAvatarView(avatar, size: size).accessibilityHidden(true)
+        } else {
+            Image(systemName: symbol).resizable().scaledToFit().frame(width: symbolSize, height: symbolSize)
+        }
     }
 }
 

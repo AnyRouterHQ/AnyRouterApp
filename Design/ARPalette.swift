@@ -8,6 +8,12 @@ enum ARPalette {
     /// of the hosting window, which turns system blue once a chat shows a photo or file card (quickLookPreview), so
     /// pinning it at the root pinned the blue (the reply-parts thread in screenshots 46014514092).
     static let tint = Color("AccentColor")
+
+    /// A fixed color of a drawing of ours, such as a bot's face, written 0xRRGGBB. Never for controls or text.
+    static func rgb(_ value: UInt32) -> Color {
+        Color(
+            .sRGB, red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
+    }
 }
 
 extension SettingsDestination {
