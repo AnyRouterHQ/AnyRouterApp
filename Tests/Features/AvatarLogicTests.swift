@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import AnyRouter
 
-private struct Counter: RandomNumberGenerator {
+private struct FixedGenerator: RandomNumberGenerator {
     var state: UInt64 = 7
     mutating func next() -> UInt64 {
         state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
@@ -66,7 +66,7 @@ struct AvatarLogicTests {
         #expect(BotAvatar(.plus, .blue).with(color: .orange).color == .teal)
         for avatar in BotAvatar.readyMade where avatar.body == .plus { #expect(!emblem.contains(avatar.color)) }
         #expect(BotAvatar(.house, .red).copy(besides: []).body != .plus, "a copy keeps its color")
-        var generator = Counter(), sawPlus = false
+        var generator = FixedGenerator(), sawPlus = false
         for _ in 0..<500 {
             let avatar = BotAvatar(.round, .red).surprise(besides: [], using: &generator)
             sawPlus = sawPlus || avatar.body == .plus
@@ -105,7 +105,7 @@ struct AvatarLogicTests {
 
     @Test func surpriseIsAnotherFaceThatIsFree() {
         let current = BotAvatar(.leaf, .green, mark: "tag")
-        var generator = Counter()
+        var generator = FixedGenerator()
         let team = AvatarBody.allCases.filter { $0 != .crown && $0 != .sign }.map { BotAvatar($0, .blue) }
         for _ in 0..<50 {
             let next = current.surprise(besides: team, using: &generator)
