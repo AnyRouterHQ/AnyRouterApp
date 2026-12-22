@@ -820,7 +820,7 @@ final class ScreenshotTests: XCTestCase {
             capture("agents-schedules", appearance)
             app.goBack(from: "When It Runs", to: "Morning news")
             app.goBack(from: "Morning news", to: "Bots")
-            app.element("agents.new").tap()
+            app.newInBots("New Bot")
             let example = app.element("new-bot.example.Morning news")
             XCTAssertTrue(example.waitForExistence(timeout: 10))
             example.tap()

@@ -196,6 +196,7 @@ enum DemoData {
         insertSwitchThread(in: context, at: now)
         insertArtifacts(in: context, at: now)
         insertAgents(in: context, at: now)
+        insertChannel(in: context, at: now)
         if artifactChat { insertArtifactThread(in: context, at: now) }
         if tools { insertToolThread(in: context, at: now) }
         if sources { insertSourcesThread(in: context, at: now) }
@@ -840,8 +841,9 @@ struct DemoModel: ChatModel {
                 continuation.finish(throwing: error)
                 return
             }
-            guard let plan = DemoData.stream else {
-                continuation.yield(.text("This is a demo reply."))
+            let channelPlan = Self.plan(for: request)
+            guard channelPlan == nil, let plan = DemoData.stream else {
+                continuation.yield(.text(channelPlan ?? "This is a demo reply."))
                 continuation.yield(.finish(reason: "stop"))
                 continuation.finish()
                 return

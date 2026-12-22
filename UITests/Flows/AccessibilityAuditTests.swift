@@ -136,9 +136,21 @@ final class AccessibilityAuditTests: XCTestCase {
             app.showAgent("demo-agent-news", "Morning news")
             audit(app, "agent-page", appearance)
             app.goBack(from: "Morning news", to: "Bots")
-            app.element("agents.new").tap()
+            app.newInBots("New Bot")
             XCTAssertTrue(app.element("new-bot.sentence").waitForExistence(timeout: 10))
             audit(app, "new-bot", appearance)
+        }
+    }
+
+    func testChannel() {
+        eachAppearance { app, appearance in
+            app.showAgents()
+            app.openDemoChannel()
+            XCTAssertTrue(app.element("channel.plan.continue").waitForExistence(timeout: 10), "the plan is on screen")
+            audit(app, "channel-plan", appearance)
+            app.element("channel.step").tap()
+            XCTAssertTrue(app.element("channel-work.asked").waitForExistence(timeout: 10))
+            audit(app, "channel-work", appearance)
         }
     }
 

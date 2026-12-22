@@ -10,6 +10,14 @@ extension XCUIApplication {
         XCTAssertTrue(navigationBars["Bots"].waitForExistence(timeout: 10), "Bots opens")
     }
 
+    /// Picks what the plus of the Bots list makes.
+    func newInBots(_ title: String) {
+        element("agents.new").tap()
+        let choice = buttons[title].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 5), "the plus offers \(title)")
+        choice.tap()
+    }
+
     /// A tap on the face of a bot opens its page. `name` is the title of the page.
     func showAgent(_ id: String, _ name: String) {
         let face = element("agents.face." + id)
@@ -90,7 +98,7 @@ final class AgentsTests: XCTestCase {
     func testABotIsMadeFromOneSentenceAndItsChatOpens() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
-        app.element("agents.new").tap()
+        app.newInBots("New Bot")
         let sentence = app.element("new-bot.sentence")
         XCTAssertTrue(sentence.waitForExistence(timeout: 10), "the form opens")
         XCTAssertFalse(app.element("new-bot.next").isEnabled, "a bot needs something to do")
