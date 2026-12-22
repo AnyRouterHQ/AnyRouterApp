@@ -49,6 +49,7 @@ enum RichBlocks {
 
     /// The reply with its cards as Markdown, for what only takes text: Copy, Share, Read Aloud, the chat list, a notification.
     static func markdown(_ reply: String) -> String {
+        guard reply.contains(name) else { return reply }
         let blocks = split(reply)
         guard blocks.contains(where: { fenced($0) != nil }) else { return reply }
         return blocks.map { block -> String in
@@ -119,6 +120,7 @@ enum RichBlocks {
     /// A Markdown list made only of tasks ("- [ ] Passport") is a checklist too, so a model that was told nothing about
     /// cards makes one. A task with a link stays in Markdown, where the link opens.
     private static func tasks(in block: String) -> [RichCard.Check]? {
+        guard let start = block.first(where: { !$0.isWhitespace }), "-*+".contains(start) else { return nil }
         let lines = block.split(separator: "\n").filter { !$0.allSatisfy(\.isWhitespace) }
         guard let first = lines.first, task(first) != nil, lines.count <= RichLimits.checks.upperBound, !block.contains("](") else { return nil }
         var checks: [RichCard.Check] = []
