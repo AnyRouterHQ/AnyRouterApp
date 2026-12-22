@@ -147,7 +147,8 @@ struct HubScreen: View {
         .accessibilityIdentifier("hub.list")
         .navigationTitle("Browse models")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Search models")
+        // Always in the bar, as in the model picker: the automatic field stayed hidden until the list was pulled down.
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search models")
         .overlay {
             if isEmpty {
                 if needle.isEmpty {
