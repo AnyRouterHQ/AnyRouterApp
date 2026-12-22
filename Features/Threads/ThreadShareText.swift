@@ -7,12 +7,13 @@ import UniformTypeIdentifiers
 enum ThreadShareText {
     static let assistantFallbackName = "Assistant"
 
-    static func text(for thread: ThreadRecord) -> String {
+    /// `author` names who wrote an answer where that is not the model, as in a channel.
+    static func text(for thread: ThreadRecord, author: (MessageRecord) -> String? = { _ in nil }) -> String {
         var parts = ["# " + thread.title]
         for message in thread.messages.sorted(by: { $0.createdAt < $1.createdAt }) where message.role != .system {
             let body = message.plainContent.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { continue }
-            let name = message.role == .user ? "You" : speaker(message.modelName)
+            let name = message.role == .user ? "You" : author(message) ?? speaker(message.modelName)
             parts.append("\(name):\n\(body)")
         }
         return parts.joined(separator: "\n\n") + "\n"
@@ -44,9 +45,9 @@ struct ThreadShareItem: Transferable {
     let title: String
     let text: String
 
-    init(_ thread: ThreadRecord) {
+    init(_ thread: ThreadRecord, author: (MessageRecord) -> String? = { _ in nil }) {
         title = thread.title
-        text = ThreadShareText.text(for: thread)
+        text = ThreadShareText.text(for: thread, author: author)
     }
 
     static var transferRepresentation: some TransferRepresentation {
