@@ -82,7 +82,7 @@ enum AgentMemoryScripted {
             var kept = false
             if let candidate = RememberLogic.candidate(in: item.prompt), candidate.explicit, let saved = item.saved,
                 fold(candidate.text) == fold(saved) {
-                let extended = pool + [MemoryRecallLogic.Candidate(id: UUID(), text: candidate.text)]
+                let extended = pool + [MemoryRecallLogic.Candidate(id: UUID(), text: candidate.text, isUsersWords: true)]
                 let later = MemoryRecallLogic.recall(item.thenAsk ?? "", from: extended, budget: budget)
                 kept = later.contains { $0.candidate.text == candidate.text }
             }

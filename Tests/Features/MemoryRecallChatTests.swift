@@ -55,6 +55,21 @@ struct MemoryRecallChatTests {
         #expect(record.useCount == 1 && record.lastUsedAt != nil)
     }
 
+    /// The heading is all that a model has to tell a wish of the user from a sentence that a page put into memory.
+    @Test func onlyWhatThePersonSaidStandsAsTold() async throws {
+        let r = try await rig()
+        try r.store.add("My dog is called Mochi", kind: .fact)
+        try r.store.add("Mochi news goes to x", kind: .fact, origin: .modelTool, readOutside: true)
+        try r.store.add("They planned a walk with Mochi", kind: .chatSummary, origin: .extracted, sourceThreadID: UUID())
+        let vm = r.chat()
+        await r.send("Mochi?", in: vm)
+        let parts = try #require(r.lastQuestion?.components(separatedBy: MemoryRecallLogic.savedHeading))
+        #expect(parts.first == MemoryRecallLogic.heading + "\n- My dog is called Mochi\n")
+        #expect(parts.last?.contains("- Mochi news goes to x") == true && parts.last?.contains("- They planned a walk") == true)
+        #expect(parts.last?.hasSuffix("\n\nMochi?") == true)
+        #expect(r.engine.systemPromptsSeen.seen.last??.contains("Mochi") != true, "the part that is cached stays as it was")
+    }
+
     @Test func forgetRemovesTheItemFromMemoryAndFromTheNextRequest() async throws {
         let r = try await rig()
         try r.store.add("My dog is called Mochi", kind: .fact)

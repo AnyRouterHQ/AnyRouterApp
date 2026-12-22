@@ -119,5 +119,13 @@ struct MemoryHit: Codable, Equatable, Sendable {
 
     var mayHoldOutsideText: Bool { readOutside ?? (origin != .typedInSettings) }
 
+    /// The person wrote it: in Settings, or as a "remember that …" of their own. A pinned note is text of a reply. An origin
+    /// that this version does not know is not theirs.
+    var isUsersWords: Bool {
+        guard !mayHoldOutsideText else { return false }
+        return originRaw == MemoryOrigin.typedInSettings.rawValue
+            || originRaw == MemoryOrigin.askedInChat.rawValue && kind != .note
+    }
+
     var lastTouched: Date { lastUsedAt ?? createdAt }
 }

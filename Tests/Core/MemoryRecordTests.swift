@@ -30,6 +30,17 @@ struct MemoryRecordTests {
         #expect(record.kind == .note)
         #expect(record.origin == .typedInSettings)
         #expect(record.scope == .deviceOnly, "an item of unknown scope never reaches a cloud model")
+        #expect(!record.isUsersWords, "nobody can tell who wrote it")
+    }
+
+    @Test func onlyWhatThePersonWroteIsTheirWords() {
+        func isTheirs(_ kind: MemoryKind, _ origin: MemoryOrigin, _ readOutside: Bool? = false) -> Bool {
+            MemoryRecord(kind: kind, text: "x", origin: origin, scope: .everywhere, readOutside: readOutside).isUsersWords
+        }
+        #expect(isTheirs(.fact, .typedInSettings, nil) && isTheirs(.note, .typedInSettings, nil) && isTheirs(.fact, .askedInChat))
+        #expect(!isTheirs(.fact, .askedInChat, true) && !isTheirs(.fact, .askedInChat, nil), "a copy, or saved before that was noted")
+        #expect(!isTheirs(.note, .askedInChat), "a pinned note is text of a reply")
+        #expect(!isTheirs(.fact, .modelTool) && !isTheirs(.fact, .extracted) && !isTheirs(.chatSummary, .extracted))
     }
 
     @Test func lastTouchedIsTheLastUseElseTheSaveTime() {

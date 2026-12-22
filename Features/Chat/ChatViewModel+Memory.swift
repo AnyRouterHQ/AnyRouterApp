@@ -26,7 +26,7 @@ extension ChatViewModel {
         let semantic = MemoryEmbeddingLogic.strongest(
             MemoryStore(context: context).semanticScores(for: question.content, among: records, embedder: embedder))
         let hits = MemoryRecallLogic.recall(
-            question.content, from: records.map { MemoryRecallLogic.Candidate(id: $0.id, text: $0.text) },
+            question.content, from: records.map { MemoryRecallLogic.Candidate(id: $0.id, text: $0.text, isUsersWords: $0.isUsersWords) },
             budget: PromptBudget.forModel(model).memoryHits, semantic: semantic)
         let used = Set(hits.map(\.candidate.id))
         let now = Date()

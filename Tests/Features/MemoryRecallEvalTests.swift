@@ -64,7 +64,7 @@ struct MemoryRecallEvalTests {
     ]
 
     static let candidates = memories.enumerated().map {
-        MemoryRecallLogic.Candidate(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", $0.offset))!, text: $0.element)
+        MemoryRecallLogic.Candidate(id: UUID(uuidString: String(format: "00000000-0000-0000-0000-%012d", $0.offset))!, text: $0.element, isUsersWords: true)
     }
 
     static func measure(semantic: (String) -> [UUID: Double]) -> (found: Int, wanted: Int, wrong: Int) {
