@@ -4,6 +4,7 @@ import SwiftUI
 struct PrivacySettings: View {
     @Environment(AppSettings.self) private var settings
     @Environment(ShellModel.self) private var shell
+    @Environment(AppState.self) private var app
     @Environment(\.modelContext) private var context
     @Query private var threads: [ThreadRecord]
 
@@ -51,7 +52,9 @@ struct PrivacySettings: View {
         .confirmationDialog("Delete all conversations?", isPresented: $confirmsDelete, titleVisibility: .visible) {
             Button("Delete All Conversations", role: .destructive) {
                 ThreadActions.deleteAll(in: context)
-                shell.selectedThreadID = nil
+                // A bot whose question was in one of the chats does not wait for an answer any more.
+                app.agents.settleRuns()
+                if let id = shell.selectedThreadID { shell.threadDeleted(id) }
             }
         } message: {
             Text(SettingsLogic.deleteConversationsMessage(threads.count))

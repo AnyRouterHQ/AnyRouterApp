@@ -12,7 +12,12 @@ final class ChatViewModel {
     private(set) var errorMessage: String?
     private(set) var offlineToolNote: String?
     private(set) var loadingModelName: String?
-    private(set) var thread: ThreadRecord?
+    private var ownThread: ThreadRecord?
+    /// Nil in a new chat until its first send, and from the moment the chat is deleted: a screen that still has this view
+    /// model then shows an empty chat and reads nothing of the deleted one.
+    var thread: ThreadRecord? { isDiscarded ? nil : ownThread }
+    /// The chat was deleted. Its reply ends, and nothing of it is saved or sent any more.
+    var isDiscarded: Bool { ownThread.map { Self.isGone($0) } ?? false }
     private(set) var focusTick = 0
     private(set) var placeholder: Range<String.Index>?
     private(set) var placeholderPresetID: String?
@@ -108,7 +113,7 @@ final class ChatViewModel {
         self.drafts = drafts
         self.draftThreadID = newChatID
         self.id = thread?.id ?? newChatID
-        self.thread = thread
+        self.ownThread = thread
         self.preferredModelID = thread?.modelID
         self.context = context
         self.registry = registry
@@ -723,7 +728,7 @@ final class ChatViewModel {
         created.instructions = chatInstructions
         created.titleSource = .firstMessage
         context.insert(created)
-        thread = created
+        ownThread = created
         onThreadCreated?(created.id)
         return created
     }
@@ -923,7 +928,9 @@ final class ChatViewModel {
             var tokens: Usage?
             var ttftMs: Int?
             // A fast local model makes 50 tokens a second, in bursts; the reply shows them at a steady pace (TextPacer).
-            let pending = PacedText(smooth: !UIAccessibility.isReduceMotionEnabled, clock: clock) { if !Self.isGone(assistant) { assistant.content += $0 } }
+            let pending = PacedText(smooth: !UIAccessibility.isReduceMotionEnabled, clock: clock) { piece in
+                if !Self.isGone(assistant), !Self.isGone(thread) { assistant.content += piece }
+            }
             pending.start()
             defer { pending.stop() }
             var splitter = ReasoningSplitter()

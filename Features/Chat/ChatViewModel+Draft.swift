@@ -18,7 +18,7 @@ extension ChatViewModel {
     func saveDraft() {
         draftTask?.cancel()
         draftTask = nil
-        guard let drafts, thread.map({ !Self.isGone($0) }) ?? true else { return }
+        guard let drafts, !isDiscarded else { return }
         let draft = currentDraft
         guard draft != savedDraft else { return }
         savedDraft = draft

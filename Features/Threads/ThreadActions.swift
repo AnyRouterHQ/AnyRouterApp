@@ -28,11 +28,14 @@ enum ThreadActions {
             artifacts.delete(artifact.localID)
             context.delete(artifact)
         }
-        context.delete(thread)
+        delete(thread, withRunsIn: context)
     }
 
     /// Removes every thread; messages go with them (cascade). Every artifact on the device goes too; published ones still
     /// exist on AnyRouter. The saved preview pages of private artifacts go too.
+    ///
+    /// One record at a time: after a batch delete, the records that a reply still holds do not say that they are gone
+    /// (`ChatViewModel.isGone`), and the next word of that reply would be written to one.
     static func deleteAll(in context: ModelContext, files: AttachmentStore = .shared, artifacts: ArtifactFiles = .shared,
                           previews: ArtifactPreviewCache = .shared, drafts: ChatDraftStore = .shared,
                           chats: OpenChatsStore = .shared) {
@@ -41,7 +44,17 @@ enum ThreadActions {
         files.deleteAll()
         artifacts.deleteAll()
         previews.removeAll()
-        try? context.delete(model: ArtifactRecord.self)
-        try? context.delete(model: ThreadRecord.self)
+        for artifact in (try? context.fetch(FetchDescriptor<ArtifactRecord>())) ?? [] { context.delete(artifact) }
+        for thread in (try? context.fetch(FetchDescriptor<ThreadRecord>())) ?? [] { delete(thread, withRunsIn: context) }
+    }
+
+    /// A reply that waits for an answer has a run that is kept apart from its chat. Left behind, it would wait forever.
+    private static func delete(_ thread: ThreadRecord, withRunsIn context: ModelContext) {
+        // A bot writes with a view model of its own, which is not among the open chats.
+        for reply in thread.messages where LiveReplies.shared.ids.contains(reply.id) { LiveReplies.shared.stop(reply.id) }
+        let id = thread.id
+        let runs = try? context.fetch(FetchDescriptor(predicate: #Predicate<AgentRunRecord> { $0.threadID == id }))
+        for run in runs ?? [] { context.delete(run) }
+        context.delete(thread)
     }
 }

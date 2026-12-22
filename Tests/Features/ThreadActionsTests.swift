@@ -96,6 +96,7 @@ struct ThreadActionsTests {
         thread.messages.append(MessageRecord(role: .user, content: "hi"))
         try context.save()
         ThreadActions.deleteAll(in: context)
+        try context.save()
         #expect(try context.fetch(FetchDescriptor<ThreadRecord>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<MessageRecord>()).isEmpty)
     }

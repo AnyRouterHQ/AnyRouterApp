@@ -166,7 +166,7 @@ struct ChatScreen: View {
 
     /// Keeps the current model when it already shows the selected thread (a first send creates the thread itself).
     private func prepare() {
-        if let chat, chat.thread?.id == shell.selectedThreadID { return open(chat.id) }
+        if let chat, !chat.isDiscarded, chat.thread?.id == shell.selectedThreadID { return open(chat.id) }
         open(shell.selectedThreadID ?? ChatDraftStore.shared.unsentNewChat(except: OpenChatsStore.shared.shown) ?? UUID())
     }
 

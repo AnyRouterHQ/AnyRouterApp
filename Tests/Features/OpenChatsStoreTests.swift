@@ -238,6 +238,46 @@ struct OpenChatsStoreTests {
         #expect(!chat.isBusy && !LiveReplies.shared.ids.contains(replyID) && rig.script.count == 1)
     }
 
+    /// A reply goes on after its chat is left, so any number of them can be going when all chats are deleted, also one that a
+    /// bot writes by itself. The next word must not reach a deleted message.
+    @Test func deletingAllChatsWhileRepliesAreBeingWrittenEndsThem() async throws {
+        let rig = try await Rig()
+        let left = open(rig.make())
+        try await rig.ask("Hello", in: left)
+        rig.script.write("Half ")
+        let hasText = await waitUntil { left.messages.last?.content == "Half " }
+        try #require(hasText)
+        left.input = "Next"
+        left.enqueue()
+        // No store knows this one, like the chat of a bot's own run, or the one on a screen behind another tab.
+        let unknown = rig.make()
+        _ = open(rig.make())
+        try await rig.ask("Hi", in: unknown)
+        let replies = [left, unknown].compactMap { $0.messages.last?.id }
+        ThreadActions.deleteAll(in: rig.context, chats: store)
+        #expect(left.isDiscarded && unknown.isDiscarded && unknown.messages.isEmpty, "a screen that still has it shows nothing of it")
+        try rig.context.save()
+        rig.script.write("of it")
+        rig.script.finish()
+        await left.finishReplying()
+        await unknown.finishReplying()
+        #expect(!left.isBusy && !unknown.isBusy && LiveReplies.shared.ids.isDisjoint(with: replies))
+        #expect(rig.script.count == 2, "what was queued is not sent")
+        #expect(try rig.context.fetch(FetchDescriptor<MessageRecord>()).isEmpty)
+        #expect(try rig.context.fetch(FetchDescriptor<AgentRunRecord>()).isEmpty)
+    }
+
+    /// Its question was in the chat, so nobody can answer it any more.
+    @Test func aBotDoesNotWaitForAnAnswerInAChatThatWasDeleted() async throws {
+        let rig = try await AgentRig([.call("send_note")])
+        let agent = try rig.makeAgent()
+        try await rig.runner.start(agent.id).task.value
+        try #require(rig.store.waitingAgentIDs == [agent.id])
+        ThreadActions.deleteAll(in: rig.context, chats: store)
+        rig.store.settleRuns(now: rig.now)
+        #expect(rig.store.waitingAgentIDs.isEmpty && rig.store.runs(for: agent.id).first?.status == .cancelled)
+    }
+
     /// The model is not asked yet: the tools for the question are still being picked.
     @Test func deletingAChatBeforeItsReplyStartsEndsItToo() async throws {
         let rig = try await AgentRig()
