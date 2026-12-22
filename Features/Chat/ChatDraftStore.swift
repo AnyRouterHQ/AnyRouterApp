@@ -52,9 +52,10 @@ struct ChatDraftStore: Sendable {
     private var saved: [(chat: UUID, url: URL, date: Date)] {
         let urls = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         return urls.compactMap { url in
-            guard let chat = UUID(uuidString: url.deletingPathExtension().lastPathComponent) else { return nil }
-            let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            return (chat, url, date ?? .distantPast)
+            guard let chat = UUID(uuidString: url.deletingPathExtension().lastPathComponent),
+                let date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+            else { return nil }
+            return (chat, url, date)
         }
     }
 
