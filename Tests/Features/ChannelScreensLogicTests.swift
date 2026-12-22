@@ -15,6 +15,14 @@ struct ChannelMentionLogicTests {
         #expect(ChannelMentionLogic.typed(in: "@Trip", bots: bots)?.text == "")
     }
 
+    @Test func ofTwoNamesThatDifferInAMarkTheOneThatWasTypedIsChosen() {
+        let twins = [ChannelMentionLogic.Bot(id: "plain", name: "Bep"), .init(id: "marked", name: "Bếp")]
+        for bots in [twins, twins.reversed()] {
+            #expect(ChannelMentionLogic.typed(in: "@Bếp hi", bots: bots)?.id == "marked")
+            #expect(ChannelMentionLogic.typed(in: "@Bep hi", bots: bots)?.id == "plain")
+        }
+    }
+
     @Test func anythingElseGoesToTheLead() {
         #expect(ChannelMentionLogic.typed(in: "@Trips are fun", bots: bots) == nil, "the name goes on")
         #expect(ChannelMentionLogic.typed(in: "Ask @Trip", bots: bots) == nil)
