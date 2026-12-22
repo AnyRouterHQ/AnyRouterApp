@@ -50,6 +50,7 @@ struct RichAnswerTests {
         let vm = try await chat(source: .anyrouter, allowsCloud: true)
         let reply = try #require(vm.messages.last)
         #expect(vm.answer("Morning train", to: reply.id))
-        #expect(await waitUntil { contents(vm).last == "reply 2" && vm.phase == .idle })
+        #expect(await waitUntil { vm.messages.count == 4 && vm.phase == .idle })
+        #expect(contents(vm)[2] == "Morning train")
     }
 }
