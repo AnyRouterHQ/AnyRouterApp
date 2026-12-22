@@ -15,7 +15,7 @@ struct ReplyFooterRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            CopyButton(text: message.content, iconFont: .title3, symbol: "square.on.square", tint: .primary)
+            CopyButton(text: message.plainContent, iconFont: .title3, symbol: "square.on.square", tint: .primary)
                 .hoverEffect(.highlight)
                 .accessibilityIdentifier("reply.copy")
             if isReading { stopReadingButton }
@@ -33,7 +33,7 @@ struct ReplyFooterRow: View {
     private var isReading: Bool { app.speaker.speakingID == message.id }
 
     private func toggleReading() {
-        app.speaker.toggle(messageID: message.id, text: message.content, hub: app.voice)
+        app.speaker.toggle(messageID: message.id, text: message.plainContent, hub: app.voice)
     }
 
     /// Only while this reply is read aloud, so the voice can be stopped without opening the menu.
@@ -68,7 +68,7 @@ struct ReplyFooterRow: View {
     private func menuItem(_ action: ReplyFooter.Action) -> some View {
         switch action {
         case .share:
-            ShareLink(item: message.content) { Label("Share", systemImage: "square.and.arrow.up") }
+            ShareLink(item: message.plainContent) { Label("Share", systemImage: "square.and.arrow.up") }
                 .accessibilityIdentifier("reply.share")
         case .readAloud:
             Button(isReading ? "Stop Reading" : "Read Aloud", systemImage: isReading ? "stop.circle" : "speaker.wave.2") {
