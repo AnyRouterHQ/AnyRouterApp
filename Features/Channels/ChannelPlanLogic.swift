@@ -30,7 +30,7 @@ enum ChannelPlanLogic {
         let start = head.drop { !$0.isLetter }
         guard let letter = start.first?.uppercased().unicodeScalars.first, ("A"..."Z").contains(letter) else { return nil }
         let rest = start.dropFirst().drop { $0 == "*" || $0.isWhitespace }
-        guard rest.prefix(1).allSatisfy({ "([)\"“-–".contains($0) }) else { return nil }
+        guard rest.prefix(1).allSatisfy({ "()[]\"“-–".contains($0) }) else { return nil }
         return Int(letter.value) - 65
     }
 }
