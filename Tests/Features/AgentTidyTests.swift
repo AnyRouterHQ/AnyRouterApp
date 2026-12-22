@@ -283,7 +283,9 @@ struct AgentTidyTests {
         try rig.store.undoTidy(for: agent.id, now: rig.now)
         #expect(contents() == before)
         #expect(rig.store.tidiedCount(for: agent.id) == 0 && agent.tidiedNotesJSON == nil)
-        #expect(rig.store.memory(for: agent.id).allSatisfy(\.isDirty), "AnyRouter hears of it")
+        // Outside the macro: a lone `allSatisfy` with a key path in `#expect` counts as a call that can throw.
+        let isUnsent = rig.store.memory(for: agent.id).allSatisfy(\.isDirty)
+        #expect(isUnsent, "AnyRouter hears of it")
         #expect(rig.store.tidiedCount(for: "nobody") == 0)
     }
 
