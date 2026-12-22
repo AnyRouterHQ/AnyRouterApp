@@ -504,7 +504,7 @@ struct AgentRunnerTests {
         rig.now += hour
         await rig.runner.runDue(in: .app)
         #expect(rig.store.runs(for: agent.id).isEmpty && schedule.heldSlot == rig.now)
-        #expect(rig.store.heldText(of: schedule, now: rig.now) == "Waiting on this device for the agent's model")
+        #expect(rig.store.heldText(of: schedule, now: rig.now) == "Sign in to AnyRouter to run this on this device")
         rig.store.isSignedIn = { true }
         rig.store.accountChanged(signedIn: true)
         await rig.runner.runDue(in: .app)

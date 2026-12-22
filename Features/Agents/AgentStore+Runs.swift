@@ -462,7 +462,8 @@ extension AgentStore {
     /// What the schedule waits for on this device, nil when nothing holds it up.
     func heldText(of schedule: AgentScheduleRecord, now: Date = Date()) -> String? {
         guard let slot = schedule.heldSlot, AgentRunnerLogic.heldSlot(slot, of: schedule.timing, now: now) == .waits else { return nil }
-        return AgentScheduleTextLogic.held(tools: schedule.heldTools)
+        let isCloudModel = agent(schedule.agentID)?.modelRef.flatMap(AgentRunnerLogic.source) == .anyrouter
+        return AgentScheduleTextLogic.held(tools: schedule.heldTools, needsSignIn: isCloudModel && !isSignedIn())
     }
 
     /// The held slots whose wait is over, for the runner to record. A slot that another device ran is let go here.

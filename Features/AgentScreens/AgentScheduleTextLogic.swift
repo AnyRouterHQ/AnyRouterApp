@@ -18,9 +18,11 @@ enum AgentScheduleTextLogic {
         }
     }
 
-    /// Why a slot that is due does not run on this device. `tools` are names; nil means the model.
-    static func held(tools: String?) -> String {
-        "Waiting on this device for \(tools ?? "the agent's model")"
+    /// Why a slot that is due does not run on this device. `tools` are names; nil means the model, which may
+    /// only need a sign-in.
+    static func held(tools: String?, needsSignIn: Bool = false) -> String {
+        if tools == nil, needsSignIn { return "Sign in to AnyRouter to run this on this device" }
+        return "Waiting on this device for \(tools ?? "the agent's model")"
     }
 
     /// A schedule without a name goes by what it asks.

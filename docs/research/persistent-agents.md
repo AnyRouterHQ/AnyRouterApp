@@ -208,9 +208,9 @@ agent's thread, saving the same resumable run state the chat saves.
   when a tool that they chose for the agent is still missing, and says which. Without a connection a slot waits.
 - **A slot waits for a device that can run it.** When a tool or the model is missing on this device only, which includes an
   AnyRouter model while nobody is signed in, a slot is not claimed and nothing about it is sent, so another device can run it. The
-  schedule's row says what this device waits for. A device looks again at most every 15 minutes, and at once after a sign-in or an
-  edit of the agent. When no device ran the slot before the next one comes, the old one ends once as `failed` with
-  `tools_unavailable` or `model_unavailable`, and the new one takes over. A one-time schedule waits for 24 hours.
+  schedule's row says what this device waits for, or that it needs a sign-in. A device looks again at most every 15 minutes, and
+  at once after a sign-in or an edit of the agent. When no device ran the slot before the next one comes, the old one ends once
+  as `failed` with `tools_unavailable` or `model_unavailable`, and the new one takes over. A one-time schedule waits for 24 hours.
 - **After an approval.** A call that waited for the user's answer waits for its own server in the same way before it is asked again.
   Meanwhile the chat is busy, as with the card on the screen: a message is queued, Stop ends the reply, and leaving the chat keeps
   the question for the next time.
