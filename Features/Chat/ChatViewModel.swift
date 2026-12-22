@@ -923,7 +923,7 @@ final class ChatViewModel {
             var tokens: Usage?
             var ttftMs: Int?
             // A fast local model makes 50 tokens a second, in bursts; the reply shows them at a steady pace (TextPacer).
-            let pending = PacedText(smooth: !UIAccessibility.isReduceMotionEnabled, clock: clock) { assistant.content += $0 }
+            let pending = PacedText(smooth: !UIAccessibility.isReduceMotionEnabled, clock: clock) { if !Self.isGone(assistant) { assistant.content += $0 } }
             pending.start()
             defer { pending.stop() }
             var splitter = ReasoningSplitter()

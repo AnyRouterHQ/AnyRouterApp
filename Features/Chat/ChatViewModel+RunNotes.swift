@@ -19,7 +19,9 @@ extension ChatViewModel {
     /// rounds stay as sent, reasoning included, so the next request starts with the last one; the answer was never sent,
     /// so it goes back without its reasoning.
     func noteSent(_ rounds: [AgentRound], replyID: UUID) {
-        guard let reply = thread?.messages.first(where: { $0.id == replyID }), !Self.isGone(reply) else { return }
+        guard let thread, !Self.isGone(thread), let reply = thread.messages.first(where: { $0.id == replyID }),
+            !Self.isGone(reply)
+        else { return }
         var kept = rounds
         if let last = kept.indices.last { kept[last].text = ReasoningSplitter.answer(kept[last].text) }
         reply.sentRounds = kept
