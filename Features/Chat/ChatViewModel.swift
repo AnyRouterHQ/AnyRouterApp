@@ -959,13 +959,13 @@ final class ChatViewModel {
                     if case .text = delta {} else { pending.flush() }
                     switch delta {
                     case .reasoning(let piece):
-                        self.loadingModelName = nil
+                        self.modelHasLoaded()
                         showThoughts(piece)
                     case .text(let piece):
                         written += piece
                         let split = splitter.feed(piece)
                         if !split.reasoning.isEmpty {
-                            self.loadingModelName = nil
+                            self.modelHasLoaded()
                             showThoughts(split.reasoning)
                         }
                         if split.text.isEmpty { continue }
@@ -1249,6 +1249,11 @@ final class ChatViewModel {
         }
         Self.fill(ToolResult(callID: call.id, name: call.name, text: answer.text, isError: answer.isError), in: assistant)
         return answer.isError ? nil : WebGrounding.context(for: WebGrounding.parse(answer.text))
+    }
+
+    /// Called for each piece of a thought. Setting the value again would redraw the message list each time.
+    private func modelHasLoaded() {
+        if loadingModelName != nil { loadingModelName = nil }
     }
 
     private static func fill(_ result: ToolResult, in assistant: MessageRecord) {

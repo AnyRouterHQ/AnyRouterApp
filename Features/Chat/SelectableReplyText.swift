@@ -31,7 +31,7 @@ struct ReplyMenuActions: Sendable {
     var report: (@MainActor @Sendable () -> Void)?
 }
 
-private struct SelectableReplyText: UIViewRepresentable {
+struct SelectableReplyText: UIViewRepresentable {
     let text: NSAttributedString
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -39,6 +39,26 @@ private struct SelectableReplyText: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UITextViewDelegate {
         var menu: ReplyMenuActions?
+        /// What the view was given. Its own `attributedText` can differ, because UIKit fixes fonts, for emoji for one.
+        private var shown: NSAttributedString?
+
+        /// A reply that is written grows at its end. With a selection in it only that end is replaced, because a new text
+        /// would drop the selection.
+        func show(_ text: NSAttributedString, in view: UITextView) {
+            guard shown != text else { return }
+            let selection = view.selectedRange
+            let kept = selection.length > 0 ? shown.map { ReplyAttributedText.sharedStart($0, text) } ?? 0 : 0
+            shown = text
+            guard selection.length > 0, NSMaxRange(selection) <= kept else {
+                view.attributedText = text
+                return
+            }
+            let storage = view.textStorage
+            storage.replaceCharacters(
+                in: NSRange(location: kept, length: storage.length - kept),
+                with: text.attributedSubstring(from: NSRange(location: kept, length: text.length - kept)))
+            if view.selectedRange != selection { view.selectedRange = selection }
+        }
 
         func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
             guard let menu else { return UIMenu(children: suggestedActions) }
@@ -89,8 +109,7 @@ private struct SelectableReplyText: UIViewRepresentable {
 
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.menu = context.environment.replyMenuActions
-        guard view.attributedText != text else { return }
-        view.attributedText = text
+        context.coordinator.show(text, in: view)
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {

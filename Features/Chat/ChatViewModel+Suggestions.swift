@@ -8,7 +8,8 @@ extension ChatViewModel {
         let state = ComposerSuggestionState(
             chatHasMessages: !messages.isEmpty, inputIsEmpty: input.isEmpty, clipboardKind: clipboardKind,
             clipboardContent: clipboardContent, pasteOffered: pasteOffered,
-            lastReply: messages.last { $0.role == .assistant }?.content ?? "",
+            // Questions about a reply come when it is done. Reading it earlier would redraw the composer with each word.
+            lastReply: isStreaming ? "" : messages.last { $0.role == .assistant }?.content ?? "",
             isDictating: isDictating, mentionPanelOpen: mentionPanelOpen,
             supportsTools: supportsTools, taskMode: toolsEnabled, supportsVision: model?.supportsVision == true, pastedText: pastedBlock,
             placeholderChoices: placeholderChoices)

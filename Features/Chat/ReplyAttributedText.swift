@@ -32,6 +32,19 @@ enum ReplyAttributedText {
         return out
     }
 
+    /// How many characters at the start are the same in both, with the same look.
+    static func sharedStart(_ old: NSAttributedString, _ new: NSAttributedString) -> Int {
+        let limit = (old.string.commonPrefix(with: new.string, options: .literal) as NSString).length
+        var end = 0
+        while end < limit {
+            var (oldRun, newRun) = (NSRange(), NSRange())
+            let look = old.attributes(at: end, effectiveRange: &oldRun) as NSDictionary
+            guard look.isEqual(to: new.attributes(at: end, effectiveRange: &newRun)) else { break }
+            end = min(limit, NSMaxRange(oldRun), NSMaxRange(newRun))
+        }
+        return end
+    }
+
     private static func listDepth(_ kinds: [PresentationIntent.Kind]) -> Int {
         kinds.filter { if case .listItem = $0 { true } else { false } }.count
     }

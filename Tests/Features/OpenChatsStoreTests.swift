@@ -4,7 +4,7 @@ import Testing
 @testable import AnyRouter
 
 /// Replies that the test writes piece by piece, in the order they were asked for.
-private final class LiveScript: ModelProvider, @unchecked Sendable {
+final class LiveScript: ModelProvider, @unchecked Sendable {
     let source = ModelSource.apple
     private let lock = NSLock()
     private var replies: [AsyncThrowingStream<ModelPart, Error>.Continuation] = []
