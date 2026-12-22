@@ -3,6 +3,22 @@ import SwiftData
 import Testing
 @testable import AnyRouter
 
+private func readBody(_ request: URLRequest) -> Data {
+    let stream = request.httpBodyStream
+    var data = request.httpBody ?? Data()
+    if let stream {
+        stream.open()
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        stream.close()
+    }
+    return data
+}
+
 @MainActor
 struct AgentInstanceStoreTests {
     private final class Seen: @unchecked Sendable {
@@ -125,7 +141,7 @@ struct AgentInstanceStoreTests {
         let seen = Seen()
         let api = StubbedAPI { request in
             seen.add("\(request.httpMethod ?? "") \(request.url?.path ?? "")")
-            let data = request.httpBody ?? Data()
+            let data = readBody(request)
             seen.setBody((try? JSONSerialization.jsonObject(with: data)) as? [String: String])
             return StubRegistry.Reply(
                 status: 200, body: Data(##"{"ok":true,"authConfigured":true,"authHint":"hint"}"##.utf8))
