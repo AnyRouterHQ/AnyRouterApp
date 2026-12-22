@@ -777,6 +777,27 @@ struct AgentRunnerTests {
         #expect(run.id == kept.id && run.status == .done && run.inputTokens == 90)
     }
 
+    /// AnyRouter counts each run it gets as one of today. The runs from before would leave none for the schedule.
+    @Test func anAgentThatIsSavedLaterStillHasItsRunsOfTheDay() async throws {
+        let server = AgentServerDouble()
+        let rig = try await AgentRig([.text("Done.")], server: server)
+        let agent = try rig.makeAgent()
+        let schedule = try rig.addHourlySchedule(to: agent)
+        for index in 0..<30 {
+            let old = AgentInstanceRun(id: "old\(index)", agentID: agent.id, trigger: .manual, now: rig.now - 48 * hour)
+            (old.status, old.endedAt) = (.done, old.startedAt)
+            rig.context.insert(old)
+        }
+        try rig.store.startSaving(agent.id, now: rig.now)
+        await rig.store.sync()
+        #expect(agent.base != nil && !rig.store.hasUnsentChanges(agent.id))
+        #expect(!server.partRequests.contains("POST \(agent.id)/runs") && rig.store.runs(for: agent.id).count == 30)
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.scheduleID == schedule.id && run.status == .done && run.isOnServer)
+    }
+
     @Test func aSlotOfAnotherDeviceIsLeftToIt() async throws {
         let server = AgentServerDouble()
         let rig = try await AgentRig(server: server)
@@ -788,7 +809,10 @@ struct AgentRunnerTests {
             await rig.runner.runDue(in: .app)
             #expect(schedule.lastRunAt == slot && rig.store.runs(for: agent.id).isEmpty, "\(code)")
         }
-        server.refuse("POST \(agent.id)/runs", status: 409, code: "agent_run_limit")
+        server.refuse("POST \(agent.id)/runs", status: nil)
+        for index in 0..<agent.setup.maxRunsPerDay {
+            server.putPart("runs", "far\(index)", of: agent.id, ["status": .string("done")])
+        }
         schedule.lastRunAt = nil
         await rig.runner.runDue(in: .app)
         #expect(try newestRun(of: agent, in: rig).failure == .dailyLimit && rig.script.requests.isEmpty)

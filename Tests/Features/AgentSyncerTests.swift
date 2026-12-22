@@ -294,6 +294,47 @@ struct AgentSyncerTests {
         #expect(try AgentParts.schedules(of: "a", in: context).map(\.prompt) == ["Look"])
     }
 
+    private func insertEnded(_ id: String, at date: Date, isSent: Bool = false) {
+        let run = AgentInstanceRun(id: id, agentID: "a", trigger: .manual, now: date)
+        (run.status, run.endedAt, run.isOnServer, run.isDirty) = (.done, date, isSent, !isSent)
+        context.insert(run)
+    }
+
+    /// AnyRouter counts each run it gets as one of today, so the old ones would stop the next slots of the agent for days.
+    @Test(arguments: [false, true])
+    func aCopyThatWasMadeAgainGetsOnlyTheRunsThatEndedSince(_ hadHeardOfTheDelete: Bool) async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        // The server's clock stands near 1970.
+        let before = Date(timeIntervalSince1970: 1)
+        for index in 0..<30 { insertEnded("old\(index)", at: before, isSent: true) }
+        insertEnded("offline", at: before)
+        insertEnded("since", at: Date())
+        server.remove("a")
+        if hadHeardOfTheDelete { try AgentParts.forgetServer(of: agent, in: context) }
+        server.put("a", name: "Made again")
+        try await syncer.run()
+        #expect(server.part("runs", "since")?["status"] == .string("done") && server.part("runs", "offline") == nil)
+        #expect(server.partRequests.filter { $0 == "POST a/runs" }.count == 2, "with the one that is still going")
+        let runs = try AgentParts.runs(of: "a", in: context)
+        #expect(runs.count == 33 && runs.allSatisfy { !$0.isDirty })
+    }
+
+    @Test func aCopyThatThisDeviceMakesAgainStartsWithoutTheOldRuns() async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        for run in try AgentParts.runs(of: "a", in: context) { run.status = .done }
+        insertEnded("offline", at: Date())
+        (agent.setup.sync, agent.isCopyDeletionPending) = (false, true)
+        try await syncer.run()
+        #expect(server.name(of: "a") == nil && agent.accountID == nil)
+        (agent.setup.sync, agent.accountID) = (true, "user_a")
+        try await syncer.run()
+        #expect(server.name(of: "a") != nil && !server.partRequests.contains("POST a/runs"))
+        let runs = try AgentParts.runs(of: "a", in: context)
+        #expect(runs.count == 2 && runs.allSatisfy { !$0.isDirty })
+    }
+
     @Test func aDocumentThatSaysOffDoesNotTurnSavingOffHere() async throws {
         server.put("a", config: ["sync": .bool(false)])
         let syncer = makeSyncer()

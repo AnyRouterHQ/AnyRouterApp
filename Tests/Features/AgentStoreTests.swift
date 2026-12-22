@@ -146,7 +146,11 @@ struct AgentStoreTests {
         await store.sync()
         #expect(server.name(of: agent.id) == "Bot" && !server.requests.contains("PATCH \(agent.id)"))
         #expect(store.agents.count == 1 && agent.status == .paused)
+        let ran = AgentInstanceRun(agentID: agent.id, trigger: .manual)
+        ran.status = .done
+        try store.change { $0.insert(ran) }
         try store.startSaving(agent.id)
+        #expect(!ran.isDirty, "it would count as a run of today")
         #expect(agent.setup.sync && store.hasUnsentChanges(agent.id) && !store.memory(for: agent.id).contains(where: \.isLocalOnly))
     }
 

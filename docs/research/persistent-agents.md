@@ -46,6 +46,9 @@ Rules:
   what changed here. The server's clock says whether its copy moved on. A run that two devices made for one slot without a
   network stays in the history of both, and AnyRouter keeps the first. A refusal holds back only that kind of item of that agent,
   and everything not sent waits on the device.
+- **Runs from before the copy stay on the device.** AnyRouter counts a run from when it gets it, so old ones would use up
+  `maxRunsPerDay` and stop the next slots. A run that had ended when AnyRouter got its present copy of the agent, or when saving
+  was turned on again, stays in the history of this device only. One that ends later is sent, also when it ran offline.
 - **A sync that sends too much goes on later.** 429 `rate_limited` stops it. When `Retry-After` has passed and the app is open, it
   goes on with what is left: an item that was sent is no longer waiting, and the place in the memory is kept after each page.
 - **What is too large waits for an edit.** After 413 the same version is not sent again. It stays on the device, the others go on,

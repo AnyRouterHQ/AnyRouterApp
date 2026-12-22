@@ -200,9 +200,10 @@ struct AgentSyncer {
         }
         // Saving was switched off while the answer was on its way: the server's copy no longer counts here.
         guard record.setup.sync else { return true }
-        if let known = record.base?.createdAt, known != remote.createdAt {
+        if record.base?.createdAt != remote.createdAt {
             // It was deleted and another device made it again, so AnyRouter lost the parts it had from here.
-            try AgentParts.forgetParts(of: record, in: context)
+            if record.base != nil { try AgentParts.forgetParts(of: record, in: context) }
+            try AgentParts.keepEndedRunsHere(of: id, before: AgentInstanceClock.date(fromMillis: remote.createdAt), in: context)
         }
         record.merge(remote)
         record.keepSaving()
@@ -236,6 +237,7 @@ struct AgentSyncer {
         }
         if waiting.base == nil {
             let sent = waiting.makeDTO()
+            try AgentParts.keepEndedRunsHere(of: id, in: context)
             let saved = try await client.create(sent, tokens: tokens)
             // A retried create answers with the row the first try made. It may lack edits made since, so they stay dirty.
             try stored(id)?.merge(saved, base: saved.hasSameContent(as: sent) ? sent : saved)
@@ -347,13 +349,22 @@ enum AgentParts {
         try forgetParts(of: record, in: context)
     }
 
-    /// The memory, runs and schedules of the agent go to AnyRouter again.
+    /// AnyRouter counts each run it gets as one of today, so runs that had ended before it got its copy of the agent would use
+    /// up the daily limit and stop the next slots. They stay in the history of this device. Without a date all that have ended.
+    static func keepEndedRunsHere(of id: String, before copy: Date = .distantFuture, in context: ModelContext) throws {
+        for run in try runs(of: id, in: context) where run.status.isFinal && !run.isOnServer && (run.endedAt ?? run.startedAt) <= copy {
+            run.isDirty = false
+        }
+    }
+
+    /// The memory and schedules of the agent go to AnyRouter again, and the runs that have something to say. A run that had
+    /// ended there, or was kept here, ended before any new copy.
     static func forgetParts(of record: AgentInstanceRecord, in context: ModelContext) throws {
         (record.memorySince, record.memoryListedAt) = (0, nil)
         for item in try memory(of: record.id, in: context) where item.scope == .agent {
             if item.deletedAt != nil { context.delete(item) } else { (item.baseUpdatedAt, item.isDirty) = (nil, true) }
         }
-        for run in try runs(of: record.id, in: context) { (run.isOnServer, run.isDirty) = (false, true) }
+        for run in try runs(of: record.id, in: context) { (run.isOnServer, run.isDirty) = (false, run.isDirty || !run.status.isFinal) }
         for schedule in try schedules(of: record.id, in: context) {
             if schedule.deletedAt != nil {
                 context.delete(schedule)

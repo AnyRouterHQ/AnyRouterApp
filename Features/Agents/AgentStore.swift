@@ -237,7 +237,10 @@ final class AgentStore {
         let record = try owned(id)
         if isOn, record.accountID == nil, owner == nil { throw AgentStoreError.signInFirst }
         if isOn, belongsToAnotherAccount(id) { throw AgentStoreError.otherAccount }
+        let isTurnedOn = isOn && !record.setup.sync
         try change { context in
+            // Also with a copy from before: what ran while saving was off would count as runs of today.
+            if isTurnedOn { try AgentParts.keepEndedRunsHere(of: id, in: context) }
             record.setup.sync = isOn
             record.isCopyDeletionPending = deletingCopy && record.base != nil
             if isOn { record.accountID = record.accountID ?? owner } else if record.base == nil { record.accountID = nil }

@@ -4,8 +4,8 @@ import Foundation
 /// `/api/v1/agent/instances` with an agent's memory, schedules and runs, kept in memory, with the server's rules that matter
 /// to a sync: the list returns summaries, a repeated create returns the stored row unchanged, every write moves `updatedAt`
 /// on the server's own clock, a patch of an old version is a conflict, a deleted item is not written again and keeps nothing of
-/// what it was, a read of what changed looks a minute further back, an account's last agent takes the shared items with it, and
-/// an account sees its own rows only.
+/// what it was, a read of what changed looks a minute further back, an account's last agent takes the shared items with it, a
+/// run counts from when the server got it, and an account sees its own rows only.
 final class AgentServerDouble: @unchecked Sendable {
     private let lock = NSLock()
     private var rows: [String: [String: JSONValue]] = [:]
@@ -162,8 +162,14 @@ final class AgentServerDouble: @unchecked Sendable {
                 let slot = (body["scheduleId"], body["dueAt"])
                 let claimed = (parts[kind] ?? [:]).values.contains { slot.0 != nil && $0["scheduleId"] == slot.0 && $0["dueAt"] == slot.1 }
                 if claimed { return refused(409, code: "run_claimed") }
-                if rows[agent]?["status"] == .string("paused") { return refused(409, code: "agent_paused") }
                 if let schedule = slot.0?.string, parts["schedules"]?[schedule] == nil { return refused(404) }
+                if rows[agent]?["status"] == .string("paused") { return refused(409, code: "agent_paused") }
+                let dayAgo = Double(clock) - 86_400_000
+                let today = (parts[kind] ?? [:]).values.filter { row in
+                    row["agent"] == .string(agent) && (row["startedAt"]?.number ?? 0) > dayAgo
+                }
+                let limit = rows[agent]?["config"]?.object?["maxRunsPerDay"]?.number ?? 24
+                if Double(today.count) >= limit { return refused(429, code: "agent_run_limit") }
                 writePart(kind, new, agent, body, for: account)
             }
             return document(part: kind, new)
