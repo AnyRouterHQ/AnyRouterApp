@@ -59,6 +59,21 @@ for f in $(git grep -l -E 'Color\(red:|Color\(hex|UIColor\(red:|\.foregroundColo
     fail=1
   fi
 done
+# A row's actions are in its long press menu (.rowActions, Design/RowActions.swift) and on a button in sight, never behind a
+# swipe (.onDelete also adds one). The files below still swipe and are being changed; take each out of the list when it no
+# longer does, and add none.
+still_swipes="
+Features/AgentScreens/AgentMemoryScreen.swift
+Features/AgentScreens/AgentSchedulesSection.swift
+Features/AgentScreens/AgentsScreen.swift
+Features/Threads/ThreadRowEditing.swift
+"
+for f in $(git grep -l -E '\.swipeActions|\.onDelete\(' -- 'Features/*.swift'); do
+  if ! grep -qxF "$f" <<< "$still_swipes"; then
+    echo "::error file=$f::row action behind a swipe. Use .rowActions and a visible button."
+    fail=1
+  fi
+done
 # PresetStore.bundled is main-actor isolated; a test that calls it from a nonisolated suite does not compile (CI 47122467135, 47150995605).
 for f in $(git grep -l 'PresetStore.bundled(' -- 'Tests/*.swift'); do
   if ! grep -q '@MainActor' "$f"; then
