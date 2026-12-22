@@ -54,6 +54,10 @@ jobs:
         with:
           major: ${{ inputs.xcode || '26' }}
 
+      - name: Metal toolchain
+        if: inputs.xcode == '27'
+        run: .github/scripts/ensure-metal-toolchain.sh
+
       - name: Cache SwiftPM and DerivedData
         uses: actions/cache@v6
         with:

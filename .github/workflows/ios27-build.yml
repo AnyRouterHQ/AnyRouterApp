@@ -38,6 +38,9 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphoneos
 
+      - name: Metal toolchain
+        run: .github/scripts/ensure-metal-toolchain.sh
+
       - name: Cache SwiftPM and DerivedData
         uses: actions/cache@v6
         with:

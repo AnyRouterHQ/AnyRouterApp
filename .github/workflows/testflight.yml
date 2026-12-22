@@ -87,6 +87,10 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | grep -i iphoneos
 
+      - name: Metal toolchain
+        if: steps.secrets.outputs.ready == 'true'
+        run: .github/scripts/ensure-metal-toolchain.sh
+
       - name: Install XcodeGen
         if: steps.secrets.outputs.ready == 'true'
         run: brew install xcodegen
