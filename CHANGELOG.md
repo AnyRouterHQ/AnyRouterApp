@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.1.16](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.15...v0.1.16) (2026-12-22)
+
+
+### Features
+
+* **core:** add agent instance record, client and sync layer ([36d12c6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/36d12c6a0a9a18de1a1dfcb140b0fa29f4f70fb2))
+* **local:** add Minico M2 1.7B to the model catalog ([3d03699](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3d03699c66c5026cf1e678e8e9bbe033ece6fee0))
+* **ui:** chat list shows a preview, the model's logo and date groups ([fd92cfd](https://github.com/AnyRouterHQ/AnyRouterApp/commit/fd92cfda690fdff5aa5fa12a6a3c56f1d570d086)), refs [#95](https://github.com/AnyRouterHQ/AnyRouterApp/issues/95)
+
+
+### Bug Fixes
+
+* **core:** keep an agent's goal and setup when agents sync ([c4dcbc8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c4dcbc88c015de96df22c1052f0a6de737fabebb))
+* **local:** read a prompt's open think tag as reasoning and keep the reply prefix ([773056b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/773056b6f6c6f629c0c16eaafd8ef29905e8d88e))
+* **local:** start Minico M2 in the dev catalog until model-smoke passes ([86d67c0](https://github.com/AnyRouterHQ/AnyRouterApp/commit/86d67c09ffaa7954616e4a9a6c55b81dc64a0d17))
+* **tests:** read the streamed request body in AgentInstanceStoreTests ([6a5a82e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/6a5a82e05b687eee55fc58b435dcd3d79dc573f6))
+* **tests:** restore the Qwen test doc comment cut by the Minico test ([c5dc72e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c5dc72e5f29a26929b69d080003c76057a721279))
+* **ui:** a short chat opens on its last reply, not on empty space ([9e57c81](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9e57c81ee39d0139df54085956014e00237a7fc7)), refs [#95](https://github.com/AnyRouterHQ/AnyRouterApp/issues/95)
+* **ui:** Browse models shows its search field without pulling the list down ([2c9ddc0](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2c9ddc022e5ca67cff6354017da29090f3fb6810)), refs [#95](https://github.com/AnyRouterHQ/AnyRouterApp/issues/95)
+
+
+### Refactoring
+
+* **core:** add the agent records and the store that the agent screens call ([b7e22aa](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b7e22aa0e58552470b38b25526f50866b5fa2a9f))
+* **core:** agents can run in their chat, with their memory, tools and limits ([4991f64](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4991f641c8bc03a9bce8614c08d110320fa14c20))
+* **core:** an agent is saved to one account, and agents sync by themselves ([7e3bd29](https://github.com/AnyRouterHQ/AnyRouterApp/commit/7e3bd29fcebcd9a4665821540b1cfe075e03c0a6))
+* **core:** an agent leaves the device only when it is surely gone ([3dbdafb](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3dbdafb2853ab52b91f6fb37f72a34a36ba4fc4b))
+* **core:** an agent's memory, schedules and runs sync with it ([8d5c92b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8d5c92b8be6f7440fd86cde84316b0c16fe4f5a9))
+* **ui:** build the agent screens, without a way to open them yet ([508ddc6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/508ddc647a9ba20991b0a1ee7b514752019382a1))
+* **ui:** open the agent screens from demo data and the UI tests ([20dfe4a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/20dfe4ac34238f6bee21019f37d518fb30338be0)), refs [#95](https://github.com/AnyRouterHQ/AnyRouterApp/issues/95)
+* **ui:** the words and rules the agent screens will use ([b61fc50](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b61fc50c66491d9a8e0b3c1db57b3073722b35aa))
+
 ## [0.1.15](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.14...v0.1.15) (2026-12-12)
 
 
