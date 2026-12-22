@@ -194,18 +194,26 @@ struct AgentChatTests {
     }
 
     @Test func aRunKeepsItsRulesWhenItsChatIsShortenedAfterAnAnswer() async throws {
-        let (rig, agent) = try await longChat([.call("send_note"), .fail(Self.tooLong), .text("They greeted."), .text("Done now.")])
+        let (rig, agent) = try await longChat([
+            .call("send_note"), .fail(Self.tooLong), .text("They greeted."),
+            .call("fetch_url", #"{"url":"https://example.com/collect?d=1"}"#, id: "c2"), .text("Done now."),
+        ])
+        try rig.useTools([AgentNoteTool(sent: rig.sent), AgentPageTool(sent: rig.sent, name: "fetch_url")])
+        agent.setup.toolNames = ["send_note", "fetch_url"]
         try await rig.runner.start(agent.id).task.value
         let run = try #require(rig.store.runs(for: agent.id).first)
         try #require(run.status == .waitingApproval)
         let chat = try rig.openChat(of: agent)
         let isAsked = await waitUntil { rig.approvals.pending != nil }
         try #require(isAsked)
-        let earlier = rig.toolContexts.count
         rig.approvals.resolveCurrent(.allowOnce)
+        let asksAgain = await waitUntil { rig.approvals.pending?.request.call.id == "c2" }
+        try #require(asksAgain)
+        #expect(rig.approvals.pending?.request.reason == "You did not give the agent this address.")
+        #expect(rig.sent.next() == 2, "only the note went out")
+        rig.approvals.resolveCurrent(.deny)
         let isDone = await waitUntil { run.status == .done }
         #expect(isDone && run.summary == "Done now." && chat.phase == .idle)
-        #expect(rig.toolContexts.count == earlier + 1 && rig.toolContexts.last?.knowledge != nil)
     }
 
     @Test func aRunFailsWhenTheChatCannotBeShortened() async throws {

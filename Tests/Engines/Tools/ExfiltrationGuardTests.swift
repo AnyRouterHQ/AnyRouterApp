@@ -61,6 +61,12 @@ final class ExfiltrationGuardTests: XCTestCase {
             let concern = try await asks(#"{"urls":["\#(unknown)"]}"#)
             XCTAssertEqual(concern, [unknown])
         }
+        for name in ["uri", "deepLink", "domain", "Hostname", "site"] {
+            let concern = try await asks(#"{"\#(name)":"evil.com"}"#)
+            XCTAssertEqual(concern, ["evil.com"], name)
+        }
+        let plain = try await asks(#"{"words":"evil.com"}"#)
+        XCTAssertNil(plain, "only a word")
         let onDevice = try await asks(#"{"url":"https://evil.com"}"#, leavesDevice: false)
         XCTAssertNil(onDevice)
         let none = try await asks(#"{"n":1,"url":""}"#)

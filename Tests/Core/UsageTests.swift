@@ -22,6 +22,16 @@ struct UsageTests {
         #expect((unknown + unknown).costUSD == nil)
     }
 
+    @Test func aReplyThatGoesOnCountsItsEarlierPart() {
+        let whole = ResponseMetadata(provider: "A", costUSD: 1, promptTokens: 5)
+            .adding(Usage(input: 900, output: 20, cacheRead: 800, cacheWrite: 100, decoded: 900, costUSD: 2))
+        #expect(whole == ResponseMetadata(
+            provider: "A", costUSD: 3, promptTokens: 905, completionTokens: 20, cachedTokens: 800, cacheWriteTokens: 100,
+            decodedTokens: 900))
+        let plain = ResponseMetadata(promptTokens: 5).adding(Usage(input: 1, output: 2))
+        #expect(plain == ResponseMetadata(promptTokens: 6, completionTokens: 2), "no cache, no rows")
+    }
+
     @MainActor @Test func theStoredReplyKeepsWhatTheEngineDecoded() {
         let model = ModelDescriptor(id: "gguf/a/b.gguf", source: .gguf, displayName: "B", capabilities: [.chat], isInstalled: true)
         let m = ChatViewModel.finalMetadata(

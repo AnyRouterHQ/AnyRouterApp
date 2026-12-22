@@ -3,7 +3,7 @@ import Foundation
 /// What one request used (agent v2 U1 and K1a). `input` counts every prompt token. `cacheRead` and `cacheWrite` are
 /// the parts a provider cache served or stored. `decoded` is what a local engine actually ran through the model, input
 /// less what a kept context saved (nil for an engine that does not say).
-struct Usage: Hashable, Sendable {
+struct Usage: Hashable, Codable, Sendable {
     var input: Int
     var output: Int
     var cacheRead: Int = 0

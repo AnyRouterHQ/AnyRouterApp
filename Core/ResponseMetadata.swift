@@ -37,8 +37,13 @@ struct ResponseMetadata: Hashable, Codable, Sendable {
     }
 
     static func combining(_ first: ResponseMetadata?, _ second: ResponseMetadata?) -> ResponseMetadata? {
-        guard var result = first else { return second }
-        guard let next = second else { return result }
+        guard let first else { return second }
+        guard let second else { return first }
+        return first + second
+    }
+
+    static func + (first: ResponseMetadata, next: ResponseMetadata) -> ResponseMetadata {
+        var result = first
         func add<T: AdditiveArithmetic>(_ a: T?, _ b: T?) -> T? {
             switch (a, b) {
             case let (x?, y?): return x + y
@@ -59,5 +64,13 @@ struct ResponseMetadata: Hashable, Codable, Sendable {
         result.servedModelName = next.servedModelName ?? result.servedModelName
         result.provider = next.provider ?? result.provider
         return result
+    }
+
+    /// With what an earlier part of the same reply used.
+    func adding(_ earlier: Usage) -> ResponseMetadata {
+        self + ResponseMetadata(
+            costUSD: earlier.costUSD, promptTokens: earlier.input, completionTokens: earlier.output,
+            cachedTokens: earlier.cacheRead > 0 ? earlier.cacheRead : nil,
+            cacheWriteTokens: earlier.cacheWrite > 0 ? earlier.cacheWrite : nil, decodedTokens: earlier.decoded)
     }
 }

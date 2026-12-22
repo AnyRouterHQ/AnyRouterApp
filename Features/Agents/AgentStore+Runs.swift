@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 
 /// What AnyRouter says when this device asks for the slot of a schedule.
@@ -21,6 +22,7 @@ struct AgentRunCut: Equatable, Sendable {
 /// The records of what an agent did: a run starts with a reply in the agent's chat and ends with it.
 extension AgentStore {
     static let deviceKey = "agents.deviceID"
+    private static let log = Logger(subsystem: "oneni.anyr.app", category: "agents")
 
     /// A random name of this device, so another one can tell whose run it is.
     var deviceID: String {
@@ -55,6 +57,8 @@ extension AgentStore {
         try change { _ in
             run.status = .cancelled
             run.endedAt = now
+            // A reply that is still being written says what it used when it ends.
+            if let id = run.messageID, !LiveReplies.shared.ids.contains(id), let reply = message(id) { Self.count(reply, in: run) }
             Self.mark(run, now)
         }
         if let messageID = run.messageID { try endReply(messageID) }
@@ -108,7 +112,10 @@ extension AgentStore {
     }
 
     func replyEnded(_ messageID: UUID, stopped: Bool, now: Date = Date()) {
-        guard let run = openRun(writing: messageID) else { return }
+        guard let run = openRun(writing: messageID) else {
+            countStopped(messageID, now)
+            return
+        }
         guard let cut = cuts.removeValue(forKey: run.id), stopped else {
             try? change { _ in settle(run, stopped: stopped, now) }
             return
@@ -148,18 +155,29 @@ extension AgentStore {
             (run.messageID, run.endedAt, run.summary, run.errorCode) = (nil, nil, nil, nil)
             run.toolCalls = 0
             run.cutShort += 1
-            (run.isReserved, run.isDirty) = (true, !run.isOnServer)
+            // Dirty, because a run that AnyRouter has would come back from there without what this try cost.
+            (run.isReserved, run.isDirty) = (true, true)
             run.scheduleID.flatMap(schedule)?.lastRunAt = cut.lastRunAt
         }
     }
 
     /// Undoes what the agent did to its memory in `reply`. What somebody changed since stays.
     private func revertMemory(of reply: MessageRecord) {
-        for update in reply.memoryUpdates.reversed() {
-            guard let item = update.agentItem else { continue }
+        let updates = reply.memoryUpdates
+        func ids(_ outcome: MemoryUpdate.Outcome) -> Set<String> {
+            Set(updates.filter { $0.outcome == outcome }.compactMap(\.agentItem?.id))
+        }
+        // Saved and removed by the same try: it was not there before, and it is gone.
+        let passing = ids(.saved).intersection(ids(.removed))
+        for update in updates.reversed() {
+            guard let item = update.agentItem, !passing.contains(item.id) else { continue }
             switch update.outcome {
             case .removed:
-                try? undo(item, text: update.text, wasRemoved: true)
+                do {
+                    try undo(item, text: update.text, wasRemoved: true)
+                } catch {
+                    Self.log.error("A memory that a run removed could not be put back: \(error.localizedDescription, privacy: .public)")
+                }
             case .saved:
                 guard let saved = memory(for: item.agentID).first(where: { $0.id == item.id }),
                     saved.text == update.text, saved.source != .user
@@ -252,14 +270,29 @@ extension AgentStore {
         if let reply {
             run.summary = AgentRunOutcomeLogic.summary(of: reply.content)
             run.toolCalls = reply.toolSteps.count
-            // On top of what a try that was cut short has used.
-            run.inputTokens += reply.metadata?.promptTokens ?? 0
-            run.outputTokens += reply.metadata?.completionTokens ?? 0
-            if let cost = reply.metadata?.costUSD, cost > 0 {
-                run.costUSD = (run.costUSD ?? 0) + NSDecimalNumber(decimal: cost).doubleValue
-            }
+            Self.count(reply, in: run)
         }
         Self.mark(run, now)
+    }
+
+    /// Adds what a reply used, on top of what a try that was cut short has used.
+    private static func count(_ reply: MessageRecord, in run: AgentInstanceRun) {
+        run.inputTokens += reply.metadata?.promptTokens ?? 0
+        run.outputTokens += reply.metadata?.completionTokens ?? 0
+        if let cost = reply.metadata?.costUSD, cost > 0 {
+            run.costUSD = (run.costUSD ?? 0) + NSDecimalNumber(decimal: cost).doubleValue
+        }
+    }
+
+    /// The user stopped the run while its reply was being written, and now the reply has ended.
+    private func countStopped(_ messageID: UUID, _ now: Date) {
+        let id: UUID? = messageID
+        let stopped = fetch(#Predicate<AgentInstanceRun> { $0.messageID == id }, by: SortDescriptor(\.startedAt)).first
+        guard let stopped, let reply = message(messageID) else { return }
+        try? change { _ in
+            Self.count(reply, in: stopped)
+            Self.mark(stopped, now)
+        }
     }
 
     private static func mark(_ run: AgentInstanceRun, _ now: Date) {

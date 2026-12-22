@@ -16,6 +16,8 @@ struct AgentRunState: Codable, Equatable, Sendable {
     /// The side-effect class of each call the user was asked about, by call id, so a relaunch knows which approved
     /// calls must not run twice.
     var sideEffects: [String: ToolSideEffect] = [:]
+    /// What the rounds so far used. A run that waits for an answer goes on in a new stream, which counts from zero.
+    var usage: Usage?
 }
 
 struct AgentSavedRound: Codable, Equatable, Sendable {

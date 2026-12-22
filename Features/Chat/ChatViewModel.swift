@@ -824,6 +824,7 @@ final class ChatViewModel {
         let knownModels = models.models
         let groundingPlan = grounding
         let stops = agent?.stops
+        let earlier = resuming?.run.state.usage
         let earlyStream = groundingPlan == nil && autoPlan == nil
             ? Self.opening(
                 Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: history), host: tools, settings: params, stops: stops),
@@ -881,6 +882,14 @@ final class ChatViewModel {
             var checkpoint = AgentRunLogic.Checkpoint(node: .generate, round: run.round)
             var toolStarts: [String: TimeInterval] = [:]
             var toolMs = 0
+            @MainActor func metadata() -> ResponseMetadata {
+                Self.finalMetadata(
+                    reported, tokens: tokens, earlier: earlier, model: model, ttftMs: ttftMs,
+                    totalMs: Self.milliseconds(clock() - startedAt), toolMs: toolMs,
+                    toolCostUSD: assistant.toolSteps.compactMap { $0.result?.costUSD }.reduce(0, +),
+                    toolTokens: SubagentLogic.spentTokens(assistant.toolSteps),
+                    nameOf: { id in knownModels.first { $0.wireID == id }?.displayName })
+            }
             do {
                 for try await delta in stream {
                     if Task.isCancelled, !self.keepsWhileParked(delta) { continue }
@@ -915,7 +924,9 @@ final class ChatViewModel {
                     case .toolResult(let result):
                         Self.fill(result, in: assistant)
                         if let start = toolStarts.removeValue(forKey: result.callID) { toolMs += Self.milliseconds(clock() - start) }
-                    case .usage(let usage): tokens = usage
+                    case .usage(let usage):
+                        tokens = usage
+                        run.state.usage = earlier.map { $0 + usage } ?? usage
                     case .metadata(let metadata): reported = metadata
                     case .finish, .wrote: break
                     }
@@ -948,17 +959,14 @@ final class ChatViewModel {
             endThoughts()
             if thoughts.trace != nil { assistant.reasoning = thoughts.trace }
             if self.isParked {
+                // The user may give the run up instead of answering, and then this is all that says what it cost.
+                assistant.metadata = metadata()
                 self.leaveWaiting(replyID)
                 return
             }
             if [.gguf, .mlx].contains(source), assistant.toolSteps.isEmpty, !written.isEmpty { assistant.writtenText = written }
             if !assistant.content.isEmpty || !assistant.toolSteps.isEmpty || assistant.reasoning != nil {
-                assistant.metadata = Self.finalMetadata(
-                    reported, tokens: tokens, model: model, ttftMs: ttftMs,
-                    totalMs: Self.milliseconds(clock() - startedAt), toolMs: toolMs,
-                    toolCostUSD: assistant.toolSteps.compactMap { $0.result?.costUSD }.reduce(0, +),
-                    toolTokens: SubagentLogic.spentTokens(assistant.toolSteps),
-                    nameOf: { id in knownModels.first { $0.wireID == id }?.displayName })
+                assistant.metadata = metadata()
             }
             telemetry.track(.usage(source: source, outputTokens: tokens?.output ?? 0))
             self.finish(assistant, in: thread, failure: failure)
@@ -1100,7 +1108,7 @@ final class ChatViewModel {
     static func milliseconds(_ seconds: TimeInterval) -> Int { max(0, Int((seconds * 1000).rounded())) }
 
     static func finalMetadata(
-        _ reported: ResponseMetadata?, tokens: Usage?, model: ModelDescriptor,
+        _ reported: ResponseMetadata?, tokens: Usage?, earlier: Usage? = nil, model: ModelDescriptor,
         ttftMs: Int?, totalMs: Int, toolMs: Int = 0, toolCostUSD: Decimal = 0, toolTokens: (prompt: Int, completion: Int) = (0, 0),
         nameOf: (String) -> String?
     ) -> ResponseMetadata {
@@ -1122,6 +1130,7 @@ final class ChatViewModel {
         if metadata.cachedTokens == nil, let read = tokens?.cacheRead, read > 0 { metadata.cachedTokens = read }
         if metadata.cacheWriteTokens == nil, let written = tokens?.cacheWrite, written > 0 { metadata.cacheWriteTokens = written }
         if metadata.costUSD == nil { metadata.costUSD = tokens?.costUSD }
+        if let earlier { metadata = metadata.adding(earlier) }
         metadata.ttftMs = ttftMs
         metadata.totalMs = totalMs
         if toolMs > 0 { metadata.toolMs = toolMs }

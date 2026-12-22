@@ -500,11 +500,16 @@ struct AgentPartsSyncTests {
         let due = Date(timeIntervalSince1970: 1_000)
         server.putPart("runs", "far", of: "a", ["scheduleId": .string("s"), "dueAt": .number(1_000_000)])
         record("kept", .running, schedule: "s", due: due).isReserved = true
+        record("skipped", .failed, schedule: "s", due: due).failure = .toolsUnavailable
+        let paid = record("paid", .running, schedule: "s", due: due)
+        (paid.isReserved, paid.cutShort, paid.inputTokens) = (true, 1, 90)
         let again = record("again", .running)
         again.isOnServer = true
         server.putPart("runs", "again", of: "a", ["status": .string("waiting_approval")])
         try await sync()
         #expect(try run("kept") == nil && server.part("runs", "kept") == nil)
+        #expect(try run("skipped") == nil, "the slot did run, on the other device")
+        #expect(try run("paid")?.inputTokens == 90 && !paid.isDirty, "a try that cost something is not lost")
         #expect(server.part("runs", "again")?["status"] == .string("running"))
     }
 

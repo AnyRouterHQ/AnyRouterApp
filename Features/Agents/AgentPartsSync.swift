@@ -350,9 +350,10 @@ final class AgentPartsSyncer {
                 try storedRun(id)?.isOnServer = true
             } catch let refused as AgentRefused where refused.code == .runClaimed {
                 // Both devices ran the slot, this one without a network. Its run stays in the history here, unless it has
-                // not even started.
+                // not even started. A try that was cut short has cost something, so it stays too.
                 guard let run = try storedRun(id) else { return true }
-                if run.isReserved { context.delete(run) } else { run.isDirty = false }
+                let hasNotStarted = run.isReserved || (run.status == .failed && run.messageID == nil)
+                if hasNotStarted, run.cutShort == 0 { context.delete(run) } else { run.isDirty = false }
                 return true
             } catch let refused as AgentRefused where refused.code == .agentPaused || refused.code == .runLimit {
                 // The server takes no run of this agent now. They go out once it is resumed, or on another day.

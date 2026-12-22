@@ -158,6 +158,52 @@ struct AgentRunnerTests {
         #expect(chat.phase == .idle && rig.approvals.pending == nil, "the question does not come back")
     }
 
+    private func usedRound(_ name: String, _ arguments: String = "{}") -> AgentStepScript.Step {
+        .parts([
+            .toolCall(ToolCall(id: "c1", name: name, argumentsJSON: arguments)),
+            .usage(Usage(input: 90, output: 7, costUSD: 0.5)), .finish(reason: "tool_calls"),
+        ])
+    }
+
+    @Test func whatARunUsedBeforeItAskedIsCounted() async throws {
+        let rig = try await AgentRig([usedRound("send_note"), usedRound("send_note")])
+        rig.store.isSignedIn = { true }
+        let answered = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
+        try await rig.runner.start(answered.id).task.value
+        let run = try newestRun(of: answered, in: rig)
+        try #require(run.status == .waitingApproval)
+        let givenUp = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
+        let work = try await rig.runner.start(givenUp.id)
+        await work.task.value
+        try rig.store.stopRun(work.runID)
+        let stopped = try newestRun(of: givenUp, in: rig)
+        #expect(stopped.status == .cancelled && stopped.inputTokens == 90 && stopped.outputTokens == 7 && stopped.costUSD == 0.5)
+
+        let last = Usage(input: 100, output: 5, costUSD: 0.25)
+        rig.script.add(.parts([.text("It is sent."), .usage(last), .finish(reason: "stop")]))
+        let chat = try rig.openChat(of: answered)
+        let isAsked = await waitUntil { rig.approvals.pending != nil }
+        try #require(isAsked)
+        rig.approvals.resolveCurrent(.allowOnce)
+        await chat.finishReplying()
+        #expect(run.status == .done && run.inputTokens == 190 && run.outputTokens == 12 && run.costUSD == 0.75)
+        let reply = try #require(try rig.chatMessages(of: answered).last)
+        #expect(reply.metadata?.promptTokens == 190 && reply.metadata?.costUSD == 0.75)
+    }
+
+    @Test func whatARunUsedBeforeTheUserStoppedItIsCounted() async throws {
+        let rig = try await AgentRig([usedRound("remember", #"{"text":"Likes tea"}"#), .hang([.text("Half an")])])
+        rig.store.isSignedIn = { true }
+        let agent = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
+        let work = try await rig.runner.start(agent.id)
+        let isWriting = await waitUntil { (try? rig.chatMessages(of: agent).last?.content) == "Half an" }
+        try #require(isWriting)
+        try rig.store.stopRun(work.runID)
+        await work.task.value
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.status == .cancelled && run.inputTokens == 90 && run.outputTokens == 7 && run.costUSD == 0.5)
+    }
+
     /// Starts the due slot of an agent that asks its tools with `calls`, one after the other, and gives its run.
     private func scheduledRun(
         _ rig: AgentRig, _ calls: [(name: String, arguments: String)], change: (inout AgentDraft) -> Void = { _ in },
@@ -508,6 +554,41 @@ struct AgentRunnerTests {
         #expect(back.kind == "preference" && back.source == .agent)
     }
 
+    @Test func aMemoryThatATrySavedAndForgotDoesNotComeBack() async throws {
+        let rig = try await AgentRig([.hang([.text("Half an")])])
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        let cat = try rig.store.addMemory("Has a cat", source: .agent, for: agent.id)
+        rig.now += hour
+        let pass = try await startHalfAPass(rig, agent, in: .processing)
+        let reply = try #require(try rig.chatMessages(of: agent).last)
+        let tools = AgentMemoryTools(store: rig.store, agentID: agent.id, reply: reply)
+        _ = try tools.remember(.object(["text": .string("Likes tea")]))
+        let tea = try #require(rig.store.memory(for: agent.id).first { $0.text == "Likes tea" })
+        for item in [tea, cat] { _ = try tools.forget(.object(["id": .string(item.id)])) }
+        rig.runner.expire()
+        _ = await pass.value
+        #expect(rig.store.memory(for: agent.id).map(\.text) == ["Has a cat"])
+    }
+
+    @Test func aFullMemoryDoesNotKeepARunFromBeingTakenBack() async throws {
+        let rig = try await AgentRig([.hang([.text("Half an")])])
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        let cat = try rig.store.addMemory("Has a cat", source: .agent, for: agent.id)
+        rig.now += hour
+        let pass = try await startHalfAPass(rig, agent, in: .processing)
+        let reply = try #require(try rig.chatMessages(of: agent).last)
+        _ = try AgentMemoryTools(store: rig.store, agentID: agent.id, reply: reply).forget(.object(["id": .string(cat.id)]))
+        for index in 0..<AgentLimits.memoryItems {
+            rig.context.insert(AgentMemoryItem(agentID: agent.id, scope: .agent, kind: "fact", text: "Note \(index)", source: .user))
+        }
+        rig.runner.expire()
+        _ = await pass.value
+        #expect(try rig.chatMessages(of: agent).isEmpty && rig.store.dueRuns(at: rig.now).count == 1)
+        #expect(rig.store.memory(for: agent.id).count == AgentLimits.memoryItems)
+    }
+
     // MARK: - Leaving the app
 
     @Test func aDownloadedModelStopsWhenTheUserLeavesTheApp() async throws {
@@ -585,6 +666,24 @@ struct AgentRunnerTests {
         #expect(run.status == .done && run.isDirty)
         await rig.store.sync()
         #expect(server.part("runs", run.id)?["status"] == .string("done"))
+    }
+
+    @Test func whatATryCostSurvivesASyncBeforeTheNextOne() async throws {
+        let server = AgentServerDouble()
+        let rig = try await AgentRig(
+            [usedRound("remember", #"{"text":"Likes tea"}"#), .hang([.text("Half an")]), .text("Done.")], server: server)
+        let (agent, _) = try await savedAgent(rig)
+        let pass = try await startHalfAPass(rig, agent, in: .processing)
+        rig.runner.expire()
+        _ = await pass.value
+        await rig.store.sync()
+        await rig.store.sync()
+        let kept = try #require(try rig.context.fetch(FetchDescriptor<AgentInstanceRun>()).first)
+        #expect(kept.isReserved && kept.isOnServer && !kept.isDirty && kept.inputTokens == 90 && kept.outputTokens == 7)
+        #expect(server.part("runs", kept.id)?["usage"]?.object?["input"] == .number(90))
+        await rig.runner.runDue(in: .processing)
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.id == kept.id && run.status == .done && run.inputTokens == 90)
     }
 
     @Test func aSlotOfAnotherDeviceIsLeftToIt() async throws {

@@ -159,7 +159,7 @@ struct AgentResumeRuleTests {
         #expect(run.stateData == nil && run.state == AgentRunState())
         let state = AgentRunState(
             rounds: [AgentSavedRound(text: "Let me send it.", calls: [ToolCall(id: "c1", name: "send", argumentsJSON: "{}")])],
-            sideEffects: ["c1": .external])
+            sideEffects: ["c1": .external], usage: Usage(input: 90, output: 7, costUSD: 0.5))
         run.state = state
         #expect(run.state == state)
         run.stateData = Data("nope".utf8)

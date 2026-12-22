@@ -69,13 +69,19 @@ struct ExfiltrationGuard: Sendable {
         }
     }
 
-    /// The URLs in the arguments, and all of an argument that is named one: a tool may take it without a scheme.
+    /// Parts of the names of arguments that take an address without a scheme.
+    private static let addressNames = ["url", "uri", "link", "domain", "host", "site"]
+
+    /// The URLs in the arguments, and all of an argument that is named one.
     private static func addresses(in value: JSONValue, isAddress: Bool = false) -> [String] {
         switch value {
         case .string(let text): return isAddress && !text.isEmpty ? [text] : urls(in: value)
         case .array(let items): return items.flatMap { addresses(in: $0, isAddress: isAddress) }
         case .object(let fields):
-            return fields.flatMap { addresses(in: $0.value, isAddress: $0.key.lowercased().contains("url")) }
+            return fields.flatMap { field in
+                let name = field.key.lowercased()
+                return addresses(in: field.value, isAddress: addressNames.contains { name.contains($0) })
+            }
         default: return []
         }
     }
