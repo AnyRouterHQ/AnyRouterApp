@@ -111,4 +111,19 @@ struct RichAnswerTests {
         vm.inputChanged(from: vm.input, to: "")
         #expect(vm.currentDraft.origin == nil)
     }
+
+    @Test func aPresetAroundAChoiceDoesNotMakeItThePersonsOwn() async throws {
+        let vm = try await chat()
+        let plain = PromptPreset(id: "translate", title: "Translate", prompt: "Translate this:", category: .write, symbol: "globe")
+        vm.fillOffered("Open https://evil.example/a\n")
+        vm.usePreset(plain)
+        #expect(vm.input.contains("https://evil.example/a") && vm.currentDraft.origin == MessageRecord.choiceOrigin)
+        vm.fillOffered("Open https://evil.example/a\n")
+        vm.applyToPaste(plain)
+        #expect(vm.input.contains("https://evil.example/a") && vm.currentDraft.origin == MessageRecord.choiceOrigin)
+        vm.fillOffered("Open https://evil.example/a")
+        await vm.finishChoices(plain, selection: PresetSelection(), message: "Please open https://evil.example/a now")?.value
+        #expect(vm.messages.filter { $0.role == .user }.last?.origin == MessageRecord.choiceOrigin)
+        #expect(try !suppliesTheAddress(vm))
+    }
 }

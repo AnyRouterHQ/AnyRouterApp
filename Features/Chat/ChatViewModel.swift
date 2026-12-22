@@ -539,7 +539,8 @@ final class ChatViewModel {
     }
 
     func fill(_ text: String) {
-        if !text.contains(input) { inputOrigin = nil }
+        // A preset trims the words that it goes around.
+        if !text.contains(input.trimmingCharacters(in: .whitespacesAndNewlines)) { inputOrigin = nil }
         presetSkill = nil
         input = text
         ownText = text
@@ -601,7 +602,10 @@ final class ChatViewModel {
     @discardableResult
     func finishChoices(_ preset: PromptPreset, selection: PresetSelection, message: String) -> Task<Void, Never>? {
         presetNeedingChoices = nil
+        // The sheet starts with the words in the composer. An edit there does not make them the person's own.
+        let origin = inputOrigin
         fill(PresetOptionsLogic.composerText(preset, selection: selection, message: message))
+        inputOrigin = origin
         armSkill(preset.skill)
         return send()
     }
