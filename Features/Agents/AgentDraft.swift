@@ -75,6 +75,7 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
     case promptMissing
     case schedulesFull
     case scheduleInvalid
+    case timePassed
     case paused
     case cannotRunYet
     case notSaved
@@ -101,6 +102,7 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
         case .promptMissing: "Write what the bot should do."
         case .schedulesFull: "A bot can have \(AgentLimits.schedules) schedules. Delete one to make room."
         case .scheduleInvalid: "Choose a time that is still ahead, at least one day, and an interval of an hour or more."
+        case .timePassed: "The time of this schedule has passed. Choose a new one, then turn it on."
         case .paused: "This bot is paused. Resume it first."
         case .cannotRunYet: "Bots cannot run by themselves in this version. Open the bot's chat and send a message."
         case .notSaved: "Save this bot to AnyRouter first."

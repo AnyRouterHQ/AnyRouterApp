@@ -110,10 +110,14 @@ struct AgentSchedulesScreen: View {
         }
     }
 
-    /// Off needs no question. On says first how many runs it means.
+    /// Off needs no question. On says first how many runs it means, or why there would be none.
     private func setEnabled(_ isOn: Bool, _ schedule: AgentScheduleRecord) {
         guard !isOn else {
-            turningOn = schedule
+            if schedule.hasPassed(at: .now) {
+                failure = AgentStoreError.timePassed.localizedDescription
+            } else {
+                turningOn = schedule
+            }
             return
         }
         guard var draft = AgentScheduleDraft(schedule) else { return }

@@ -548,9 +548,18 @@ struct AgentStoreTests {
         form.isEnabled = false
         try store.updateSchedule(record, with: form, now: later)
         #expect(record.nextDue(at: later) == nil && record.activeFrom == now)
+        #expect(record.hasPassed(at: later) && !record.hasPassed(at: now))
+        #expect(throws: AgentStoreError.timePassed) { try store.turnOn(record, now: later) }
+        #expect(!record.isEnabled && record.activeFrom == now, "it would be on and never run")
         form.isEnabled = true
+        form.rule = .once(later.addingTimeInterval(60))
         try store.updateSchedule(record, with: form, now: later)
-        #expect(record.activeFrom == later && record.nextDue(at: later) == nil, "what passed while it was off does not run")
+        #expect(record.isEnabled && record.nextDue(at: later) == later.addingTimeInterval(60), "a new time makes it run again")
+        form.isEnabled = false
+        try store.updateSchedule(record, with: form, now: later)
+        form.isEnabled = true
+        try store.updateSchedule(record, with: form, now: later.addingTimeInterval(1))
+        #expect(record.activeFrom == later.addingTimeInterval(1), "what passed while it was off does not run")
         form.rule = .daily(hour: 8, minute: 0)
         try store.updateSchedule(record, with: form, now: later.addingTimeInterval(5))
         #expect(record.rule == .daily(hour: 8, minute: 0) && record.activeFrom == later.addingTimeInterval(5))
@@ -575,7 +584,7 @@ struct AgentStoreTests {
     @Test func everyErrorSaysWhatToDo() {
         let errors: [AgentStoreError] = [
             .notReady, .notFound, .nameMissing, .tooLong(limit: 120), .memoryEmpty, .memoryDuplicate, .memoryFull, .promptMissing,
-            .schedulesFull, .scheduleInvalid, .paused, .cannotRunYet, .notSaved, .signInFirst, .otherAccount, .accountUnknown,
+            .schedulesFull, .scheduleInvalid, .timePassed, .paused, .cannotRunYet, .notSaved, .signInFirst, .otherAccount, .accountUnknown,
             .setupTooLong, .busy, .waitsForAnswer, .dailyLimit(24), .model(.offline), .couldNotStart("No model."),
             .toolsMissing(["web_search"]),
         ]

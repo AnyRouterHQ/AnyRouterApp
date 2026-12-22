@@ -483,11 +483,13 @@ final class AgentStore {
     }
 
     /// A new time, or switching the schedule on, starts from now: it does not run for a slot that passed before the change.
+    /// So a single run whose time has passed cannot be switched on.
     func updateSchedule(_ record: AgentScheduleRecord, with draft: AgentScheduleDraft, now: Date = Date()) throws {
         let prompt = try Self.prompt(of: draft)
         let isNewTime = draft.rule != record.rule || draft.timeZoneID != record.timeZoneID
         guard !isNewTime || draft.rule.isValid(now: now) else { throw AgentStoreError.scheduleInvalid }
         let isTurnedOn = draft.isEnabled && !record.isEnabled
+        if isTurnedOn, record.hasPassed(at: now), !isNewTime { throw AgentStoreError.timePassed }
         try change { _ in
             if isNewTime || isTurnedOn { record.activeFrom = now }
             if isNewTime { record.rule = draft.rule }
@@ -567,5 +569,13 @@ final class AgentStore {
     func fetch<T: PersistentModel>(_ predicate: Predicate<T>, by sort: SortDescriptor<T>) -> [T] {
         _ = revision
         return (try? context?.fetch(FetchDescriptor(predicate: predicate, sortBy: [sort]))) ?? []
+    }
+}
+
+extension AgentScheduleRecord {
+    /// A single run whose time is over: it cannot run any more.
+    func hasPassed(at now: Date) -> Bool {
+        if case .once(let date) = rule { return date <= now }
+        return false
     }
 }
