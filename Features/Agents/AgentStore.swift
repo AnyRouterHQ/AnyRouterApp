@@ -213,6 +213,7 @@ final class AgentStore {
             } else {
                 record.deletedAt = now
                 record.isDirty = true
+                record.tidiedNotesJSON = nil
             }
         }
     }
@@ -406,6 +407,7 @@ final class AgentStore {
 
     func rewrite(_ item: AgentMemoryItem, text: String, source: AgentMemorySource, in context: ModelContext, now: Date) throws {
         try AgentParts.dropFromPrompts(item.text, in: context)
+        forgetTidied(item, withRemoved: false)
         item.text = text
         item.sourceRaw = source.rawValue
         item.updatedAt = now
@@ -419,6 +421,7 @@ final class AgentStore {
 
     func erase(_ item: AgentMemoryItem, in context: ModelContext, now: Date) throws {
         try AgentParts.dropFromPrompts(item.text, in: context)
+        forgetTidied(item, withRemoved: true)
         if item.isLocalOnly, item.baseUpdatedAt == nil {
             context.delete(item)
         } else {

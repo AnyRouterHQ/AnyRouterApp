@@ -282,6 +282,7 @@ struct AgentFormLogicTests {
     /// An agent may have read untrusted text before it wrote, so the page tells its own words from the user's.
     @Test func memorySaysWhoWroteIt() {
         #expect(AgentMemorySource.allCases.map(AgentFormLogic.memorySource) == ["You wrote this", "Saved by the agent", "Tidied"])
+        #expect([1, 4].map(AgentFormLogic.tidiedText) == ["Tidied 1 note", "Tidied 4 notes"])
     }
 
     @Test func theToolsAreCounted() {

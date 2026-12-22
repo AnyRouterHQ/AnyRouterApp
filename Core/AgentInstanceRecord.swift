@@ -138,6 +138,8 @@ enum AgentInstanceClock {
     var isCopyDeletionPending: Bool = false
     /// When the agent's memory was last tidied on this device. Local only.
     var tidiedAt: Date?
+    /// The notes that the last tidy changed or removed, as they were. Local only; see `AgentTidyLogic.Kept`.
+    var tidiedNotesJSON: Data?
     var tooLargeEdit: Date?
 
     init(

@@ -44,6 +44,8 @@ enum AgentFormLogic {
         }
     }
 
+    static func tidiedText(_ count: Int) -> String { count == 1 ? "Tidied 1 note" : "Tidied \(count) notes" }
+
     /// GGUF and MLX models need the GPU or too much memory for a run in the background.
     static func runsInBackground(_ modelRef: String?) -> Bool {
         guard let modelRef else { return true }

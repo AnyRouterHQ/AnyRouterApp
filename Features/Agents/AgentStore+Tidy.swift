@@ -30,19 +30,70 @@ extension AgentStore {
         try context.save()
         do {
             try change { context in
+                var kept: [AgentTidyLogic.Kept] = []
                 for item in items {
-                    if changes.removed.contains(item.id) {
-                        try erase(item, in: context, now: now)
-                    } else if let text = changes.rewritten[item.id] {
+                    let (text, into) = (changes.rewritten[item.id], changes.removed[item.id])
+                    guard text != nil || into != nil else { continue }
+                    kept.append(AgentTidyLogic.Kept(
+                        id: item.id, text: item.text, kind: item.kind, source: item.source, createdAt: item.createdAt,
+                        rewritten: text, into: into))
+                    if let text {
                         try rewrite(item, text: text, source: .tidy, in: context, now: now)
+                    } else {
+                        try erase(item, in: context, now: now)
                     }
                 }
-                record.tidiedAt = now
+                (record.tidiedAt, record.tidiedNotes) = (now, kept)
             }
         } catch {
             context.rollback()
             throw error
         }
         return true
+    }
+
+    // MARK: - Undo
+
+    /// How many notes of the last tidy can still be brought back.
+    func tidiedCount(for id: String) -> Int { agent(id).map { undoable(of: $0).count } ?? 0 }
+
+    /// Brings back what the last tidy changed or removed. A note that was edited or deleted since stays as it is now.
+    func undoTidy(for id: String, now: Date = Date()) throws {
+        let record = try owned(id)
+        // First the changed notes: one that took in a removed note may still have its text.
+        for note in undoable(of: record).sorted(by: { $0.into == nil && $1.into != nil }) {
+            do {
+                if note.into == nil, let item = memory(for: id).first(where: { $0.id == note.id }) {
+                    try editMemory(item, text: note.text, source: note.source, now: now)
+                } else {
+                    let item = try addMemory(note.text, kind: note.kind, source: note.source, for: id, now: now)
+                    item.createdAt = note.createdAt
+                }
+            } catch AgentStoreError.memoryDuplicate {
+                // The agent or the user wrote it again.
+            }
+            try change { _ in record.tidiedNotes.removeAll { $0.id == note.id } }
+        }
+    }
+
+    /// A text that is edited or deleted is gone at once, so what a tidy kept of it goes too.
+    func forgetTidied(_ item: AgentMemoryItem, withRemoved: Bool) {
+        guard let record = item.agentID.flatMap({ agent($0) }), record.tidiedNotesJSON != nil else { return }
+        record.tidiedNotes.removeAll { $0.id == item.id || (withRemoved && $0.into == item.id) }
+    }
+
+    private func undoable(of record: AgentInstanceRecord) -> [AgentTidyLogic.Kept] {
+        let items = memory(for: record.id)
+        return record.tidiedNotes.filter { note in
+            if let into = note.into { return items.contains { $0.id == into } }
+            return items.contains { $0.id == note.id && $0.text == note.rewritten && $0.source == .tidy }
+        }
+    }
+}
+
+private extension AgentInstanceRecord {
+    var tidiedNotes: [AgentTidyLogic.Kept] {
+        get { tidiedNotesJSON.flatMap { try? JSONDecoder().decode([AgentTidyLogic.Kept].self, from: $0) } ?? [] }
+        set { tidiedNotesJSON = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
     }
 }

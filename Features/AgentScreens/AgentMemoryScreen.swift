@@ -23,7 +23,9 @@ struct AgentMemoryScreen: View {
 
     var body: some View {
         let items = app.agents.memory(for: agentID)
+        let tidied = app.agents.tidiedCount(for: agentID)
         List {
+            if tidied > 0 { tidiedRow(tidied) }
             section(
                 "This Agent", items.filter { $0.scope == .agent },
                 note: "The agent also saves what it learns here. It tidies its own notes and never changes yours.",
@@ -60,6 +62,16 @@ struct AgentMemoryScreen: View {
             Text("Keep it short. It goes to the model the agent runs on.")
         }
         .failureAlert($failure)
+    }
+
+    private func tidiedRow(_ count: Int) -> some View {
+        LabeledContent(AgentFormLogic.tidiedText(count)) {
+            Button("Undo") { attempt { try app.agents.undoTidy(for: agentID) } }
+                .buttonStyle(.borderless)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+                .accessibilityIdentifier("agent-memory.undo-tidy")
+        }
     }
 
     private func section(_ title: String, _ items: [AgentMemoryItem], note: String, empty: String) -> some View {

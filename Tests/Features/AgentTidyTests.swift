@@ -45,7 +45,7 @@ struct AgentTidyLogicTests {
         #expect(AgentTidyLogic.changes(in: "", to: two) == nil)
         #expect(AgentTidyLogic.changes(in: "same 1 2: Likes tea", to: two) == nil)
         #expect(AgentTidyLogic.changes(in: "Done.\n\n", to: two) == AgentTidyLogic.Changes())
-        #expect(AgentTidyLogic.changes(in: "same 1 2: Likes tea\ndone", to: two)?.removed == ["2"])
+        #expect(AgentTidyLogic.changes(in: "same 1 2: Likes tea\ndone", to: two)?.removed == ["2": "1"])
     }
 
     @Test func linesThatMakeNoSenseAreSkipped() {
@@ -54,13 +54,14 @@ struct AgentTidyLogicTests {
             #expect(changes(line, two) == AgentTidyLogic.Changes(), "\(line)")
         }
         let three = notes(["Likes tea", "Likes tea", "Likes tea"])
-        #expect(changes("same 1 2: Likes tea\nsame 2 3: Likes tea", three)?.removed == ["2"], "2 is gone by then")
+        #expect(changes("same 1 2: Likes tea\nsame 2 3: Likes tea", three)?.removed == ["2": "1"], "2 is gone by then")
+        #expect(changes("same 2 3: Likes tea\nsame 1 2: Likes tea", three)?.removed == ["2": "1", "3": "1"], "2 did not stay")
     }
 
     @Test func duplicatesBecomeOneNoteThatKeepsTheNewerWordForWord() {
         let seats = notes(["Likes window seats", "Likes window seats on trains"])
         let merged = changes("same 2 1: Likes window seats on trains", seats)
-        #expect(merged == AgentTidyLogic.Changes(removed: ["2"], rewritten: ["1": "Likes window seats on trains"]))
+        #expect(merged == AgentTidyLogic.Changes(removed: ["2": "1"], rewritten: ["1": "Likes window seats on trains"]))
         let refused = [
             "Likes window seats on planes",
             "On trains likes seats",
@@ -81,30 +82,50 @@ struct AgentTidyLogicTests {
         #expect(changes("same 1 2: User is not vegan", own) == AgentTidyLogic.Changes())
         let signs = notes(["Likes tea", "🍵"])
         #expect(changes("same 1 2: Likes tea", signs) == AgentTidyLogic.Changes(), "nothing to compare")
+        #expect(changes("old 2 1", signs) == AgentTidyLogic.Changes())
     }
 
     @Test func aNoteThatIsRepeatedGoesAlsoWithoutAUsableText() {
         let tea = notes(["Likes green tea a lot", "Likes green tea"])
-        #expect(changes("same 1 2:", tea) == AgentTidyLogic.Changes(removed: ["2"]))
-        #expect(changes("same 1 2", tea) == AgentTidyLogic.Changes(removed: ["2"]))
+        #expect(changes("same 1 2:", tea) == AgentTidyLogic.Changes(removed: ["2": "1"]))
+        #expect(changes("same 1 2", tea) == AgentTidyLogic.Changes(removed: ["2": "1"]))
     }
 
     @Test func aNoteThatANewerOneContradictsGoes() {
-        let city = notes(["Lives in the city of Hue", "Likes the city", "Lives in the city of Hanoi"])
-        #expect(changes("old 3 1", city) == AgentTidyLogic.Changes(removed: ["3"]))
-        #expect(changes("old 1 3", city) == AgentTidyLogic.Changes(), "the newer one stays")
-        #expect(changes("old 3 2", city) == AgentTidyLogic.Changes(), "about something else")
-        var twins = city
+        let diet = notes(["User is not vegan any more", "Likes vegan food", "User is vegan"])
+        #expect(changes("old 3 1", diet) == AgentTidyLogic.Changes(removed: ["3": "1"]))
+        #expect(changes("old 1 3", diet) == AgentTidyLogic.Changes(), "the newer one stays")
+        #expect(changes("old 3 2", diet) == AgentTidyLogic.Changes(), "about something else")
+        var twins = diet
         twins[2].createdAt = twins[0].createdAt
         #expect(changes("old 3 1", twins) == AgentTidyLogic.Changes(), "neither is newer")
+        let plain = notes(["Drinks green tea without sugar", "Drinks green tea plain"])
+        #expect(changes("old 2 1", plain) == AgentTidyLogic.Changes(removed: ["2": "1"]), "three of four words")
+        let short = notes(["Drinks tea", "Drinks green tea plain"])
+        #expect(changes("old 2 1", short) == AgentTidyLogic.Changes(), "two of four words")
+    }
+
+    /// Two true notes can differ in one word only. The model may call one of them old, and the app cannot know better.
+    @Test func aNumberADateOrANameIsNeverLost() {
+        let pairs: [(newer: String, older: String)] = [
+            ("Lives in the old city near the river in Hue", "Lives in the old city near the river in Hanoi"),
+            ("Pays the rent for the small flat on day 1", "Pays the rent for the small flat on day 15"),
+            ("Takes the red pill after lunch once a day", "Takes the red pill after lunch twice a day"),
+            ("Drinks green tea with milk at night", "Drinks green tea with milk at 夜"),
+        ]
+        for pair in pairs {
+            #expect(changes("old 2 1", notes([pair.newer, pair.older])) == AgentTidyLogic.Changes(), "\(pair.older)")
+        }
+        let seats = notes(["Likes window seats", "Likes window seats near Exit 12"])
+        #expect(changes("same 1 2: Likes window seats near Exit", seats) == AgentTidyLogic.Changes())
     }
 
     @Test func whatTheUserWroteIsNeverChangedOrRemoved() {
         let texts = ["Lives in the city of Hue", "Lives in the city of Hue"]
         #expect(changes("old 2 1", notes(texts, fixed: [2])) == AgentTidyLogic.Changes())
         #expect(changes("same 1 2: \(texts[0])", notes(texts, fixed: [1, 2])) == AgentTidyLogic.Changes())
-        #expect(changes("same 1 2: \(texts[0])", notes(texts, fixed: [2])) == AgentTidyLogic.Changes(removed: ["1"]))
-        #expect(changes("same 1 2: \(texts[0])", notes(texts, fixed: [1])) == AgentTidyLogic.Changes(removed: ["2"]))
+        #expect(changes("same 1 2: \(texts[0])", notes(texts, fixed: [2])) == AgentTidyLogic.Changes(removed: ["1": "2"]))
+        #expect(changes("same 1 2: \(texts[0])", notes(texts, fixed: [1])) == AgentTidyLogic.Changes(removed: ["2": "1"]))
         let more = notes(["Likes tea", "Likes tea with milk"], fixed: [1])
         #expect(changes("same 1 2: Likes tea with milk", more) == AgentTidyLogic.Changes(), "the user's text stays as it is")
     }
@@ -113,9 +134,9 @@ struct AgentTidyLogicTests {
 @MainActor
 struct AgentTidyTests {
     private let day: TimeInterval = 86_400
-    /// Merges the notes about seats and drops the old city, by their numbers in `makeFullAgent`.
+    /// Merges the notes about seats and drops the old diet, by their numbers in `makeFullAgent`.
     private let answer = "same 2 23: Likes window seats on trains\nold 22 1\ndone"
-    private let tidied = ["Likes window seats on trains", "Lives in the city of Hanoi"]
+    private let tidied = ["Likes window seats on trains", "User is not vegan any more"]
 
     private struct Snapshot: Equatable {
         let id: String
@@ -135,11 +156,11 @@ struct AgentTidyTests {
         Set(rig.store.memory(for: agent.id).map(\.text).filter { !$0.hasPrefix("Story") })
     }
 
-    /// 23 notes of its own. As the model counts them: 1 and 22 are the cities, 2 and 23 the seats.
+    /// 23 notes of its own. As the model counts them: 1 and 22 are the diets, 2 and 23 the seats.
     private func makeFullAgent(_ rig: AgentRig) throws -> AgentInstanceRecord {
         let agent = try rig.makeAgent()
-        let texts: [String] = ["Likes window seats on trains", "Lives in the city of Paris"] + (1...19).map { "Story \($0) was told" }
-            + ["Likes window seats", "Lives in the city of Hanoi"]
+        let texts: [String] = ["Likes window seats on trains", "User is vegan"] + (1...19).map { "Story \($0) was told" }
+            + ["Likes window seats", "User is not vegan any more"]
         for text in texts {
             rig.now += 1
             try rig.store.addMemory(text, source: .agent, for: agent.id, now: rig.now)
@@ -150,15 +171,15 @@ struct AgentTidyTests {
     @Test func aFullMemoryIsTidiedOnceADayOnThisDevice() async throws {
         let rig = try await AgentRig([.text(answer), .text("done")])
         let agent = try makeFullAgent(rig)
-        let paris = try #require(rig.store.memory(for: agent.id).first { $0.text.hasSuffix("Paris") })
-        paris.baseUpdatedAt = 5
+        let diet = try #require(rig.store.memory(for: agent.id).first { $0.text == "User is vegan" })
+        diet.baseUpdatedAt = 5
         rig.isOnline = false
         rig.settings.cloudSharingAccepted = false
         let isTidied = await rig.runner.runDue(in: .processing)
         #expect(isTidied && texts(of: agent, in: rig) == Set(tidied) && rig.store.memory(for: agent.id).count == 21)
         let seats = try #require(rig.store.memory(for: agent.id).first { $0.text == tidied[0] })
         #expect(seats.source == .tidy && seats.updatedAt == rig.now && seats.isDirty)
-        #expect(paris.text.isEmpty && paris.deletedAt == rig.now && paris.isDirty, "AnyRouter hears of the delete")
+        #expect(diet.text.isEmpty && diet.deletedAt == rig.now && diet.isDirty, "AnyRouter hears of the delete")
         #expect(agent.tidiedAt == rig.now && rig.store.runs(for: agent.id).isEmpty, "it is not a run")
         #expect(rig.script.requests.map(\.prompt.system) == [AgentTidyLogic.instructions])
 
@@ -166,9 +187,11 @@ struct AgentTidyTests {
         rig.now += 60
         await rig.runner.runDue(in: .app)
         #expect(rig.script.requests.count == 1, "once a day")
+        #expect(rig.store.tidiedCount(for: agent.id) == 3)
         rig.now += day
         await rig.runner.runDue(in: .app)
         #expect(rig.script.requests.count == 2 && agent.tidiedAt == rig.now)
+        #expect(agent.tidiedNotesJSON == nil, "only the last tidy can be undone")
     }
 
     @Test func whatTheUserWroteOrSharedStaysAsItIs() async throws {
@@ -176,20 +199,20 @@ struct AgentTidyTests {
         let agent = try makeFullAgent(rig)
         let items = rig.store.memory(for: agent.id)
         let seats = try #require(items.first { $0.text == tidied[0] })
-        let paris = try #require(items.first { $0.text.hasSuffix("Paris") })
+        let diet = try #require(items.first { $0.text == "User is vegan" })
         seats.sourceRaw = AgentMemorySource.user.rawValue
-        paris.scopeRaw = AgentMemoryScope.user.rawValue
+        diet.scopeRaw = AgentMemoryScope.user.rawValue
         let read = rig.store.tidyNotes(of: agent.id).filter(\.isFixed)
-        #expect(Set(read.map(\.id)) == [seats.id, paris.id])
+        #expect(Set(read.map(\.id)) == [seats.id, diet.id])
         let updatedAt = seats.updatedAt
         try rig.store.addMemory("Story 20 was told", source: .agent, for: agent.id, now: rig.now - 100)
         await rig.runner.runDue(in: .processing)
         #expect(rig.script.requests.count == 1 && agent.tidiedAt == rig.now)
         #expect(seats.text == tidied[0] && seats.source == .user && seats.updatedAt == updatedAt)
-        #expect(paris.text == "Lives in the city of Paris" && paris.deletedAt == nil)
-        paris.scopeRaw = AgentMemoryScope.agent.rawValue
-        paris.sourceRaw = "imported"
-        #expect(rig.store.tidyNotes(of: agent.id).first { $0.id == paris.id }?.isFixed == true, "a source of a newer version")
+        #expect(diet.text == "User is vegan" && diet.deletedAt == nil)
+        diet.scopeRaw = AgentMemoryScope.agent.rawValue
+        diet.sourceRaw = "imported"
+        #expect(rig.store.tidyNotes(of: agent.id).first { $0.id == diet.id }?.isFixed == true, "a source of a newer version")
     }
 
     @Test func aTidyThatFailsOrStopsHalfwayChangesNothing() async throws {
@@ -234,6 +257,91 @@ struct AgentTidyTests {
         #expect(!isUsed && memory(of: agent, in: rig) == before && agent.tidiedAt == nil)
         let isUnknown = try rig.store.tidy("nobody", changes, read: read, now: rig.now)
         #expect(!isUnknown)
+    }
+
+    // MARK: - Undo
+
+    /// After a tidy: one note took in another, and one was dropped for a newer one.
+    private func makeTidiedAgent(_ rig: AgentRig) async throws -> AgentInstanceRecord {
+        let agent = try makeFullAgent(rig)
+        let isTidied = await rig.runner.runDue(in: .processing)
+        try #require(isTidied && texts(of: agent, in: rig) == Set(tidied))
+        return agent
+    }
+
+    /// The model's answer can be well formed and wrong, so the user can take it back.
+    @Test func aTidyCanBeUndone() async throws {
+        let rig = try await AgentRig([.text(answer)])
+        let agent = try makeFullAgent(rig)
+        func contents() -> Set<String> {
+            Set(rig.store.memory(for: agent.id).map { "\($0.text) \($0.sourceRaw) \($0.createdAt.timeIntervalSince1970)" })
+        }
+        let before = contents()
+        await rig.runner.runDue(in: .processing)
+        #expect(contents() != before && rig.store.tidiedCount(for: agent.id) == 3)
+        rig.now += 60
+        try rig.store.undoTidy(for: agent.id, now: rig.now)
+        #expect(contents() == before)
+        #expect(rig.store.tidiedCount(for: agent.id) == 0 && agent.tidiedNotesJSON == nil)
+        #expect(rig.store.memory(for: agent.id).allSatisfy(\.isDirty), "AnyRouter hears of it")
+        #expect(rig.store.tidiedCount(for: "nobody") == 0)
+    }
+
+    @Test func anUndoLeavesWhatTheUserEditedOrDeletedSince() async throws {
+        let rig = try await AgentRig([.text(answer)])
+        let agent = try await makeTidiedAgent(rig)
+        let seats = try #require(rig.store.memory(for: agent.id).first { $0.text == tidied[0] })
+        try rig.store.editMemory(seats, text: "Likes aisle seats", now: rig.now)
+        #expect(rig.store.tidiedCount(for: agent.id) == 2)
+        let diet = try #require(rig.store.memory(for: agent.id).first { $0.text == tidied[1] })
+        try rig.store.deleteMemory(diet, now: rig.now)
+        #expect(rig.store.tidiedCount(for: agent.id) == 1)
+        let left = try #require(agent.tidiedNotesJSON)
+        let words = String(decoding: left, as: UTF8.self)
+        #expect(!words.contains("vegan"), "a deleted fact is gone, also the note that the tidy had replaced")
+        try rig.store.undoTidy(for: agent.id, now: rig.now)
+        #expect(texts(of: agent, in: rig) == ["Likes aisle seats", tidied[0]])
+    }
+
+    @Test func anUndoLeavesWhatAnotherDeviceChangedSince() async throws {
+        let rig = try await AgentRig([.text(answer)])
+        let agent = try await makeTidiedAgent(rig)
+        // As a sync writes them.
+        for item in rig.store.memory(for: agent.id) {
+            if item.text == tidied[0] { item.text = "Likes aisle seats" }
+            if item.text == tidied[1] { item.deletedAt = rig.now }
+        }
+        #expect(rig.store.tidiedCount(for: agent.id) == 1)
+        try rig.store.undoTidy(for: agent.id, now: rig.now)
+        #expect(texts(of: agent, in: rig) == ["Likes aisle seats", tidied[0]])
+    }
+
+    @Test func anUndoThatDoesNotFitGoesOnLater() async throws {
+        let rig = try await AgentRig([.text(answer)])
+        let agent = try await makeTidiedAgent(rig)
+        try rig.store.addMemory("user is vegan", for: agent.id, now: rig.now)
+        let room = AgentLimits.memoryItems - rig.store.memory(for: agent.id).count
+        for number in 0..<room {
+            rig.context.insert(AgentMemoryItem(agentID: agent.id, scope: .agent, kind: "fact", text: "Tale \(number)", source: .user))
+        }
+        #expect(throws: AgentStoreError.memoryFull) { try rig.store.undoTidy(for: agent.id, now: rig.now) }
+        let known = Set(rig.store.memory(for: agent.id).map(\.text))
+        #expect(known.contains("Likes window seats") && !known.contains(tidied[0]), "what fits is back")
+        #expect(rig.store.tidiedCount(for: agent.id) > 0)
+        let tale = try #require(rig.store.memory(for: agent.id).first { $0.text == "Tale 0" })
+        try rig.store.deleteMemory(tale, now: rig.now)
+        try rig.store.undoTidy(for: agent.id, now: rig.now)
+        let all = rig.store.memory(for: agent.id).map(\.text)
+        #expect(all.contains(tidied[0]) && !all.contains("User is vegan"), "the user wrote that one again")
+        #expect(rig.store.tidiedCount(for: agent.id) == 0)
+    }
+
+    @Test func nothingOfATidyOutlivesItsAgent() async throws {
+        let rig = try await AgentRig([.text(answer)])
+        let agent = try await makeTidiedAgent(rig)
+        agent.accountID = "user_a"
+        try rig.store.delete(agent.id, now: rig.now)
+        #expect(agent.deletedAt == rig.now && agent.tidiedNotesJSON == nil)
     }
 
     @Test func aTidyKeepsToTheRulesOfARunWithoutTheUser() async throws {
