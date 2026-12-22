@@ -29,7 +29,8 @@ enum RichText {
     }
 
     /// Without the characters that change what a line seems to say: control characters, marks that turn the reading
-    /// direction, and spaces of no width. The joiner inside an emoji stays.
+    /// direction, and characters with no shape. The joiner inside an emoji or a Persian
+    /// word stays. The flags of England, Scotland and Wales are spelled with hidden letters, so they become a black flag.
     static func withoutHiddenCharacters(_ text: String) -> String {
         var kept = String.UnicodeScalarView()
         kept.append(contentsOf: text.unicodeScalars.filter { !isHidden($0) })
@@ -38,9 +39,9 @@ enum RichText {
 
     private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
-        case 0x0A, 0x09: false
-        case 0x00...0x1F, 0x7F...0x9F, 0x200B, 0x202A...0x202E, 0x2066...0x2069, 0xFEFF: true
-        default: false
+        case 0x0A, 0x09, 0x200C, 0x200D, 0xFE00...0xFE0F: false
+        case 0x00...0x1F, 0x7F...0x9F: true
+        default: scalar.properties.isDefaultIgnorableCodePoint
         }
     }
 }

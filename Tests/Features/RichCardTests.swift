@@ -138,6 +138,8 @@ struct RichCardTests {
         #expect(RichText.plain("Pay\u{202E}reverse\u{200B}\u{0007}") == "Payreverse")
         #expect(RichText.plain("👩‍💻 Tiếng Việt") == "👩‍💻 Tiếng Việt")
         #expect(RichText.withoutHiddenCharacters("a\n\tb\u{2066}") == "a\n\tb")
+        #expect(RichText.withoutHiddenCharacters("Yes\u{E0068}\u{E0069}\u{2063}\u{200F}\u{3164}\u{00AD}") == "Yes", "words nobody can see")
+        #expect(RichText.withoutHiddenCharacters("می\u{200C}خواهم ❤\u{FE0F}") == "می\u{200C}خواهم ❤\u{FE0F}", "the joiner is part of the word")
     }
 
     @Test(arguments: [
