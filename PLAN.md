@@ -223,7 +223,6 @@ Open: Moonshine streaming STT for Vietnamese and English once the language is kn
 
 - PA3 `AgentRunner`: background tasks, notifications, approvals that wait, limits, the "Run agent" intent.
 - PA4 Agents UI: the screens are built. Left: read the first screenshots and `AgentsTests`, and set `AgentsEntry.isReleased` once PA3 runs, notifies and has its Shortcuts action (the screens promise all three).
-- PA5 Memory tidy.
 
 Ids are stable. Delete a line when the task is done.
 

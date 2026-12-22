@@ -361,27 +361,31 @@ final class AgentStore {
     /// An item the user edits becomes the user's own, so tidying never changes it.
     func editMemory(_ item: AgentMemoryItem, text: String, source: AgentMemorySource = .user, now: Date = Date()) throws {
         let clean = try Self.memoryText(text, besides: visible(to: item.agentID).filter { $0.id != item.id })
-        try change { context in
-            try AgentParts.dropFromPrompts(item.text, in: context)
-            item.text = clean
-            item.sourceRaw = source.rawValue
-            item.updatedAt = now
-            item.isDirty = true
-        }
+        try change { try rewrite(item, text: clean, source: source, in: $0, now: now) }
+    }
+
+    func rewrite(_ item: AgentMemoryItem, text: String, source: AgentMemorySource, in context: ModelContext, now: Date) throws {
+        try AgentParts.dropFromPrompts(item.text, in: context)
+        item.text = text
+        item.sourceRaw = source.rawValue
+        item.updatedAt = now
+        item.isDirty = true
     }
 
     /// The text is erased at once. What AnyRouter may have stays as an empty marker until the delete is sent.
     func deleteMemory(_ item: AgentMemoryItem, now: Date = Date()) throws {
-        try change { context in
-            try AgentParts.dropFromPrompts(item.text, in: context)
-            if item.isLocalOnly, item.baseUpdatedAt == nil {
-                context.delete(item)
-            } else {
-                item.text = ""
-                item.deletedAt = now
-                item.updatedAt = now
-                item.isDirty = true
-            }
+        try change { try erase(item, in: $0, now: now) }
+    }
+
+    func erase(_ item: AgentMemoryItem, in context: ModelContext, now: Date) throws {
+        try AgentParts.dropFromPrompts(item.text, in: context)
+        if item.isLocalOnly, item.baseUpdatedAt == nil {
+            context.delete(item)
+        } else {
+            item.text = ""
+            item.deletedAt = now
+            item.updatedAt = now
+            item.isDirty = true
         }
     }
 

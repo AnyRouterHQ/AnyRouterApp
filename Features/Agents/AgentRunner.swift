@@ -58,6 +58,10 @@ final class AgentRunner {
     /// The run of the pass that is going.
     private var passRunID: String?
     private(set) var isExpired = false
+    /// The model at work on an agent's memory.
+    private var tidying: Task<String?, Never>?
+    /// When a tidy last began for an agent. Kept for the ones that failed, so they do not begin again with every pass.
+    private var tidyTries: [String: Date] = [:]
 
     init(
         store: AgentStore, registry: ModelRegistry, settings: AppSettings, models: ModelStore,
@@ -115,6 +119,7 @@ final class AgentRunner {
     /// The background time is over. The run that is going starts over at the next chance.
     func expire() {
         isExpired = true
+        tidying?.cancel()
         guard let messageID = passRunID.flatMap(store.run)?.messageID else { return }
         LiveReplies.shared.stop(messageID)
     }
@@ -130,7 +135,8 @@ final class AgentRunner {
             await work.task.value
             passRunID = nil
         }
-        return !tried.isEmpty
+        let hasTidied = await tidyMemories(in: place)
+        return !tried.isEmpty || hasTidied
     }
 
     /// Nil when the slot does not run now: it waits for a better moment, or is used up without a run.
@@ -189,6 +195,42 @@ final class AgentRunner {
 
     private func fail(_ due: AgentDueRun, _ failure: AgentRunFailure) {
         try? store.fail(store.reserved(for: due) ?? makeRun(for: due), failure, now: now())
+    }
+
+    // MARK: - Memory
+
+    /// After the due runs of a pass, when there is time left. True when an agent's memory was gone through to the end.
+    private func tidyMemories(in place: Place) async -> Bool {
+        // The half minute of a refresh belongs to the runs.
+        guard place != .refresh else { return false }
+        var hasTidied = false
+        for id in store.agents.map(\.id) where !isExpired {
+            if let last = tidyTries[id], now().timeIntervalSince(last) < AgentTidyLogic.interval { continue }
+            guard let agent = store.agent(id), store.mayTidy(agent, now: now()) else { continue }
+            tidyTries[id] = now()
+            if await tidy(id, in: place) { hasTidied = true }
+        }
+        return hasTidied
+    }
+
+    /// Always with Apple's model on this device: nobody asked for it, so it costs nothing and sends nothing.
+    private func tidy(_ id: String, in place: Place) async -> Bool {
+        await loadModels()
+        let conditions = AgentRunConditions(
+            isOnline: false, isSignedIn: false, isCloudAllowed: false, isInBackground: place.isBackground)
+        guard case .success(let model) = AgentRunnerLogic.model(
+            for: AgentConfig(), modelRef: AppleFoundationEngine.modelID, in: models.models, conditions: conditions)
+        else { return false }
+        // Loading the models gave everything time to change.
+        guard let agent = store.agent(id), store.mayTidy(agent, now: now()) else { return false }
+        let read = AgentTidyLogic.selected(from: store.tidyNotes(of: id))
+        let (chat, request) = (registry.model(for: model), AgentTidyLogic.request(for: read))
+        let work = Task { try? await withDeadline(120) { try await chat.text(for: request) } }
+        tidying = work
+        let answer = await work.value
+        tidying = nil
+        guard !isExpired, let answer, let changes = AgentTidyLogic.changes(in: answer, to: read) else { return false }
+        return (try? store.tidy(id, changes, read: read, now: now())) == true
     }
 
     // MARK: - One run

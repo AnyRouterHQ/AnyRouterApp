@@ -161,6 +161,15 @@ agent's thread, saving the same resumable run state the chat saves.
   Memory page shows where each item came from. Memory enters the prompt as data, never as instructions.
 - **Tidy** is a background job on Apple's model, at most once a day when there are more than 20 new items: it merges duplicates and
   drops items that a newer one contradicts. Items the user wrote are never changed by it.
+  - It runs at the end of a pass over the due runs, while the app is open or in background processing time, never in the 30 seconds
+    of a refresh. The agent must be active, of this account, not at work or waiting, and within `maxRunsPerDay`. It is not a run
+    and does not count as one. A try that failed is not repeated for a day while the app lives.
+  - Only what the agent saved for itself may change. Shared items and items of an unknown source count as the user's.
+  - The model only points at items. "The same" keeps the newer one word for word and may add words of the older one. When one of the
+    two is the user's, that one stays as it is, and the other goes only if the user's has all of it. "No longer true" needs a
+    newer item that shares most of its words.
+  - An answer without its last line, an error, a time limit, the end of the background time, or an item that changed meanwhile
+    leaves memory as it was. The changes are saved in one step.
 
 ## Not in this version
 

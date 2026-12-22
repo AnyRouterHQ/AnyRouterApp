@@ -133,6 +133,8 @@ enum AgentInstanceClock {
     var memorySince: Int64 = 0
     /// The user stopped saving the agent and asked for its copy on AnyRouter to be deleted; the server has not confirmed yet.
     var isCopyDeletionPending: Bool = false
+    /// When the agent's memory was last tidied on this device. Local only.
+    var tidiedAt: Date?
 
     init(
         id: String, name: String, detailDescription: String? = nil, icon: String? = nil, modelRef: String? = nil,

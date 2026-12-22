@@ -26,7 +26,8 @@ struct AgentMemoryScreen: View {
         List {
             section(
                 "This Agent", items.filter { $0.scope == .agent },
-                note: "The agent also saves what it learns here.", empty: "Nothing yet")
+                note: "The agent also saves what it learns here. It tidies its own notes and never changes yours.",
+                empty: "Nothing yet")
             section(
                 "All Your Agents", items.filter { $0.scope == .user },
                 note: "Every agent of yours can use these.", empty: "Nothing yet")
