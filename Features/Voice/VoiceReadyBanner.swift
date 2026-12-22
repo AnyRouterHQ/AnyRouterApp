@@ -5,6 +5,7 @@ import SwiftUI
 struct VoiceReadyBanner: View {
     @Environment(AppState.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isReady: Bool { app.voice.voiceDownload.phase == .ready }
 
@@ -27,7 +28,7 @@ struct VoiceReadyBanner: View {
                 .padding(.trailing, 8)
                 .glassEffect(.regular, in: .capsule)
                 .padding(.horizontal)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(reduceMotion ? AnyTransition.opacity : .move(edge: .top).combined(with: .opacity))
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("voice-ready.banner")
             }

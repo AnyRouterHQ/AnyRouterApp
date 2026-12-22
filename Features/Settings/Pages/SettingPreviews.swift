@@ -4,6 +4,7 @@ import SwiftUI
 /// the app's own look. It cannot be tapped and reads as one line to VoiceOver.
 struct ResponseDetailsPreview: View {
     let showsDetails: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sample = DemoData.sampleReply()
 
     var body: some View {
@@ -11,7 +12,7 @@ struct ResponseDetailsPreview: View {
             .frame(maxHeight: 120)
             .padding(.vertical, 4)
             .allowsHitTesting(false)
-            .animation(.snappy, value: showsDetails)
+            .animation(reduceMotion ? nil : .snappy, value: showsDetails)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(SettingsLogic.responseDetailsPreviewLabel(showsDetails))
             .accessibilityIdentifier("preview.response-details")

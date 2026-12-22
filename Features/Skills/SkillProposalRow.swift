@@ -7,6 +7,7 @@ struct SkillProposalRow: View {
     let proposal: SkillProposal
     let message: MessageRecord
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExpanded = false
     @State private var failure: String?
 
@@ -17,7 +18,7 @@ struct SkillProposalRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.snappy) { isExpanded.toggle() }
+                withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
             } label: {
                 TraceRow(symbol: "list.bullet.clipboard", status: status, isExpanded: isOpen) {
                     Text(SkillProposalLogic.title(of: proposal))

@@ -5,6 +5,7 @@ struct MemoryUpdateRow: View {
     let update: MemoryUpdate
     let message: MessageRecord
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isExpanded = false
     @State private var isEditing = false
     @State private var draft = ""
@@ -13,7 +14,7 @@ struct MemoryUpdateRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.snappy) { isExpanded.toggle() }
+                withAnimation(reduceMotion ? nil : .snappy) { isExpanded.toggle() }
             } label: {
                 TraceRow(symbol: "brain", status: status, isExpanded: isExpanded) {
                     Text(RememberLogic.title(of: update.outcome))
