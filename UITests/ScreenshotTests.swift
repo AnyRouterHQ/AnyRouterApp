@@ -435,6 +435,29 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// A chat with one card of each kind, from its end to its start, and the end once more at the largest text size.
+    func testReplyCards() {
+        forEachAppearance(extra: ["-ARDemoCards", "YES"]) { app, appearance in
+            showSidebar(app)
+            tapRow(app.staticTexts["Four days in Lisbon"])
+            XCTAssertTrue(app.descendants(matching: .any)["reply.card.choice"].waitForExistence(timeout: 10), "the last reply is a card")
+            for page in 1...6 {
+                capture("reply-cards-\(page)", appearance)
+                app.swipeDown()
+            }
+        }
+        let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        forEachAppearance(extra: ["-ARDemoCards", "YES"] + size) { app, appearance in
+            showSidebar(app)
+            tapRow(app.staticTexts["Four days in Lisbon"])
+            XCTAssertTrue(app.descendants(matching: .any)["reply.card.choice"].waitForExistence(timeout: 10), "the last reply is a card")
+            for page in 1...4 {
+                capture("reply-cards-largest-\(page)", appearance)
+                app.swipeDown()
+            }
+        }
+    }
+
     /// A markdown reply that cites pages: the footer row with its favicon chain and "5 sources", then the list behind it.
     func testReplyWithSources() {
         forEachAppearance(extra: ["-ARDemoSources", "YES"]) { app, appearance in
