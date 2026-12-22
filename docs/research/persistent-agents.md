@@ -1,0 +1,128 @@
+# Persistent agents
+
+The design and the wire contract for agents that live on the device, keep their state between runs, and sync through
+AnyRouter. It follows the ideas in LangChain's "Building persistent agents" (2026-12-08): an agent has a goal that
+outlasts one run, wakes by itself, remembers, and can be reached from more than one device.
+
+## What an agent is
+
+| Part | Where it lives on the device | AnyRouter |
+|---|---|---|
+| Identity, name, icon, model, status | `AgentInstanceRecord` | `/agent/instances` |
+| Goal, instructions, tools, limits | `config` on the same record (`AgentConfig`) | same row |
+| Credentials | never stored by the app after sending | `PUT /agent/instances/:id/auth`, write-only. MCP accounts stay in AnyRouter connections; the config names them by id |
+| Memory | `AgentMemoryItem`, one record per fact | `/memory` items |
+| Conversation | a normal `ThreadRecord` with `agentID` | not synced |
+| Runs | `AgentInstanceRun` | `/runs` |
+| Schedules | `AgentScheduleRecord` | `/schedules` |
+
+Rules:
+
+- **The model runs from the device.** Apple's on-device model costs nothing and has no usage plan, so it is the default for a
+  new agent. AnyRouter models follow the account's plan and credit. The app never says a cloud model is free or unlimited
+  unless the catalog lists it at $0.
+- **Works signed out.** Everything runs and is stored locally without an account. Sign-in adds sync.
+- **Sync is per agent.** "Save to AnyRouter" is shown when the agent is made, on when signed in, and says what is saved:
+  setup, memory, schedules and run summaries. Off means nothing about that agent leaves the device except what its model
+  and tools need. The app's own memories (D28) are never part of it.
+- **An agent chat is a chat.** Setting `ThreadRecord.agentID` reuses the composer, tools, approvals, compaction and the
+  resumable run. No second chat screen.
+
+## AgentConfig (version 1), the `config` document
+
+```json
+{
+  "version": 1,
+  "goal": "string, the outcome the agent is responsible for",
+  "instructions": "string",
+  "toolNames": ["web_search"],
+  "mcpConnectionIds": [],
+  "fallbackModelRef": null,
+  "maxRunsPerDay": 24,
+  "maxToolRounds": 8,
+  "sync": true
+}
+```
+
+`toolNames: null` means the app's default tools. Unknown keys are kept and sent back.
+
+## Wire contract
+
+Base `/api/v1`. Clerk session bearer on every route; an `sk-ar-` or `ak_` key gets 403. Times are integer milliseconds.
+Another user's id reads as 404. Ids are UUIDs minted by the client, so every create is safe to retry.
+
+### Instances
+
+- `GET /agent/instances` returns summaries only: no `config` or `metadata`. **A summary must never overwrite the stored documents.**
+  A client reads `GET /agent/instances/:id` for each agent whose `updatedAt` is newer than its copy.
+- Instance and summary gain `status: "active" | "paused"`. Paused refuses new runs: it is the kill switch.
+- `PATCH` accepts `baseUpdatedAt`. When it is given and the row has moved on: 409 `{ "error": { "code": "agent_conflict" } }`,
+  nothing written. The client reads the row again and merges.
+- `memory` leaves the instance document. Memory items below are the one source.
+- `DELETE /agent/instances/:id/auth` clears the credential.
+- `DELETE /agent/instances/:id` also removes its memory, runs and schedules.
+
+### Memory
+
+Item: `{ id, scope: "agent" | "user", kind: string, text, source: "user" | "agent" | "tidy", createdAt, updatedAt, deletedAt }`.
+`agent` items belong to one agent. `user` items are shared by all of the user's agents.
+
+- `GET /agent/instances/:id/memory?since=&cursor=&limit=` returns `{ items, nextCursor }`, both scopes, ordered by `updatedAt`, id.
+  With `since`, deleted items are included with `deletedAt` and an empty `text`, so other devices learn of a delete.
+- `PUT /agent/instances/:id/memory/:memoryId` `{ scope, kind, text, source }` upserts.
+- `DELETE /agent/instances/:id/memory/:memoryId` erases the text at once and leaves a tombstone for 90 days.
+
+Limits: 500 live items for each agent, 500 `user` items, 2,000 characters each.
+
+### Runs
+
+Run: `{ id, agentId, trigger: "message" | "manual" | "schedule", scheduleId, dueAt, status, modelRef, deviceId, deviceName, summary,
+errorCode, usage: { input, output, costUsd }, toolCalls, startedAt, updatedAt, endedAt }`.
+`status`: `running`, `waiting_approval`, `done`, `failed`, `cancelled`. The last three are final.
+
+- `POST /agent/instances/:id/runs` starts one. The same `id` returns the stored run. `(scheduleId, dueAt)` is unique: the second
+  device gets 409 `run_claimed` and does not run it. Paused gets 409 `agent_paused`. Over `maxRunsPerDay`: 429 `agent_run_limit`.
+- `PATCH /agent/instances/:id/runs/:runId` updates status, summary, error, usage. A final run does not change again (409 `run_final`).
+- `GET /agent/instances/:id/runs?cursor=&limit=` newest first. The newest 200 for each agent are kept.
+
+Prompts, tool arguments and tool results are not sent. `summary` is at most 2,000 characters.
+
+### Schedules
+
+Schedule: `{ id, title, prompt, rule, timezone, enabled, lastRunAt, createdAt, updatedAt, deletedAt }`, at most 10 for each agent.
+`rule` is one of `{kind:"once",at}`, `{kind:"daily",hour,minute}`, `{kind:"weekly",weekdays:[1..7],hour,minute}` (1 is Monday),
+`{kind:"interval",minutes}` with at least 60.
+
+- `GET /agent/instances/:id/schedules` (tombstones included), `PUT .../schedules/:scheduleId`, `DELETE .../schedules/:scheduleId`.
+
+## Runs on the device
+
+`AgentRunner` is the one path for a run that nobody is typing in. It builds the prompt (goal, instructions, memory, then the
+schedule's prompt), gets a model from the registry and a host from `ToolRegistry`, and runs the existing `Agent` loop into the
+agent's thread, saving the same resumable run state the chat saves.
+
+- **One run at a time for each agent.** A chat message goes first; a due schedule waits for it.
+- **Unattended runs only read.** With nobody present a call that needs approval is not answered and not denied: the run stops in
+  `waiting_approval`, keeps its state, and a notification opens the chat, where the normal card asks. No process waits.
+- **Wake-ups.** iOS decides when an app may run in the background, so a schedule is a "not before" time, and the UI says so.
+  1. `BGAppRefreshTask` / `BGProcessingTask` run what is due when iOS allows.
+  2. A local notification at the due time says the agent is ready; tapping it runs it. It is removed when the run already happened.
+  3. Opening the app runs what is due. A missed slot runs once, not once for each slot.
+  4. A "Run agent" App Intent, so a Shortcuts automation can run it at an exact time.
+- **Models in the background.** Apple's model and AnyRouter models only. Local GGUF and MLX models need the GPU or too much memory
+  in the background, so an agent on one uses `fallbackModelRef`, or waits until the app opens.
+- **Limits.** `maxRunsPerDay`, `maxToolRounds` and the existing repeated-call stop. A run that hits a limit ends as `failed` with
+  a reason; it never ends quietly as `done`.
+
+## Memory
+
+- The agent has `remember`, `recall` and `forget` tools over its own items. Each write shows the "Memory updated" row with Undo.
+- Text from tools and web pages is untrusted: a run that read untrusted content marks what it saves with `source: "agent"`, and the
+  Memory page shows where each item came from. Memory enters the prompt as data, never as instructions.
+- **Tidy** is a background job on Apple's model, at most once a day when there are more than 20 new items: it merges duplicates and
+  drops items that a newer one contradicts. Items the user wrote are never changed by it.
+
+## Not in this version
+
+Server-side runs while every device is off, agents shared between people, channels such as Slack, and a credential proxy for
+arbitrary hosts. The stored credential has no reader yet; MCP connections cover accounts.

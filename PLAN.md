@@ -57,6 +57,7 @@ Milestone 1 is a TestFlight internal build on the operator's own iPhone and iPad
 | D32 | The chat's message list is a `VStack`, not a `LazyVStack` (c3e4ac4). The lazy stack placed rows it had not laid out at estimated heights: on a short chat the estimates never settled, so after a swipe the main thread laid the list out without end (perf 46116623560: a core busy 30 s with no query), and on a long chat `scrollTo("bottom")` landed short of the end (bisect 46129022686, all three devices). Cost, Simulator Release, 200 messages (perf 46127733286): launch to responsive 8.6 s -> 12.5 s. M2 now lays out every row, so M2 numbers from before c3e4ac4 do not compare with later ones. If long chats need laziness back, `List` is the next candidate, judged by ShortChatTests and ScrollEndTests. | A hang and a broken jump arrow cost more than a slower open of very long chats. 2026-11-28, lane A. |
 
 MiniCPM 5 2B Q4_K_M is in `models.json` (manager, 2026-11-28) after model-smoke 46133774784: answer "4", load + first token 93.89 s, 0.9 tok/s on the Simulator CPU, 1.5 GB. The 1B Q4_K_M stays in `dev-models.json` only: it loaded on b12811 but answered "2" to "What is 2+2?" (46135283474). No more smoke runs on the 1B until a new GGUF or llama.cpp version.
+| D40 | Persistent agents: goal, memory, schedules and runs for each agent, run on the device, synced through AnyRouter per agent. Apple's on-device model is the default. Design and wire contract: `docs/research/persistent-agents.md`. |
 
 ## Contract (Core/)
 
@@ -215,6 +216,14 @@ Open: Moonshine streaming STT for Vietnamese and English once the language is kn
 - Memory: peak footprint with a Whisper model loaded next to a 3B chat model on a 6 GB device. `VoiceFit` uses 2.2 times the download as an estimate until this runs.
 
 ## Open work
+
+**Persistent agents** (`docs/research/persistent-agents.md`)
+
+- PA1 A pull must not blank an agent: the list returns summaries only, and the store writes them over `config`.
+- PA2 Records, sync and client for memory items, runs and schedules.
+- PA3 `AgentRunner`: background tasks, notifications, approvals that wait, limits, the "Run agent" intent.
+- PA4 Agents UI: list, create and edit, chat, memory, schedules, run history.
+- PA5 Memory tidy.
 
 Ids are stable. Delete a line when the task is done.
 
