@@ -366,6 +366,7 @@ struct AgentFormLogicTests {
     @Test func deletingSaysWhatGoesAndWhatStays() {
         #expect(!AgentFormLogic.deleteNote(isSaved: false).contains("AnyRouter"))
         #expect(AgentFormLogic.deleteNote(isSaved: true).contains("from AnyRouter"))
+        #expect(AgentFormLogic.deleteNote(isSaved: false).contains("files"))
         #expect(AgentFormLogic.deleteNote(isSaved: true).hasSuffix("Its chat stays as a plain chat."))
     }
 

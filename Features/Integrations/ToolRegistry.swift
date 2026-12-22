@@ -27,6 +27,7 @@ final class ToolRegistry {
     private let builtIns: [any BuiltInTool]
     private let attachmentStore: AttachmentStore
     private let imageReader: any ImageTextReading
+    private let folders: WorkspaceFolders
     @ObservationIgnored var decisions: (any DecisionsService)?
     @ObservationIgnored private let defaults: UserDefaults
     private let permissions: DevicePermissionBroker?
@@ -40,7 +41,8 @@ final class ToolRegistry {
         attachmentStore: AttachmentStore = .shared,
         imageReader: any ImageTextReading = VisionTextReader(),
         defaults: UserDefaults = .standard,
-        permissions: DevicePermissionBroker? = nil
+        permissions: DevicePermissionBroker? = nil,
+        folders: WorkspaceFolders = .shared
     ) {
         self.integrations = integrations
         self.builtIns = builtIns
@@ -49,6 +51,7 @@ final class ToolRegistry {
         self.publicSources = publicSources
         self.defaults = defaults
         self.permissions = permissions
+        self.folders = folders
         disabledBuiltIns = Set(defaults.stringArray(forKey: Self.disabledKey) ?? [])
         sourceChoices = defaults.dictionary(forKey: Self.sourceKey) as? [String: Bool] ?? [:]
     }
@@ -274,6 +277,11 @@ final class ToolRegistry {
         let images = context.attachments.filter { $0.kind == .image }
         if deviceOn, !images.isEmpty || context.listsFileTools, isOffered(OCRImageTool.toolName) {
             builtIns.append(OCRImageTool(images: images, store: attachmentStore, reader: imageReader))
+        }
+        if let botID = context.botID {
+            builtIns = builtIns.map { [folders] tool in
+                (tool as? any FolderTool)?.working { try folders.bot(botID) } ?? tool
+            }
         }
         // Memory is not a plugin the user switches on here: the chat adds its tools when memory is on for it.
         if !only { builtIns += context.memoryTools }

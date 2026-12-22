@@ -224,11 +224,14 @@ final class AgentRig {
 
     /// The agent's chat as its screen opens it.
     func openChat(of agent: AgentInstanceRecord) throws -> ChatViewModel {
-        let thread = store.thread(try store.openThread(for: agent.id))
-        return ChatViewModel(
+        chat(for: store.thread(try store.openThread(for: agent.id)), approver: approvals)
+    }
+
+    func chat(for thread: ThreadRecord?, approver: any ToolApproving) -> ChatViewModel {
+        ChatViewModel(
             thread: thread, context: context, registry: registry, settings: settings, models: models,
             toolHost: { [app] in app.host(for: $0) },
-            approver: approvals, agents: store)
+            approver: approver, agents: store)
     }
 
     func chatMessages(of agent: AgentInstanceRecord) throws -> [MessageRecord] {

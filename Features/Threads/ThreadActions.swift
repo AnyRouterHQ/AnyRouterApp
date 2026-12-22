@@ -32,18 +32,20 @@ enum ThreadActions {
     }
 
     /// Removes every thread; messages go with them (cascade). Every artifact on the device goes too; published ones still
-    /// exist on AnyRouter. The saved preview pages of private artifacts go too.
+    /// exist on AnyRouter. The saved preview pages of private artifacts go too, and so do the files the chats wrote, which
+    /// nothing else deletes. The files of a bot stay with the bot, like its memory.
     ///
     /// One record at a time: after a batch delete, the records that a reply still holds do not say that they are gone
     /// (`ChatViewModel.isGone`), and the next word of that reply would be written to one.
     static func deleteAll(in context: ModelContext, files: AttachmentStore = .shared, artifacts: ArtifactFiles = .shared,
                           previews: ArtifactPreviewCache = .shared, drafts: ChatDraftStore = .shared,
-                          chats: OpenChatsStore = .shared) {
+                          chats: OpenChatsStore = .shared, folders: WorkspaceFolders = .shared) {
         chats.deleteAll()
         drafts.removeAll()
         files.deleteAll()
         artifacts.deleteAll()
         previews.removeAll()
+        folders.deleteChats()
         for artifact in (try? context.fetch(FetchDescriptor<ArtifactRecord>())) ?? [] { context.delete(artifact) }
         for thread in (try? context.fetch(FetchDescriptor<ThreadRecord>())) ?? [] { delete(thread, withRunsIn: context) }
     }

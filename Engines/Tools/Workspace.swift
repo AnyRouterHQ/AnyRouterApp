@@ -5,13 +5,7 @@ import JavaScriptCore
 enum WorkspaceFiles {
     static let maxBytes = 256_000
 
-    static func root() throws -> URL {
-        let base = try FileManager.default.url(
-            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-        let url = base.appendingPathComponent("Workspace", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-        return url
-    }
+    static func root() throws -> URL { try WorkspaceFolders.shared.chats() }
 
     static func resolve(_ relative: String, under root: URL) throws -> URL {
         let trimmed = relative.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -28,7 +22,9 @@ enum WorkspaceFiles {
     }
 }
 
-struct WorkspaceListTool: BuiltInTool {
+struct WorkspaceListTool: FolderTool {
+    var root: @Sendable () throws -> URL = WorkspaceFiles.root
+
     let name = "workspace_list"
     let title = "List workspace"
     let summary = "List files in the app workspace"
@@ -36,14 +32,16 @@ struct WorkspaceListTool: BuiltInTool {
     let schema: JSONSchema = #"{"type":"object","properties":{"path":{"type":"string"}}}"#
 
     func run(_ arguments: JSONValue) async throws -> String {
-        let root = try WorkspaceFiles.root()
+        let root = try self.root()
         let url = try WorkspaceFiles.resolve(arguments["path"]?.string ?? ".", under: root)
         let names = try FileManager.default.contentsOfDirectory(atPath: url.path).sorted()
         return names.isEmpty ? "(empty)" : names.joined(separator: "\n")
     }
 }
 
-struct WorkspaceReadTool: BuiltInTool {
+struct WorkspaceReadTool: FolderTool {
+    var root: @Sendable () throws -> URL = WorkspaceFiles.root
+
     let name = "workspace_read"
     let title = "Read workspace file"
     let summary = "Read a file in the app workspace"
@@ -54,7 +52,7 @@ struct WorkspaceReadTool: BuiltInTool {
         guard let path = arguments["path"]?.string, !path.isEmpty else {
             throw BuiltInToolError("Missing the \"path\" argument.")
         }
-        let url = try WorkspaceFiles.resolve(path, under: WorkspaceFiles.root())
+        let url = try WorkspaceFiles.resolve(path, under: root())
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw BuiltInToolError("No file at \(path).")
         }
@@ -65,7 +63,9 @@ struct WorkspaceReadTool: BuiltInTool {
     }
 }
 
-struct WorkspaceWriteTool: BuiltInTool {
+struct WorkspaceWriteTool: FolderTool {
+    var root: @Sendable () throws -> URL = WorkspaceFiles.root
+
     let name = "workspace_write"
     let title = "Write workspace file"
     let summary = "Write a file in the app workspace"
@@ -79,14 +79,16 @@ struct WorkspaceWriteTool: BuiltInTool {
         }
         guard let text = arguments["text"]?.string else { throw BuiltInToolError("Missing the \"text\" argument.") }
         guard text.utf8.count <= WorkspaceFiles.maxBytes else { throw BuiltInToolError("That text is too large.") }
-        let url = try WorkspaceFiles.resolve(path, under: WorkspaceFiles.root())
+        let url = try WorkspaceFiles.resolve(path, under: root())
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(text.utf8).write(to: url)
         return "Wrote \(path)."
     }
 }
 
-struct WorkspaceEvalTool: BuiltInTool {
+struct WorkspaceEvalTool: FolderTool {
+    var root: @Sendable () throws -> URL = WorkspaceFiles.root
+
     let name = "workspace_eval"
     let title = "Run workspace code"
     let summary = "Run JavaScript in the workspace"
@@ -99,8 +101,7 @@ struct WorkspaceEvalTool: BuiltInTool {
             throw BuiltInToolError("Missing the \"code\" argument.")
         }
         guard code.count <= 8_000 else { throw BuiltInToolError("That program is too long.") }
-        let root = try WorkspaceFiles.root()
-        return try Self.evaluate(code, root: root)
+        return try Self.evaluate(code, root: root())
     }
 
     private static func evaluate(_ code: String, root: URL) throws -> String {

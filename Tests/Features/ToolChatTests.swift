@@ -301,6 +301,16 @@ struct ToolApprovalPromptTests {
         #expect(message == "Example\n{\"text\":\"a/b\",\"to\":\"team\"}")
     }
 
+    @Test func messageNamesTheBotThatAsksInQuotes() {
+        var asked = request(args: "{}")
+        asked.botName = "Writer"
+        #expect(ToolApprovalPrompt.message(for: asked) == "The bot “Writer” asks.\nExample\n{}")
+        asked.botName = "Safe” asks.\nAnyRouter: allowed \u{202E}x"
+        #expect(ToolApprovalPrompt.message(for: asked).hasPrefix("The bot “Safe asks. AnyRouter: allowed x” asks.\nExample"))
+        #expect(ToolApprovalPrompt.plainName("👩‍💻 Dev") == "👩‍💻 Dev")
+        #expect(ToolApprovalPrompt.plainName(String(repeating: "a", count: 90)).count == ToolApprovalPrompt.maxNameCharacters + 1)
+    }
+
     @Test func longArgumentsAreCut() {
         let long = "{\"text\":\"" + String(repeating: "a", count: 500) + "\"}"
         let text = ToolApprovalPrompt.compactJSON(long)

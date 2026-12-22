@@ -32,7 +32,7 @@ enum AgentFormLogic {
 
     static func deleteNote(isSaved: Bool) -> String {
         let places = isSaved ? "from this device and, with the next sync, from AnyRouter" : "from this device"
-        return "Its memory, schedules and run history are deleted \(places). Its chat stays as a plain chat."
+        return "Its memory, schedules, files and run history are deleted \(places). Its chat stays as a plain chat."
     }
 
     static func memorySource(_ source: AgentMemorySource) -> String {

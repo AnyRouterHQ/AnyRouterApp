@@ -80,6 +80,16 @@ struct ThreadActionsTests {
         #expect(previews.page(of: "k3Vx9TqLm2Ab7Zcd") == nil)
     }
 
+    @Test func deleteAllConversationsRemovesTheFilesOfChatsButNotThoseOfABot() throws {
+        let base = makeTempDirectory()
+        let folders = WorkspaceFolders(base: { base })
+        let ofChats = try folders.chats().appending(path: "notes.txt"), ofBot = try folders.bot("a").appending(path: "notes.txt")
+        for file in [ofChats, ofBot] { try Data("x".utf8).write(to: file) }
+        ThreadActions.deleteAll(in: try context(), folders: folders)
+        #expect(!FileManager.default.fileExists(atPath: ofChats.path))
+        #expect(FileManager.default.fileExists(atPath: ofBot.path))
+    }
+
     @Test func deleteRemovesOnlyThatThread() throws {
         let context = try context()
         let a = ThreadRecord(title: "A"), b = ThreadRecord(title: "B")

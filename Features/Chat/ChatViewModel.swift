@@ -103,7 +103,10 @@ final class ChatViewModel {
         self.save = save
         self.now = now
         self.toolHost = toolHost
-        self.approver = approver
+        self.approver = approver.map { base in
+            guard let id = thread?.agentID, let agents else { return base }
+            return BotApprover(base: base) { agents.agent(id)?.name }
+        }
         self.agents = agents
         self.isOnline = isOnline
         self.skipsToolsOffline = skipsToolsOffline
@@ -762,7 +765,8 @@ final class ChatViewModel {
         let own = user.filter { $0.origin != MessageRecord.choiceOrigin }.map(\.content)
         let offered = user.filter { $0.origin == MessageRecord.choiceOrigin }.map(\.content)
         let files = user.flatMap(\.attachments).compactMap(\.extractedText)
-        return ToolContext(attachments: all, userTexts: own + files, offeredTexts: offered, modelSource: modelSource)
+        return ToolContext(attachments: all, userTexts: own + files, offeredTexts: offered, modelSource: modelSource,
+                           botID: thread.agentID)
     }
 
     /// `memory` is what the user's message saved; its rows lead the reply. `resuming` is a run that waited for the user

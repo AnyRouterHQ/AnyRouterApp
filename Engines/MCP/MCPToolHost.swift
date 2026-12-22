@@ -12,6 +12,8 @@ struct ToolApprovalRequest: Sendable, Equatable {
     /// A first-use note about a public web service: the answer can be kept for that service, so the note shows once.
     /// No other request is remembered: a write or external call asks every time (D28, LA1).
     var canRemember = false
+    /// The bot that asks, nil in a plain chat.
+    var botName: String?
 }
 
 /// Asks the user. The chat UI implements this with a sheet; it suspends until the user decides.

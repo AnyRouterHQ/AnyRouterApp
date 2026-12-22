@@ -2,7 +2,7 @@ import Foundation
 
 /// `find_files`: the files the chats saved in the app's workspace, by words in a file's name or text (device tools D5).
 /// Only that folder is read. A card asks before every search, because no system setting stands behind it.
-struct FindFilesTool: BuiltInTool {
+struct FindFilesTool: FolderTool {
     static let defaultLimit = 10
     static let maxLimit = 25
     static let maxVisited = 5_000

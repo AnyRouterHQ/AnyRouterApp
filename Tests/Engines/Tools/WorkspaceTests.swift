@@ -11,7 +11,9 @@ struct WorkspaceTests {
     }
 
     @Test func javascriptCanWriteAndReadOnlyInsideTheWorkspace() async throws {
-        let tool = WorkspaceEvalTool()
+        let root = makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tool = WorkspaceEvalTool(root: { root })
         let wrote = try await tool.run(.object(["code": .string("workspace.write('hello.txt', 'hi'); workspace.read('hello.txt')")]))
         #expect(wrote == "hi")
         let escaped = try await tool.run(.object(["code": .string("workspace.read('../secret')")]))

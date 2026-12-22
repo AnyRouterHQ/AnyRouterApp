@@ -64,8 +64,8 @@ enum SettingsLogic {
     }
 
     static func deleteConversationsMessage(_ count: Int) -> String {
-        let what = count == 1 ? "1 conversation and its messages" : "\(count) conversations and their messages"
-        return "This deletes \(what) from this device. This can't be undone."
+        let what = count == 1 ? "1 conversation, its messages" : "\(count) conversations, their messages"
+        return "This deletes \(what) and the files that chats saved from this device. This can't be undone."
     }
 
     static func parseRepo(_ input: String) -> String? {

@@ -18,7 +18,7 @@ A bot runs on your device. With **Save to AnyRouter** on, which is how a new bot
 
 ## Your account
 
-Delete your AnyRouter account from **Settings**, the account options menu, **Delete Account**. After you confirm, the app deletes the account, keys and credits on AnyRouter and signs you out. Nothing happens on the web. Chats on this device are deleted with **Settings, Privacy, Delete All Conversations**.
+Delete your AnyRouter account from **Settings**, the account options menu, **Delete Account**. After you confirm, the app deletes the account, keys and credits on AnyRouter and signs you out. Nothing happens on the web. Chats on this device, and the files they saved, are deleted with **Settings, Privacy, Delete All Conversations**. The files of a bot are deleted with the bot.
 
 ## On the device only
 

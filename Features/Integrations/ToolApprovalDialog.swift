@@ -11,7 +11,9 @@ enum ToolApprovalPrompt {
     static let maxAddressCharacters = 2_000
 
     static func message(for request: ToolApprovalRequest) -> String {
-        var lines = [request.serverName]
+        var lines: [String] = []
+        if let bot = request.botName { lines.append("The bot “\(plainName(bot))” asks.") }
+        lines.append(request.serverName)
         if let reason = request.reason { lines.append(reason) }
         if request.urls.isEmpty {
             lines.append(compactJSON(request.call.argumentsJSON))
@@ -19,6 +21,24 @@ enum ToolApprovalPrompt {
             lines += request.urls.map { String($0.prefix(maxAddressCharacters)) }
         }
         return lines.joined(separator: "\n")
+    }
+
+    static let maxNameCharacters = 40
+
+    /// A name from the user or from the server, on one line and without the marks that end the quotation or turn the
+    /// direction of the text, so it cannot pass for words of the app.
+    static func plainName(_ name: String) -> String {
+        let line = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let kept = line.unicodeScalars.filter { scalar in
+            switch scalar.properties.generalCategory {
+            case .control, .lineSeparator, .paragraphSeparator: false
+            // The joiner inside an emoji.
+            case .format: scalar.value == 0x200D
+            default: !"“”\"".unicodeScalars.contains(scalar)
+            }
+        }
+        let plain = String(String.UnicodeScalarView(kept))
+        return plain.count > maxNameCharacters ? String(plain.prefix(maxNameCharacters)) + "…" : plain
     }
 
     static func compactJSON(_ text: String, limit: Int = maxArgumentCharacters) -> String {

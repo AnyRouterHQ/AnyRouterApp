@@ -30,7 +30,7 @@ each other and spend the allowance on talking. Rule 3 answers another known prob
 | Approvals | `ToolApprovalCenter`: one queue, one card for each call; a waiting call survives a relaunch | The card must name the bot that acts and the one that asked |
 | Data-out rules | `ExfiltrationGuard`, strict with `AgentKnowledge` in runs nobody watches | Always strict in a channel |
 | Sync and claim | Bots, memory, schedules, run summaries; unique `(schedule, due time)` on the run row. Chats are not sent | The same split and the same index |
-| Files | One `Workspace` folder for the whole app. `workspace_read` runs without asking | **Open today:** a bot with this tool reads what another bot wrote. Step 0 closes it |
+| Files | One folder for all chats and one for each bot (`WorkspaceFolders`). `workspace_read` runs without asking | A folder for the channel, beside those |
 
 **Why not a tool.** The smallest change would be an `ask_bot` tool beside `delegate_task`. It fits a cloud lead, but not Apple's
 model: that one would have to choose it among its four tool slots, the call would hold its session open while another session
@@ -223,7 +223,7 @@ All of it stays behind `ChannelsEntry.isReleased`: no row, no notification, no p
 
 | Step | Work | Tests |
 |---|---|---|
-| 0 | A workspace folder for each bot, and the bot's name on its cards. Useful without channels | Bot B cannot list or read a file of A; plain chats keep the old folder; the card names the bot |
+| 0 | **Built.** A workspace folder for each bot, and the bot's name on its cards. Useful without channels | Bot B cannot list or read a file of A; plain chats keep the old folder; the card names the bot |
 | 1 | The four records, `ChannelLogic`, the plan parser, clipping | The old store opens; every state and limit of `next`; unknown letters, extra lines, names with instructions, Vietnamese; no list shows a work chat |
 | 2 | `ChannelRunner`, app open, in turn, any model | Scripted models: three owners with their own tools, one that fails, Stop and relaunch in each step, money limit, paused member, other account, a page's request that reaches the card with both names |
 | 3 | Screens: make a channel, chat, plan card, work of a bot, `@Name`, Stop, Continue, agreement for cloud bots. **First release** | UI tests on demo data, VoiceOver on the plan card, the gate on an iPhone |

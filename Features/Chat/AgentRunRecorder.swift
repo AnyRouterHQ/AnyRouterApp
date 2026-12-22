@@ -26,6 +26,18 @@ struct PresentApprover: ToolApproving {
     }
 }
 
+/// Puts the name of the bot on what it asks for. The name is read when it asks: the user may have changed it.
+struct BotApprover: ToolApproving {
+    let base: any ToolApproving
+    let name: @MainActor @Sendable () -> String?
+
+    func decide(_ request: ToolApprovalRequest) async -> ToolDecision {
+        var named = request
+        named.botName = await name()
+        return await base.decide(named)
+    }
+}
+
 struct RunRecordingHost: ToolHost {
     let base: any ToolHost
     let order: [String]

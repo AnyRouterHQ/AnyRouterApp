@@ -32,8 +32,12 @@ struct SettingsLogicTests {
     }
 
     @Test func deleteAllConversationsSaysHowManyAndThatItCannotBeUndone() {
-        #expect(SettingsLogic.deleteConversationsMessage(1) == "This deletes 1 conversation and its messages from this device. This can't be undone.")
-        #expect(SettingsLogic.deleteConversationsMessage(12) == "This deletes 12 conversations and their messages from this device. This can't be undone.")
+        #expect(SettingsLogic.deleteConversationsMessage(1) == """
+            This deletes 1 conversation, its messages and the files that chats saved from this device. This can't be undone.
+            """)
+        #expect(SettingsLogic.deleteConversationsMessage(12) == """
+            This deletes 12 conversations, their messages and the files that chats saved from this device. This can't be undone.
+            """)
         #expect(SettingsLogic.conversationCountText(0) == "There are no conversations on this device.")
         #expect(SettingsLogic.conversationCountText(1) == "1 conversation is stored on this device.")
         #expect(SettingsLogic.conversationCountText(3) == "3 conversations are stored on this device.")

@@ -245,8 +245,9 @@ struct AgentRunnerTests {
         let path = "agent-test-\(UUID().uuidString).txt"
         let run = try await scheduledRun(rig, [("workspace_write", #"{"path":"\#(path)","text":"Hello"}"#)])
         #expect(run.status == .waitingApproval)
-        await #expect(throws: (any Error).self, "nothing was written") {
-            try await WorkspaceReadTool().run(.object(["path": .string(path)]))
+        let botID = run.agentID
+        await #expect(throws: BuiltInToolError("No file at \(path)."), "nothing was written") {
+            try await WorkspaceReadTool(root: { try WorkspaceFolders.shared.bot(botID) }).run(.object(["path": .string(path)]))
         }
         let unasked: Set = [
             NotesLogic.name, ArtifactToolLogic.createName, ArtifactToolLogic.updateName, SkillProposalLogic.toolName,

@@ -328,8 +328,8 @@ enum AgentParts {
         }
     }
 
-    /// Removes an agent's memory, runs and schedules. Its chat stays as a plain chat, and an item it shared with the other
-    /// agents stays theirs. AnyRouter drops its own copies when the agent is deleted there.
+    /// Removes an agent's memory, runs, schedules and files. Its chat stays as a plain chat, and an item it shared with the
+    /// other agents stays theirs. AnyRouter drops its own copies when the agent is deleted there.
     static func remove(of id: String, in context: ModelContext) throws {
         for item in try memory(of: id, in: context) {
             if item.scope == .user { item.agentID = nil } else { context.delete(item) }
@@ -337,6 +337,7 @@ enum AgentParts {
         for run in try runs(of: id, in: context) { context.delete(run) }
         for schedule in try schedules(of: id, in: context) { context.delete(schedule) }
         for thread in try threads(of: id, in: context) { thread.agentID = nil }
+        WorkspaceFolders.shared.deleteBot(id)
     }
 
     /// AnyRouter no longer has the agent, so it has none of its parts either. The agent stays here, whole; if it is saved
