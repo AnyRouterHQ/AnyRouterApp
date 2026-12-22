@@ -150,6 +150,23 @@ struct ChannelRunnerTests {
         #expect(team.rig.store.runs(for: team.lead).map(\.status) == [.cancelled], "it planned and never answered")
     }
 
+    /// The limit is looked at between two steps, and a task may ask four more times before the next one.
+    @Test func aTaskThatUsesUpTheMoneyGetsNoMoreTools() async throws {
+        let spent = AgentStepScript.Step.parts([
+            .toolCall(ToolCall(id: "c1", name: "read_page", argumentsJSON: "{}")), .usage(Usage(input: 900, output: 100, costUSD: 0.2)),
+            .finish(reason: "tool_calls"),
+        ])
+        let team = try await makeTeam([spent, .text("At 9")]) { index, draft in
+            if index == 1 { (draft.modelRef, draft.setup.toolNames) = ("anyrouter/auto", ["read_page"]) }
+        }
+        try team.rig.useTools([AgentPageTool(sent: Counter(), name: "read_page")])
+        team.rig.store.isSignedIn = { true }
+        let request = try team.runner.ask("When?", in: team.channel.id, to: team.finder)
+        await team.finish()
+        #expect(team.rig.script.requests.map(\.toolChoice) == [.auto, .none], "it answers with what it has")
+        #expect(request.status == .done && team.answer(request)?.content == "At 9")
+    }
+
     // MARK: - Who works
 
     @Test func whoCannotWorkIsLeftOutWithTheReason() async throws {

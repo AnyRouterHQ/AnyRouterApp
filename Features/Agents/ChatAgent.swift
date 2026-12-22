@@ -13,7 +13,7 @@ struct ChatAgent {
     var toolNames: [String]? { setup.toolNames }
     /// The user's own words outside the chat: an address in them may be opened without asking.
     var userTexts: [String] { [setup.goal, setup.instructions] + (work?.userTexts ?? []) }
-    var stops: [StopCondition] { [.steps(setup.maxToolRounds), .repeatedCall] }
+    var stops: [StopCondition] { [.steps(setup.maxToolRounds), .repeatedCall] + (work?.stops ?? []) }
 
     /// What it remembers for itself stays out of a channel, unless the user allowed it there.
     private var memory: [AgentMemoryItem] {

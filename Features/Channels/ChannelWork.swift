@@ -11,12 +11,14 @@ struct ChannelWork {
     private let isAnswer: Bool
     private let askedByID: String?
     private let instruction: String
+    private let isCloud: Bool
 
     /// Values, because the channel can be deleted while the reply is written.
     init(store: AgentStore, task: ChannelTaskRecord) {
         self.store = store
         (usesOwnMemory, isAnswer) = (task.usesOwnMemory, task.isAnswer)
         (requestID, ownerID, askedByID, instruction) = (task.requestID, task.ownerID, task.askedByID, task.instruction)
+        isCloud = store.chat(ofTask: task.id)?.modelID.flatMap(AgentRunnerLogic.source) == .anyrouter
     }
 
     /// The user's messages that the agent may read. What a bot wrote is never here, also when the user sent it as a choice, so
@@ -25,6 +27,20 @@ struct ChannelWork {
         guard let (_, question, member) = place else { return [] }
         return ([question] + store.messages(besides: question, for: member))
             .filter { $0.role == .user && $0.origin != MessageRecord.choiceOrigin }.map(\.content)
+    }
+
+    /// The limits of a request are looked at between its steps, and one task can ask a cloud model several times. The round that
+    /// uses up what is left is the last one with tools.
+    var stops: [StopCondition] {
+        guard let request = store.request(requestID), let channel = store.channel(request.channelID), isCloud else { return [] }
+        let money = channel.setup.moneyLimitUSD - request.costUSD
+        return [
+            .tokenBudget(max(0, ChannelLimits.cloudTokens - request.cloudTokens)),
+            StopCondition { progress in
+                guard let cost = progress.usage?.costUSD, cost > 0, NSDecimalNumber(decimal: cost).doubleValue >= money else { return nil }
+                return progress.round + 1
+            },
+        ]
     }
 
     /// Goes in front of the user's message.
