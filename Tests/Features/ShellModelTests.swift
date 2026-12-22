@@ -241,9 +241,80 @@ struct ShellModelTests {
         #expect(!shell.isChatOpen)
     }
 
+    // MARK: - Bots
+
+    /// A compact window whose bot "a" has the chat that is returned.
+    private func shellWithBot() -> (shell: ShellModel, chat: UUID) {
+        let shell = ShellModel(), chat = UUID()
+        shell.agentOfChat = { $0 == chat ? "a" : nil }
+        shell.layoutChanged(isRegular: false)
+        return (shell, chat)
+    }
+
+    @Test func botsIsATabWhereThereAreTabs() {
+        let (shell, _) = shellWithBot()
+        shell.open(.apps, closeSidebar: false)
+        shell.open(.agents, closeSidebar: false)
+        #expect(shell.selectedTab == .bots && shell.routeSheet == nil, "no sheet over the tab")
+    }
+
+    /// Whatever opens it: the list, a notification, a search. Only one tab may hold the chat screen.
+    @Test func aBotsChatOpensInTheBotsTabWithBackToTheList() {
+        let (shell, chat) = shellWithBot()
+        shell.select(threadID: chat, closeSidebar: true)
+        #expect(shell.selectedTab == .bots && shell.agentPath == [.chat("a")])
+        #expect(shell.selectedThreadID == chat && !shell.isChatOpen)
+        shell.select(threadID: UUID(), closeSidebar: true)
+        #expect(shell.selectedTab == .chats && shell.isChatOpen && shell.agentPath.isEmpty, "a plain chat takes the chat screen back")
+        shell.launched(restoring: nil, backgroundedAt: nil, now: Date(), delay: .never)
+        shell.selectedThreadID = nil
+        shell.launched(restoring: chat, backgroundedAt: nil, now: Date(), delay: .never)
+        #expect(shell.selectedTab == .bots && shell.agentPath == [.chat("a")], "a launch opens it there too")
+    }
+
+    @Test func aChatOpenedFromABotsPageGoesBackToThatPage() {
+        let (shell, chat) = shellWithBot()
+        shell.openAgents([.agent("a")])
+        shell.select(threadID: chat, closeSidebar: true)
+        #expect(shell.agentPath == [.agent("a"), .chat("a")])
+        shell.agentPath.append(.agent("a"))
+        shell.select(threadID: chat, closeSidebar: true)
+        #expect(shell.agentPath == [.agent("a"), .chat("a")], "the chat that is open already is not opened twice")
+        shell.openAgents([.agent("b"), .memory("b"), .runs("b"), .run(agentID: "b", runID: "r")])
+        shell.select(threadID: chat, closeSidebar: true)
+        #expect(shell.agentPath == [.chat("a")], "the pages of another bot are not behind it")
+    }
+
+    @Test func aWideWindowShowsBotsAsASheetAndTheirChatsBesideTheSidebar() {
+        let (shell, chat) = shellWithBot()
+        shell.openAgents([.agent("a")])
+        shell.select(threadID: chat, closeSidebar: true)
+        shell.layoutChanged(isRegular: true)
+        #expect(shell.agentPath == [.agent("a")], "the wide window has the chat in its detail")
+        shell.select(threadID: chat, closeSidebar: true)
+        #expect(shell.isChatOpen && shell.agentPath == [.agent("a")])
+        shell.openAgents([])
+        #expect(shell.isAgentsPresented)
+        shell.layoutChanged(isRegular: false)
+        #expect(!shell.isAgentsPresented && shell.selectedTab == .bots, "the sheet becomes the tab")
+    }
+
+    @Test func theSidebarCommandFlipsBetweenTheChatAndItsList() {
+        let (shell, chat) = shellWithBot()
+        shell.toggleChatAndList()
+        #expect(!shell.isChatOpen)
+        shell.toggleChatAndList()
+        #expect(shell.isChatOpen)
+        shell.select(threadID: chat, closeSidebar: false)
+        shell.toggleChatAndList()
+        #expect(shell.selectedTab == .bots && shell.agentPath.isEmpty)
+        shell.toggleChatAndList()
+        #expect(shell.agentPath == [.chat("a")])
+    }
+
     @Test func everyTabHasATitleAndASymbol() {
         let titles = RootTab.allCases.map(\.title)
-        #expect(titles == ["Chats", "Apps", "Models", "Settings"])
+        #expect(titles == ["Chats", "Bots", "Apps", "Models", "Settings"])
         #expect(RootTab.allCases.allSatisfy { !$0.systemImage.isEmpty })
     }
 }

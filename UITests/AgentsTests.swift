@@ -2,14 +2,11 @@ import UIKit
 import XCTest
 
 extension XCUIApplication {
-    /// The row that opens Bots. iPhone: first in the Apps tab. iPad: above Apps in the sidebar.
+    /// iPhone: the Bots tab. iPad: the row above Apps in the sidebar.
     func showAgents() {
-        let apps = appsEntry
-        revealSidebar(whenVisible: apps)
-        if UIDevice.current.userInterfaceIdiom == .phone { apps.tap() }
-        let row = buttons["sidebar-agents"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Bots row is listed")
-        row.tap()
+        let entry = UIDevice.current.userInterfaceIdiom == .phone ? tabBars.buttons["Bots"] : buttons["sidebar-agents"]
+        revealSidebar(whenVisible: entry)
+        entry.tap()
         XCTAssertTrue(navigationBars["Bots"].waitForExistence(timeout: 10), "Bots opens")
     }
 

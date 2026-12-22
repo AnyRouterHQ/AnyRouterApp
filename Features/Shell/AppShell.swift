@@ -25,7 +25,7 @@ struct AppShell: View {
         .sheet(isPresented: Bindable(shell).isPaperPresented) { PaperSheet().presentationSizing(.page) }
         .fullScreenCover(isPresented: searchBinding(whenRegular: false)) { ThreadSearchScreen() }
         .sheet(isPresented: searchBinding(whenRegular: true)) { ThreadSearchScreen().presentationSizing(.page) }
-        .onChange(of: isRegular, initial: true) { shell.hasSettingsTab = !isRegular }
+        .onChange(of: isRegular, initial: true) { shell.layoutChanged(isRegular: isRegular) }
         .onAppear { restoreSelection() }
         .onChange(of: shell.selectedThreadID) { _, id in storedThread = id?.uuidString ?? "" }
     }
@@ -41,6 +41,9 @@ struct AppShell: View {
     /// "Start a new chat after". The time away is read here, in the same step as the restore: a separate launch check
     /// could run first, forget the time away, and then this restore reopened the old thread.
     private func restoreSelection() {
+        shell.agentOfChat = { [context] in Self.agentID(ofChat: $0, in: context) }
+        // Whichever comes first, this or `onChange`: a bot's chat has to know whether there is a Bots tab.
+        shell.layoutChanged(isRegular: isRegular)
         shell.launched(restoring: storedThreadIfItExists(), backgroundedAt: settings.lastBackgroundedAt,
                        now: .now, delay: settings.newChatDelay)
         settings.lastBackgroundedAt = nil
@@ -51,6 +54,12 @@ struct AppShell: View {
         var descriptor = FetchDescriptor<ThreadRecord>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return ((try? context.fetchCount(descriptor)) ?? 0) > 0 ? id : nil
+    }
+
+    private static func agentID(ofChat id: UUID, in context: ModelContext) -> String? {
+        var descriptor = FetchDescriptor<ThreadRecord>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return AgentsEntry.isShown ? (try? context.fetch(descriptor))?.first?.agentID : nil
     }
 }
 
@@ -79,24 +88,25 @@ private struct PadShell: View {
     }
 }
 
-/// The compact root: four tabs, as in Messages and Settings. A chat hides the tab bar and Back returns to the list.
+/// The compact root: five tabs, as in Messages and Settings. A chat hides the tab bar and Back returns to the list.
 private struct PhoneShell: View {
     @Environment(ShellModel.self) private var shell
+    @Environment(AppState.self) private var app
 
     var body: some View {
         TabView(selection: Bindable(shell).selectedTab) {
             Tab(RootTab.chats.title, systemImage: RootTab.chats.systemImage, value: RootTab.chats) { ChatsTab() }
+            if AgentsEntry.isShown {
+                Tab(RootTab.bots.title, systemImage: RootTab.bots.systemImage, value: RootTab.bots) { AgentsSheet(isTab: true) }
+                    .badge(app.agents.waitingCount)
+            }
             Tab(RootTab.apps.title, systemImage: RootTab.apps.systemImage, value: RootTab.apps) { AppsSheet(isTab: true) }
             Tab(RootTab.models.title, systemImage: RootTab.models.systemImage, value: RootTab.models) { HubSheet(showsClose: false) }
             Tab(RootTab.settings.title, systemImage: RootTab.settings.systemImage, value: RootTab.settings) {
                 SettingsScreen(showsClose: false)
             }
         }
-        // The keyboard command that toggles the sidebar flips between the chat and the list.
-        .onChange(of: shell.sidebarToggleRequest) {
-            shell.selectedTab = .chats
-            shell.isChatOpen.toggle()
-        }
+        .onChange(of: shell.sidebarToggleRequest) { shell.toggleChatAndList() }
     }
 }
 
@@ -126,7 +136,7 @@ private struct Detail: View {
     }
 }
 
-private struct ChatDestination: View {
+struct ChatDestination: View {
     var body: some View {
         // A bar under the navigation bar. An inset draws in the bar's space and covers Back, the title and New chat.
         ChatScreen()

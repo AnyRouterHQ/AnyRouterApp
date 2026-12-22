@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The way into Bots: first in the Apps tab on iPhone, above Apps in the iPad sidebar. Both places draw this row, so
-/// moving Bots to a tab of its own means a `RootTab` with `AgentsSheet(showsClose: false)` and no row.
+/// The way into Bots in the iPad sidebar, above Apps. On iPhone Bots is a tab.
 struct AgentsEntry: View {
-    /// Everything of agents that a user or iOS can reach asks `isShown`: this row, wake-ups, background time, notifications
+    /// Everything of agents that a user or iOS can reach asks `isShown`: this row, the tab, wake-ups, background time, notifications
     /// and the Run Bot action. It goes with `RunAgentIntent.isDiscoverable`, which has to be a literal. Off, only demo data
     /// and the UI tests see the row.
     static let isReleased = true

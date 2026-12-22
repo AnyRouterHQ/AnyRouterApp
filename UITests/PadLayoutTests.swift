@@ -85,7 +85,7 @@ final class PadLayoutTests: XCTestCase {
         // Split View and Slide Over cannot be scripted; -ARSizeClass compact gives the app the size class they give it.
         let app = launch(["-ARSizeClass", "compact"], orientation: .landscapeLeft)
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "compact width takes the tab bar")
-        XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "the phone's four tabs are on screen")
+        XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "the phone's tabs are on screen")
         XCTAssertFalse(element(app, "sidebar.header").exists, "no split view column")
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 8), "the Settings tab opens")

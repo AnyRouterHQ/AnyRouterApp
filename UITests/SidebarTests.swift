@@ -8,12 +8,12 @@ final class SidebarTests: XCTestCase {
 
     private func launch() -> XCUIApplication { .launchedOnDemoData(appearance: "light") }
 
-    func testTabBarHoldsTheFourRootTabs() throws {
+    func testTabBarHoldsTheRootTabs() throws {
         try XCTSkipUnless(isPhone, "iPad uses the split view")
         let app = launch()
         let list = app.buttons["sidebar.compose"]
         app.revealSidebar(whenVisible: list)
-        for tab in ["Chats", "Apps", "Models", "Settings"] {
+        for tab in ["Chats", "Bots", "Apps", "Models", "Settings"] {
             XCTAssertTrue(app.tabBars.buttons[tab].exists, "the \(tab) tab is in the tab bar")
         }
         XCTAssertEqual(app.searchFields.count, 0, "the list has no inline search field")

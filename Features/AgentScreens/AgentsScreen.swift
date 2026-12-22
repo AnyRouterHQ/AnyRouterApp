@@ -1,29 +1,40 @@
 import SwiftUI
 
 enum AgentRoute: Hashable {
+    /// Only in the Bots tab. A regular-width window shows the chat beside the sidebar.
+    case chat(String)
     case agent(String)
     case memory(String)
     case runs(String)
     case run(agentID: String, runID: String)
+
+    var agentID: String {
+        switch self {
+        case .chat(let id), .agent(let id), .memory(let id), .runs(let id), .run(let id, _): id
+        }
+    }
+
+    var isChat: Bool { if case .chat = self { true } else { false } }
 }
 
+/// The Bots tab on iPhone, and the sheet that the sidebar row opens on iPad.
 struct AgentsSheet: View {
-    /// The sheet has a close button; a tab would not.
-    var showsClose = true
+    var isTab = false
 
+    @Environment(ShellModel.self) private var shell
     @Environment(\.dismiss) private var dismiss
-    @State private var path: [AgentRoute] = []
 
     var body: some View {
-        NavigationStack(path: $path) {
-            AgentsScreen { path = [.agent($0)] }
+        NavigationStack(path: Bindable(shell).agentPath) {
+            AgentsScreen { shell.agentPath = [.agent($0)] }
                 .toolbar {
-                    if showsClose {
+                    if !isTab {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                     }
                 }
                 .navigationDestination(for: AgentRoute.self) { route in
                     switch route {
+                    case .chat: ChatDestination().toolbar(.hidden, for: .tabBar)
                     case .agent(let id): AgentScreen(id: id)
                     case .memory(let id): AgentMemoryScreen(agentID: id)
                     case .runs(let id): AgentRunsScreen(agentID: id)
