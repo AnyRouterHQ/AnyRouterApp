@@ -47,6 +47,8 @@ final class AppState {
     let decisions: DecisionsStore
     /// The user's persistent agents. `AnyRouterApp` attaches the data store once it is open.
     let agents: AgentStore
+    /// Runs the agents by themselves. Nil with demo data, where nothing runs.
+    @ObservationIgnored private(set) var agentRunner: AgentRunner?
     /// The cloud image reader for Extract, given a file name; nil while signed out. Never handed to a tool.
     @ObservationIgnored var cloudOCR: (String?) -> (any ImageTextReading)? = { _ in nil }
     /// The sign-in key, read only by the Skills page to sync the user's hub skills. Never handed to a model or a tool.
@@ -230,6 +232,13 @@ final class AppState {
             speechToText: { model, folder in WhisperKitSpeechToText.installed(model: model, folder: folder) }, for: .whisperKit)
         voice.register(
             textToSpeech: { model, folder in TTSKitTextToSpeech.installed(model: model, folder: folder) }, for: .ttsKit)
+        let runner = AgentRunner(
+            store: agentStore, registry: registry, settings: settings, models: modelStore,
+            toolHost: { [tools] in tools.makeHost(approver: $0.approver ?? UnattendedApprover(), context: $0) },
+            skipsToolsOffline: { [tools] in tools.skipsOffline($0) },
+            isOnline: { [network] in await network.currentlyOnline() })
+        agentRunner = runner
+        agentStore.startRun = { [weak runner] id in _ = try await runner?.start(id) }
         // Takes up a voice download the system kept running (or finished) while the app was gone.
         Task { [voice] in voice.restoreDownloads() }
         telemetry.track(.appOpen)

@@ -88,4 +88,16 @@ enum AgentLimits {
     static let schedulePromptLength = 4_000
     static let intervalMinutes = 60
     static let intervalMinutesMax = 366 * 24 * 60
+    static let runsPerDay = 200
+    static let runSummaryLength = 2_000
+    static let deviceNameLength = 120
+
+    /// The start of `text` that fits. A character is never cut in two.
+    static func clip(_ text: String, to limit: Int) -> String {
+        var length = 0
+        return String(text.prefix { character in
+            length += character.utf16.count
+            return length <= limit
+        })
+    }
 }

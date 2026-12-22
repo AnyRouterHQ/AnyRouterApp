@@ -92,6 +92,8 @@ struct ChatScreen: View {
         .onChange(of: shell.inbound?.id) { applyInbound() }
         // A chat restored at launch can open before the device models are listed; its waiting run goes on once they are.
         .onChange(of: models.models.map(\.id)) { chat?.resumeWaitingRun() }
+        // An agent's run that stopped to ask while its chat is open shows its card at once.
+        .onChange(of: app.agents.waitingAgentIDs) { chat?.resumeWaitingRun() }
         .toolApprovalDialog(app.toolApprovals) { callID in
             chat?.messages.last?.toolSteps.contains { $0.call.id == callID } ?? false
         }
@@ -142,7 +144,7 @@ struct ChatScreen: View {
     private func prepare() {
         if let chat, chat.thread?.id == shell.selectedThreadID { return }
         chat?.summarizeForMemory()
-        chat?.stop()
+        chat?.leave()
         let thread = shell.selectedThreadID.flatMap(fetchThread)
         let model = ChatViewModel(thread: thread, context: context, registry: registry,
                                   settings: settings, models: models,
@@ -156,7 +158,8 @@ struct ChatScreen: View {
                                       isOn: { [app] in app.tools.canPreSearch(modelSource: $0) },
                                       search: { [app] query, context in
                                           await app.tools.preSearch(query: query, approver: app.toolApprovals, context: context)
-                                      }))
+                                      }),
+                                  agents: app.agents)
         model.onThreadCreated = { [shell] id in shell.selectedThreadID = id }
         // "Read replies aloud" reads the end of a reply from here, also when a queued message starts the next one at once.
         model.onReplyEnded = { [app] id, text in

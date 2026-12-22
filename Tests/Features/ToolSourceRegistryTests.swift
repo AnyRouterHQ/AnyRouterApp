@@ -126,6 +126,24 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertEqual(listed, device + ["read_attachment", "ocr_image"] + exa + docs)
     }
 
+    /// The user chose an agent's tools for it, so the switches of the chats do not take one away or add one.
+    func testAnAgentsToolsAreTheOnesChosenForItWhateverTheSwitchesSay() {
+        let registry = makeRegistry()
+        registry.setSource(ToolSourceCatalog.exa, on: false)
+        registry.setSource(ToolSourceCatalog.device, on: false)
+        var context = ToolContext(modelSource: .anyrouter)
+        context.toolNames = ["calculator", "web_search_exa", "not_there"]
+        XCTAssertEqual(registry.makeHost(approver: Refuses(), context: context)?.specs.map(\.name), ["calculator", "web_search_exa"])
+        context.forcedSourceIDs = ["mslearn"]
+        context.onlyForced = false
+        XCTAssertEqual(
+            registry.makeHost(approver: Refuses(), context: context)?.specs.map(\.name),
+            ["calculator", "web_search_exa", "microsoft_docs_search", "microsoft_docs_fetch"], "a source named in the message joins")
+        context.toolNames = []
+        context.forcedSourceIDs = []
+        XCTAssertNil(registry.makeHost(approver: Refuses(), context: context), "no tool chosen means none")
+    }
+
     func testNamingASourceWithNothingConnectedOffersNothing() {
         XCTAssertNil(forcedNames(makeRegistry(), ["anyrouter"]))
     }

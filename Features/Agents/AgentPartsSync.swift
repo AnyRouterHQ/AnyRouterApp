@@ -295,14 +295,17 @@ final class AgentPartsSyncer {
 
     private func pushRun(_ id: String, of agent: String) async throws -> Bool {
         guard let waiting = try storedRun(id), waiting.isDirty else { return true }
-        if !waiting.isOnServer {
+        let isNew = !waiting.isOnServer
+        if isNew {
             let schedule = waiting.scheduleID
             do {
                 _ = try await client.startRun(waiting.start, of: agent, tokens: tokens)
                 try storedRun(id)?.isOnServer = true
             } catch let refused as AgentRefused where refused.code == .runClaimed {
-                // Both devices ran the slot, this one without a network. Its run stays in the history here.
-                try storedRun(id)?.isDirty = false
+                // Both devices ran the slot, this one without a network. Its run stays in the history here, unless it has
+                // not even started.
+                guard let run = try storedRun(id) else { return true }
+                if run.isReserved { context.delete(run) } else { run.isDirty = false }
                 return true
             } catch let refused as AgentRefused where refused.code == .agentPaused || refused.code == .runLimit {
                 // The server takes no run of this agent now. They go out once it is resumed, or on another day.
@@ -318,7 +321,7 @@ final class AgentPartsSyncer {
         }
         guard let run = try storedRun(id) else { return true }
         let sent = run.updatedAt
-        if run.status != .running {
+        if run.status != .running || !isNew {
             do {
                 _ = try await client.changeRun(id, run.change, of: agent, tokens: tokens)
             } catch let refused as AgentRefused where refused.code == .runFinal {
@@ -349,18 +352,9 @@ extension AgentInstanceRun {
             modelRef: modelRef, deviceId: deviceID, deviceName: deviceName)
     }
 
-    /// The server refuses a summary of more than 2,000 UTF-16 units. A character is never cut in two.
-    private static func shortSummary(_ text: String) -> String {
-        var length = 0
-        return String(text.prefix { character in
-            length += character.utf16.count
-            return length <= 2_000
-        })
-    }
-
     fileprivate var change: AgentRunChange {
         AgentRunChange(
-            status: statusRaw, summary: summary.map(Self.shortSummary), errorCode: errorCode,
+            status: statusRaw, summary: summary.map { AgentLimits.clip($0, to: AgentLimits.runSummaryLength) }, errorCode: errorCode,
             usage: AgentRunUsage(input: inputTokens, output: outputTokens, costUsd: costUSD), toolCalls: toolCalls)
     }
 }

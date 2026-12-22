@@ -1,0 +1,49 @@
+import Foundation
+
+/// How a run ended, read from the reply it wrote. A run that hit a limit or gave no answer is failed, never quietly done.
+struct AgentRunOutcome: Equatable, Sendable {
+    var status: AgentInstanceRunStatus
+    var failure: AgentRunFailure?
+}
+
+enum AgentRunOutcomeLogic {
+    /// The answer to a tool call past the agent's limit, for a model that runs its own tool loop.
+    static let limitText = "This run has made all the tool calls it may make. Answer with what you have."
+    static let summaryLength = 1_000
+
+    /// `stopped` means that the user, or the deletion of the chat, ended the reply. Nil without a reply to read.
+    @MainActor
+    static func outcome(of reply: MessageRecord?, stopped: Bool, maxToolRounds: Int) -> AgentRunOutcome {
+        if let failure = reply?.failure { return AgentRunOutcome(status: .failed, failure: runFailure(failure.kind)) }
+        if stopped { return AgentRunOutcome(status: .cancelled) }
+        guard let reply, !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return AgentRunOutcome(status: .failed, failure: .other)
+        }
+        // The last round is the answer.
+        let rounds = reply.sentRounds.dropLast()
+        let usedAllRounds = !rounds.isEmpty && rounds.count >= maxToolRounds
+        let usedAllCalls = reply.toolSteps.contains { $0.result?.text == limitText }
+        if usedAllRounds || usedAllCalls { return AgentRunOutcome(status: .failed, failure: .toolRoundLimit) }
+        if rounds.contains(where: { $0.results.contains { $0.text == Agent.thirdCallText } }) {
+            return AgentRunOutcome(status: .failed, failure: .other)
+        }
+        return AgentRunOutcome(status: .done)
+    }
+
+    static func runFailure(_ kind: ReplyFailure.Kind) -> AgentRunFailure {
+        switch kind {
+        case .offline: .offline
+        case .signedOut: .signedOut
+        case .outOfCredits: .noCredit
+        case .modelUnavailable, .localOutOfMemory, .localLoadFailed, .localNeedsMemoryCapability: .modelUnavailable
+        case .timeout, .rateLimited, .contextTooLong, .toolFailed, .cancelled, .unknown, .interrupted, .declined: .other
+        }
+    }
+
+    /// The start of the answer, for the run's row. Nil when there is no text.
+    static func summary(of text: String) -> String? {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.count > summaryLength else { return clean.isEmpty ? nil : clean }
+        return String(clean.prefix(summaryLength)) + "…"
+    }
+}

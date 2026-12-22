@@ -1,0 +1,353 @@
+import Foundation
+import SwiftData
+
+/// What AnyRouter says when this device asks for the slot of a schedule.
+enum AgentRunClaim: Equatable, Sendable {
+    case claimed
+    /// No answer, or nobody to ask. The run goes on: two devices without a network may both run a slot.
+    case unknown
+    /// Another device has the slot, or the schedule was deleted.
+    case taken
+    case paused, overLimit
+}
+
+/// The records of what an agent did: a run starts with a reply in the agent's chat and ends with it.
+extension AgentStore {
+    static let deviceKey = "agents.deviceID"
+
+    /// A random name of this device, so another one can tell whose run it is.
+    var deviceID: String {
+        if let known = hints?.string(forKey: Self.deviceKey) { return known }
+        let new = UUID().uuidString.lowercased()
+        hints?.set(new, forKey: Self.deviceKey)
+        return new
+    }
+
+    // MARK: - For the screens
+
+    /// Newest first. A run that has only its slot so far is not shown.
+    func runs(for id: String) -> [AgentInstanceRun] {
+        fetch(#Predicate<AgentInstanceRun> { $0.agentID == id }, by: SortDescriptor(\.startedAt, order: .reverse))
+            .filter { !$0.isReserved || $0.status.isFinal }
+    }
+
+    /// False where nothing can run an agent, so "Run Now" shows as disabled.
+    var canRunNow: Bool { startRun != nil }
+
+    /// Returns when the run has started, and throws why it cannot. The run shows how it goes on.
+    func runNow(_ id: String) async throws {
+        guard try owned(id).status == .active else { throw AgentStoreError.paused }
+        guard let startRun else { throw AgentStoreError.cannotRunYet }
+        try await startRun(id)
+    }
+
+    /// Ends a run that is going or waits for an answer. A run that already ended stays as it is.
+    func stopRun(_ runID: String, now: Date = Date()) throws {
+        guard let run = run(runID) else { throw AgentStoreError.notFound }
+        guard !run.status.isFinal else { return }
+        try change { _ in
+            run.status = .cancelled
+            run.endedAt = now
+            Self.mark(run, now)
+        }
+        if let messageID = run.messageID { try endReply(messageID) }
+    }
+
+    func run(_ id: String) -> AgentInstanceRun? {
+        fetch(#Predicate<AgentInstanceRun> { $0.id == id }, by: SortDescriptor(\.startedAt)).first
+    }
+
+    // MARK: - Replies
+
+    /// What the agent of a chat adds to its replies, nil for a plain chat.
+    func chatAgent(for thread: ThreadRecord) -> ChatAgent? {
+        guard let id = thread.agentID, let record = agent(id) else { return nil }
+        return ChatAgent(store: self, id: id, setup: record.setup)
+    }
+
+    /// The reply asked for something nobody was there to allow.
+    func replyWaits(_ messageID: UUID, now: Date = Date()) {
+        move(messageID, to: .waitingApproval, now)
+    }
+
+    func replyGoesOn(_ messageID: UUID, now: Date = Date()) {
+        move(messageID, to: .running, now)
+    }
+
+    private func move(_ messageID: UUID, to status: AgentInstanceRunStatus, _ now: Date) {
+        guard let run = openRun(writing: messageID), run.status != status else { return }
+        try? change { _ in
+            run.status = status
+            Self.mark(run, now)
+        }
+    }
+
+    /// The chat writes the reply again, so the run follows the new one.
+    func replyReplaced(_ messageID: UUID, by new: UUID) {
+        guard let run = openRun(writing: messageID) else { return }
+        try? change { _ in run.messageID = new }
+    }
+
+    func replyEnded(_ messageID: UUID, stopped: Bool, now: Date = Date()) {
+        guard let run = openRun(writing: messageID) else { return }
+        try? change { _ in settle(run, stopped: stopped, now) }
+    }
+
+    /// Ends the replies that an agent about to be deleted is writing.
+    func stopReplies(of id: String) {
+        guard let context, let threads = try? AgentParts.threads(of: id, in: context) else { return }
+        let waiting = waitingReplies
+        for message in threads.flatMap(\.messages) where waiting.contains(message.id) || LiveReplies.shared.ids.contains(message.id) {
+            try? endReply(message.id)
+        }
+    }
+
+    /// Stops a reply that is being written, or gives up one that waits for an answer.
+    private func endReply(_ messageID: UUID) throws {
+        if LiveReplies.shared.ids.contains(messageID) {
+            LiveReplies.shared.stop(messageID)
+            return
+        }
+        try change { context in
+            for saved in stored(AgentRunRecord.self) where saved.messageID == messageID { context.delete(saved) }
+            guard let reply = message(messageID) else { return }
+            reply.failure = nil
+            reply.toolSteps = reply.toolSteps.map { step in
+                guard step.result == nil else { return step }
+                var ended = step
+                ended.result = ToolResult(
+                    callID: step.call.id, name: step.call.name, text: ToolRowLogic.cancelledText, isError: true)
+                return ended
+            }
+        }
+    }
+
+    /// Puts right what a closed app left behind: a run whose reply is no longer written has ended, one whose reply waits
+    /// for an answer waits, and a kept slot that a newer one replaced is given up.
+    func settleRuns(now: Date = Date()) {
+        let live = LiveReplies.shared.ids, waiting = waitingReplies
+        let left = openRuns.filter { run in
+            guard let id = run.messageID, !live.contains(id) else { return run.isReserved && !isDue(run, now) }
+            return !waiting.contains(id) || run.status != .waitingApproval
+        }
+        guard !left.isEmpty else { return }
+        try? change { context in
+            for run in left {
+                if let id = run.messageID {
+                    if waiting.contains(id) {
+                        run.status = .waitingApproval
+                        Self.mark(run, now)
+                    } else {
+                        settle(run, stopped: message(id) == nil, now)
+                    }
+                } else if run.isOnServer {
+                    run.status = .cancelled
+                    run.endedAt = now
+                    Self.mark(run, now)
+                } else {
+                    context.delete(run)
+                }
+            }
+        }
+    }
+
+    private func settle(_ run: AgentInstanceRun, stopped: Bool, _ now: Date) {
+        let reply = run.messageID.flatMap(message)
+        let setup = agent(run.agentID)?.setup ?? AgentConfig()
+        let outcome = AgentRunOutcomeLogic.outcome(of: reply, stopped: stopped, maxToolRounds: setup.maxToolRounds)
+        run.status = outcome.status
+        run.failure = outcome.failure
+        run.endedAt = now
+        if let reply {
+            run.summary = AgentRunOutcomeLogic.summary(of: reply.content)
+            run.toolCalls = reply.toolSteps.count
+            run.inputTokens = reply.metadata?.promptTokens ?? 0
+            run.outputTokens = reply.metadata?.completionTokens ?? 0
+            if let cost = reply.metadata?.costUSD, cost > 0 { run.costUSD = NSDecimalNumber(decimal: cost).doubleValue }
+        }
+        Self.mark(run, now)
+    }
+
+    private static func mark(_ run: AgentInstanceRun, _ now: Date) {
+        run.updatedAt = now
+        run.isDirty = true
+    }
+
+    func thread(_ id: UUID) -> ThreadRecord? {
+        fetch(#Predicate<ThreadRecord> { $0.id == id }, by: SortDescriptor(\.createdAt)).first
+    }
+
+    private func message(_ id: UUID) -> MessageRecord? {
+        fetch(#Predicate<MessageRecord> { $0.id == id }, by: SortDescriptor(\.createdAt)).first
+    }
+
+    private var openRuns: [AgentInstanceRun] {
+        let (running, waiting) = (AgentInstanceRunStatus.running.rawValue, AgentInstanceRunStatus.waitingApproval.rawValue)
+        return fetch(
+            #Predicate<AgentInstanceRun> { $0.statusRaw == running || $0.statusRaw == waiting }, by: SortDescriptor(\.startedAt))
+    }
+
+    private func openRun(writing messageID: UUID) -> AgentInstanceRun? { openRuns.first { $0.messageID == messageID } }
+
+    /// The replies that wait for the user's answer.
+    private var waitingReplies: Set<UUID> {
+        Set(stored(AgentRunRecord.self).filter { $0.status == .awaitingApproval }.map(\.messageID))
+    }
+
+    // MARK: - For the runner
+
+    /// Why the agent cannot take another run at this moment, nil when it can. A chat has one writer at a time.
+    func occupation(of id: String) -> AgentStoreError? {
+        guard let context, let threads = try? AgentParts.threads(of: id, in: context) else { return nil }
+        let replies = Set(threads.flatMap(\.messages).map(\.id))
+        if !replies.isDisjoint(with: waitingReplies) { return .waitsForAnswer }
+        return replies.isDisjoint(with: LiveReplies.shared.ids) ? nil : .busy
+    }
+
+    /// The agent's limit when it has used it up, as AnyRouter counts: the runs that started in the last 24 hours.
+    func reachedLimit(of record: AgentInstanceRecord, now: Date) -> Int? {
+        let limit = min(record.setup.maxRunsPerDay, AgentLimits.runsPerDay)
+        let counted = runs(for: record.id).filter {
+            $0.startedAt > now.addingTimeInterval(-86_400) && !$0.isReserved && $0.failure != .dailyLimit
+        }
+        return counted.count >= limit ? limit : nil
+    }
+
+    /// The slots that wait to run, longest wait first. An agent of another account waits for its own.
+    func dueRuns(at now: Date) -> [AgentDueRun] {
+        agents.filter { $0.status == .active && !belongsToAnotherAccount($0.id) }.flatMap { agent in
+            schedules(for: agent.id).compactMap { schedule in
+                schedule.timing?.dueSlot(at: now).map {
+                    AgentDueRun(agentID: agent.id, scheduleID: schedule.id, prompt: schedule.prompt, slot: $0)
+                }
+            }
+        }.sorted { $0.slot < $1.slot }
+    }
+
+    func schedule(_ id: String) -> AgentScheduleRecord? {
+        fetch(#Predicate<AgentScheduleRecord> { $0.id == id }, by: SortDescriptor(\.createdAt)).first
+    }
+
+    private func isDue(_ run: AgentInstanceRun, _ now: Date) -> Bool {
+        run.scheduleID.flatMap(schedule)?.timing?.dueSlot(at: now) == run.dueAt
+    }
+
+    /// The run that already has the slot, kept from an earlier try.
+    func reserved(for due: AgentDueRun) -> AgentInstanceRun? {
+        openRuns.first { $0.isReserved && $0.scheduleID == due.scheduleID && $0.dueAt == due.slot }
+    }
+
+    /// Asks AnyRouter for the slot, so no other device of the user runs it too.
+    func claim(_ start: AgentRunStart, of id: String, waiting seconds: Double = 5) async -> AgentRunClaim {
+        guard let record = agent(id), record.setup.sync, record.base != nil, let account = record.accountID, owner == account,
+            let client, let tokens
+        else { return .unknown }
+        let isScheduleThere = start.scheduleId.flatMap(schedule)?.baseUpdatedAt != nil
+        do {
+            _ = try await withDeadline(seconds) { try await client.acting(as: account).startRun(start, of: id, tokens: tokens) }
+            return .claimed
+        } catch let refused as AgentRefused {
+            return switch refused.code {
+            case .runClaimed: .taken
+            case .agentPaused: .paused
+            case .runLimit: .overLimit
+            default: .unknown
+            }
+        } catch AnyRouterError.http(status: 404, message: _) {
+            return isScheduleThere ? .taken : .unknown
+        } catch {
+            return .unknown
+        }
+    }
+
+    /// Keeps the slot for `run`, which has not started. The next try takes it up again under the same id.
+    func reserve(_ run: AgentInstanceRun, isOnServer: Bool) throws {
+        try change { context in
+            run.isReserved = true
+            (run.isOnServer, run.isDirty) = (isOnServer, !isOnServer)
+            context.insert(run)
+        }
+    }
+
+    /// The run writes `messageID` now, and its slot is used.
+    func begin(_ run: AgentInstanceRun, writing messageID: UUID, now: Date) throws {
+        try change { context in
+            if run.modelContext == nil { context.insert(run) }
+            run.messageID = messageID
+            run.isReserved = false
+            (run.startedAt, run.updatedAt) = (now, now)
+            use(run.scheduleID, now)
+        }
+    }
+
+    /// iOS ended the background time in the middle of the run. The chat goes back to where it was, and the slot waits for
+    /// the next chance: half an answer helps nobody.
+    func takeBack(_ runID: String, question: UUID, lastRunAt: Date?) throws {
+        guard let run = run(runID), let reply = run.messageID else { return }
+        try change { context in
+            for saved in stored(AgentRunRecord.self) where saved.messageID == reply { context.delete(saved) }
+            for id in [reply, question] {
+                guard let gone = message(id) else { continue }
+                gone.thread?.messages.removeAll { $0.id == id }
+                context.delete(gone)
+            }
+            run.status = .running
+            (run.messageID, run.endedAt, run.summary, run.errorCode, run.costUSD) = (nil, nil, nil, nil, nil)
+            (run.toolCalls, run.inputTokens, run.outputTokens) = (0, 0, 0)
+            (run.isReserved, run.isDirty) = (true, !run.isOnServer)
+            run.scheduleID.flatMap(schedule)?.lastRunAt = lastRunAt
+        }
+    }
+
+    /// The slot belongs to somebody else, or may not run.
+    func skip(_ due: AgentDueRun, now: Date) throws {
+        let kept = reserved(for: due)
+        try change { context in
+            if let kept { context.delete(kept) }
+            use(due.scheduleID, now)
+        }
+    }
+
+    /// Records that the slot could not run and why, so it does not fail quietly.
+    func fail(_ run: AgentInstanceRun, _ failure: AgentRunFailure, now: Date) throws {
+        try change { context in
+            if run.modelContext == nil { context.insert(run) }
+            run.status = .failed
+            run.failure = failure
+            run.isReserved = false
+            (run.startedAt, run.endedAt) = (now, now)
+            Self.mark(run, now)
+            // AnyRouter takes no more runs today, so it is not asked to store that there was none.
+            if failure == .dailyLimit, !run.isOnServer { run.isDirty = false }
+            use(run.scheduleID, now)
+        }
+    }
+
+    private func use(_ scheduleID: String?, _ now: Date) {
+        guard let schedule = scheduleID.flatMap(schedule) else { return }
+        schedule.lastRunAt = now
+        schedule.isDirty = true
+    }
+
+    // MARK: - Undo of what an agent remembered
+
+    /// Undoes a change that a reply shows: a saved item goes, a deleted one is saved again as a new item.
+    func undo(_ item: MemoryUpdate.AgentItem, text: String, wasRemoved: Bool) throws {
+        if wasRemoved {
+            do {
+                try addMemory(text, kind: item.kind, source: item.source, for: item.agentID)
+            } catch AgentStoreError.memoryDuplicate {
+                // It is there already.
+            }
+        } else if let saved = memory(for: item.agentID).first(where: { $0.id == item.id }) {
+            try deleteMemory(saved)
+        }
+    }
+
+    /// The text as it was saved, nil when the item is gone.
+    func edit(_ item: MemoryUpdate.AgentItem, text: String) throws -> String? {
+        guard let saved = memory(for: item.agentID).first(where: { $0.id == item.id }) else { return nil }
+        try editMemory(saved, text: text)
+        return saved.text
+    }
+}

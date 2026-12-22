@@ -1,0 +1,158 @@
+import Foundation
+import SwiftData
+@testable import AnyRouter
+
+/// A model that plays one step for each request it gets.
+final class AgentStepScript: @unchecked Sendable {
+    enum Step {
+        case parts([ModelPart])
+        /// Writes and then goes on until it is stopped.
+        case hang([ModelPart])
+        case fail(String)
+
+        static func text(_ text: String) -> Step { .parts([.text(text), .finish(reason: "stop")]) }
+        static func call(_ name: String, _ arguments: String = "{}", id: String = "c1") -> Step {
+            .parts([.toolCall(ToolCall(id: id, name: name, argumentsJSON: arguments)), .finish(reason: "tool_calls")])
+        }
+    }
+
+    private let lock = NSLock()
+    private var steps: [Step]
+    private var asked: [ModelRequest] = []
+
+    init(_ steps: [Step]) { self.steps = steps }
+
+    var requests: [ModelRequest] { lock.withLock { asked } }
+
+    func add(_ step: Step) { lock.withLock { steps.append(step) } }
+
+    func answer(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        let step = lock.withLock { () -> Step in
+            asked.append(request)
+            return steps.isEmpty ? .text("Nothing more.") : steps.removeFirst()
+        }
+        return AsyncThrowingStream { continuation in
+            switch step {
+            case .parts(let parts):
+                for part in parts { continuation.yield(part) }
+                continuation.finish()
+            case .hang(let parts):
+                for part in parts { continuation.yield(part) }
+            case .fail(let message):
+                continuation.finish(throwing: TestFailure(message: message))
+            }
+        }
+    }
+}
+
+struct AgentStepProvider: ModelProvider {
+    let source: ModelSource
+    let models: [ModelDescriptor]
+    let script: AgentStepScript
+
+    func availableModels() async throws -> [ModelDescriptor] { models }
+
+    func model(for descriptor: ModelDescriptor) -> any ChatModel {
+        ScriptedModel(descriptor, traits: ModelTraits(maxToolRounds: 4)) { [script] in script.answer($0) }
+    }
+}
+
+func agentTestModel(_ id: String, _ source: ModelSource, installed: Bool = true) -> ModelDescriptor {
+    ModelDescriptor(
+        id: id, source: source, displayName: id, contextLength: nil, capabilities: [.chat, .tools], sizeBytes: nil,
+        isInstalled: installed)
+}
+
+/// Asks before each call and counts what ran.
+struct AgentNoteTool: BuiltInTool {
+    let sent: Counter
+    let name = "send_note"
+    let title = "Send note"
+    let summary = "Sends a note."
+    let description = "Sends a note."
+    let schema: JSONSchema = #"{"type":"object"}"#
+    let sideEffect = ToolSideEffect.external
+
+    func run(_ arguments: JSONValue) async throws -> String { "sent \(sent.next())" }
+}
+
+/// A store, a runner and a scripted model of every source, with a clock and a connection that a test moves.
+@MainActor
+final class AgentRig {
+    let script: AgentStepScript
+    let context: ModelContext
+    let store: AgentStore
+    let models: ModelStore
+    let settings = AppSettings(defaults: testDefaults())
+    let registry = ModelRegistry()
+    let sent = Counter()
+    let approvals = ToolApprovalCenter()
+    var isOnline = true
+    var now = Date(timeIntervalSince1970: 1_800_000_000)
+    private(set) var runner: AgentRunner!
+    /// What each reply asked its tools with.
+    private(set) var toolContexts: [ToolContext] = []
+
+    init(_ steps: [AgentStepScript.Step] = [], server: AgentServerDouble? = nil) async throws {
+        script = AgentStepScript(steps)
+        context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
+        if let server {
+            let api = server.makeAPI()
+            store = AgentStore(
+                client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { server.session() }),
+                tokens: FakeTokens("sk-ar-test"), hints: testDefaults(), context: context)
+            store.isSignedIn = { true }
+        } else {
+            store = AgentStore(hints: testDefaults(), context: context)
+        }
+        for (source, id) in [(ModelSource.apple, "apple/foundation"), (.anyrouter, "anyrouter/auto"), (.gguf, "gguf/small")] {
+            registry.register(AgentStepProvider(source: source, models: [agentTestModel(id, source)], script: script))
+        }
+        models = ModelStore(registry: registry, defaults: testDefaults())
+        await models.refresh()
+        settings.cloudSharingAccepted = true
+        runner = AgentRunner(
+            store: store, registry: registry, settings: settings, models: models,
+            toolHost: { [unowned self] in self.host(for: $0) },
+            isOnline: { [unowned self] in self.isOnline }, now: { [unowned self] in self.now })
+    }
+
+    private func host(for context: ToolContext) -> AgentToolHost {
+        toolContexts.append(context)
+        let note: any BuiltInTool = AgentNoteTool(sent: sent)
+        return AgentToolHost(builtIns: [note] + context.memoryTools, search: nil, mcp: nil, approver: context.approver)
+    }
+
+    @discardableResult
+    func makeAgent(_ change: (inout AgentDraft) -> Void = { _ in }) throws -> AgentInstanceRecord {
+        var draft = AgentDraft()
+        draft.name = "Bot"
+        draft.setup.goal = "Sum up the news"
+        change(&draft)
+        return try store.create(draft, now: now)
+    }
+
+    /// Due one hour from now, and each hour after it.
+    @discardableResult
+    func addHourlySchedule(to agent: AgentInstanceRecord) throws -> AgentScheduleRecord {
+        var draft = AgentScheduleDraft()
+        draft.prompt = "Look for news"
+        draft.rule = .interval(minutes: 60)
+        draft.timeZoneID = "UTC"
+        return try store.addSchedule(draft, for: agent.id, now: now)
+    }
+
+    /// The agent's chat as its screen opens it.
+    func openChat(of agent: AgentInstanceRecord) throws -> ChatViewModel {
+        let thread = store.thread(try store.openThread(for: agent.id))
+        return ChatViewModel(
+            thread: thread, context: context, registry: registry, settings: settings, models: models,
+            toolHost: { [unowned self] in self.host(for: $0) },
+            approver: approvals, agents: store)
+    }
+
+    func chatMessages(of agent: AgentInstanceRecord) throws -> [MessageRecord] {
+        let thread = store.thread(try store.openThread(for: agent.id))
+        return (thread?.messages ?? []).sorted { $0.createdAt < $1.createdAt }
+    }
+}

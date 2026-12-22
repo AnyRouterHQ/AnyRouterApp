@@ -61,6 +61,13 @@ final class ChatViewModel {
     @ObservationIgnored private(set) var extractionTask: Task<Void, Never>?
     @ObservationIgnored private var run: AgentRunRecord?
     @ObservationIgnored private let approver: (any ToolApproving)?
+    /// The app's agents, so an agent's chat works with its memory, tools and limits, and its run follows the reply.
+    @ObservationIgnored let agents: AgentStore?
+    /// Nobody is there to answer: a call that has to ask first parks the reply, and its card shows when the chat opens.
+    @ObservationIgnored var isUnattended = false
+    @ObservationIgnored private(set) var isParked = false
+    /// The call the user was asked about last.
+    @ObservationIgnored var askedCallID: String?
 
     init(thread: ThreadRecord?, context: ModelContext, registry: ModelRegistry,
          settings: AppSettings, models: ModelStore,
@@ -70,12 +77,14 @@ final class ChatViewModel {
          skipsToolsOffline: @escaping @MainActor (ToolContext) -> Bool = { _ in false },
          webSearch: PreSearcher = .none,
          attachments: AttachmentStore = .shared,
+         agents: AgentStore? = nil,
          save: @escaping (ModelContext) throws -> Void = { try $0.save() },
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.save = save
         self.now = now
         self.toolHost = toolHost
         self.approver = approver
+        self.agents = agents
         self.isOnline = isOnline
         self.skipsToolsOffline = skipsToolsOffline
         self.webSearch = webSearch
@@ -206,7 +215,7 @@ final class ChatViewModel {
     @discardableResult
     func compactConversation() -> Task<Void, Never>? {
         guard phase == .idle, let thread, let model = self.model, let plan = manualPlan() else { return nil }
-        if blockedOffline(model) { return nil }
+        if isBlocked(model) { return nil }
         phase = .compacting
         errorMessage = nil
         let task = Task { [weak self] in
@@ -362,7 +371,7 @@ final class ChatViewModel {
             errorMessage = "Choose a model first."
             return nil
         }
-        if blockedOffline(model) { return nil }
+        if isBlocked(model) { return nil }
         // Files move first: if one cannot, nothing is sent and every file stays under the field.
         let threadID = thread?.id ?? draftThreadID
         guard let adopted = adoptPending(into: threadID) else { return nil }
@@ -434,7 +443,7 @@ final class ChatViewModel {
             errorMessage = "Choose a model first."
             return false
         }
-        if blockedOffline(model) { return false }
+        if isBlocked(model) { return false }
         models.telemetry.track(.messageSent(source: model.source))
         let user = MessageRecord(role: .user, content: item.text)
         context.insert(user)
@@ -550,21 +559,51 @@ final class ChatViewModel {
         task?.cancel()
     }
 
+    /// The chat is no longer shown. An agent's call that waits for an answer keeps waiting; anything else stops.
+    func leave() {
+        if let run, !Self.isGone(run), run.status == .awaitingApproval, let thread, !Self.isGone(thread), thread.agentID != nil {
+            park()
+        } else {
+            stop()
+        }
+    }
+
+    /// Stops the reply where it asks and keeps its run, so the chat goes on from there with the usual card.
+    func park() {
+        isParked = true
+        stop()
+    }
+
+    /// Returns when the reply has ended, with the second try after a chat that was too long.
+    func finishReplying() async {
+        while let task { await task.value }
+    }
+
     @discardableResult
     func regenerate() -> Task<Void, Never>? {
         guard canRegenerate, let thread, let model = self.model else { return nil }
-        if blockedOffline(model) { return nil }
+        if isBlocked(model) { return nil }
         var memory: [MemoryUpdate] = []
+        var replaced: UUID?
         if let last = messages.last, last.role == .assistant {
             memory = last.memoryUpdates
+            replaced = last.id
             remove(last)
         }
         guard messages.last?.role == .user else { return nil }
         let skill = SkillPickLogic.presetName(in: messages.last?.injectedContext)
-        return startStream(model: model, thread: thread, memory: memory, presetSkill: skill)
+        let task = startStream(model: model, thread: thread, memory: memory, presetSkill: skill)
+        if let replaced, let run { agents?.replyReplaced(replaced, by: run.messageID) }
+        return task
     }
 
-    private func blockedOffline(_ model: ModelDescriptor) -> Bool {
+    /// Says why no reply can start now. An agent's chat has one writer at a time, so its run and the user's messages do
+    /// not mix.
+    private func isBlocked(_ model: ModelDescriptor) -> Bool {
+        if let thread, thread.agentID != nil, thread.messages.contains(where: { LiveReplies.shared.ids.contains($0.id) }) {
+            errorMessage = String(localized: "The agent is working in this chat. Wait until it is done, or stop its run.")
+            return true
+        }
         guard !isOnline(), OfflineLogic.needsNetwork(model) else { return false }
         errorMessage = OfflineLogic.modelMessage(for: model, suggestion: OfflineLogic.suggestedModel(in: models.models))
         return true
@@ -653,12 +692,16 @@ final class ChatViewModel {
         }
         // Read before the reply can be deleted with its chat: a deleted record must not be read.
         let replyID = assistant.id
-        LiveReplies.shared.begin(replyID)
+        isParked = false
+        LiveReplies.shared.begin(replyID) { [weak self] in self?.stop() }
+        let agent = agents?.chatAgent(for: thread)
         let recalled = memoryRecall(for: thread, model: model)
         let instructions = InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt)
         let profile = memoryProfile(for: thread, model: model)
         let recallBlock = MemoryRecallLogic.block(recalled)
-        let offersSkills = model.source == .anyrouter && toolsEnabled && model.capabilities.contains(.tools)
+        // A list of tools that the user chose for the agent is the whole list.
+        let hasChosenTools = agent?.toolNames != nil
+        let offersSkills = model.source == .anyrouter && toolsEnabled && model.capabilities.contains(.tools) && !hasChosenTools
         let offered = offersSkills ? SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills()) : []
         let skills = offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil
         let budget = PromptBudget.forModel(model)
@@ -667,7 +710,10 @@ final class ChatViewModel {
             ? deviceSkillSteps(for: thread, model: model) : nil
         let question = Self.newestQuestion(in: thread)
         if resuming == nil {
-            question?.injectedContext = PromptAssembler.injectedContext(recallBlock, presetSteps ?? deviceSkill, ComposerMention.hint(for: mentions))
+            let remembered = agent?.memoryBlock(
+                for: model, besides: sentQuestions(in: thread, for: model, before: question, writing: replyID))
+            question?.injectedContext = PromptAssembler.injectedContext(
+                remembered, recallBlock, presetSteps ?? deviceSkill, ComposerMention.hint(for: mentions))
         }
         let prompt = ReplyStreamLogic.prompt(
             turns: turns(of: thread, for: model), excluding: replyID, compaction: thread.compactions.last,
@@ -705,18 +751,27 @@ final class ChatViewModel {
                 toolContext.memoryTools.append(ReadSkillTool(skills: offered))
                 toolContext.memoryTools.append(ProposeSkillTool(store: SkillProposalStore(context: context, reply: assistant)))
             }
-            let notes = model.source == .anyrouter ? ChatNotes(context: context, thread: thread) : nil
+            let notes = model.source == .anyrouter && !hasChosenTools ? ChatNotes(context: context, thread: thread) : nil
             if let notes { toolContext.memoryTools.append(NotesTool(notes: notes)) }
-            if model.source == .anyrouter { toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools }
+            if model.source == .anyrouter, !hasChosenTools {
+                toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools
+            }
+            if let agent {
+                toolContext.toolNames = agent.toolNames
+                toolContext.userTexts += agent.userTexts
+            }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             let picksAgain = thread.toolPick.isEmpty || thread.toolPickCompactions != thread.compactions.count
-            toolContext.toolPick = ReplyStreamLogic.toolPick(
+            toolContext.toolPick = hasChosenTools ? nil : ReplyStreamLogic.toolPick(
                 source: model.source, question: question?.content, picksAgain: picksAgain, routed: routedNames, kept: thread.toolPick)
             let runID = run.id
-            let subagent = model.source == .anyrouter && toolsEnabled && subagentsEnabled() ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
-            host = toolHost(toolContext).map { base -> any ToolHost in
-                if model.source != .anyrouter, picksAgain {
-                    thread.toolPick = base.specs.map(\.name)
+            let mayDelegate = subagentsEnabled() && !hasChosenTools
+            let subagent = model.source == .anyrouter && toolsEnabled && mayDelegate ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
+            let offeredHost = toolHost(toolContext)
+            let agentHost = agent?.host(over: offeredHost, model: chatModel, reply: assistant)
+            host = (agentHost ?? offeredHost).map { base -> any ToolHost in
+                if model.source != .anyrouter, picksAgain, !hasChosenTools, let offeredHost {
+                    thread.toolPick = offeredHost.specs.map(\.name)
                     thread.toolPickCompactions = thread.compactions.count
                 }
                 let all = subagent.map { SubagentHost(base: base, runner: $0) as any ToolHost } ?? base
@@ -750,9 +805,10 @@ final class ChatViewModel {
         let clock = now
         let knownModels = models.models
         let groundingPlan = grounding
+        let stops = agent?.stops
         let earlyStream = groundingPlan == nil && autoPlan == nil
             ? Self.opening(
-                Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: history), host: tools, settings: params),
+                Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: history), host: tools, settings: params, stops: stops),
                 resuming: resuming?.run, reply: assistant)
             : nil
         // Strong on purpose: the chat screen drops the model after stop(), and finish/abandon must still run. They clear `task`.
@@ -774,7 +830,9 @@ final class ChatViewModel {
                 let sent = ReplyStreamLogic.prompt(
                     turns: self.turns(of: thread, for: model), excluding: assistant.id, compaction: thread.compactions.last,
                     instructions: instructions, profile: profile, skills: skills).messages
-                stream = Agent(model: chatModel, prompt: ModelPrompt(system: system, messages: sent), host: tools, settings: params).run()
+                stream = Agent(
+                    model: chatModel, prompt: ModelPrompt(system: system, messages: sent), host: tools, settings: params, stops: stops
+                ).run()
             }
             var failure: ReplyFailure?
             var firstTokenSeen = false
@@ -807,7 +865,7 @@ final class ChatViewModel {
             var toolMs = 0
             do {
                 for try await delta in stream {
-                    if Task.isCancelled { continue }
+                    if Task.isCancelled, !self.keepsWhileParked(delta) { continue }
                     if Self.isGone(assistant) || Self.isGone(thread) { break }
                     if case .text = delta {} else { pending.flush() }
                     switch delta {
@@ -871,6 +929,10 @@ final class ChatViewModel {
             pending.flush()
             endThoughts()
             if thoughts.trace != nil { assistant.reasoning = thoughts.trace }
+            if self.isParked {
+                self.leaveWaiting(replyID)
+                return
+            }
             if [.gguf, .mlx].contains(source), assistant.toolSteps.isEmpty, !written.isEmpty { assistant.writtenText = written }
             if !assistant.content.isEmpty || !assistant.toolSteps.isEmpty || assistant.reasoning != nil {
                 assistant.metadata = Self.finalMetadata(
@@ -913,7 +975,7 @@ final class ChatViewModel {
     }
 
     func liveRun(_ id: UUID) -> AgentRunRecord? {
-        guard let run, run.id == id, !Self.isGone(run) else { return nil }
+        guard let run, run.id == id, !isParked, !Self.isGone(run) else { return nil }
         return run
     }
 
@@ -954,6 +1016,15 @@ final class ChatViewModel {
         }
     }
 
+    /// The earlier questions as this model reads them again, with what was put in front of them.
+    private func sentQuestions(
+        in thread: ThreadRecord, for model: ModelDescriptor, before question: MessageRecord?, writing replyID: UUID
+    ) -> [String] {
+        let live = CompactionLogic.context(
+            messages: turns(of: thread, for: model).filter { $0.id != replyID }, compaction: thread.compactions.last)
+        return live.messages.filter { $0.role == .user && $0.id != question?.id }.map(\.content)
+    }
+
     /// A deleted record (or one whose context is gone) must not be read or written: SwiftData traps on it.
     static func isGone(_ model: some PersistentModel) -> Bool {
         model.isDeleted || model.modelContext == nil
@@ -969,6 +1040,18 @@ final class ChatViewModel {
         phase = .idle
         task = nil
         loadingModelName = nil
+        agents?.replyEnded(replyID, stopped: true)
+    }
+
+    /// The run record stays, waiting for the approval, and the reply keeps the marker of one that did not end.
+    private func leaveWaiting(_ replyID: UUID) {
+        LiveReplies.shared.end(replyID)
+        run = nil
+        phase = .idle
+        task = nil
+        loadingModelName = nil
+        try? save(context)
+        agents?.replyWaits(replyID)
     }
 
     private func endRun() {
@@ -1032,7 +1115,9 @@ final class ChatViewModel {
 
     private func finish(_ assistant: MessageRecord, in thread: ThreadRecord, failure: ReplyFailure?) {
         prewarmGate.replyEnded()
-        LiveReplies.shared.end(assistant.id)
+        // Read before `remove`, which deletes an empty reply.
+        let replyID = assistant.id
+        LiveReplies.shared.end(replyID)
         endRun()
         var steps = assistant.toolSteps
         for index in steps.indices where steps[index].result == nil {
@@ -1043,7 +1128,6 @@ final class ChatViewModel {
         steps = SubagentLogic.settled(steps)
         if steps != assistant.toolSteps { assistant.toolSteps = steps }
         let gotReply = failure == nil && !assistant.content.isEmpty
-        // Read before `remove`, which deletes an empty reply.
         let ended = assistant.content.isEmpty ? nil : (id: assistant.id, text: assistant.content)
         if let failure {
             assistant.failure = failure
@@ -1068,6 +1152,7 @@ final class ChatViewModel {
         if gotReply, generatesTitles, let chat = model { titleTask = startTitle(for: thread, chat: chat) }
         if let ended { onReplyEnded?(ended.id, ended.text) }
         if failure?.kind == .contextTooLong, retryAfterCompaction(assistant, in: thread) { return }
+        agents?.replyEnded(replyID, stopped: Task.isCancelled)
         queueReplyEnded(failure: failure)
     }
 
@@ -1080,12 +1165,18 @@ final class ChatViewModel {
         retriedAfterCompaction = true
         phase = .compacting
         let failure = failed.failure
+        let failedID = failed.id
         task = Task { [weak self] in
             guard let self else { return }
             let folded = await self.fold(plan, model: model, thread: thread)
             self.phase = .idle
             self.task = nil
-            if folded { self.regenerate() } else { self.queueReplyEnded(failure: failure) }
+            if folded {
+                self.regenerate()
+            } else {
+                self.agents?.replyEnded(failedID, stopped: Task.isCancelled)
+                self.queueReplyEnded(failure: failure)
+            }
         }
         return true
     }

@@ -393,8 +393,8 @@ struct AgentStoreTests {
         #expect(throws: AgentStoreError.notFound) { try store.stopRun("r9") }
     }
 
-    /// Running comes with the runner. Until then the button must not look as if something had started.
-    @Test func runNowSaysThatItCannotRun() async throws {
+    /// Demo data and previews have no runner. The button must not look as if something had started.
+    @Test func runNowSaysThatItCannotRunWithoutARunner() async throws {
         let agent = try store.create(draft())
         #expect(!store.canRunNow)
         await #expect(throws: AgentStoreError.cannotRunYet) { try await store.runNow(agent.id) }
@@ -507,6 +507,7 @@ struct AgentStoreTests {
         let errors: [AgentStoreError] = [
             .notReady, .notFound, .nameMissing, .tooLong(limit: 120), .memoryEmpty, .memoryDuplicate, .memoryFull, .promptMissing,
             .schedulesFull, .scheduleInvalid, .paused, .cannotRunYet, .notSaved, .signInFirst, .otherAccount, .setupTooLong,
+            .busy, .waitsForAnswer, .dailyLimit(24), .model(.offline), .couldNotStart("No model."),
         ]
         #expect(Set(errors.map(\.localizedDescription)).count == errors.count)
         #expect(AgentStoreError.tooLong(limit: 120).localizedDescription.contains("120"))

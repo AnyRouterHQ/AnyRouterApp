@@ -9,8 +9,18 @@ final class LiveReplies {
     static let shared = LiveReplies()
 
     private(set) var ids: Set<UUID> = []
+    @ObservationIgnored private var stops: [UUID: @MainActor () -> Void] = [:]
 
-    func begin(_ id: UUID) { ids.insert(id) }
+    /// `stop` ends the reply like its Stop button, for something that is not the chat writing it, such as an agent's page.
+    func begin(_ id: UUID, stop: @escaping @MainActor () -> Void = {}) {
+        ids.insert(id)
+        stops[id] = stop
+    }
 
-    func end(_ id: UUID) { ids.remove(id) }
+    func stop(_ id: UUID) { stops[id]?() }
+
+    func end(_ id: UUID) {
+        ids.remove(id)
+        stops[id] = nil
+    }
 }

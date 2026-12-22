@@ -19,5 +19,7 @@ struct ToolContext: Sendable {
 
     var narrowsToForced: Bool { onlyForced && !forcedSourceIDs.isEmpty }
     var memoryTools: [any BuiltInTool] = []
+    /// The tools an agent may use, by name, whatever the switches in Settings say. Nil keeps to the switches.
+    var toolNames: [String]?
     var approver: (any ToolApproving)?
 }

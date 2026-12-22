@@ -46,7 +46,9 @@ extension MemoryStore {
     }
 
     func undo(_ update: MemoryUpdate, on message: MessageRecord) throws {
-        if update.outcome == .removed {
+        if let item = update.agentItem {
+            try AgentStore(context: context).undo(item, text: update.text, wasRemoved: update.outcome == .removed)
+        } else if update.outcome == .removed {
             try add(update.text, kind: update.kind ?? .note, origin: .modelTool, scope: update.scope ?? .deviceOnly)
         } else if let record = try record(update.memoryID) {
             context.delete(record)
@@ -58,6 +60,14 @@ extension MemoryStore {
     }
 
     func edit(_ update: MemoryUpdate, to text: String, on message: MessageRecord) throws {
+        if let item = update.agentItem {
+            guard let saved = try AgentStore(context: context).edit(item, text: text) else { return }
+            message.memoryUpdates = message.memoryUpdates.map {
+                $0.id == update.id ? MemoryUpdate(id: $0.id, text: saved, outcome: $0.outcome, agentItem: item) : $0
+            }
+            try context.save()
+            return
+        }
         guard let record = try record(update.memoryID) else { return }
         try edit(record, text: text)
         message.memoryUpdates = message.memoryUpdates.map {

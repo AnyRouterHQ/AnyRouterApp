@@ -1,0 +1,80 @@
+import Foundation
+
+/// Why the model of an agent cannot be used now.
+enum AgentModelBlock: Error, Equatable, Sendable {
+    case offline, signedOut, unavailable
+    /// The user has not agreed yet to send messages to cloud models.
+    case notAllowed
+    /// A downloaded model does not run in the background.
+    case needsApp
+
+    var message: String {
+        switch self {
+        case .offline: "The agent's model needs an internet connection."
+        case .signedOut: "The agent uses an AnyRouter model. Sign in, or choose a model on this device."
+        case .unavailable: "The agent's model is not available. Choose another one in Edit."
+        case .notAllowed: "The agent uses a cloud model. Turn on \"Send messages to cloud models\" in Settings, Privacy first."
+        case .needsApp: "The agent's model runs only while AnyRouter is open. Open the app, or choose a fallback model."
+        }
+    }
+
+    /// How a due run ends that cannot start, or nil when it waits: in the background for the app to open, and for what can
+    /// pass by itself.
+    func failure(inBackground: Bool) -> AgentRunFailure? {
+        switch self {
+        case _ where inBackground: nil
+        case .offline, .needsApp: nil
+        case .signedOut: .signedOut
+        case .unavailable, .notAllowed: .modelUnavailable
+        }
+    }
+}
+
+/// What a run needs to know about the device when it picks its model.
+struct AgentRunConditions: Equatable, Sendable {
+    var isOnline = true
+    var isSignedIn = true
+    var isCloudAllowed = true
+    var isInBackground = false
+}
+
+/// One slot of a schedule that waits to run. Values, because the records may go while a run starts.
+struct AgentDueRun: Equatable, Sendable {
+    var agentID: String
+    var scheduleID: String
+    var prompt: String
+    var slot: Date
+}
+
+enum AgentRunnerLogic {
+    /// What the agent is asked when the user starts a run without words of their own.
+    static let manualPrompt = "Work on your goal now. Then tell me briefly what you did and what comes next."
+
+    static func source(of modelID: String) -> ModelSource? { ModelSource(rawValue: String(modelID.prefix { $0 != "/" })) }
+
+    /// The model for a run: the agent's own, or in the background its fallback when the own one cannot run there. It never
+    /// picks another model by itself, because that could cost money or send data the user did not agree to.
+    static func model(
+        for setup: AgentConfig, modelRef: String?, in models: [ModelDescriptor], conditions: AgentRunConditions
+    ) -> Result<ModelDescriptor, AgentModelBlock> {
+        func isLocal(_ id: String) -> Bool { [.gguf, .mlx].contains(source(of: id)) }
+        var id = modelRef ?? AppleFoundationEngine.modelID
+        if conditions.isInBackground, isLocal(id) {
+            guard let fallback = setup.fallbackModelRef, !isLocal(fallback) else { return .failure(.needsApp) }
+            id = fallback
+        }
+        if source(of: id) == .anyrouter {
+            if !conditions.isSignedIn { return .failure(.signedOut) }
+            // Asked first: without a connection the list of cloud models may be missing.
+            if !conditions.isOnline { return .failure(.offline) }
+        }
+        guard let model = models.first(where: { $0.id == id && $0.isInstalled }) else {
+            // Without any cloud model the list did not load, which says nothing about this one.
+            let isUnknown = source(of: id) == .anyrouter && !models.contains { $0.source == .anyrouter }
+            return .failure(isUnknown ? .offline : .unavailable)
+        }
+        if OfflineLogic.needsNetwork(model), !conditions.isOnline { return .failure(.offline) }
+        if CloudConsentLogic.needsConsent(source: model.source, accepted: conditions.isCloudAllowed) { return .failure(.notAllowed) }
+        return .success(model)
+    }
+}

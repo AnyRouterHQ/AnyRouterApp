@@ -311,6 +311,15 @@ enum AgentParts {
         }
     }
 
+    /// Notes in front of an earlier question are sent again with every later one, so an item that is changed or deleted
+    /// leaves the questions too.
+    static func dropFromPrompts(_ text: String, in context: ModelContext) throws {
+        let line = AgentMemoryLogic.line(text)
+        for thread in try context.fetch(FetchDescriptor(predicate: #Predicate<ThreadRecord> { $0.agentID != nil })) {
+            for message in thread.messages where message.injectedContext?.contains(line) == true { message.injectedContext = nil }
+        }
+    }
+
     /// Removes an agent's memory, runs and schedules. Its chat stays as a plain chat, and an item it shared with the other
     /// agents stays theirs. AnyRouter drops its own copies when the agent is deleted there.
     static func remove(of id: String, in context: ModelContext) throws {

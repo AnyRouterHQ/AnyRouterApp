@@ -12,7 +12,7 @@ final class AgentServerDouble: @unchecked Sendable {
     private var parts: [String: [String: [String: JSONValue]]] = [:]
     private var clock: Int64
     private var log: [String] = []
-    private var refusals: [String: Int] = [:]
+    private var refusals: [String: (status: Int, code: String)] = [:]
     private var unlisted: Set<String> = []
     private var neverEnds = false
     private var isOld = false
@@ -57,7 +57,9 @@ final class AgentServerDouble: @unchecked Sendable {
     func session() -> String { lock.withLock { agentSession(signedIn) } }
 
     func remove(_ id: String) { lock.withLock { drop(id) } }
-    func refuse(_ request: String, status: Int?) { lock.withLock { refusals[request] = status } }
+    func refuse(_ request: String, status: Int?, code: String = "error") {
+        lock.withLock { refusals[request] = status.map { ($0, code) } }
+    }
     /// Agents that exist and are missing from the list, as when one moves to the first page while the next is read.
     func leaveOutOfTheList(_ id: String) { lock.withLock { _ = unlisted.insert(id) } }
     /// Every page names another one, so a client stops at its page limit.
@@ -82,7 +84,7 @@ final class AgentServerDouble: @unchecked Sendable {
         let since = query.first { $0.name == "since" }?.value.flatMap(Double.init) ?? 0
         return lock.withLock {
             log.append(entry)
-            if let status = refusals[entry] { return refused(status) }
+            if let refusal = refusals[entry] { return refused(refusal.status, code: refusal.code) }
             let path = id.split(separator: "/").map(String.init)
             if path.count > 1 {
                 guard !isOld, rows[path[0]]?["owner"] == .string(account) else { return refused(404) }

@@ -81,6 +81,11 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
     case signInFirst
     case otherAccount
     case setupTooLong
+    case busy
+    case waitsForAnswer
+    case dailyLimit(Int)
+    case model(AgentModelBlock)
+    case couldNotStart(String)
 
     var errorDescription: String? {
         switch self {
@@ -100,6 +105,11 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
         case .signInFirst: "Sign in to save agents to AnyRouter."
         case .otherAccount: "This agent is saved to another AnyRouter account. Sign in to that account to sync it."
         case .setupTooLong: "The goal and the instructions are too long together. Shorten one of them."
+        case .busy: "This agent is already working. Wait until it is done, or stop its run."
+        case .waitsForAnswer: "This agent waits for your answer. Open its chat to allow or deny what it asks."
+        case .dailyLimit(let limit): "This agent reached its limit of \(limit) runs in 24 hours. You can raise the limit in Edit."
+        case .model(let block): block.message
+        case .couldNotStart(let reason): "The run could not start: \(reason)"
         }
     }
 }

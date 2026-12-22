@@ -19,7 +19,7 @@ struct LiveRepliesTests {
         #expect(LiveReplies.shared.ids.contains(reply.id))
         let otherWindow = ChatViewModel(thread: vm.thread, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()), models: models)
         #expect(!otherWindow.isStreaming, "the other window's chat is idle, yet the reply is live")
-        vm.stop()
+        LiveReplies.shared.stop(reply.id)
         await task.value
         #expect(!LiveReplies.shared.ids.contains(reply.id))
     }

@@ -1,0 +1,242 @@
+import Foundation
+import SwiftData
+import UIKit
+
+/// Nobody is there to answer. The run stops where it asks (`ChatViewModel.isUnattended`), so this only waits for that.
+struct UnattendedApprover: ToolApproving {
+    func decide(_ request: ToolApprovalRequest) async -> ToolDecision {
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3_600)) }
+        return .deny
+    }
+}
+
+/// The one path for a run that nobody is typing in: it writes into the agent's chat with the chat's own loop, so its tools,
+/// limits, compaction and waiting approvals work as they do there.
+@MainActor
+final class AgentRunner {
+    enum Place: Equatable, Sendable {
+        case app
+        /// About 30 seconds that iOS gives now and then.
+        case refresh
+        /// Minutes, mostly while the device charges.
+        case processing
+
+        var isBackground: Bool { self != .app }
+    }
+
+    /// A run that has started. `task` ends when it is done, or waits for the user.
+    struct Work: Sendable {
+        let runID: String
+        let task: Task<Void, Never>
+    }
+
+    private let store: AgentStore
+    private let registry: ModelRegistry
+    private let settings: AppSettings
+    private let models: ModelStore
+    private let toolHost: @MainActor (ToolContext) -> (any ToolHost)?
+    private let skipsToolsOffline: @MainActor (ToolContext) -> Bool
+    private let isOnline: @MainActor () async -> Bool
+    private let now: () -> Date
+    /// Agents between the first check of a run and its first word, when the chat does not show it as busy yet.
+    private var starting: Set<String> = []
+    private var pass: Task<Bool, Never>?
+    /// The run of the pass that is going.
+    private var passRunID: String?
+    private(set) var isExpired = false
+
+    init(
+        store: AgentStore, registry: ModelRegistry, settings: AppSettings, models: ModelStore,
+        toolHost: @escaping @MainActor (ToolContext) -> (any ToolHost)?,
+        skipsToolsOffline: @escaping @MainActor (ToolContext) -> Bool = { _ in false },
+        isOnline: @escaping @MainActor () async -> Bool, now: @escaping () -> Date = { Date() }
+    ) {
+        self.store = store
+        self.registry = registry
+        self.settings = settings
+        self.models = models
+        self.toolHost = toolHost
+        self.skipsToolsOffline = skipsToolsOffline
+        self.isOnline = isOnline
+        self.now = now
+    }
+
+    // MARK: - Started by the user
+
+    /// Returns when the run has started, and throws why it cannot.
+    @discardableResult
+    func start(_ id: String, in place: Place = .app) async throws -> Work {
+        guard starting.insert(id).inserted else { throw AgentStoreError.busy }
+        defer { starting.remove(id) }
+        let online = await isOnline()
+        await loadModels()
+        // The waits above gave everything time to change, so the checks come after them, right before the first word.
+        let agent = try store.owned(id)
+        guard agent.status == .active else { throw AgentStoreError.paused }
+        store.settleRuns(now: now())
+        if let occupation = store.occupation(of: id) { throw occupation }
+        let model: ModelDescriptor
+        switch pick(for: agent, online: online, in: place) {
+        case .success(let found): model = found
+        case .failure(let block): throw AgentStoreError.model(block)
+        }
+        if let limit = store.reachedLimit(of: agent, now: now()) { throw AgentStoreError.dailyLimit(limit) }
+        let run = AgentInstanceRun(agentID: id, trigger: .manual, now: now())
+        return try begin(run, asking: AgentRunnerLogic.manualPrompt, model: model, online: online)
+    }
+
+    // MARK: - Schedules
+
+    /// Runs what is due, one after the other. True when something was. A second call while one is going waits for that one.
+    @discardableResult
+    func runDue(in place: Place) async -> Bool {
+        if let pass { return await pass.value }
+        let task = Task { await self.goThroughDueRuns(in: place) }
+        pass = task
+        let hadWork = await task.value
+        pass = nil
+        return hadWork
+    }
+
+    /// The background time is over. The run that is going starts over at the next chance.
+    func expire() {
+        isExpired = true
+        guard let messageID = passRunID.flatMap(store.run)?.messageID else { return }
+        LiveReplies.shared.stop(messageID)
+    }
+
+    private func goThroughDueRuns(in place: Place) async -> Bool {
+        isExpired = false
+        store.settleRuns(now: now())
+        var tried: Set<String> = []
+        while !isExpired, let due = store.dueRuns(at: now()).first(where: { !tried.contains($0.scheduleID) }) {
+            tried.insert(due.scheduleID)
+            guard let work = await start(due, in: place) else { continue }
+            passRunID = work.runID
+            await work.task.value
+            passRunID = nil
+        }
+        return !tried.isEmpty
+    }
+
+    /// Nil when the slot does not run now: it waits for a better moment, or is used up without a run.
+    private func start(_ due: AgentDueRun, in place: Place) async -> Work? {
+        // A run that did not fit into a short background task once does not fit the next time either.
+        if place == .refresh, store.reserved(for: due) != nil { return nil }
+        guard store.occupation(of: due.agentID) == nil, starting.insert(due.agentID).inserted else { return nil }
+        defer { starting.remove(due.agentID) }
+        let online = await isOnline()
+        await loadModels()
+        guard let agent = store.agent(due.agentID) else { return nil }
+        let model: ModelDescriptor
+        switch pick(for: agent, online: online, in: place) {
+        case .success(let found): model = found
+        case .failure(let block):
+            if let failure = block.failure(inBackground: place.isBackground) { fail(due, failure) }
+            return nil
+        }
+        if store.reachedLimit(of: agent, now: now()) != nil {
+            fail(due, .dailyLimit)
+            return nil
+        }
+        var run = store.reserved(for: due) ?? makeRun(for: due)
+        run.modelRef = model.id
+        if !run.isOnServer {
+            let claim = online ? await store.claim(run.start, of: due.agentID) : .unknown
+            switch claim {
+            case .claimed, .unknown: break
+            case .taken, .paused:
+                try? store.skip(due, now: now())
+                return nil
+            case .overLimit:
+                fail(due, .dailyLimit)
+                return nil
+            }
+            guard store.agent(due.agentID) != nil else { return nil }
+            try? store.reserve(run, isOnServer: claim == .claimed)
+        }
+        guard !isExpired, store.occupation(of: due.agentID) == nil, store.dueRuns(at: now()).contains(due),
+            let kept = store.reserved(for: due)
+        else { return nil }
+        run = kept
+        do {
+            return try begin(run, asking: due.prompt, model: model, online: online)
+        } catch {
+            fail(due, .other)
+            return nil
+        }
+    }
+
+    private func makeRun(for due: AgentDueRun) -> AgentInstanceRun {
+        let run = AgentInstanceRun(agentID: due.agentID, trigger: .schedule, scheduleID: due.scheduleID, dueAt: due.slot, now: now())
+        sign(run)
+        return run
+    }
+
+    private func fail(_ due: AgentDueRun, _ failure: AgentRunFailure) {
+        try? store.fail(store.reserved(for: due) ?? makeRun(for: due), failure, now: now())
+    }
+
+    // MARK: - One run
+
+    private func sign(_ run: AgentInstanceRun) {
+        run.deviceID = store.deviceID
+        run.deviceName = AgentLimits.clip(UIDevice.current.name, to: AgentLimits.deviceNameLength)
+    }
+
+    private func loadModels() async {
+        if !models.hasLoaded { await models.refresh() }
+    }
+
+    private func pick(
+        for agent: AgentInstanceRecord, online: Bool, in place: Place
+    ) -> Result<ModelDescriptor, AgentModelBlock> {
+        AgentRunnerLogic.model(
+            for: agent.setup, modelRef: agent.modelRef, in: models.models,
+            conditions: AgentRunConditions(
+                isOnline: online, isSignedIn: store.isSignedIn(), isCloudAllowed: settings.cloudSharingAccepted,
+                isInBackground: place.isBackground))
+    }
+
+    /// Asks in the agent's chat, with nothing awaited, so nobody else can write there first.
+    private func begin(_ run: AgentInstanceRun, asking prompt: String, model: ModelDescriptor, online: Bool) throws -> Work {
+        let threadID = try store.openThread(for: run.agentID, now: now())
+        guard let context = store.context, let thread = store.thread(threadID) else { throw AgentStoreError.notFound }
+        // The chat keeps the model the user chose for it, also when this run needs the fallback.
+        let chosenModelID = thread.modelID
+        thread.modelID = model.id
+        let chat = ChatViewModel(
+            thread: thread, context: context, registry: registry, settings: settings, models: models, toolHost: toolHost,
+            approver: UnattendedApprover(), isOnline: { online }, skipsToolsOffline: skipsToolsOffline, agents: store)
+        chat.isUnattended = true
+        chat.isForeground = false
+        chat.subagentsEnabled = { false }
+        chat.input = prompt
+        let sent = chat.send()
+        thread.modelID = chosenModelID
+        guard sent != nil, let question = ChatViewModel.newestQuestion(in: thread)?.id,
+            let reply = chat.messages.last(where: { $0.role == .assistant })?.id
+        else { throw AgentStoreError.couldNotStart(chat.errorMessage ?? "Try again.") }
+        let lastRunAt = run.scheduleID.flatMap(store.schedule)?.lastRunAt
+        run.modelRef = model.id
+        if run.deviceID == nil { sign(run) }
+        do {
+            try store.begin(run, writing: reply, now: now())
+        } catch {
+            chat.stop()
+            throw error
+        }
+        let runID = run.id
+        let task = Task {
+            await chat.finishReplying()
+            // A second try after a chat that was too long writes the model into the chat again.
+            if let thread = self.store.thread(threadID), thread.modelID == model.id, thread.modelID != chosenModelID {
+                thread.modelID = chosenModelID
+            }
+            if self.isExpired, self.passRunID == runID, self.store.run(runID)?.status == .cancelled {
+                try? self.store.takeBack(runID, question: question, lastRunAt: lastRunAt)
+            }
+        }
+        return Work(runID: runID, task: task)
+    }
+}

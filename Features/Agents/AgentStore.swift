@@ -34,10 +34,16 @@ final class AgentStore {
     private var revision = 0
 
     @ObservationIgnored var isSignedIn: @MainActor () -> Bool = { false }
-    @ObservationIgnored private var context: ModelContext?
-    private let client: AgentInstancesClient?
-    private let tokens: (any TokenStoring)?
-    @ObservationIgnored private let hints: UserDefaults?
+    /// Starts a run for "Run now". Nil where nothing can run: previews and demo data.
+    @ObservationIgnored var startRun: (@MainActor (String) async throws -> Void)?
+    /// Told after every change, so notifications and wake-ups follow the schedules and runs.
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
+    /// The user made a schedule or switched one on here: the moment to ask for notifications.
+    @ObservationIgnored var onScheduleTurnedOn: (@MainActor () -> Void)?
+    @ObservationIgnored private(set) var context: ModelContext?
+    let client: AgentInstancesClient?
+    let tokens: (any TokenStoring)?
+    @ObservationIgnored let hints: UserDefaults?
     /// Counts sign-ins and sign-outs, so a sync that began under another account knows that it is over.
     @ObservationIgnored private var sessionCount = 0
     /// No automatic sync before this moment. An older server that refuses is not asked again and again.
@@ -62,6 +68,7 @@ final class AgentStore {
     func attach(_ context: ModelContext) {
         self.context = context
         keepUnownedAgentsLocal()
+        settleRuns()
         refresh()
     }
 
@@ -69,7 +76,7 @@ final class AgentStore {
 
     /// Whose the agents and shared items made now are: nil while signed out, `AgentOwner.unclaimed` while the id of the
     /// signed-in account is not known yet.
-    private var owner: String? { isSignedIn() ? knownAccountID ?? AgentOwner.unclaimed : nil }
+    var owner: String? { isSignedIn() ? knownAccountID ?? AgentOwner.unclaimed : nil }
 
     /// The agent is saved to an account that is not the signed-in one. It stays on this device as it is: nothing of it is
     /// read, sent or deleted on AnyRouter until its own account signs in again.
@@ -184,6 +191,7 @@ final class AgentStore {
     /// Deletes the agent with its memory, runs and schedules, here and on AnyRouter. Its chat stays as a plain chat.
     func delete(_ id: String, now: Date = Date()) throws {
         let record = try owned(id)
+        stopReplies(of: id)
         try change { context in
             try AgentParts.remove(of: id, in: context)
             if record.accountID == nil {
@@ -297,10 +305,11 @@ final class AgentStore {
         }
     }
 
-    // MARK: - Chat and runs
+    // MARK: - Chat
 
     /// The agent's chat, made on first use. Its instructions are the agent's goal and instructions, written again each time
-    /// so an edited agent speaks with its new setup.
+    /// so an edited agent speaks with its new setup. The app's own memories start off in it: what the agent does with them
+    /// would be saved with its runs.
     func openThread(for id: String, now: Date = Date()) throws -> UUID {
         let record = try owned(id)
         return try change { context in
@@ -309,37 +318,11 @@ final class AgentStore {
             if kept == nil {
                 thread.titleSource = .user
                 thread.agentID = id
+                thread.memoryOff = true
                 context.insert(thread)
             }
             thread.instructions = AgentPromptLogic.instructions(name: record.name, setup: record.setup)
             return thread.id
-        }
-    }
-
-    /// Newest first.
-    func runs(for id: String) -> [AgentInstanceRun] {
-        fetch(#Predicate<AgentInstanceRun> { $0.agentID == id }, by: SortDescriptor(\.startedAt, order: .reverse))
-    }
-
-    /// False until this version can run an agent by itself, so "Run now" shows as disabled.
-    var canRunNow: Bool { false }
-
-    /// Starts a run now. Not built yet: it always throws, and records no run.
-    func runNow(_ id: String) async throws {
-        guard try owned(id).status == .active else { throw AgentStoreError.paused }
-        throw AgentStoreError.cannotRunYet
-    }
-
-    /// Ends a run that is going or waits for an answer. A run that already ended stays as it is.
-    func stopRun(_ runID: String, now: Date = Date()) throws {
-        let found = fetch(#Predicate<AgentInstanceRun> { $0.id == runID }, by: SortDescriptor(\.startedAt))
-        guard let run = found.first else { throw AgentStoreError.notFound }
-        guard !run.status.isFinal else { return }
-        try change { _ in
-            run.status = .cancelled
-            run.endedAt = now
-            run.updatedAt = now
-            run.isDirty = true
         }
     }
 
@@ -378,7 +361,8 @@ final class AgentStore {
     /// An item the user edits becomes the user's own, so tidying never changes it.
     func editMemory(_ item: AgentMemoryItem, text: String, source: AgentMemorySource = .user, now: Date = Date()) throws {
         let clean = try Self.memoryText(text, besides: visible(to: item.agentID).filter { $0.id != item.id })
-        try change { _ in
+        try change { context in
+            try AgentParts.dropFromPrompts(item.text, in: context)
             item.text = clean
             item.sourceRaw = source.rawValue
             item.updatedAt = now
@@ -389,6 +373,7 @@ final class AgentStore {
     /// The text is erased at once. What AnyRouter may have stays as an empty marker until the delete is sent.
     func deleteMemory(_ item: AgentMemoryItem, now: Date = Date()) throws {
         try change { context in
+            try AgentParts.dropFromPrompts(item.text, in: context)
             if item.isLocalOnly, item.baseUpdatedAt == nil {
                 context.delete(item)
             } else {
@@ -430,13 +415,15 @@ final class AgentStore {
         let prompt = try Self.prompt(of: draft)
         guard draft.rule.isValid(now: now) else { throw AgentStoreError.scheduleInvalid }
         guard schedules(for: id).count < AgentLimits.schedules else { throw AgentStoreError.schedulesFull }
-        return try change { context in
+        let added = try change { context in
             let record = AgentScheduleRecord(
                 agentID: id, title: draft.title, prompt: prompt, rule: draft.rule, timeZoneID: draft.timeZoneID,
                 isEnabled: draft.isEnabled, now: now)
             context.insert(record)
             return record
         }
+        if draft.isEnabled { onScheduleTurnedOn?() }
+        return added
     }
 
     /// A new time, or switching the schedule on, starts from now: it does not run for a slot that passed before the change.
@@ -444,8 +431,9 @@ final class AgentStore {
         let prompt = try Self.prompt(of: draft)
         let isNewTime = draft.rule != record.rule || draft.timeZoneID != record.timeZoneID
         guard !isNewTime || draft.rule.isValid(now: now) else { throw AgentStoreError.scheduleInvalid }
+        let isTurnedOn = draft.isEnabled && !record.isEnabled
         try change { _ in
-            if isNewTime || (draft.isEnabled && !record.isEnabled) { record.activeFrom = now }
+            if isNewTime || isTurnedOn { record.activeFrom = now }
             if isNewTime { record.rule = draft.rule }
             record.title = draft.title
             record.prompt = prompt
@@ -454,6 +442,7 @@ final class AgentStore {
             record.updatedAt = now
             record.isDirty = true
         }
+        if isTurnedOn { onScheduleTurnedOn?() }
     }
 
     func deleteSchedule(_ record: AgentScheduleRecord, now: Date = Date()) throws {
@@ -477,7 +466,7 @@ final class AgentStore {
         return prompt
     }
 
-    // MARK: - Private
+    // MARK: - Helpers
 
     private static func modelID(_ ref: String?) -> String { ref ?? AppleFoundationEngine.modelID }
 
@@ -486,13 +475,13 @@ final class AgentStore {
         record.isDirty = true
     }
 
-    private func owned(_ id: String) throws -> AgentInstanceRecord {
+    func owned(_ id: String) throws -> AgentInstanceRecord {
         guard context != nil else { throw AgentStoreError.notReady }
         guard let record = agent(id) else { throw AgentStoreError.notFound }
         return record
     }
 
-    private func change<T>(_ work: (ModelContext) throws -> T) throws -> T {
+    func change<T>(_ work: (ModelContext) throws -> T) throws -> T {
         guard let context else { throw AgentStoreError.notReady }
         let result = try work(context)
         try context.save()
@@ -506,6 +495,7 @@ final class AgentStore {
         let waiting = AgentInstanceRunStatus.waitingApproval.rawValue
         let runs = fetch(#Predicate<AgentInstanceRun> { $0.statusRaw == waiting }, by: SortDescriptor(\.startedAt))
         waitingAgentIDs = Set(runs.map(\.agentID))
+        onChange?()
     }
 
     private func items(of id: String) -> [AgentMemoryItem] {
@@ -513,12 +503,12 @@ final class AgentStore {
         return fetch(#Predicate<AgentMemoryItem> { $0.agentID == agent }, by: SortDescriptor(\.createdAt))
     }
 
-    private func stored<T: PersistentModel>(_ type: T.Type) -> [T] {
+    func stored<T: PersistentModel>(_ type: T.Type) -> [T] {
         (try? context?.fetch(FetchDescriptor<T>())) ?? []
     }
 
     /// Empty before a context is attached.
-    private func fetch<T: PersistentModel>(_ predicate: Predicate<T>, by sort: SortDescriptor<T>) -> [T] {
+    func fetch<T: PersistentModel>(_ predicate: Predicate<T>, by sort: SortDescriptor<T>) -> [T] {
         _ = revision
         return (try? context?.fetch(FetchDescriptor(predicate: predicate, sortBy: [sort]))) ?? []
     }

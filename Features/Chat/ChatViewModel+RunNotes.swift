@@ -37,6 +37,16 @@ extension ChatViewModel {
         run.state.sideEffects[request.call.id] = request.spec.sideEffect
         run.updatedAt = Date()
         try? save(context)
+        askedCallID = request.call.id
+        if isUnattended { park() }
+    }
+
+    /// A reply that parks keeps what the model wrote up to its question, which may still be on its way when the question
+    /// comes. Only the answer that stopping gives the asked call is dropped.
+    func keepsWhileParked(_ delta: ModelPart) -> Bool {
+        guard isParked else { return false }
+        if case .toolResult(let result) = delta { return result.callID != askedCallID }
+        return true
     }
 
     func noteAnswer(_ request: ToolApprovalRequest, _ decision: ToolDecision, runID: UUID) {
@@ -45,5 +55,6 @@ extension ChatViewModel {
         run.enter(.running, at: .act)
         run.updatedAt = Date()
         try? save(context)
+        agents?.replyGoesOn(reply.id)
     }
 }

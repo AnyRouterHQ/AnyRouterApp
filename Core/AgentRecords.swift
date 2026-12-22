@@ -115,6 +115,8 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     var isDirty: Bool = true
     /// Whether AnyRouter has the run, so the next change is an update and not a start.
     var isOnServer: Bool = false
+    /// The run has its slot and has not started, or iOS cut it short and it starts over. Local only.
+    var isReserved: Bool = false
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String, trigger: AgentRunTrigger, scheduleID: String? = nil,

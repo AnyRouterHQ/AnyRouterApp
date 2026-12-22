@@ -24,20 +24,33 @@ struct MemoryUpdate: Codable, Equatable, Sendable, Identifiable {
         case undone
     }
 
+    /// The memory item of an agent that the update is about, instead of one of the app's own memories.
+    struct AgentItem: Codable, Equatable, Sendable {
+        var agentID: String
+        var id: String
+        var kind: String
+        var source: AgentMemorySource
+    }
+
     var id: UUID
     var memoryID: UUID?
     var text: String
     var outcome: Outcome
     var kind: MemoryKind?
     var scope: MemoryScope?
+    var agentItem: AgentItem?
 
-    init(id: UUID = UUID(), memoryID: UUID? = nil, text: String, outcome: Outcome, kind: MemoryKind? = nil, scope: MemoryScope? = nil) {
+    init(
+        id: UUID = UUID(), memoryID: UUID? = nil, text: String, outcome: Outcome, kind: MemoryKind? = nil,
+        scope: MemoryScope? = nil, agentItem: AgentItem? = nil
+    ) {
         self.id = id
         self.memoryID = memoryID
         self.text = text
         self.outcome = outcome
         self.kind = kind
         self.scope = scope
+        self.agentItem = agentItem
     }
 }
 
