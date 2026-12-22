@@ -320,7 +320,8 @@ struct ChannelRunnerTests {
         let request = try team.runner.ask("Read the page", in: team.channel.id)
         try #require(await team.card("c2"))
         let asked = try #require(rig.approvals.pending?.request)
-        #expect(asked.botName == "Finder" && asked.asker == ChannelAsker(channelName: "Trip", askedBy: "Planner", readOutside: true))
+        let asker = ChannelAsker(channelID: team.channel.id, channelName: "Trip", askedBy: "Planner", readOutside: true)
+        #expect(asked.botName == "Finder" && asked.asker == asker)
         #expect(request.status == .waitingApproval && request.cards == 1 && team.tasks(request).map(\.state) == [.waitingApproval])
         #expect(rig.store.waitingAgentIDs.isEmpty, "the channel asks, not the bot's own chat")
         rig.now += 900
@@ -355,7 +356,7 @@ struct ChannelRunnerTests {
     @Test func aYesInAChannelIsForOneCall() async throws {
         let center = ToolApprovalCenter()
         let approver = ChannelApprover(
-            base: center, asking: { ChannelAsker(channelName: "Trip", askedBy: nil, readOutside: false) }, answered: {})
+            base: center, asking: { ChannelAsker(channelID: "c", channelName: "Trip", askedBy: nil, readOutside: false) }, answered: {})
         let spec = ToolSpec(name: "search", title: nil, description: "", schema: #"{"type":"object"}"#, isReadOnly: true)
         let request = ToolApprovalRequest(
             serverName: "Search", spec: spec, call: ToolCall(id: "c1", name: "search", argumentsJSON: "{}"), canRemember: true)
@@ -519,7 +520,8 @@ struct ChannelRunnerTests {
         #expect(request.status == .waitingApproval && task.state == .waitingApproval && run.status == .waitingApproval)
         team.runner.open(team.channel.id)
         try #require(await team.card("c1"))
-        #expect(rig.approvals.pending?.request.asker == ChannelAsker(channelName: "Trip", askedBy: nil, readOutside: false))
+        let asker = ChannelAsker(channelID: team.channel.id, channelName: "Trip", askedBy: nil, readOutside: false)
+        #expect(rig.approvals.pending?.request.asker == asker)
         rig.approvals.resolveCurrent(.allowOnce)
         await team.finish()
         #expect(request.status == .done && team.answer(request)?.content == "It is sent" && request.cards == 1)

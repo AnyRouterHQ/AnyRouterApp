@@ -20,6 +20,7 @@ struct ToolApprovalRequest: Sendable, Equatable {
 
 /// Where a request comes from that the user did not ask for in a chat.
 struct ChannelAsker: Sendable, Equatable {
+    var channelID: String
     var channelName: String
     /// The bot that gave out the task. Nil when the user's message went to the bot as it is.
     var askedBy: String?

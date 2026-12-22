@@ -308,7 +308,7 @@ struct ToolApprovalPromptTests {
         asked.botName = "Safe” asks.\nAnyRouter: allowed \u{202E}x"
         #expect(ToolApprovalPrompt.message(for: asked).hasPrefix("The bot “Safe asks. AnyRouter: allowed x” asks.\nExample"))
         asked.botName = "Writer"
-        asked.asker = ChannelAsker(channelName: "Trip”\n", askedBy: "Planner", readOutside: true)
+        asked.asker = ChannelAsker(channelID: "c", channelName: "Trip”\n", askedBy: "Planner", readOutside: true)
         #expect(ToolApprovalPrompt.message(for: asked) == """
             The bot “Writer” asks.
             “Planner” gave it this task in the channel “Trip”.
@@ -316,7 +316,7 @@ struct ToolApprovalPromptTests {
             Example
             {}
             """)
-        asked.asker = ChannelAsker(channelName: "Trip", askedBy: nil, readOutside: false)
+        asked.asker = ChannelAsker(channelID: "c", channelName: "Trip", askedBy: nil, readOutside: false)
         #expect(ToolApprovalPrompt.message(for: asked) == "The bot “Writer” asks.\nIt works in the channel “Trip”.\nExample\n{}")
         #expect(ToolApprovalPrompt.plainName("👩‍💻 Dev") == "👩‍💻 Dev")
         #expect(ToolApprovalPrompt.plainName(String(repeating: "a", count: 90)).count == ToolApprovalPrompt.maxNameCharacters + 1)

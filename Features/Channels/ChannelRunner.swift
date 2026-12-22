@@ -419,7 +419,8 @@ final class ChannelRunner {
         if step.cards == 0 { step.askedAt = runner.now() }
         step.cards += 1
         return ChannelAsker(
-            channelName: channel.name, askedBy: task.askedByID.map(store.botName), readOutside: OutsideText.wasRead(in: thread))
+            channelID: channelID, channelName: channel.name, askedBy: task.askedByID.map(store.botName),
+            readOutside: OutsideText.wasRead(in: thread))
     }
 
     private func answered(_ taskID: String, in channelID: String) {
