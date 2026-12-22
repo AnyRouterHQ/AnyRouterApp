@@ -167,7 +167,8 @@ agent's thread, saving the same resumable run state the chat saves.
     own are not offered in a run. They come back when the user types in the agent's chat.
   - A page can tell the model to send out what it knows, so a tool that reaches the network asks first for an address the user did
     not give in full, and for text that has a whole note of the agent's memory (24 characters or more) or 80 characters in a row
-    of the chat, a file or a tool result in it. This finds copies. It does not find text that the model rewords, encodes or
+    of the chat, a file or a tool result in it. An address without a scheme counts when the argument is named for one (`url`,
+    `uri`, `link`, `domain`, `host`, `site`). This finds copies. It does not find text that the model rewords, encodes or
     splits over many calls, or a note of a few words.
   - A run keeps these rules when the user opens the chat to answer it.
 - **Wake-ups.** iOS decides when an app may run in the background, so a schedule is a "not before" time, and the UI says so.
@@ -189,15 +190,20 @@ agent's thread, saving the same resumable run state the chat saves.
   as used before the second try, there is none.
 - **Limits.** `maxRunsPerDay`, `maxToolRounds` and the existing repeated-call stop. A run that hits a limit ends as `failed` with
   a reason; it never ends quietly as `done`. Each try that reached a model counts and keeps the tokens
-  and cost of its finished rounds. AnyRouter reports a round when it ends, so the one that was cut is not in them.
+  and cost of its finished rounds. AnyRouter reports a round when it ends, so the one that was cut is not in them. A run that
+  waits for an answer keeps what it used so far, and goes on counting from there.
 - **`lastRunAt` is the slot, not the time of the run,** so a device with a clock that is ahead does not hold back the others.
 - **Only with the right account.** An agent of an account starts nothing, goes on with nothing and is not offered in Shortcuts
   while another account is signed in, or while the app does not know yet which one is. When the account changes, the replies that
   agents are writing stop. This includes messages the user types in the agent's chat. An agent of an account may still run while
   nobody is signed in: then it has no key to use, only a model on the device.
-- **Tools first.** After a cold launch a run waits up to 10 seconds for the tool servers. When a tool that the user chose for the
-  agent is still missing, the run does not start and the slot ends as `failed` with `tools_unavailable`. Without a connection the
-  slot waits. A call that waited for the user's answer waits for its own server in the same way before it is asked again.
+- **Tools first.** After a cold launch a run waits up to 10 seconds for the tool servers. A run that the user starts fails at once
+  when a tool that they chose for the agent is still missing, and says which. Without a connection a slot waits.
+- **A slot waits for a device that can run it.** When a tool or the model is missing on this device only, a slot is not claimed and
+  nothing about it is sent, so another device can run it. The schedule's row says what this device waits for. A device looks again
+  at most every 15 minutes. When no device ran the slot before the next one comes, the old one ends once as `failed` with
+  `tools_unavailable` or `model_unavailable`, and the new one takes over. A one-time schedule waits for 24 hours.
+- **After an approval.** A call that waited for the user's answer waits for its own server in the same way before it is asked again.
 
 ## Memory
 
@@ -212,7 +218,12 @@ agent's thread, saving the same resumable run state the chat saves.
   - Only what the agent saved for itself may change. Shared items and items of an unknown source count as the user's.
   - The model only points at items. "The same" keeps the newer one word for word and may add words of the older one. When one of the
     two is the user's, that one stays as it is, and the other goes only if the user's has all of it. "No longer true" needs a
-    newer item that shares most of its words.
+    newer item that shares three quarters of its words.
+  - No number, date or name is dropped that the item that stays does not have. Any word with a digit or a capital letter counts, and
+    every word of a script without case.
+  - A well-formed answer can still be wrong. What the last tidy changed or removed stays on this device until the next one, and the
+    Memory page shows "Tidied N notes" with Undo. Undo leaves an item that was edited or deleted since. The kept text of an item goes
+    at once when the user edits or deletes that item.
   - An answer without its last line, an error, a time limit, the end of the background time, or an item that changed meanwhile
     leaves memory as it was. The changes are saved in one step.
 

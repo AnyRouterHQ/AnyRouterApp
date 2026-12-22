@@ -26,7 +26,7 @@ Never commit these values. If any secret is missing, the workflow skips and list
 
 CI builds and tests every push to `main`. That does not upload. release-please reads conventional commits on `main` and opens one pull request, `chore(main): release 0.1.x`, with the changelog and the new marketing version in `Config/Base.xcconfig`. `feat` and `fix` each move the patch number, so the line stays `0.1.x`. `ci`, `docs`, `chore`, `test`, `perf`, and `refactor` do not open a release by themselves.
 
-The operator merges that pull request. Agents do not, and CI does not. The merge creates the tag `v0.1.x`. The release-please job then starts TestFlight for that tag. A tag push from the Actions token does not start a second upload. A tag outside `v0.1.*` is refused before the Mac runner starts.
+Before a merge, run `python3 scripts/release-ready.py`. If it prints `READY`, the operator or an agent squash-merges that pull request. If it prints `NOT READY`, leave it. CI does not merge it. The merge creates the tag `v0.1.x`. The release-please job then starts TestFlight for that tag. A tag push from the Actions token does not start a second upload. A tag outside `v0.1.*` is refused before the Mac runner starts.
 
 To retry a tag that already exists, run TestFlight with that tag selected:
 
