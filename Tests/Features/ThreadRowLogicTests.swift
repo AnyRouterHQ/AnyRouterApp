@@ -69,6 +69,21 @@ struct ThreadRowLogicTests {
         #expect(ThreadRowLogic.spokenDetails(date: "09:41", isPinned: false, preview: nil, modelName: nil) == "09:41")
     }
 
+    @Test func anAgentsChatNamesTheAgentOnce() {
+        let badge = AgentBadge(name: "Morning news", icon: "newspaper")
+        #expect(ThreadRowLogic.agentName(badge, title: "Morning news") == nil, "the title says it already")
+        #expect(ThreadRowLogic.agentName(badge, title: "Tuesday") == "Morning news")
+        #expect(ThreadRowLogic.agentName(nil, title: "Tuesday") == nil)
+        #expect(ThreadRowLogic.line(agentName: "Morning news", text: "Three stories") == "Morning news · Three stories")
+        #expect(ThreadRowLogic.line(agentName: nil, text: "Three stories") == "Three stories")
+        #expect(ThreadRowLogic.line(agentName: nil, text: nil) == nil)
+        #expect(ThreadRowLogic.spokenAgent(badge, title: "Morning news") == "Agent")
+        #expect(ThreadRowLogic.spokenAgent(badge, title: "Tuesday") == "Agent Morning news")
+        #expect(ThreadRowLogic.spokenAgent(nil, title: "Tuesday") == nil)
+        #expect(ThreadRowLogic.spokenDetails(date: "09:41", isPinned: false, agent: "Agent", preview: "Hi", modelName: nil)
+                == "09:41, Agent, Hi")
+    }
+
     /// A streaming reply changes its text many times a second; the row follows once, when the reply ends.
     @Test func aSummaryIsKeptUntilTheChatIsUpdated() throws {
         let c = try makeContext()

@@ -21,7 +21,24 @@ enum AgentFormLogic {
     /// The store asks for a name only. Without a goal an agent has nothing to work toward, so the form asks for both.
     static func canSave(_ draft: AgentDraft) -> Bool { !isBlank(draft.name) && !isBlank(draft.setup.goal) }
 
-    static func savingNote(isOn: Bool) -> String { isOn ? savedNote : unsavedNote }
+    static func savingNote(isOn: Bool, isOfAnotherAccount: Bool = false, hasUnsentChanges: Bool = false) -> String {
+        if isOfAnotherAccount { return AgentStoreError.otherAccount.localizedDescription }
+        let note = isOn ? savedNote : unsavedNote
+        return hasUnsentChanges ? note + " Some changes are not sent yet." : note
+    }
+
+    static func deleteNote(isSaved: Bool) -> String {
+        let places = isSaved ? "from this device and, with the next sync, from AnyRouter" : "from this device"
+        return "Its memory, schedules and run history are deleted \(places). Its chat stays as a plain chat."
+    }
+
+    static func memorySource(_ source: AgentMemorySource) -> String {
+        switch source {
+        case .user: "You wrote this"
+        case .agent: "Saved by the agent"
+        case .tidy: "Tidied"
+        }
+    }
 
     /// GGUF and MLX models need the GPU or too much memory for a run in the background.
     static func runsInBackground(_ modelRef: String?) -> Bool {

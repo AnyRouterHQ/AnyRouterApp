@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One chat in every list of chats: the model's logo, the title, then the date and the start of the newest message.
-/// The leading mark says who answers in the chat, so an agent's chat can show the agent's icon there.
+/// The leading mark says who answers in the chat, so an agent's chat shows the agent's icon there.
 struct ThreadRow: View {
     let thread: ThreadRecord
     let now: Date
@@ -14,22 +14,32 @@ struct ThreadRow: View {
 
     @ScaledMetric(relativeTo: .body) private var markSize: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Nil in previews.
+    @Environment(AppState.self) private var app: AppState?
 
     private var date: String { ThreadListLogic.dateLabel(thread.updatedAt, now: now, dayIsInHeader: dayIsInHeader) }
 
-    var spokenDetails: String {
+    func spokenDetails(agent: AgentBadge?) -> String {
         let summary = summaries.summary(of: thread)
         return ThreadRowLogic.spokenDetails(
-            date: date, isPinned: thread.isPinned, preview: snippet ?? summary.preview, modelName: summary.modelName)
+            date: date, isPinned: thread.isPinned, agent: ThreadRowLogic.spokenAgent(agent, title: thread.title),
+            preview: snippet ?? summary.preview, modelName: summary.modelName)
     }
 
     var body: some View {
         let summary = summaries.summary(of: thread)
+        let agent = app?.agents.badge(for: thread)
         HStack(spacing: 12) {
             // At accessibility sizes the text needs the whole width.
             if !typeSize.isAccessibilitySize {
-                ModelLogo(brand: summary.modelID.map { ModelBrand.resolve(id: $0) } ?? .unknown, size: markSize)
-                    .accessibilityHidden(true)
+                Group {
+                    if let agent {
+                        AgentIcon(agent.icon, size: 28)
+                    } else {
+                        ModelLogo(brand: summary.modelID.map { ModelBrand.resolve(id: $0) } ?? .unknown, size: markSize)
+                    }
+                }
+                .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(thread.title)
@@ -38,8 +48,9 @@ struct ThreadRow: View {
                     .lineLimit(typeSize > .large ? nil : 1)
                     .fixedSize(horizontal: false, vertical: true)
                     // The title is the row's one element: VoiceOver reads the rest as its value.
-                    .accessibilityValue(spokenDetails)
-                details(preview: snippet ?? summary.preview)
+                    .accessibilityValue(spokenDetails(agent: agent))
+                details(preview: ThreadRowLogic.line(
+                    agentName: ThreadRowLogic.agentName(agent, title: thread.title), text: snippet ?? summary.preview))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
@@ -67,11 +78,12 @@ struct ThreadRow: View {
 struct ThreadRowButton: View {
     let row: ThreadRow
     let action: () -> Void
+    @Environment(AppState.self) private var app: AppState?
 
     var body: some View {
         Button(action: action) { row }
             .foregroundStyle(.primary)
-            .accessibilityValue(row.spokenDetails)
+            .accessibilityValue(row.spokenDetails(agent: app?.agents.badge(for: row.thread)))
     }
 }
 

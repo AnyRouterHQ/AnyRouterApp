@@ -18,6 +18,9 @@ enum AgentScheduleTextLogic {
         }
     }
 
+    /// A schedule without a name goes by what it asks.
+    static func title(_ title: String, prompt: String) -> String { title.allSatisfy(\.isWhitespace) ? prompt : title }
+
     static func interval(minutes: Int) -> String {
         if minutes == 60 { return "Every hour" }
         return minutes.isMultiple(of: 60) ? "Every \(minutes / 60) hours" : "Every \(minutes) minutes"

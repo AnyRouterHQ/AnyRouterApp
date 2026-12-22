@@ -40,6 +40,11 @@ struct AgentScheduleTextLogicTests {
         #expect(text(nil) == "Made with a newer version of the app")
     }
 
+    @Test func aScheduleWithoutANameGoesByItsPrompt() {
+        #expect(AgentScheduleTextLogic.title("Morning", prompt: "Look for news") == "Morning")
+        #expect(AgentScheduleTextLogic.title(" ", prompt: "Look for news") == "Look for news")
+    }
+
     @Test func weekdaysAreNamedInTheOrderOfTheWeek() {
         #expect(AgentScheduleTextLogic.days(Set(1...7), calendar: calendar()) == "Every day")
         #expect(AgentScheduleTextLogic.days(Set(1...5), calendar: calendar()) == "Weekdays")
@@ -259,6 +264,19 @@ struct AgentFormLogicTests {
     @Test func savingSaysWhereTheAgentIs() {
         #expect(AgentFormLogic.savingNote(isOn: true).contains("Chats are not saved."))
         #expect(AgentFormLogic.savingNote(isOn: false).contains("stays on this device"))
+        #expect(AgentFormLogic.savingNote(isOn: true, hasUnsentChanges: true).hasSuffix("Some changes are not sent yet."))
+        #expect(AgentFormLogic.savingNote(isOn: true, isOfAnotherAccount: true).contains("another AnyRouter account"))
+    }
+
+    @Test func deletingSaysWhatGoesAndWhatStays() {
+        #expect(!AgentFormLogic.deleteNote(isSaved: false).contains("AnyRouter"))
+        #expect(AgentFormLogic.deleteNote(isSaved: true).contains("from AnyRouter"))
+        #expect(AgentFormLogic.deleteNote(isSaved: true).hasSuffix("Its chat stays as a plain chat."))
+    }
+
+    /// An agent may have read untrusted text before it wrote, so the page tells its own words from the user's.
+    @Test func memorySaysWhoWroteIt() {
+        #expect(AgentMemorySource.allCases.map(AgentFormLogic.memorySource) == ["You wrote this", "Saved by the agent", "Tidied"])
     }
 
     @Test func theToolsAreCounted() {

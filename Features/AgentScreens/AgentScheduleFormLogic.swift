@@ -17,8 +17,8 @@ struct AgentScheduleFormLogic: Equatable {
         }
     }
 
-    /// A week at most, in the steps the editor offers.
-    static let intervals = AgentLimits.intervalMinutes...(7 * 24 * 60)
+    /// Minutes, changed an hour at a time.
+    static let intervals = AgentLimits.intervalMinutes...AgentLimits.intervalMinutesMax
 
     var kind = Kind.daily
     var hour = 9
