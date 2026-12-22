@@ -54,8 +54,55 @@ enum RichBlocks {
         guard blocks.contains(where: { fenced($0) != nil }) else { return reply }
         return blocks.map { block -> String in
             guard let source = fenced(block) else { return block }
-            return RichCard.decode(source.json)?.text ?? text(of: source.json)
+            return words(of: source.json)
         }.joined(separator: "\n\n")
+    }
+
+    private static func words(of json: String) -> String { RichCard.decode(json)?.text ?? text(of: json) }
+
+    /// The reply with the words of its cards, for a voice that reads along. A card that is still arriving is left out until
+    /// it is whole, and so is a line that may become a fence. What was there once stays, so that nothing is read twice.
+    static func spoken(_ reply: String, isLive: Bool) -> String {
+        let lines = reply.split(separator: "\n", omittingEmptySubsequences: false)
+        var spoken = ""
+        var fence: Character?
+        var card: [Substring]?
+        var cards = 0
+        func endCard() {
+            guard let json = card?.joined(separator: "\n") else { return }
+            cards += 1
+            spoken += cards > RichLimits.cards ? text(of: json) : words(of: json)
+            card = nil
+        }
+        for (index, line) in lines.enumerated() {
+            let isHeld = isLive && index == lines.count - 1 && mayBecomeFence(line)
+            let mark = isHeld ? nil : fenceMark(line)
+            if card != nil {
+                if mark == fence { endCard() } else { card?.append(line) }
+                if card == nil { fence = nil }
+                continue
+            }
+            if index > 0 { spoken += "\n" }
+            if isHeld { continue }
+            if fence == nil {
+                fence = mark
+                if mark != nil, opensCard(line) {
+                    card = []
+                    continue
+                }
+            } else if mark == fence {
+                fence = nil
+            }
+            spoken += line
+        }
+        if !isLive { endCard() }
+        return spoken
+    }
+
+    private static func mayBecomeFence(_ line: Substring) -> Bool {
+        let text = line.drop(while: { $0 == " " })
+        guard let first = text.first else { return true }
+        return (first == "`" || first == "~") && text.prefix(3).allSatisfy { $0 == first }
     }
 
     // MARK: Fences

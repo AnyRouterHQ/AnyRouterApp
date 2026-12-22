@@ -15,6 +15,35 @@ struct ReplyFeederTests {
         #expect(feeder.update(messageID: first, text: full, isFinal: true).isEmpty, "a repeated final adds nothing")
     }
 
+    private func heard(_ reply: String, isWhole: Bool = true) -> [String] {
+        var feeder = ReplyFeeder()
+        var heard: [String] = []
+        for end in 1...reply.count { heard += feeder.update(messageID: first, text: String(reply.prefix(end)), isFinal: false) }
+        return isWhole ? heard + feeder.update(messageID: first, text: reply, isFinal: true) : heard
+    }
+
+    private let card = "```card\n{\"kind\":\"figures\",\"items\":[{\"value\":\"€412\",\"label\":\"for two people\"}]}\n"
+
+    /// Letter by letter, as a model writes it.
+    @Test func aCardIsReadAsItsWordsAndNothingIsReadTwice() {
+        let start = "Here is what the trip costs.\n\n"
+        let end = "```\nThat is all there is to pay."
+        #expect(heard(start + card + end) == ["Here is what the trip costs.", "€412 for two people. That is all there is to pay."])
+        #expect(heard(start + card, isWhole: false) == ["Here is what the trip costs."], "a card that is still arriving is not read")
+        #expect(heard(start + card) == ["Here is what the trip costs.", "€412 for two people."], "the reply ended before the card did")
+    }
+
+    @Test func aBrokenCardIsReadWithoutItsCode() {
+        let said = heard("Look:\n```card\n{\"kind\":\"hologram\",\"title\":\"A trip to the sea\"}\n```\n").joined(separator: " ")
+        #expect(said.contains("A trip to the sea") && !said.contains("{") && !said.contains("kind"))
+    }
+
+    @Test func otherCodeStaysSilentAlsoWhenItShowsACard() {
+        #expect(heard("This is the code you asked for:\n```json\n{\"kind\": 1}\n```\nUse `git status` after it, please.")
+            == ["This is the code you asked for:", "Use git status after it, please."])
+        #expect(heard("One ~~old~~ price.\n   \n~~~text\n```card\n{}\n```\n~~~\n").first == "One old price.")
+    }
+
     @Test func anotherMessageOrAShorterTextStartsOver() {
         var feeder = ReplyFeeder()
         let text = "The first sentence is long enough to speak. And more."
