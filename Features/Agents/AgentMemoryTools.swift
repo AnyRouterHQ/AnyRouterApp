@@ -47,7 +47,7 @@ final class AgentMemoryTools {
     func reasonToAsk(_ arguments: JSONValue) throws -> String? {
         let found = try item(arguments)
         if found.isAgentsOwn { return nil }
-        let whose = found.scope == .user ? "All your agents share this memory" : "You wrote or changed this memory"
+        let whose = found.scope == .user ? "All your bots share this memory" : "You wrote or changed this memory"
         return "\(whose): \(found.text)"
     }
 
@@ -92,7 +92,7 @@ struct RecallTool: BuiltInTool {
     let sideEffect = ToolSideEffect.sensitiveRead
     let name = "recall"
     let title = "Recall"
-    let summary = "Search what the agent remembers"
+    let summary = "Search what the bot remembers"
     let description = "Search your memory. An empty query lists the newest items. Each item starts with its id."
     let schema: JSONSchema = #"{"type":"object","properties":{"query":{"type":"string","description":"Words to look for"}}}"#
 
@@ -105,7 +105,7 @@ struct ForgetTool: BuiltInTool {
     let undoesInsteadOfAsking = true
     let name = "forget"
     let title = "Forget"
-    let summary = "Delete something the agent remembers"
+    let summary = "Delete something the bot remembers"
     let description = "Delete one memory that is wrong or out of date, by its id from recall. The user sees it and can undo it, "
         + "and is asked first about one you did not save yourself."
     let schema: JSONSchema = #"{"type":"object","properties":{"id":{"type":"string","description":"An id from recall"}},"required":["id"]}"#

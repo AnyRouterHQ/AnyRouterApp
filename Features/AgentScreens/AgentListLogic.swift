@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Agents list: one status line for each agent, and the section it stands in.
+/// The Bots list: one status line for each agent, and the section it stands in.
 enum AgentListLogic {
     enum Status: Equatable {
         case waiting
@@ -81,6 +81,6 @@ enum AgentListLogic {
     }
 
     static func syncNote(_ state: AgentSyncState) -> String? {
-        if case .failed(let message) = state { "Agents could not be synced with AnyRouter. \(message)" } else { nil }
+        if case .failed(let message) = state { "Bots could not be synced with AnyRouter. \(message)" } else { nil }
     }
 }

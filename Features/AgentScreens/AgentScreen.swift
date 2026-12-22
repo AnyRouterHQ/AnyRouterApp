@@ -19,7 +19,7 @@ struct AgentScreen: View {
         if let agent = app.agents.agent(id) {
             content(agent)
         } else {
-            ContentUnavailableView("Agent Deleted", systemImage: AgentFormLogic.defaultSymbol)
+            ContentUnavailableView("Bot Deleted", systemImage: AgentFormLogic.defaultSymbol)
         }
     }
 
@@ -55,7 +55,7 @@ struct AgentScreen: View {
                 .accessibilityIdentifier("agent.saving.delete")
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The agent stays on this device either way. If you delete the copy, your other devices lose the agent.")
+            Text("The bot stays on this device either way. If you delete the copy, your other devices lose the bot.")
         }
         .agentDeletion($deletingID) { id in
             attempt {
@@ -167,7 +167,7 @@ struct AgentScreen: View {
         Section {
             LabeledContent("Model", value: AgentFormLogic.modelName(agent.modelRef, in: app.models.models))
             LabeledContent("Tools", value: AgentFormLogic.toolsText(agent.setup.toolNames))
-            Button("Edit Agent") { editing = agent }
+            Button("Edit Bot") { editing = agent }
                 .accessibilityIdentifier("agent.edit-row")
         } header: {
             Text("Setup")
@@ -231,7 +231,7 @@ struct AgentSignInButton: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
-        Button("Sign in to save this agent to AnyRouter", systemImage: "person.crop.circle") {
+        Button("Sign in to save this bot to AnyRouter", systemImage: "person.crop.circle") {
             Task {
                 do {
                     try await app.account.signIn()

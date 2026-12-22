@@ -102,7 +102,7 @@ struct AgentScheduleSheet: View {
                         .lineLimit(2...8)
                         .accessibilityIdentifier("schedule-form.prompt")
                 } footer: {
-                    Text("The agent gets this message when the schedule is due.")
+                    Text("The bot gets this message when the schedule is due.")
                 }
                 Section {
                     Picker("Repeat", selection: $form.kind) {

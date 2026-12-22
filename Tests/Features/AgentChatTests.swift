@@ -125,7 +125,7 @@ struct AgentChatTests {
         let tools = AgentMemoryTools(store: rig.store, agentID: agent.id, reply: reply)
         let shared = try rig.store.addMemory("Speaks German", scope: .user, source: .agent, for: agent.id)
         let id = JSONValue.object(["id": .string(shared.id)])
-        #expect(try tools.reasonToAsk(id) == "All your agents share this memory: Speaks German")
+        #expect(try tools.reasonToAsk(id) == "All your bots share this memory: Speaks German")
         shared.accountID = "user_a"
         let ofAccount = AgentMemoryTools(store: rig.store, agentID: agent.id, reply: reply)
         #expect(throws: BuiltInToolError.self, "another account does not see it") { try ofAccount.reasonToAsk(id) }
@@ -209,7 +209,7 @@ struct AgentChatTests {
         rig.approvals.resolveCurrent(.allowOnce)
         let asksAgain = await waitUntil { rig.approvals.pending?.request.call.id == "c2" }
         try #require(asksAgain)
-        #expect(rig.approvals.pending?.request.reason == "You did not give the agent this address.")
+        #expect(rig.approvals.pending?.request.reason == "You did not give the bot this address.")
         #expect(rig.sent.next() == 2, "only the note went out")
         rig.approvals.resolveCurrent(.deny)
         let isDone = await waitUntil { run.status == .done }

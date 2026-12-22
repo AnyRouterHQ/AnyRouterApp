@@ -74,11 +74,11 @@ struct AgentsScreen: View {
         .overlay {
             if rows.isEmpty { empty }
         }
-        .navigationTitle("Agents")
+        .navigationTitle("Bots")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button("New Agent", systemImage: "plus") { creating = true }
+                Button("New Bot", systemImage: "plus") { creating = true }
                     .accessibilityIdentifier("agents.new")
             }
         }
@@ -93,11 +93,11 @@ struct AgentsScreen: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("No agents yet", systemImage: AgentFormLogic.defaultSymbol)
+            Label("No bots yet", systemImage: AgentFormLogic.defaultSymbol)
         } description: {
-            Text("Agents work toward a goal, remember what they learn, and can run on a schedule.")
+            Text("Bots work toward a goal, remember what they learn, and can run on a schedule.")
         } actions: {
-            Button("New Agent") { creating = true }
+            Button("New Bot") { creating = true }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("agents.empty.new")
         }

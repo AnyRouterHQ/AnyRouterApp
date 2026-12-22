@@ -2,15 +2,15 @@ import UIKit
 import XCTest
 
 extension XCUIApplication {
-    /// The row that opens Agents. iPhone: first in the Apps tab. iPad: above Apps in the sidebar.
+    /// The row that opens Bots. iPhone: first in the Apps tab. iPad: above Apps in the sidebar.
     func showAgents() {
         let apps = appsEntry
         revealSidebar(whenVisible: apps)
         if UIDevice.current.userInterfaceIdiom == .phone { apps.tap() }
         let row = buttons["sidebar-agents"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Agents row is listed")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Bots row is listed")
         row.tap()
-        XCTAssertTrue(navigationBars["Agents"].waitForExistence(timeout: 10), "Agents opens")
+        XCTAssertTrue(navigationBars["Bots"].waitForExistence(timeout: 10), "Bots opens")
     }
 
     /// `name` is the title of the page.
@@ -64,7 +64,7 @@ final class AgentsTests: XCTestCase {
         XCTAssertFalse(app.element("agent.run-now").isEnabled, "a run cannot start before this device can run agents")
         app.element("agent.review").tap()
         XCTAssertTrue(app.element(UITestIDs.composerInput).waitForExistence(timeout: 10), "Review goes to the chat")
-        XCTAssertFalse(app.element("agent.page").exists, "the Agents sheet is closed")
+        XCTAssertFalse(app.element("agent.page").exists, "the Bots sheet is closed")
     }
 
     func testAPausedAgentCanBeResumed() {
@@ -97,7 +97,7 @@ final class AgentsTests: XCTestCase {
         XCTAssertTrue(FlowWait.until { save.isEnabled })
         save.tap()
         XCTAssertTrue(app.navigationBars["Plant helper"].waitForExistence(timeout: 10), "the new agent opens")
-        app.goBack(from: "Plant helper", to: "Agents")
+        app.goBack(from: "Plant helper", to: "Bots")
         XCTAssertTrue(app.labelled(containing: "Plant helper").waitForExistence(timeout: 5), "the new agent is listed")
     }
 
@@ -117,7 +117,7 @@ final class AgentsTests: XCTestCase {
         scroll(app, on: "Trip planner", to: "agent.memory").tap()
         XCTAssertTrue(app.navigationBars["Memory"].waitForExistence(timeout: 5))
         app.element("agent-memory.add").tap()
-        let own = app.buttons["For This Agent"]
+        let own = app.buttons["For This Bot"]
         XCTAssertTrue(own.waitForExistence(timeout: 5))
         own.tap()
         let field = app.alerts.textFields.firstMatch

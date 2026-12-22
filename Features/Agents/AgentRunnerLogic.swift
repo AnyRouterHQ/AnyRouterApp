@@ -10,11 +10,11 @@ enum AgentModelBlock: Error, Equatable, Sendable {
 
     var message: String {
         switch self {
-        case .offline: "The agent's model needs an internet connection."
-        case .signedOut: "The agent uses an AnyRouter model. Sign in, or choose a model on this device."
-        case .unavailable: "The agent's model is not available. Choose another one in Edit."
-        case .notAllowed: "The agent uses a cloud model. Turn on \"Send messages to cloud models\" in Settings, Privacy first."
-        case .needsApp: "The agent's model runs only while AnyRouter is open. Open the app, or choose a fallback model."
+        case .offline: "The bot's model needs an internet connection."
+        case .signedOut: "The bot uses an AnyRouter model. Sign in, or choose a model on this device."
+        case .unavailable: "The bot's model is not available. Choose another one in Edit."
+        case .notAllowed: "The bot uses a cloud model. Turn on \"Send messages to cloud models\" in Settings, Privacy first."
+        case .needsApp: "The bot's model runs only while AnyRouter is open. Open the app, or choose a fallback model."
         }
     }
 

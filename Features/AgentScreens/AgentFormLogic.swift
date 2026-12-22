@@ -12,8 +12,8 @@ enum AgentFormLogic {
 
     static let modelNote = "Apple's on-device model has no cost and no usage plan. AnyRouter models use your account's plan and credit."
     static let localModelNote = "This model can't run in the background. Pick another for scheduled runs, or it waits until you open the app."
-    static let savedNote = "Saves this agent's setup, memory, schedules and run summaries to your AnyRouter account, so your other devices have them. Chats are not saved."
-    static let unsavedNote = "This agent stays on this device. Its model and tools still get what they need to answer."
+    static let savedNote = "Saves this bot's setup, memory, schedules and run summaries to your AnyRouter account, so your other devices have them. Chats are not saved."
+    static let unsavedNote = "This bot stays on this device. Its model and tools still get what they need to answer."
 
     static let runsPerDay = 1...100
     static let toolRounds = 1...30
@@ -39,7 +39,7 @@ enum AgentFormLogic {
     static func memorySource(_ source: AgentMemorySource) -> String {
         switch source {
         case .user: "You wrote this"
-        case .agent: "Saved by the agent"
+        case .agent: "Saved by the bot"
         case .tidy: "Tidied"
         }
     }

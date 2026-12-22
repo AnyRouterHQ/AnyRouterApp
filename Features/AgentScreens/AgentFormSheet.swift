@@ -53,7 +53,7 @@ struct AgentFormSheet: View {
             }
             .formSwitches()
             .accessibilityIdentifier("agent-form")
-            .navigationTitle(agentID == nil ? "New Agent" : "Edit Agent")
+            .navigationTitle(agentID == nil ? "New Bot" : "Edit Bot")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -108,7 +108,7 @@ struct AgentFormSheet: View {
         } header: {
             Text("Goal")
         } footer: {
-            Text("What should this agent get done?")
+            Text("What should this bot get done?")
         }
         Section {
             TextField("Optional", text: $draft.setup.instructions, axis: .vertical)
@@ -276,7 +276,7 @@ private struct AgentToolsScreen: View {
                     get: { names == nil }, set: { names = $0 ? nil : AgentFormLogic.ownTools(from: tools) }))
                     .accessibilityIdentifier("agent-tools.default")
             } footer: {
-                Text("The tools that are on in Settings. Turn this off to choose them for this agent.")
+                Text("The tools that are on in Settings. Turn this off to choose them for this bot.")
             }
             if let names {
                 Section("Tools") {

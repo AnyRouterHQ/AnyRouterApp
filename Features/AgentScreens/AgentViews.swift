@@ -67,10 +67,10 @@ private struct AgentDeletion: ViewModifier {
 
     func body(content: Content) -> some View {
         content.confirmationDialog(
-            "Delete this agent?", isPresented: Binding(get: { id != nil }, set: { if !$0 { id = nil } }),
+            "Delete this bot?", isPresented: Binding(get: { id != nil }, set: { if !$0 { id = nil } }),
             titleVisibility: .visible, presenting: id
         ) { id in
-            Button("Delete Agent", role: .destructive) { onDelete(id) }
+            Button("Delete Bot", role: .destructive) { onDelete(id) }
                 .accessibilityIdentifier("agent.delete.confirm")
             Button("Cancel", role: .cancel) {}
         } message: { id in

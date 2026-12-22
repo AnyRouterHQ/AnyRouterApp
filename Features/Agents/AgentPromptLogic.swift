@@ -6,7 +6,7 @@ enum AgentPromptLogic {
     static func instructions(name: String, setup: AgentConfig) -> String {
         let goal = setup.goal.trimmingCharacters(in: .whitespacesAndNewlines)
         let instructions = setup.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
-        var parts = ["You are \(name), an agent that works for the user over many conversations."]
+        var parts = ["You are \(name), a bot that works for the user over many conversations."]
         if !goal.isEmpty { parts.append("Your goal, which every reply should serve:\n" + goal) }
         if !instructions.isEmpty { parts.append("How to work:\n" + instructions) }
         return parts.joined(separator: "\n\n")

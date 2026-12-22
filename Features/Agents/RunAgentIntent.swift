@@ -2,7 +2,7 @@ import AppIntents
 import Foundation
 
 struct AgentEntity: AppEntity {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Agent")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Bot")
     static let defaultQuery = AgentEntityQuery()
 
     let id: String
@@ -31,14 +31,14 @@ struct AgentEntityQuery: EntityQuery {
 }
 
 struct RunAgentIntent: AppIntent {
-    static let title: LocalizedStringResource = "Run Agent"
-    static let description = IntentDescription("Start a run of one of your agents and get its answer back, without opening the app.")
+    static let title: LocalizedStringResource = "Run Bot"
+    static let description = IntentDescription("Start a run of one of your bots and get its answer back, without opening the app.")
     /// A literal, because Xcode reads it when it builds. It follows `AgentsEntry.isReleased`.
     static let isDiscoverable = false
     /// The answer may hold what the agent remembers, so nobody reads it from a locked device.
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
-    @Parameter(title: "Agent")
+    @Parameter(title: "Bot")
     var agent: AgentEntity
 
     static var parameterSummary: some ParameterSummary {
@@ -67,7 +67,7 @@ struct AgentShortcutError: Error, Equatable, LocalizedError, CustomLocalizedStri
     var localizedStringResource: LocalizedStringResource { LocalizedStringResource(stringLiteral: message) }
 }
 
-/// What "Run Agent" does: the same run as "Run Now", and its answer when that comes in time.
+/// What "Run Bot" does: the same run as "Run Now", and its answer when that comes in time.
 @MainActor
 struct AgentShortcut {
     let store: AgentStore
@@ -77,7 +77,7 @@ struct AgentShortcut {
     /// left, and its answer is in the chat.
     var patience = Duration.seconds(25)
 
-    static let notReadyInTime = "The agent could not start in time. Open AnyRouter and try again."
+    static let notReadyInTime = "The bot could not start in time. Open AnyRouter and try again."
 
     @MainActor
     private final class Start {
@@ -113,7 +113,7 @@ struct AgentShortcut {
         }
         guard let run = store.run(runID) else { throw failure(AgentStoreError.notFound) }
         switch run.status {
-        case .running: return "The agent is still working. Its answer will be in its chat."
+        case .running: return "The bot is still working. Its answer will be in its chat."
         case .waitingApproval: throw failure(AgentStoreError.waitsForAnswer)
         case .done: return store.answer(of: run) ?? ""
         case .failed: throw AgentShortcutError(message: AgentRunTextLogic.explanation(run.failure ?? .other))

@@ -22,7 +22,7 @@ struct AgentInstancesClient: Sendable {
 
     /// Someone else signed in while a sync was going. Nothing more is sent for the account it started with.
     struct AccountChanged: LocalizedError, Equatable {
-        var errorDescription: String? { "The signed-in account changed. Agents sync again shortly." }
+        var errorDescription: String? { "The signed-in account changed. Bots sync again shortly." }
     }
 
     var config: AnyRouterConfig = .standard
@@ -35,7 +35,7 @@ struct AgentInstancesClient: Sendable {
     static let pageSize = 100
     /// Stops a cursor that never ends, as `ArtifactsClient.maxPages` does.
     static let maxPages = 10
-    static let sessionNeededText = "Sign out, then sign in again to sync your agents."
+    static let sessionNeededText = "Sign out, then sign in again to sync your bots."
 
     var collectionURL: URL {
         // Append component by component, as ArtifactsClient does, so the base path `/api/v1` is preserved.

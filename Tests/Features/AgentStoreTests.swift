@@ -586,7 +586,7 @@ struct AgentStoreTests {
     @Test func theInstructionsNameTheAgentItsGoalAndItsWay() {
         var setup = AgentConfig()
         #expect(AgentPromptLogic.instructions(name: "Bot", setup: setup)
-            == "You are Bot, an agent that works for the user over many conversations.")
+            == "You are Bot, a bot that works for the user over many conversations.")
         setup.goal = " Sum up the news "
         setup.instructions = "Be short"
         let text = AgentPromptLogic.instructions(name: "Bot", setup: setup)

@@ -619,7 +619,7 @@ final class ChatViewModel {
             return true
         }
         if let thread, thread.agentID != nil, thread.messages.contains(where: { LiveReplies.shared.ids.contains($0.id) }) {
-            errorMessage = String(localized: "The agent is working in this chat. Wait until it is done, or stop its run.")
+            errorMessage = String(localized: "The bot is working in this chat. Wait until it is done, or stop its run.")
             return true
         }
         guard !isOnline(), OfflineLogic.needsNetwork(model) else { return false }

@@ -44,9 +44,9 @@ enum ThreadRowLogic {
     /// The agent behind a chat. Its chat starts out titled with its name, which is then not said twice.
     static func agentName(_ badge: AgentBadge?, title: String) -> String? { badge?.name == title ? nil : badge?.name }
 
-    /// VoiceOver cannot see the icon, so the word "Agent" tells the chat from a plain one.
+    /// VoiceOver cannot see the icon, so the word "Bot" tells the chat from a plain one.
     static func spokenAgent(_ badge: AgentBadge?, title: String) -> String? {
-        badge.map { $0.name == title ? String(localized: "Agent") : String(localized: "Agent \($0.name)") }
+        badge.map { $0.name == title ? String(localized: "Bot") : String(localized: "Bot \($0.name)") }
     }
 
     /// The line after the date.

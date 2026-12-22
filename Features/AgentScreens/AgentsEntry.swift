@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The way into Agents: first in the Apps tab on iPhone, above Apps in the iPad sidebar. Both places draw this row, so
-/// moving Agents to a tab of its own means a `RootTab` with `AgentsSheet(showsClose: false)` and no row.
+/// The way into Bots: first in the Apps tab on iPhone, above Apps in the iPad sidebar. Both places draw this row, so
+/// moving Bots to a tab of its own means a `RootTab` with `AgentsSheet(showsClose: false)` and no row.
 struct AgentsEntry: View {
     /// Everything of agents that a user or iOS can reach asks `isShown`: this row, wake-ups, background time, notifications
-    /// and the Run Agent action. Turn this on together with `RunAgentIntent.isDiscoverable`, which has to be a literal. Until
+    /// and the Run Bot action. Turn this on together with `RunAgentIntent.isDiscoverable`, which has to be a literal. Until
     /// then only demo data and the UI tests see the row.
     static let isReleased = false
     static var isShown: Bool { isReleased || DemoData.isEnabled }
@@ -16,7 +16,7 @@ struct AgentsEntry: View {
     var body: some View {
         let waiting = app.agents.waitingCount
         Button { shell.open(.agents, closeSidebar: false) } label: {
-            Label("Agents", systemImage: AgentFormLogic.defaultSymbol)
+            Label("Bots", systemImage: AgentFormLogic.defaultSymbol)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: minHeight)
         }

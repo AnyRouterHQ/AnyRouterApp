@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 extension DemoData {
-    /// Four agents in the states the Agents screens draw: working on schedule, waiting for an approval, paused, and one
+    /// Four agents in the states the Bots screens draw: working on schedule, waiting for an approval, paused, and one
     /// whose last run failed. They have no chats, so the chat list of the demo stays as it is.
     @MainActor
     static func insertAgents(in context: ModelContext, at now: Date) {

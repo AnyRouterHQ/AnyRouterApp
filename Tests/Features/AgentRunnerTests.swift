@@ -480,7 +480,7 @@ struct AgentRunnerTests {
         rig.now += hour + 60
         await rig.runner.runDue(in: .app)
         #expect(rig.store.runs(for: agent.id).isEmpty)
-        #expect(rig.store.heldText(of: schedule, now: rig.now) == "Waiting on this device for the agent's model")
+        #expect(rig.store.heldText(of: schedule, now: rig.now) == "Waiting on this device for the bot's model")
         rig.now += hour
         await rig.runner.runDue(in: .app)
         let run = try newestRun(of: agent, in: rig)

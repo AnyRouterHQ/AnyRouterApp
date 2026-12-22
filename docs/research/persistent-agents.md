@@ -1,5 +1,7 @@
 # Persistent agents
 
+The app calls these agents **bots** (D41). This document and the code keep the word agent, as the routes and the tables do.
+
 The design and the wire contract for agents that live on the device, keep their state between runs, and sync through
 AnyRouter. It follows the ideas in LangChain's "Building persistent agents" (2026-12-08): an agent has a goal that
 outlasts one run, wakes by itself, remembers, and can be reached from more than one device.
@@ -182,7 +184,7 @@ agent's thread, saving the same resumable run state the chat saves.
   1. `BGAppRefreshTask` / `BGProcessingTask` run what is due when iOS allows.
   2. A local notification at the due time says the agent is ready; tapping it runs it. It is removed when the run already happened.
   3. Opening the app runs what is due. A missed slot runs once, not once for each slot.
-  4. A "Run agent" App Intent, so a Shortcuts automation can run it at an exact time. Its answer may hold what the agent remembers,
+  4. A "Run Bot" App Intent, so a Shortcuts automation can run it at an exact time. Its answer may hold what the agent remembers,
      so it needs an unlocked device. All of it, getting ready included, has 25 seconds: a run that began goes on, one that did not
      begins no more.
   5. iOS is asked for a connection only when nothing that waits can run without one. An agent that waits for an answer is no

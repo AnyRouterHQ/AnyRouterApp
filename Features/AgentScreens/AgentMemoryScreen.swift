@@ -8,8 +8,8 @@ struct AgentMemoryScreen: View {
 
         var title: String {
             switch self {
-            case .add(.agent): "Add for This Agent"
-            case .add(.user): "Add for All Your Agents"
+            case .add(.agent): "Add for This Bot"
+            case .add(.user): "Add for All Your Bots"
             case .edit: "Edit Memory"
             }
         }
@@ -27,12 +27,12 @@ struct AgentMemoryScreen: View {
         List {
             if tidied > 0 { tidiedRow(tidied) }
             section(
-                "This Agent", items.filter { $0.scope == .agent },
-                note: "The agent also saves what it learns here. It tidies its own notes and never changes yours.",
+                "This Bot", items.filter { $0.scope == .agent },
+                note: "The bot also saves what it learns here. It tidies its own notes and never changes yours.",
                 empty: "Nothing yet")
             section(
-                "All Your Agents", items.filter { $0.scope == .user },
-                note: "Every agent of yours can use these.", empty: "Nothing yet")
+                "All Your Bots", items.filter { $0.scope == .user },
+                note: "Every bot of yours can use these.", empty: "Nothing yet")
         }
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("agent-memory")
@@ -41,8 +41,8 @@ struct AgentMemoryScreen: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Button("For This Agent") { open(.add(.agent)) }.accessibilityIdentifier("agent-memory.add.agent")
-                    Button("For All Your Agents") { open(.add(.user)) }.accessibilityIdentifier("agent-memory.add.user")
+                    Button("For This Bot") { open(.add(.agent)) }.accessibilityIdentifier("agent-memory.add.agent")
+                    Button("For All Your Bots") { open(.add(.user)) }.accessibilityIdentifier("agent-memory.add.user")
                 } label: {
                     Label("Add", systemImage: "plus")
                 }
@@ -59,7 +59,7 @@ struct AgentMemoryScreen: View {
             Button("Save") { save(editor) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Keep it short. It goes to the model the agent runs on.")
+            Text("Keep it short. It goes to the model the bot runs on.")
         }
         .failureAlert($failure)
     }

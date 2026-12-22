@@ -46,7 +46,7 @@ struct ExfiltrationGuard: Sendable {
         let addresses = Set(Self.addresses(in: arguments)).sorted { $0.count > $1.count }
         let given = Set(userTexts.flatMap(Self.givenAddresses))
         let unknown = addresses.filter { !given.contains(Self.canonical($0)) }
-        if !unknown.isEmpty { return ("You did not give the agent this address.", unknown) }
+        if !unknown.isEmpty { return ("You did not give the bot this address.", unknown) }
         let known = await knowledge()
         let texts = normalizedTexts + known.passages.map(Self.normalize)
         let notes = known.notes.map(Self.normalize).filter { $0.count >= Self.noteLimit }
@@ -54,7 +54,7 @@ struct ExfiltrationGuard: Sendable {
             // An address from the user may be long, and is theirs to send.
             let probe = Self.normalize(addresses.reduce(text) { $0.replacingOccurrences(of: $1, with: " ") })
             if notes.contains(where: { probe.contains($0) }) || Self.repeatsPassage(probe, of: texts) {
-                return ("This sends text from the chat, a file or the agent's memory.", [])
+                return ("This sends text from the chat, a file or the bot's memory.", [])
             }
         }
         return nil

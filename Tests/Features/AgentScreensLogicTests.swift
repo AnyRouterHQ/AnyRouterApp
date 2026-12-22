@@ -44,7 +44,7 @@ struct AgentScheduleTextLogicTests {
         #expect(AgentScheduleTextLogic.title("Morning", prompt: "Look for news") == "Morning")
         #expect(AgentScheduleTextLogic.title(" ", prompt: "Look for news") == "Look for news")
         #expect(AgentScheduleTextLogic.held(tools: "send_note, look_up") == "Waiting on this device for send_note, look_up")
-        #expect(AgentScheduleTextLogic.held(tools: nil) == "Waiting on this device for the agent's model")
+        #expect(AgentScheduleTextLogic.held(tools: nil) == "Waiting on this device for the bot's model")
         #expect(AgentScheduleTextLogic.held(tools: nil, needsSignIn: true) == "Sign in to AnyRouter to run this on this device")
         #expect(AgentScheduleTextLogic.held(tools: "look_up", needsSignIn: true) == "Waiting on this device for look_up")
     }
@@ -283,7 +283,7 @@ struct AgentFormLogicTests {
 
     /// An agent may have read untrusted text before it wrote, so the page tells its own words from the user's.
     @Test func memorySaysWhoWroteIt() {
-        #expect(AgentMemorySource.allCases.map(AgentFormLogic.memorySource) == ["You wrote this", "Saved by the agent", "Tidied"])
+        #expect(AgentMemorySource.allCases.map(AgentFormLogic.memorySource) == ["You wrote this", "Saved by the bot", "Tidied"])
         #expect([1, 4].map(AgentFormLogic.tidiedText) == ["Tidied 1 note", "Tidied 4 notes"])
     }
 
