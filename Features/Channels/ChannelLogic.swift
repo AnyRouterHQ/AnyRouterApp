@@ -8,6 +8,8 @@ enum ChannelLimits {
     static let steps = 5
     static let cloudTokens = 60_000
     static let workSeconds = 600.0
+    /// Of one task, so that one which hangs leaves time for the rest.
+    static let taskSeconds = 240.0
     static let cards = 3
     /// Characters of a line of the plan.
     static let instructionLength = 400

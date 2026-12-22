@@ -112,9 +112,9 @@ there, unless money or time is gone; then the results show as they are.
 | Tasks | 3 |
 | Tool rounds of a task | The bot's own, at most 4 |
 | Runs | 5 model steps: plan, 3 tasks, answer |
-| Cloud tokens | 60,000 for a request, shared among what is left |
+| Cloud tokens | 60,000 for a request, shared among what is left. A task that uses up the rest, or the money, gets no more tools and answers |
 | Money | $0.10 for a request by default. A round reports its cost at its end, so one can pass the limit, and the app says "about" |
-| Time | 10 minutes of work. Waiting for the user does not count |
+| Time | 10 minutes of work, and 4 of one task. Waiting for the user does not count. A task that is over its time fails, and the others go on |
 | Requests | One at a time for each channel, the next message is queued. 12 a day by default |
 | Cards | 3 for a request. After that the app answers no by itself, and the bot goes on without the tool |
 

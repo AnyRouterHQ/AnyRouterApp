@@ -39,6 +39,17 @@ extension AgentStore {
             channel.setup = setup
             (channel.name, channel.topic, channel.leadID, channel.updatedAt) = (clean.name, clean.topic, leadID, now)
         }
+        stopTasksWithoutPermission(in: channel, now)
+    }
+
+    /// A bot that was taken out, or that may not use its cloud model here any more, ends what it is at.
+    private func stopTasksWithoutPermission(in channel: ChannelRecord, _ now: Date) {
+        let members = channel.setup.members
+        for task in requests(in: channel.id).flatMap({ tasks(of: $0.id) }) where [.running, .waitingApproval].contains(task.state) {
+            let isCloud = task.modelRef.flatMap(AgentRunnerLogic.source) == .anyrouter
+            if let member = members[task.ownerID], member.allowsCloud || !isCloud { continue }
+            if let runID = task.runID { try? stopRun(runID, now: now) }
+        }
     }
 
     private static func joining(_ member: ChannelMember, _ now: Date) -> ChannelMember {

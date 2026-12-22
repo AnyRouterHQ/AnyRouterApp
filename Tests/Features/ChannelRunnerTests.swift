@@ -41,7 +41,8 @@ struct ChannelRunnerTests {
     private static let names = ["Planner", "Finder", "Writer", "Reader"]
 
     private func makeTeam(
-        _ steps: [AgentStepScript.Step], size: Int = 3, change: (Int, inout AgentDraft) -> Void = { _, _ in }
+        _ steps: [AgentStepScript.Step], size: Int = 3, taskSeconds: Double = ChannelLimits.taskSeconds,
+        change: (Int, inout AgentDraft) -> Void = { _, _ in }
     ) async throws -> Team {
         let rig = try await AgentRig(steps)
         let bots = try (0..<size).map { index in
@@ -58,7 +59,8 @@ struct ChannelRunnerTests {
         var setup = channel.setup
         for (index, bot) in bots.enumerated() { setup.members[bot.id]?.since = rig.now.addingTimeInterval(Double(index - size)) }
         channel.setup = setup
-        return Team(rig: rig, runner: ChannelRunner(runner: rig.runner, approver: rig.approvals), channel: channel, bots: bots)
+        let runner = ChannelRunner(runner: rig.runner, approver: rig.approvals, taskSeconds: taskSeconds)
+        return Team(rig: rig, runner: runner, channel: channel, bots: bots)
     }
 
     private func step(_ text: String, _ usage: Usage) -> AgentStepScript.Step {
@@ -167,6 +169,32 @@ struct ChannelRunnerTests {
         #expect(request.status == .done && team.answer(request)?.content == "At 9")
     }
 
+    // MARK: - Time
+
+    @Test func aTaskThatHangsFailsAndTheOthersGoOn() async throws {
+        let team = try await makeTeam(
+            [.text("B: one\nC: two\ndone"), .hang([.text("Working")]), .text("Two"), .text("Only two")], taskSeconds: 2)
+        let request = try team.runner.ask("Plan the trip", in: team.channel.id)
+        await team.finish()
+        #expect(team.tasks(request).map(\.state) == [.failed, .done, .done] && request.steps == 4)
+        #expect(request.status == .done && team.answer(request)?.content == "Only two")
+        #expect(team.rig.store.runs(for: team.finder).map(\.failure) == [.outOfTime])
+        #expect(team.rig.script.requests.count == 4, "it is not asked again")
+    }
+
+    @Test func theTimeOfACardIsNotTheTasks() async throws {
+        let team = try await makeTeam([.call("send_note"), .text("It is sent")], taskSeconds: 3) { _, draft in
+            draft.setup.toolNames = ["send_note"]
+        }
+        let request = try team.runner.ask("Send it", in: team.channel.id, to: team.finder)
+        try #require(await team.card("c1"))
+        try await Task.sleep(for: .seconds(3.5))
+        #expect(request.status == .waitingApproval)
+        team.rig.approvals.resolveCurrent(.allowOnce)
+        await team.finish()
+        #expect(request.status == .done && team.answer(request)?.content == "It is sent")
+    }
+
     // MARK: - Who works
 
     @Test func whoCannotWorkIsLeftOutWithTheReason() async throws {
@@ -213,6 +241,36 @@ struct ChannelRunnerTests {
         await team.finish()
         #expect(request.status == .cancelled && team.rig.script.requests.count == 2)
         #expect(team.tasks(request).map(\.state) == [.done, .cancelled])
+    }
+
+    @Test func aBotThatIsTakenOutStops() async throws {
+        let team = try await makeTeam([
+            .text("B: one\nC: two\ndone"), .hang([.text("Working")]), .text("Two"), .text("Only two"),
+        ])
+        let request = try team.runner.ask("Plan the trip", in: team.channel.id)
+        try #require(await team.isWriting(request))
+        var draft = ChannelDraft(team.channel)
+        draft.members[team.finder] = nil
+        try team.rig.store.updateChannel(team.channel.id, with: draft, now: team.rig.now)
+        await team.finish()
+        #expect(team.tasks(request).map(\.state) == [.cancelled, .done, .done])
+        #expect(request.status == .done && team.answer(request)?.content == "Only two")
+    }
+
+    @Test func aNewLeadAnswersInARunOfItsOwn() async throws {
+        let team = try await makeTeam([.text("B: one\nC: two\ndone"), .text("One"), .text("Two"), .text("Both")])
+        let (store, channel, writer) = (team.rig.store, team.channel, team.writer)
+        var looks = 0
+        team.rig.whileChecking = {
+            looks += 1
+            // Three for the plan, one for Finder, then the one for Writer.
+            if looks == 5 { channel.leadID = writer }
+        }
+        let request = try team.runner.ask("Plan the trip", in: channel.id)
+        await team.finish()
+        #expect(request.status == .done && team.answer(request)?.authorID == writer)
+        #expect(store.runs(for: team.lead).map(\.status) == [.cancelled], "it planned and never answered")
+        #expect(store.runs(for: writer).map(\.status) == [.done, .done])
     }
 
     // MARK: - Whose words
@@ -340,6 +398,23 @@ struct ChannelRunnerTests {
         #expect(rig.script.requests.count == 1)
     }
 
+    /// The first answer can take two minutes, and the second try costs as much again.
+    @Test(arguments: [true, false])
+    func thePlanIsNotAskedAgainOnceItIsNotWanted(byPausing: Bool) async throws {
+        let team = try await makeTeam([.hang([.text("Sure, I can help!")])])
+        let store = team.rig.store
+        let request = try team.runner.ask("Plan the trip", in: team.channel.id)
+        try #require(await waitUntil { team.rig.script.requests.count == 1 })
+        if byPausing {
+            try store.pauseChannel(team.channel.id, now: team.rig.now)
+        } else {
+            try store.stopRun(try #require(request.leadRunID), now: team.rig.now)
+        }
+        team.rig.script.endHanging()
+        await team.finish()
+        #expect(team.rig.script.requests.count == 1 && request.status == (byPausing ? .working : .cancelled))
+    }
+
     @Test func stopEndsATaskAndTheNextMessageStartsAtOnce() async throws {
         let team = try await makeTeam([.text("B: one\nC: two\ndone"), .hang([.text("Working")])])
         let request = try team.runner.ask("Plan the trip", in: team.channel.id)
@@ -409,8 +484,8 @@ struct ChannelRunnerTests {
         #expect(team.prompt(1).contains("“Finder”:\n> One") && later.status == .interrupted)
     }
 
-    @Test func aCardComesBackAfterARelaunch() async throws {
-        let team = try await makeTeam([.text("It is sent")]) { _, draft in draft.setup.toolNames = ["send_note"] }
+    /// A task of Finder that was at a card when the app closed.
+    private func leaveCard(_ team: Team) throws -> (request: ChannelRequestRecord, task: ChannelTaskRecord, run: AgentInstanceRun) {
         let (rig, store) = (team.rig, team.rig.store)
         let request = try store.addRequest("Send it", in: team.channel.id, to: team.finder, now: rig.now)
         let task = try #require(store.answerTask(for: request, lead: team.lead))
@@ -433,8 +508,14 @@ struct ChannelRunnerTests {
         try store.begin(run, writing: reply.id, now: rig.now)
         store.taskStarted(task, run, for: request)
         store.taskWaits(task, for: request, isNew: true)
-
         store.attach(rig.context)
+        return (request, task, run)
+    }
+
+    @Test func aCardComesBackAfterARelaunch() async throws {
+        let team = try await makeTeam([.text("It is sent")]) { _, draft in draft.setup.toolNames = ["send_note"] }
+        let rig = team.rig
+        let (request, task, run) = try leaveCard(team)
         #expect(request.status == .waitingApproval && task.state == .waitingApproval && run.status == .waitingApproval)
         team.runner.open(team.channel.id)
         try #require(await team.card("c1"))
@@ -443,6 +524,18 @@ struct ChannelRunnerTests {
         await team.finish()
         #expect(request.status == .done && team.answer(request)?.content == "It is sent" && request.cards == 1)
         #expect(rig.sent.next() == 2 && run.status == .done, "sent once")
+    }
+
+    /// Another device paused it meanwhile, which ends nothing here by itself.
+    @Test func aCardOfABotThatIsPausedDoesNotComeBack() async throws {
+        let team = try await makeTeam([]) { _, draft in draft.setup.toolNames = ["send_note"] }
+        let (request, task, run) = try leaveCard(team)
+        team.bots[1].status = .paused
+        team.runner.open(team.channel.id)
+        await team.finish()
+        #expect(team.rig.approvals.pending == nil && team.rig.script.requests.isEmpty)
+        #expect(request.status == .failed && request.away == [team.finder: .paused])
+        #expect(task.state == .failed && run.status == .cancelled)
     }
 
     // MARK: - Leaving the app

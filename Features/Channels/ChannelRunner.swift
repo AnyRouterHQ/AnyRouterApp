@@ -40,6 +40,7 @@ final class ChannelRunner {
 
     private let runner: AgentRunner
     private let approver: any ToolApproving
+    private let taskSeconds: Double
     /// One for each channel at work.
     private var loops: [String: Task<Void, Never>] = [:]
     private var going: [String: Going] = [:]
@@ -48,9 +49,10 @@ final class ChannelRunner {
 
     private var store: AgentStore { runner.store }
 
-    init(runner: AgentRunner, approver: any ToolApproving) {
+    init(runner: AgentRunner, approver: any ToolApproving, taskSeconds: Double = ChannelLimits.taskSeconds) {
         self.runner = runner
         self.approver = approver
+        self.taskSeconds = taskSeconds
     }
 
     // MARK: - The user
@@ -211,7 +213,9 @@ final class ChannelRunner {
         let run = newRun(for: request, by: lead.id, model: lead.model)
         store.beginLeadRun(run, for: request)
         let asks = planRequests(question, for: member, among: members.map(\.id), in: channelID, model: lead.model)
-        let work = Task { await self.askForPlan(asks, model: lead.model, members: members.count, requestID: requestID) }
+        let work = Task {
+            await self.askForPlan(asks, of: lead.id, model: lead.model, members: members.count, for: requestID, in: channelID)
+        }
         let step = Going(isPlan: true, modelID: lead.model.id) { work.cancel() }
         going[channelID] = step
         let time = AgentRunTime(whenOver: { [weak self] in self?.cut(channelID) })
@@ -241,11 +245,12 @@ final class ChannelRunner {
     }
 
     private func askForPlan(
-        _ asks: [ModelRequest], model: ModelDescriptor, members: Int, requestID: String
+        _ asks: [ModelRequest], of leadID: String, model: ModelDescriptor, members: Int, for requestID: String, in channelID: String
     ) async -> [ChannelPlanLogic.Part]? {
         let chat = runner.registry.model(for: model)
-        // The channel or all chats can be deleted while the first one is answered.
-        for ask in asks where !Task.isCancelled && stillOpen(requestID) != nil {
+        for (index, ask) in asks.enumerated() {
+            if index > 0, await !mayAskAgain(leadID, model, for: requestID, in: channelID) { break }
+            if Task.isCancelled { break }
             let started = runner.now()
             let answer = try? await withDeadline(120) { try await Self.read(chat.stream(ask)) }
             let metadata = ChatViewModel.finalMetadata(
@@ -257,6 +262,16 @@ final class ChannelRunner {
             if let answer, let parts = ChannelPlanLogic.parts(in: ReasoningSplitter.answer(answer.text), members: members) { return parts }
         }
         return nil
+    }
+
+    /// The first answer can take minutes. The channel can be deleted or paused meanwhile, the lead stopped, or another account
+    /// signed in.
+    private func mayAskAgain(_ leadID: String, _ model: ModelDescriptor, for requestID: String, in channelID: String) async -> Bool {
+        guard case .success(let ready) = await check(leadID, in: channelID, isCounted: true, needsTools: false) else { return false }
+        guard let request = stillOpen(requestID), let run = request.leadRunID.flatMap(store.run), let channel = store.channel(channelID)
+        else { return false }
+        let hasMoney = request.costUSD == 0 || request.costUSD < channel.setup.moneyLimitUSD
+        return ready.model.id == model.id && !run.status.isFinal && channel.status == .active && hasMoney
     }
 
     nonisolated private static func read(_ stream: AsyncThrowingStream<ModelPart, Error>) async throws -> PlanAnswer {
@@ -282,13 +297,19 @@ final class ChannelRunner {
         return run
     }
 
+    /// The plan and the answer of the lead are one run. Nil when another bot leads since the plan.
+    private func leadRun(of request: ChannelRequestRecord, by id: String) -> AgentInstanceRun? {
+        guard let run = request.leadRunID.flatMap(store.run), run.agentID == id else { return nil }
+        return run
+    }
+
     private func run(_ taskID: String, of request: ChannelRequestRecord, _ question: MessageRecord) async {
         guard let next = store.task(taskID) else { return }
         let (requestID, channelID, ownerID) = (request.id, request.channelID, next.ownerID)
         if next.state == .waitingApproval { return await takeUp(taskID, of: requestID, in: channelID) }
         let joinsResults = next.isAnswer && !store.results(of: requestID).isEmpty
-        let checked = await check(
-            ownerID, in: channelID, isCounted: next.isAnswer && request.leadRunID != nil, needsTools: !joinsResults)
+        let isCounted = next.isAnswer && leadRun(of: request, by: ownerID) != nil
+        let checked = await check(ownerID, in: channelID, isCounted: isCounted, needsTools: !joinsResults)
         guard mayGoOn, let request = stillOpen(requestID), let task = store.task(taskID), let channel = store.channel(channelID),
             let question = store.message(request.questionID)
         else { return }
@@ -306,9 +327,8 @@ final class ChannelRunner {
         guard chat.send() != nil, let reply = chat.messages.last(where: { $0.role == .assistant })?.id else {
             return store.failTask(task, in: request)
         }
-        // The plan and the answer of the lead are one run.
-        let leadRun = task.isAnswer ? request.leadRunID.flatMap(store.run) : nil
-        let run = leadRun ?? newRun(for: request, by: ownerID, model: model)
+        let planRun = task.isAnswer ? leadRun(of: request, by: ownerID) : nil
+        let run = planRun ?? newRun(for: request, by: ownerID, model: model)
         run.modelRef = model.id
         do {
             try store.begin(run, writing: reply, now: runner.now())
@@ -322,18 +342,21 @@ final class ChannelRunner {
 
     /// A card waited when the app closed. The chat goes on from there and asks again.
     private func takeUp(_ taskID: String, of requestID: String, in channelID: String) async {
+        guard let ownerID = store.task(taskID)?.ownerID else { return }
         let online = await runner.isOnline()
-        await runner.loadModels()
-        if let owner = store.task(taskID)?.ownerID { _ = await runner.waitForTools(of: owner, online: online) }
+        _ = await runner.waitForTools(of: ownerID, online: online)
+        let checked = await check(ownerID, in: channelID, isCounted: true, needsTools: false)
         guard mayGoOn, let request = stillOpen(requestID), let task = store.task(taskID), task.state == .waitingApproval else { return }
-        guard let run = task.runID.flatMap(store.run), let modelID = run.modelRef, let thread = store.chat(ofTask: taskID),
-            let chat = makeChat(thread, for: taskID, in: channelID, online: online), chat.isStreaming
+        guard case .success(let ready) = checked, let run = task.runID.flatMap(store.run), run.modelRef == ready.model.id,
+            let thread = store.chat(ofTask: taskID),
+            let chat = makeChat(thread, for: taskID, in: channelID, online: ready.isOnline), chat.isStreaming
         else {
-            // Its model is gone, or another account is signed in.
+            // The bot may not work here any more, or not with the model that it began with.
+            if case .failure(let absence) = checked { store.noteAway([ownerID: absence], in: request) }
             if let id = task.runID { try? store.stopRun(id, now: runner.now()) }
             return store.failTask(task, in: request)
         }
-        await finish(chat, taskID, runID: run.id, questionID: request.questionID, modelID: modelID, takesUp: true, in: channelID)
+        await finish(chat, taskID, runID: run.id, questionID: request.questionID, modelID: ready.model.id, takesUp: true, in: channelID)
     }
 
     private func finish(
@@ -347,10 +370,26 @@ final class ChannelRunner {
         going[channelID] = step
         let started = runner.now()
         let time = AgentRunTime(whenOver: { [weak self] in self?.cut(channelID) })
+        let worked = store.task(taskID).flatMap { store.request($0.requestID) }?.workedSeconds ?? 0
+        let seconds = min(taskSeconds, ChannelLimits.workSeconds - worked)
+        let limit = Task { await Self.end(step, after: seconds) }
         await chat.finishReplying()
+        limit.cancel()
         time.end()
         going[channelID] = nil
         store.taskEnded(taskID, wasCut: step.wasCut, seconds: runner.now().timeIntervalSince(started) - step.waited)
+    }
+
+    /// A model or a tool that hangs may not keep the channel at its step. The task fails then and is not tried again. Short sleeps
+    /// are counted, so the time that a card is up, or that iOS holds the app, is not.
+    private static func end(_ step: Going, after seconds: Double) async {
+        var left = seconds
+        while left > 0 {
+            let pause = min(left, 1)
+            guard (try? await Task.sleep(for: .seconds(pause))) != nil else { return }
+            if step.cards == 0 { left -= pause }
+        }
+        step.cut()
     }
 
     private func makeChat(_ thread: ThreadRecord, for taskID: String, in channelID: String, online: Bool) -> ChatViewModel? {

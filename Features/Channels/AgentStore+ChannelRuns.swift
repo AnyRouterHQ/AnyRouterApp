@@ -138,7 +138,10 @@ extension AgentStore {
     func taskStarted(_ task: ChannelTaskRecord, _ run: AgentInstanceRun, for request: ChannelRequestRecord) {
         try? change { _ in
             (task.state, task.runID, task.modelRef) = (.running, run.id, run.modelRef)
-            if task.isAnswer { request.leadRunID = run.id }
+            guard task.isAnswer else { return }
+            // Another bot may lead since the plan.
+            if request.leadRunID != run.id { closeLeadRun(of: request, run.startedAt) }
+            request.leadRunID = run.id
         }
     }
 
