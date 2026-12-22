@@ -278,10 +278,8 @@ final class ToolRegistry {
         if deviceOn, !images.isEmpty || context.listsFileTools, isOffered(OCRImageTool.toolName) {
             builtIns.append(OCRImageTool(images: images, store: attachmentStore, reader: imageReader))
         }
-        if let botID = context.botID {
-            builtIns = builtIns.map { [folders] tool in
-                (tool as? any FolderTool)?.working { try folders.bot(botID) } ?? tool
-            }
+        builtIns = builtIns.map { [folders, botID = context.botID] tool in
+            (tool as? any FolderTool)?.working { try botID.map(folders.bot) ?? folders.chats() } ?? tool
         }
         // Memory is not a plugin the user switches on here: the chat adds its tools when memory is on for it.
         if !only { builtIns += context.memoryTools }
