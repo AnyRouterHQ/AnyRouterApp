@@ -312,7 +312,9 @@ struct AgentStoreTests {
         context.insert(AgentMemoryItem(agentID: "a", scope: .agent, kind: "fact", text: "Likes tea", source: .user))
         store.attach(context)
         #expect(store.agents.map(\.id) == ["a"] && !agent.setup.sync && agent.base == nil)
-        #expect(store.memory(for: "a").allSatisfy(\.isLocalOnly))
+        // Outside the macro: a lone `allSatisfy` in `#expect` counts as a call that can throw.
+        let isLocal = store.memory(for: "a").allSatisfy(\.isLocalOnly)
+        #expect(isLocal)
         signOut()
         #expect(throws: AgentStoreError.signInFirst) { try store.startSaving("a") }
     }
