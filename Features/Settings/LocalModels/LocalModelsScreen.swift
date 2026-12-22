@@ -108,8 +108,7 @@ struct LocalModelsScreen: View {
                     .hoverEffect(.highlight)
                     ModelGetAccessory(entry: entry, state: state) { hub.download(entry) }
                 }
-                .swipeActions(edge: .trailing) { actions.swipe(entry, state: state) }
-                .contextMenu { actions.menu(entry, state: state) }
+                .rowActions { actions.menu(entry, state: state) } delete: { actions.delete(entry, state: state) }
             }
             NavigationLink {
                 HubScreen()

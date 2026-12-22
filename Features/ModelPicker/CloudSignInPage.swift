@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct CloudSignInSheet: View {
+struct CloudSignInPage: View {
     let model: ModelDescriptor
     let error: String?
     let isWorking: Bool
@@ -8,6 +8,15 @@ struct CloudSignInSheet: View {
     let notNow: () -> Void
 
     var body: some View {
+        ScrollView {
+            content.padding().frame(maxWidth: .infinity)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .navigationTitle("Sign in")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var content: some View {
         VStack(spacing: 16) {
             ARLogoMark(size: 56).foregroundStyle(.primary).accessibilityHidden(true)
             Text("Sign in to use \(model.shortName)")
@@ -31,8 +40,5 @@ struct CloudSignInSheet: View {
             .controlSize(.large)
             .disabled(isWorking)
         }
-        .padding()
-        .presentationDetents([.medium])
-        .presentationDragIndicator(.visible)
     }
 }

@@ -21,14 +21,11 @@ struct ModelPickerSheet: View {
     @State private var debouncedQuery = ""
     @State private var sort: PickerSort = .topUsage
     @State private var signInError: String?
-    @State private var signInModel: ModelDescriptor?
     @State private var keyExplainer: ModelDescriptor?
-    @State private var routerDetail: ModelDescriptor?
-    @State private var detailModel: ModelDescriptor?
+    @State private var path: [Page] = []
     @State private var detent = PresentationDetent.large
     @State private var cloudFilter: ModelFilter
     @State private var localFilter: LocalFilter
-    @State private var showsFilters = false
     @State private var showsAll = false
 
     private let filterStore: PickerFilterStore
@@ -51,6 +48,11 @@ struct ModelPickerSheet: View {
         _detent = State(initialValue: DemoData.opensPickerAtMedium ? .medium : .large)
     }
 
+    /// The pages this sheet pushes, so none of them opens as a sheet on the sheet.
+    private enum Page: Hashable {
+        case details(ModelDescriptor), signIn(ModelDescriptor), filters, notAvailable
+    }
+
     private struct Shown {
         var local: [ModelDescriptor] = []
         var cloud = CloudList(topPicks: [], rest: [])
@@ -70,7 +72,7 @@ struct ModelPickerSheet: View {
 
     var body: some View {
         let shown = shown
-        return NavigationStack {
+        return NavigationStack(path: $path) {
             List {
                 if app.network.isOffline { offlineSection }
                 switch tab {
@@ -78,15 +80,21 @@ struct ModelPickerSheet: View {
                 case .anyrouter: cloudRows(shown.cloud, unavailable: shown.unavailable)
                 }
             }
-            .navigationDestination(item: $detailModel) { model in
-                CloudModelDetailView(
-                    model: model, usage: models.weeklyUsage[model.wireID],
-                    onShowRouting: showRouting(for: model))
-            }
-            .navigationDestination(isPresented: $showsFilters) {
-                ModelFilterForm(
-                    tab: tab, cloud: $cloudFilter, local: $localFilter,
-                    providers: ModelFilter.providers(in: listed))
+            .navigationDestination(for: Page.self) { page in
+                switch page {
+                case .details(let model):
+                    CloudModelDetailView(model: model, usage: models.weeklyUsage[model.wireID])
+                case .signIn(let model):
+                    CloudSignInPage(
+                        model: model, error: signInError, isWorking: isSigningIn,
+                        signIn: { signIn($0, for: model) }, notNow: { _ = path.popLast() })
+                case .filters:
+                    ModelFilterForm(
+                        tab: tab, cloud: $cloudFilter, local: $localFilter,
+                        providers: ModelFilter.providers(in: listed))
+                case .notAvailable:
+                    UnavailableModelsList(items: shown.unavailable, device: DeviceName.current, onFix: fix)
+                }
             }
             .overlay { stateOverlay(shown) }
             .task(id: query) {
@@ -126,7 +134,7 @@ struct ModelPickerSheet: View {
                 ToolbarItem(placement: .primaryAction) {
                     // The plain glyph: the toolbar's glass is already the circle, and the circled symbol read larger than the
                     // close x beside it (operator: icons of one size). The badge counts the active filters.
-                    Button { showsFilters = true } label: {
+                    Button { path.append(.filters) } label: {
                         Label("Filter", systemImage: "line.3.horizontal.decrease")
                     }
                     .badge(activeFilterCount)
@@ -148,12 +156,6 @@ struct ModelPickerSheet: View {
         }
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
-        .sheet(item: $routerDetail) { RouterDetailSheet(router: $0) }
-        .sheet(item: $signInModel) { model in
-            CloudSignInSheet(
-                model: model, error: signInError, isWorking: isSigningIn,
-                signIn: { signIn($0, for: model) }, notNow: { signInModel = nil })
-        }
         .onChange(of: cloudFilter) { filterStore.save(cloud: cloudFilter) }
         // Only chat models run on the device, so another kind is on the AnyRouter tab.
         .onChange(of: kind) { if kind != .chat { tab = .anyrouter } }
@@ -244,9 +246,7 @@ struct ModelPickerSheet: View {
     private func notAvailableRow(_ items: [PickerUnavailableModel]) -> some View {
         if !items.isEmpty {
             Section {
-                NavigationLink {
-                    UnavailableModelsList(items: items, device: DeviceName.current, onFix: fix)
-                } label: {
+                NavigationLink(value: Page.notAvailable) {
                     LabeledContent("Not available") { Text(items.count, format: .number) }
                 }
                 .accessibilityIdentifier("model-picker.not-available")
@@ -259,8 +259,7 @@ struct ModelPickerSheet: View {
     private func fix(_ item: PickerUnavailableModel, _ fix: ModelUnavailableReason.Fix) {
         switch fix {
         case .signIn:
-            signInError = nil
-            signInModel = item.model
+            askToSignIn(for: item.model)
         case .addKey:
             keyExplainer = item.model
         }
@@ -306,7 +305,7 @@ struct ModelPickerSheet: View {
     private func cloudRows(_ list: CloudList, unavailable: [PickerUnavailableModel]) -> some View {
         if !signedIn, let target = unavailable.first(where: { $0.model.id == ModelDescriptor.autoRouterID })?.model ?? unavailable.first?.model {
             Section {
-                Button { signInError = nil; signInModel = target } label: {
+                Button { askToSignIn(for: target) } label: {
                     Label("Sign in to use AnyRouter models", systemImage: "person.crop.circle")
                 }
                 .accessibilityIdentifier("model-picker.sign-in")
@@ -401,31 +400,27 @@ struct ModelPickerSheet: View {
             .hoverEffect(.highlight)
             .disabled(skipped)
             if skipped { Text(OfflineLogic.label).font(.footnote).foregroundStyle(.secondary) }
-        }
-        // One trailing accessory, the checkmark: details open with a swipe or a long press, not a second ⓘ that cut
-        // the row's details short (HIG audit 2026-11-28 #15).
-        .swipeActions(edge: .trailing) {
+            // The way to the page with Star and Hide that needs no long press.
             if model.source == .anyrouter {
-                Button("Details", systemImage: "info.circle") { detailModel = model }
-                    .tint(.gray)
-                    .accessibilityIdentifier("model-info.\(model.id)")
+                Button { path.append(.details(model)) } label: {
+                    Label("Details of \(model.shortName)", systemImage: "info.circle").labelStyle(.iconOnly)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("model-info.\(model.id)")
             }
         }
-        .contextMenu {
+        .rowActions {
             if model.source == .anyrouter {
-                Button("Details", systemImage: "info.circle") { detailModel = model }
-            }
-        }
-        .accessibilityActions {
-            if model.source == .anyrouter {
-                Button("Details") { detailModel = model }
+                CloudModelActions(models: models).menu(model, showDetails: { path.append(.details(model)) })
             }
         }
     }
 
-    private func showRouting(for model: ModelDescriptor) -> (() -> Void)? {
-        guard model.isRouter, (model.cloud?.memberCount ?? 0) > 0 else { return nil }
-        return { routerDetail = model }
+    private func askToSignIn(for model: ModelDescriptor) {
+        signInError = nil
+        path.append(.signIn(model))
     }
 
     private func choose(_ model: ModelDescriptor) {
@@ -434,8 +429,7 @@ struct ModelPickerSheet: View {
             onSelect(model)
             dismiss()
         case .signIn:
-            signInError = nil
-            signInModel = model
+            askToSignIn(for: model)
         case .explainKey:
             keyExplainer = model
         case .ignore:
@@ -456,9 +450,9 @@ struct ModelPickerSheet: View {
                     mode: mode, then: model, account: app.account, models: models, requirement: requirement)
                 switch outcome {
                 case .selected(let picked):
-                    signInModel = nil
+                    path = []
                     choose(picked)
-                case .signedInOnly: signInModel = nil
+                case .signedInOnly: path = []
                 case .stillSignedOut: break
                 }
             } catch {

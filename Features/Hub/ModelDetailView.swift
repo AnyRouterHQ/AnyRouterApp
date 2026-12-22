@@ -128,7 +128,7 @@ struct ModelDetailView: View {
             Label("Verifying", systemImage: "checkmark.shield")
         case .installed:
             if let installedDescriptor {
-                Button("Set as Default", systemImage: "star") { models.select(installedDescriptor) }
+                Button("Set as Default", systemImage: "checkmark.circle") { models.select(installedDescriptor) }
             }
             if isLoaded {
                 Button("Unload from memory", systemImage: "memorychip") { Task { await app.memory.unload() } }

@@ -16,10 +16,7 @@ final class ModelStorageTests: XCTestCase {
         app.scrollPage(under: app.navigationBars["Local Models"], until: row)
         XCTAssertTrue(row.isHittable, "the dropped model is listed under Installed")
         XCTAssertTrue(app.words(of: row).contains("No longer in the catalog"), "it says why it is not in the catalog")
-        row.swipeLeft()
-        let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "swipe offers Delete")
-        delete.tap()
+        app.choose("Delete", fromMenuOf: row)
         let confirm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Delete Qwen3-0.6B")).firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Delete asks first")
         confirm.tap()
@@ -38,11 +35,15 @@ final class ModelStorageTests: XCTestCase {
         let dropped = app.element("storage.row.\(droppedFolder)")
         XCTAssertTrue(dropped.waitForExistence(timeout: 5), "the dropped model is on the list")
         XCTAssertTrue(app.words(of: dropped).contains("No longer in the catalog"))
-        dropped.swipeLeft()
-        let delete = app.buttons["Delete"].firstMatch
-        XCTAssertTrue(delete.waitForExistence(timeout: 5), "swipe offers Delete")
+        app.buttons["storage.edit"].tap()
+        let delete = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Delete Qwen3-0.6B")).firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 5), "Edit shows a Delete button on the row")
         delete.tap()
-        XCTAssertTrue(dropped.waitForNonExistence(timeout: 5), "a swipe deletes it from disk")
+        let confirm = app.buttons["Delete Files"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Delete asks first")
+        confirm.tap()
+        XCTAssertTrue(dropped.waitForNonExistence(timeout: 5), "it is gone from disk")
+        app.buttons["storage.edit"].tap()
 
         let unfinished = app.element("storage.row.demo-unfinished")
         XCTAssertTrue(unfinished.exists, "the download that stopped part way is listed")

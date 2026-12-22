@@ -127,11 +127,9 @@ private struct VoiceModelRow: View {
             .disabled(!row.canSelect)
             accessory(row, state: current)
         }
-        .swipeActions(edge: .trailing) {
-            if row.canDelete { Button("Delete", role: .destructive) { confirmsDelete = true }.destructiveSwipe() }
-        }
-        .contextMenu {
-            if row.canSelect { Button("Use as default", systemImage: "checkmark.circle") { hub.select(model) } }
+        .rowActions {
+            if row.canSelect { Button("Set as Default", systemImage: "checkmark.circle") { hub.select(model) } }
+        } delete: {
             if row.canDelete { Button("Delete", systemImage: "trash", role: .destructive) { confirmsDelete = true } }
         }
         .confirmationDialog("Delete \(model.title)?", isPresented: $confirmsDelete, titleVisibility: .visible) {

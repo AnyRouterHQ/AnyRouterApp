@@ -75,12 +75,15 @@ final class SettingsModelsTests: XCTestCase {
         row.tap()
         let model = app.buttons["model-row.anyrouter/openai/gpt-5"]
         XCTAssertTrue(model.waitForExistence(timeout: 10))
-        model.swipeRight()
-        app.buttons["Star"].tap()
+        app.choose("Star", fromMenuOf: model)
         XCTAssertTrue(app.staticTexts["Starred"].waitForExistence(timeout: 5), "a starred model gets its own section")
-        let starred = app.buttons["model-row.anyrouter/openai/gpt-5"]
-        starred.swipeLeft()
-        app.buttons["Hide"].tap()
+        // Hide has a button on the model's page, for a user who never tries a long press.
+        app.buttons["model-row.anyrouter/openai/gpt-5"].tap()
+        let hide = app.buttons["Hide"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 10), "the model's page can hide it")
+        hide.tap()
+        XCTAssertTrue(app.buttons["Show in Lists"].waitForExistence(timeout: 5), "and bring it back")
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["anyrouter.hidden"].waitForExistence(timeout: 5), "a hidden model leaves a way back")
     }
 

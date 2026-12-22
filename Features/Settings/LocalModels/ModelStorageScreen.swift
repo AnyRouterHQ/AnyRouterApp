@@ -2,9 +2,14 @@ import SwiftUI
 
 struct ModelStorageScreen: View {
     @Environment(AppState.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var freeBytes: Int64?
     @State private var confirmsDeleteAll = false
+    /// Shows a Delete button on every row.
+    @State private var isEditing = false
+    /// `voice`: the row is in the voice folder, so the voice hub deletes it.
+    @State private var deleting: (item: StorageInventoryLogic.Item, voice: Bool)?
 
     private var hub: any ModelHubService { app.hub }
     private var device: String { DeviceName.current }
@@ -62,6 +67,14 @@ struct ModelStorageScreen: View {
         .accessibilityIdentifier("storage.list")
         .navigationTitle("Storage")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !items.isEmpty || !voiceItems.isEmpty {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(isEditing ? "Done" : "Edit") { withAnimation(reduceMotion ? nil : .default) { isEditing.toggle() } }
+                        .accessibilityIdentifier("storage.edit")
+                }
+            }
+        }
         .refreshable {
             await hub.reload()
             await app.voice.rescanStorage()
@@ -72,15 +85,28 @@ struct ModelStorageScreen: View {
         } message: {
             Text(LocalModelsLogic.deleteAllMessage(storage, device: device))
         }
+        .confirmationDialog(
+            "Delete \(deleting?.item.name ?? "this")?",
+            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+            titleVisibility: .visible, presenting: deleting
+        ) { target in
+            Button("Delete Files", role: .destructive) {
+                Task {
+                    if target.voice { await app.voice.deleteStorageItem(target.item) } else { await hub.deleteStorageItem(target.item) }
+                }
+            }
+        } message: { _ in
+            Text("The files are removed from this \(device). You can download it again later.")
+        }
         .task {
             freeBytes = HubScreen.freeDiskBytes()
             await app.voice.rescanStorage()
         }
     }
 
-    /// `voice`: the row is in the voice folder, so the voice hub deletes it.
+    @ViewBuilder
     private func row(_ item: StorageInventoryLogic.Item, voice: Bool) -> some View {
-        LabeledContent {
+        let label = LabeledContent {
             Text(FitFormat.gigabytes(item.bytes))
         } label: {
             Text(item.name)
@@ -88,14 +114,22 @@ struct ModelStorageScreen: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("storage.row.\(item.folders[0])")
-        .swipeActions(edge: .trailing) {
-            if !item.isRunning {
-                Button("Delete", role: .destructive) {
-                    Task {
-                        if voice { await app.voice.deleteStorageItem(item) } else { await hub.deleteStorageItem(item) }
+        if item.isRunning {
+            label
+        } else {
+            HStack(spacing: 8) {
+                label
+                if isEditing {
+                    Button(role: .destructive) { deleting = (item, voice) } label: {
+                        Label("Delete \(item.name)", systemImage: "trash").labelStyle(.iconOnly)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(.rect)
                     }
+                    .buttonStyle(.borderless)
                 }
-                .destructiveSwipe()
+            }
+            .rowActions {
+                Button("Delete", systemImage: "trash", role: .destructive) { deleting = (item, voice) }
             }
         }
     }

@@ -27,7 +27,7 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertEqual(app.buttons["Model"].value as? String, "GPT-5")
     }
 
-    func testASwipeOnARowPushesTheModelDetail() {
+    func testTheInfoButtonAndTheMenuOfARowPushTheModelDetail() {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
@@ -36,12 +36,13 @@ final class ModelPickerTests: XCTestCase {
         tabs.buttons["AnyRouter"].tap()
         let row = app.buttons["model-row.anyrouter/openai/gpt-5"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["model-info.anyrouter/openai/gpt-5"].exists, "one trailing accessory: no ⓘ beside the checkmark")
-        row.swipeLeft()
-        let info = app.buttons["Details"].firstMatch
-        XCTAssertTrue(info.waitForExistence(timeout: 5), "a swipe shows Details")
-        info.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["model-detail"].waitForExistence(timeout: 5))
+        app.buttons["model-info.anyrouter/openai/gpt-5"].tap()
+        let detail = app.descendants(matching: .any)["model-detail"]
+        XCTAssertTrue(detail.waitForExistence(timeout: 5), "the info button opens the model's page")
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(detail.waitForNonExistence(timeout: 5))
+        app.choose("Details", fromMenuOf: row)
+        XCTAssertTrue(detail.waitForExistence(timeout: 5), "so does the long press menu")
     }
 
     func testLocalTabListsDownloadedModelsAndBrowse() {

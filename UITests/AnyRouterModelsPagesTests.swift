@@ -9,8 +9,7 @@ final class AnyRouterModelsPagesTests: XCTestCase {
         app.showSettingsPage("AnyRouter Models")
         let model = app.buttons["model-row.anyrouter/openai/gpt-5"]
         XCTAssertTrue(model.waitForExistence(timeout: 10), "the model is listed")
-        model.swipeLeft()
-        app.buttons["Hide"].firstMatch.tap()
+        app.choose("Hide", fromMenuOf: model)
 
         let hidden = app.buttons["anyrouter.hidden"]
         app.scrollPage(under: app.navigationBars["AnyRouter Models"], until: hidden)

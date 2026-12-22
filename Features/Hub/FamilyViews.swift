@@ -47,8 +47,7 @@ struct FamilyDetailView: View {
                         .hoverEffect(.highlight)
                         ModelGetAccessory(entry: entry, state: state) { app.hub.download(entry) }
                     }
-                    .swipeActions(edge: .trailing) { actions.swipe(entry, state: state) }
-                    .contextMenu { actions.menu(entry, state: state) }
+                    .rowActions { actions.menu(entry, state: state) } delete: { actions.delete(entry, state: state) }
                 }
             } header: {
                 Text("Sizes")

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A model row that opens its page, with the swipe and context actions every model list shares.
+/// A model row that opens its page, with the long press menu every model list shares.
 struct HubModelLink: View {
     let entry: LocalModelEntry
     let actions: LocalModelActions
@@ -16,7 +16,6 @@ struct HubModelLink: View {
         } label: {
             ModelRow(entry: entry, state: state, isDefault: models.selected?.id == id && state == .installed)
         }
-        .swipeActions(edge: .trailing) { actions.swipe(entry, state: state) }
-        .contextMenu { actions.menu(entry, state: state) }
+        .rowActions { actions.menu(entry, state: state) } delete: { actions.delete(entry, state: state) }
     }
 }

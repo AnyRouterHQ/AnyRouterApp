@@ -15,22 +15,22 @@ struct LocalModelActions {
     let prompts: LocalModelPrompts
 
     @ViewBuilder
-    func swipe(_ entry: LocalModelEntry, state: DownloadState) -> some View {
+    func menu(_ entry: LocalModelEntry, state: DownloadState) -> some View {
         switch state {
         case .installed:
-            Button("Delete", systemImage: "trash", role: .destructive) { prompts.pendingDelete = entry }
-                .destructiveSwipe()
+            if let descriptor = models.models.first(where: { $0.id == entry.id && $0.isInstalled }) {
+                Button("Set as Default", systemImage: "checkmark.circle") { models.select(descriptor) }
+            }
+            if memory.loadedModelID == entry.id {
+                Button("Unload", systemImage: "memorychip") { Task { await memory.unload() } }
+            }
         case .downloading:
-            Button("Cancel", systemImage: "xmark", role: .destructive) { hub.cancel(modelID: entry.id) }
-                .destructiveSwipe()
-            Button("Pause", systemImage: "pause") { hub.pause(modelID: entry.id) }.tint(ARPalette.tint)
+            Button("Pause", systemImage: "pause") { hub.pause(modelID: entry.id) }
         case .paused:
-            Button("Cancel", systemImage: "xmark", role: .destructive) { hub.cancel(modelID: entry.id) }
-                .destructiveSwipe()
-            Button("Resume", systemImage: "play") { hub.resume(modelID: entry.id) }.tint(ARPalette.tint)
+            Button("Resume", systemImage: "play") { hub.resume(modelID: entry.id) }
         case .notInstalled, .failed:
             if entry.unavailableReason == nil {
-                Button("Download", systemImage: "arrow.down") { hub.download(entry) }.tint(ARPalette.tint)
+                Button("Download", systemImage: "arrow.down.circle") { hub.download(entry) }
             }
         case .verifying:
             EmptyView()
@@ -38,27 +38,13 @@ struct LocalModelActions {
     }
 
     @ViewBuilder
-    func menu(_ entry: LocalModelEntry, state: DownloadState) -> some View {
+    func delete(_ entry: LocalModelEntry, state: DownloadState) -> some View {
         switch state {
         case .installed:
-            if let descriptor = models.models.first(where: { $0.id == entry.id && $0.isInstalled }) {
-                Button("Set as Default", systemImage: "star") { models.select(descriptor) }
-            }
-            if memory.loadedModelID == entry.id {
-                Button("Unload", systemImage: "memorychip") { Task { await memory.unload() } }
-            }
             Button("Delete", systemImage: "trash", role: .destructive) { prompts.pendingDelete = entry }
-        case .downloading:
-            Button("Pause", systemImage: "pause") { hub.pause(modelID: entry.id) }
+        case .downloading, .paused:
             Button("Cancel download", systemImage: "xmark", role: .destructive) { hub.cancel(modelID: entry.id) }
-        case .paused:
-            Button("Resume", systemImage: "play") { hub.resume(modelID: entry.id) }
-            Button("Cancel download", systemImage: "xmark", role: .destructive) { hub.cancel(modelID: entry.id) }
-        case .notInstalled, .failed:
-            if entry.unavailableReason == nil {
-                Button("Download", systemImage: "arrow.down.circle") { hub.download(entry) }
-            }
-        case .verifying:
+        case .notInstalled, .failed, .verifying:
             EmptyView()
         }
     }

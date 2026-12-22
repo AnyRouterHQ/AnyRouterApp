@@ -3,7 +3,8 @@ import SwiftUI
 struct CloudModelDetailView: View {
     let model: ModelDescriptor
     let usage: ModelUsage?
-    var onShowRouting: (() -> Void)?
+
+    @Environment(ModelStore.self) private var models
 
     var body: some View {
         let detail = ModelDetailLogic.make(model, usage: usage)
@@ -12,12 +13,13 @@ struct CloudModelDetailView: View {
                 ModelLabel(model: model, style: .row)
                 if let description = detail.description { Text(description) }
             }
+            Section { CloudModelActions(models: models).menu(model) }
             Section("Overview") {
                 ForEach(detail.overview) { field in
                     LabeledContent(field.label, value: field.value)
                 }
-                if let onShowRouting {
-                    Button("Models it routes to", action: onShowRouting)
+                if model.isRouter, (model.cloud?.memberCount ?? 0) > 0 {
+                    NavigationLink("Models it routes to") { RouterDetailPage(router: model) }
                 }
             }
             if !detail.pricing.isEmpty {

@@ -9,7 +9,6 @@ struct AnyRouterModelsScreen: View {
     @State private var filter = ModelFilter()
     @State private var showsFilters = false
     @State private var detailModel: ModelDescriptor?
-    @State private var routerDetail: ModelDescriptor?
     @State private var signInError: String?
 
     private var signedIn: Bool { app.account.state.isSignedIn }
@@ -77,9 +76,8 @@ struct AnyRouterModelsScreen: View {
             }
         }
         .navigationDestination(item: $detailModel) { model in
-            CloudModelDetailView(model: model, usage: models.weeklyUsage[model.wireID], onShowRouting: showRouting(for: model))
+            CloudModelDetailView(model: model, usage: models.weeklyUsage[model.wireID])
         }
-        .sheet(item: $routerDetail) { RouterDetailSheet(router: $0) }
         .navigationDestination(isPresented: $showsFilters) {
             ModelFilterForm(
                 tab: .anyrouter, cloud: $filter, local: .constant(LocalFilter()),
@@ -122,8 +120,7 @@ struct AnyRouterModelsScreen: View {
     }
 
     private func row(_ model: ModelDescriptor) -> some View {
-        let starred = models.cloudPrefs.isStarred(model)
-        return HStack(spacing: 8) {
+        HStack(spacing: 8) {
             Button { detailModel = model } label: {
                 ModelRowView(
                     row: PickerRow.make(model, usage: CloudListLogic.rowUsage(of: model, sort: sort, in: models.weeklyUsage)),
@@ -133,27 +130,7 @@ struct AnyRouterModelsScreen: View {
             .hoverEffect(.highlight)
             if models.selected?.id == model.id { DefaultBadge() }
         }
-        .swipeActions(edge: .leading) {
-            Button { models.toggleStar(model) } label: {
-                Label(starred ? "Unstar" : "Star", systemImage: starred ? "star.slash" : "star")
-            }
-            .tint(.yellow)
-        }
-        .swipeActions(edge: .trailing) {
-            Button { models.hide(model) } label: { Label("Hide", systemImage: "eye.slash") }
-                .tint(.gray)
-        }
-        .contextMenu {
-            Button("Set as Default", systemImage: "star") { models.select(model) }
-                .disabled(!model.isInstalled)
-            Button(starred ? "Unstar" : "Star", systemImage: starred ? "star.slash" : "star") { models.toggleStar(model) }
-            Button("Hide", systemImage: "eye.slash") { models.hide(model) }
-        }
-    }
-
-    private func showRouting(for model: ModelDescriptor) -> (() -> Void)? {
-        guard model.isRouter, (model.cloud?.memberCount ?? 0) > 0 else { return nil }
-        return { routerDetail = model }
+        .rowActions { CloudModelActions(models: models).menu(model, showDetails: { detailModel = model }) }
     }
 
     private func signIn() {
@@ -184,10 +161,7 @@ struct HiddenModelsScreen: View {
                             .buttonStyle(.bordered)
                             .accessibilityLabel("Show \(model.shortName)")
                     }
-                    .swipeActions(edge: .trailing) {
-                        Button { models.unhide(model) } label: { Label("Show", systemImage: "eye") }
-                            .tint(ARPalette.tint)
-                    }
+                    .contextMenu { Button("Show", systemImage: "eye") { models.unhide(model) } }
                 }
             } footer: {
                 if !hidden.isEmpty { Text("Hidden models stay out of the model lists. Search still finds them.") }

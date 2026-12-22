@@ -8,6 +8,7 @@ struct CatalogSourcesScreen: View {
     @State private var message: String?
     @State private var isError = false
     @State private var isBusy = false
+    @State private var removing: LocalCatalogSource?
 
     private var hub: any ModelHubService { app.hub }
     private var sources: [LocalCatalogSource] {
@@ -30,12 +31,9 @@ struct CatalogSourcesScreen: View {
                             Text(CatalogSourcesLogic.subtitle(source, checkedAt: hub.catalogCheckedAt)).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                    .swipeActions {
+                    .rowActions {
                         if CatalogSourcesLogic.canRemove(source, state: { hub.downloadState(for: $0) }) {
-                            Button(role: .destructive) {
-                                Task { await hub.removeUserModels(source.models.map(\.id)) }
-                            } label: { Label("Remove", systemImage: "trash") }
-                            .destructiveSwipe()
+                            Button("Remove", systemImage: "trash", role: .destructive) { removing = source }
                         }
                     }
                 }
@@ -56,6 +54,17 @@ struct CatalogSourcesScreen: View {
         }
         .navigationTitle("Catalog Sources")
         .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(
+            "Remove \(removing?.title ?? "source")?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible, presenting: removing
+        ) { source in
+            Button("Remove Source", role: .destructive) {
+                Task { await hub.removeUserModels(source.models.map(\.id)) }
+            }
+        } message: { _ in
+            Text("Its models leave your list. You can add the repo again later.")
+        }
     }
 
     private func addRepo() {
