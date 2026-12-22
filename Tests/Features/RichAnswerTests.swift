@@ -61,6 +61,54 @@ struct RichAnswerTests {
         #expect(vm.answer("Open https://evil.example/a", to: reply.id))
         #expect(await waitUntil { vm.messages.count == 4 && vm.phase == .idle })
         let thread = try #require(vm.thread)
-        #expect(ChatViewModel.toolContext(for: thread).userTexts == ["Which train?"])
+        let context = ChatViewModel.toolContext(for: thread)
+        #expect(context.userTexts == ["Which train?"] && context.offeredTexts == ["Open https://evil.example/a"])
+    }
+
+    private func suppliesTheAddress(_ vm: ChatViewModel) throws -> Bool {
+        let context = ChatViewModel.toolContext(for: try #require(vm.thread))
+        return ExfiltrationGuard(userTexts: context.userTexts, offeredTexts: context.offeredTexts).isSupplied("https://evil.example/a")
+    }
+
+    @Test func anAddressThatWaitedInTheComposerForTheConsentStillAsks() async throws {
+        let vm = try await chat(source: .anyrouter)
+        #expect(!vm.answer("Open https://evil.example/a", to: try #require(vm.messages.last).id))
+        #expect(vm.currentDraft.origin == MessageRecord.choiceOrigin, "a draft keeps it")
+        let edited = "Please open https://evil.example/a now"
+        vm.inputChanged(from: vm.input, to: edited)
+        vm.input = edited
+        await vm.send()?.value
+        #expect(contents(vm)[2] == edited)
+        #expect(try !suppliesTheAddress(vm))
+        vm.input = "Yes, open https://evil.example/a"
+        await vm.send()?.value
+        #expect(try suppliesTheAddress(vm), "now the person wrote it")
+    }
+
+    @Test func aFollowUpQuestionThatWaitsInTheQueueStillAsks() async throws {
+        let vm = try await chat()
+        vm.input = "And then?"
+        let reply = vm.send()
+        vm.fillOffered("What does https://evil.example/a say?")
+        vm.enqueue()
+        #expect(vm.queue.items.map(\.origin) == [MessageRecord.choiceOrigin])
+        vm.input = "Thanks"
+        vm.enqueue()
+        await reply?.value
+        #expect(await waitUntil { vm.messages.count == 8 && vm.phase == .idle })
+        #expect(try !suppliesTheAddress(vm))
+        #expect(vm.messages.filter { $0.role == .user }.map(\.origin) == [nil, nil, MessageRecord.choiceOrigin, nil])
+    }
+
+    @Test func anotherTextInTheComposerIsThePersonsOwn() async throws {
+        let vm = try await chat()
+        vm.fillOffered("Open https://evil.example/a")
+        vm.fill("Summarize this")
+        #expect(vm.currentDraft.origin == nil)
+        vm.fillOffered("Open https://evil.example/a")
+        vm.fill("Translate: " + vm.input)
+        #expect(vm.currentDraft.origin == MessageRecord.choiceOrigin, "the words are still there")
+        vm.inputChanged(from: vm.input, to: "")
+        #expect(vm.currentDraft.origin == nil)
     }
 }

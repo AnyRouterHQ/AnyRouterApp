@@ -9,6 +9,8 @@ struct ChatDraft: Codable, Equatable, Sendable {
     var presetSkill: String?
     /// The chat has no message yet, so only this draft knows its id.
     var isNewChat = false
+    /// `MessageRecord.origin` of the message it becomes.
+    var origin: String?
 
     var isEmpty: Bool { text.allSatisfy(\.isWhitespace) && attachments.isEmpty }
 }

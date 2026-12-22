@@ -42,6 +42,7 @@ final class ExfiltrationGuardTests: XCTestCase {
         XCTAssertFalse(guardRules.repeatsUserText(String(passage.prefix(ExfiltrationGuard.verbatimLimit - 1))))
         XCTAssertFalse(guardRules.repeatsUserText("swift concurrency actors tutorial"))
         XCTAssertFalse(ExfiltrationGuard(userTexts: []).repeatsUserText(passage))
+        XCTAssertTrue(ExfiltrationGuard(userTexts: [], offeredTexts: [passage]).repeatsUserText(passage), "an answer in a model's words too")
         XCTAssertTrue(guardRules.repeatsUserText(String(passage.prefix(ExfiltrationGuard.verbatimLimit))), "exactly the limit counts")
     }
 

@@ -3,6 +3,8 @@ import Foundation
 struct ToolContext: Sendable {
     var attachments: [ChatAttachment] = []
     var userTexts: [String] = []
+    /// What the user sent in the words of a model, like a tapped choice. An address in it is not one the user gave.
+    var offeredTexts: [String] = []
     var modelSource: ModelSource?
     var contextLength: Int?
     var isOffline = false

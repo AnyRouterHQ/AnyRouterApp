@@ -28,10 +28,12 @@ struct ExfiltrationGuard: Sendable {
     private let normalizedTexts: [String]
     private let knowledge: (@MainActor @Sendable () -> AgentKnowledge)?
 
-    init(userTexts: [String], knowledge: (@MainActor @Sendable () -> AgentKnowledge)? = nil) {
+    /// `offeredTexts` are the user's messages in the words of a model: they are kept from leaving like the others, but give
+    /// no address.
+    init(userTexts: [String], offeredTexts: [String] = [], knowledge: (@MainActor @Sendable () -> AgentKnowledge)? = nil) {
         self.userTexts = userTexts
         self.knowledge = knowledge
-        normalizedTexts = userTexts.map(Self.normalize)
+        normalizedTexts = (userTexts + offeredTexts).map(Self.normalize)
     }
 
     /// Why a call that needs no approval of its own has to ask, and the addresses it is about.

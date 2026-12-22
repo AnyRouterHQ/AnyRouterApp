@@ -114,7 +114,7 @@ final class MessageRecord {
     /// Attachments of a user message as JSON. Optional so existing stores migrate without a mapping.
     var attachmentsData: Data?
     /// Where a user message came from: `clipboardOrigin` for a quick action on a copy,
-    /// `choiceOrigin` for a tapped choice, whose words a model wrote. Optional so existing stores migrate.
+    /// `choiceOrigin` for a tapped choice or a follow-up question, whose words a model wrote. Optional so existing stores migrate.
     var origin: String?
     /// Why this reply did not finish, as JSON. Optional so existing stores migrate without a mapping.
     var failureData: Data?

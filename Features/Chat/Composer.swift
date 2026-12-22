@@ -128,7 +128,7 @@ struct Composer: View {
                         suggestions: suggestions, presets: presets,
                         onClipboard: { pasteClipboard($0) },
                         onPreset: { pick($0, mode: suggestions.mode) },
-                        onFollowUp: { model.fill($0) },
+                        onFollowUp: { model.fillOffered($0) },
                         onDetected: { showsPasteDetails = true },
                         onSend: { send(.preset($0)) },
                         onEditPresets: { shell.presentSettings(closeSidebar: false, destination: .presets) })

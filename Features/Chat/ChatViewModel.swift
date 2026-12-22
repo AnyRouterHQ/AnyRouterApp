@@ -130,7 +130,7 @@ final class ChatViewModel {
 
     var currentDraft: ChatDraft {
         ChatDraft(text: input, attachments: pending, mentions: mentions.map { QueuedMention($0) },
-                  presetSkill: presetSkill, isNewChat: thread == nil)
+                  presetSkill: presetSkill, isNewChat: thread == nil, origin: inputOrigin)
     }
 
     private func restore(_ draft: ChatDraft) {
@@ -140,6 +140,7 @@ final class ChatViewModel {
         pending = draft.attachments.filter { attachmentStore.exists($0) }
         mentions = draft.mentions.map(\.item)
         presetSkill = draft.presetSkill
+        inputOrigin = draft.origin
     }
 
     var supportsThinking: Bool { model?.supportsThinking ?? false }
@@ -434,8 +435,10 @@ final class ChatViewModel {
         user.attachments = adopted
         if nextSendFromClipboard { user.origin = MessageRecord.clipboardOrigin }
         nextSendFromClipboard = false
+        if let inputOrigin { user.origin = inputOrigin }
         pending = []
         input = ""
+        inputOrigin = nil
         let skill = presetSkill
         presetSkill = nil
         let named = mentions
@@ -475,10 +478,12 @@ final class ChatViewModel {
     func enqueue() {
         guard canQueue, let thread, let adopted = adoptPending(into: thread.id) else { return }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let item = QueueItem(text: text, attachments: adopted, mentions: mentions.map { QueuedMention($0) }, presetSkill: presetSkill)
+        let item = QueueItem(text: text, attachments: adopted, mentions: mentions.map { QueuedMention($0) },
+                             presetSkill: presetSkill, origin: inputOrigin)
         storeQueue(QueueLogic.enqueue(thread.queue, item))
         pending = []
         input = ""
+        inputOrigin = nil
         presetSkill = nil
         mentions = []
         saveDraft()
@@ -517,6 +522,9 @@ final class ChatViewModel {
     private(set) var pastedBlock = ""
     /// Text the app put in the composer itself (a preset, a Shortcut). The change that brings exactly this text is not a paste.
     @ObservationIgnored private var ownText: String?
+    /// `MessageRecord.choiceOrigin` while words that a model wrote are in the composer, also after they were edited. Only an
+    /// emptied composer or another text drops it.
+    @ObservationIgnored private var inputOrigin: String?
 
     /// The bundled skill the preset in the composer names. Its steps go with the next send, then it is gone; any other fill,
     /// or an emptied composer, drops it.
@@ -524,7 +532,14 @@ final class ChatViewModel {
 
     func armSkill(_ name: String?) { presetSkill = name }
 
+    /// Puts words that a model wrote in the composer.
+    func fillOffered(_ text: String) {
+        fill(text)
+        inputOrigin = MessageRecord.choiceOrigin
+    }
+
     func fill(_ text: String) {
+        if !text.contains(input) { inputOrigin = nil }
         presetSkill = nil
         input = text
         ownText = text
@@ -552,7 +567,10 @@ final class ChatViewModel {
     func inputChanged(from old: String, to new: String) {
         let own = ownText
         ownText = nil
-        if new.isEmpty { presetSkill = nil }
+        if new.isEmpty {
+            presetSkill = nil
+            inputOrigin = nil
+        }
         let pasted = new == own ? nil : PasteOfferLogic.pastedText(from: old, to: new)
         pasteOffered = pasted != nil
         pastedBlock = pasted ?? ""
@@ -736,10 +754,11 @@ final class ChatViewModel {
 
     static func toolContext(for thread: ThreadRecord, modelSource: ModelSource? = nil) -> ToolContext {
         let all = thread.messages.flatMap { $0.attachments }
-        // A model wrote the words of a choice, so an address in them is not one the person gave.
-        let user = thread.messages.filter { $0.role == .user && $0.origin != MessageRecord.choiceOrigin }
-        let texts = user.flatMap { [$0.content] + $0.attachments.compactMap(\.extractedText) }
-        return ToolContext(attachments: all, userTexts: texts, modelSource: modelSource)
+        let user = thread.messages.filter { $0.role == .user }
+        let own = user.filter { $0.origin != MessageRecord.choiceOrigin }.map(\.content)
+        let offered = user.filter { $0.origin == MessageRecord.choiceOrigin }.map(\.content)
+        let files = user.flatMap(\.attachments).compactMap(\.extractedText)
+        return ToolContext(attachments: all, userTexts: own + files, offeredTexts: offered, modelSource: modelSource)
     }
 
     /// `memory` is what the user's message saved; its rows lead the reply. `resuming` is a run that waited for the user
