@@ -4,7 +4,8 @@ import UserNotifications
 
 @MainActor
 final class SystemAgentNotifier: AgentNotifying {
-    static let agentKey = "agent"
+    /// Also read where iOS reports a tap, which is not on the main actor.
+    nonisolated static let agentKey = "agent"
 
     func requestPermission() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])

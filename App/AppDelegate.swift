@@ -12,8 +12,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        UNUserNotificationCenter.current().delegate = AgentNoteDelegate.shared
-        AgentBackgroundTask.registerAll()
+        if AgentsEntry.isShown {
+            UNUserNotificationCenter.current().delegate = AgentNoteDelegate.shared
+            AgentBackgroundTask.registerAll()
+        }
         return true
     }
 

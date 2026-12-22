@@ -212,10 +212,33 @@ struct AgentWakeUpsTests {
     }
 }
 
+/// What is not released asks iOS for nothing and offers nothing.
+@MainActor
+struct AgentsHiddenTests {
+    @Test func nothingWakesOrNotifiesWhileAgentsAreHidden() {
+        let app = AppState(dependencies: LaunchDependencies(
+            tokenStore: SpyTokenStore(tokens: [nil]), hints: testDefaults(), makeTelemetry: { NoopTelemetry() }))
+        #expect((app.agentWakeUps != nil) == AgentsEntry.isShown)
+        #expect((app.agents.onChange != nil) == AgentsEntry.isShown && (app.agents.onScheduleTurnedOn != nil) == AgentsEntry.isShown)
+        #expect(RunAgentIntent.isDiscoverable == AgentsEntry.isReleased)
+    }
+
+    @Test func theActionOffersAndRunsNothingWhileAgentsAreHidden() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent()
+        #expect(AgentEntityQuery.all(in: rig.store, isShown: false).isEmpty)
+        #expect(AgentEntityQuery.all(in: rig.store, isShown: true).map(\.id) == [agent.id])
+        let hidden = AgentShortcut(store: rig.store, runner: rig.runner, isShown: false)
+        let refusal = AgentShortcutError(message: AgentStoreError.cannotRunYet.localizedDescription)
+        await #expect(throws: refusal) { try await hidden.run(agent.id) }
+        #expect(rig.script.requests.isEmpty && rig.store.runs(for: agent.id).isEmpty)
+    }
+}
+
 @MainActor
 struct AgentShortcutTests {
     private func shortcut(_ rig: AgentRig, isActive: Bool = true, patience: Duration = .seconds(5)) -> AgentShortcut {
-        AgentShortcut(store: rig.store, runner: rig.runner, isAppActive: { isActive }, patience: patience)
+        AgentShortcut(store: rig.store, runner: rig.runner, isShown: true, isAppActive: { isActive }, patience: patience)
     }
 
     @Test func theActionGivesTheAnswer() async throws {
@@ -236,7 +259,7 @@ struct AgentShortcutTests {
         let needsApp = AgentShortcutError(message: AgentModelBlock.needsApp.message)
         await #expect(throws: needsApp) { try await shortcut(rig, isActive: false).run(local.id) }
         let missing = AgentShortcutError(message: AgentStoreError.cannotRunYet.localizedDescription)
-        await #expect(throws: missing) { try await AgentShortcut(store: rig.store, runner: nil).run(agent.id) }
+        await #expect(throws: missing) { try await AgentShortcut(store: rig.store, runner: nil, isShown: true).run(agent.id) }
     }
 
     @Test func aLongRunGoesOnAfterTheAction() async throws {

@@ -21,14 +21,20 @@ struct AgentEntityQuery: EntityQuery {
     }
 
     @MainActor
-    static func all() -> [AgentEntity] {
-        AppState.shared.agents.agents.map { AgentEntity(id: $0.id, name: $0.name) }
+    private static func all() -> [AgentEntity] { all(in: AppState.shared.agents, isShown: AgentsEntry.isShown) }
+
+    @MainActor
+    static func all(in store: AgentStore, isShown: Bool) -> [AgentEntity] {
+        guard isShown else { return [] }
+        return store.agents.map { AgentEntity(id: $0.id, name: $0.name) }
     }
 }
 
 struct RunAgentIntent: AppIntent {
     static let title: LocalizedStringResource = "Run Agent"
     static let description = IntentDescription("Start a run of one of your agents and get its answer back, without opening the app.")
+    /// A literal, because Xcode reads it when it builds. It follows `AgentsEntry.isReleased`.
+    static let isDiscoverable = false
 
     @Parameter(title: "Agent")
     var agent: AgentEntity
@@ -64,13 +70,14 @@ struct AgentShortcutError: Error, Equatable, LocalizedError, CustomLocalizedStri
 struct AgentShortcut {
     let store: AgentStore
     let runner: AgentRunner?
+    var isShown = AgentsEntry.isShown
     var isAppActive: @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
     /// iOS ends an action after 30 seconds. The run goes on in the time the app has left, and its answer is in the chat.
     var patience = Duration.seconds(25)
 
     func run(_ id: String) async throws -> String {
         let deadline = ContinuousClock.now + patience
-        guard let runner else { throw failure(AgentStoreError.cannotRunYet) }
+        guard isShown, let runner else { throw failure(AgentStoreError.cannotRunYet) }
         let runID: String
         do {
             runID = try await runner.start(id, in: isAppActive() ? .app : .processing).runID
