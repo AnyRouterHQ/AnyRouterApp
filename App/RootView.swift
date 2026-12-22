@@ -106,6 +106,37 @@ struct RootView: View {
                 Task { await appState.agents.syncIfDue() }
                 await warmSelectedModel()
             }
+            .modifier(AgentWork(app: appState, shell: shell))
+    }
+}
+
+/// Runs what is due while the app is open, and opens the chat of a tapped notification.
+private struct AgentWork: ViewModifier {
+    private struct Tap: Equatable {
+        var agentID: String?
+        var isActive: Bool
+    }
+
+    let app: AppState
+    let shell: ShellModel
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { app.agentWakeUps?.replan() }
+            }
+            .task(id: scenePhase) {
+                if scenePhase == .active { await app.agentWakeUps?.runWhileOpen() }
+            }
+            // A task, so it comes after the chat that a launch or a return after a long time opens.
+            .task(id: Tap(agentID: AgentNoteMailbox.shared.agentID, isActive: scenePhase == .active)) {
+                guard scenePhase == .active, let agentID = AgentNoteMailbox.shared.take(),
+                    let threadID = try? app.agents.openThread(for: agentID)
+                else { return }
+                shell.useTheApp()
+                shell.select(threadID: threadID, closeSidebar: true)
+            }
     }
 }
 

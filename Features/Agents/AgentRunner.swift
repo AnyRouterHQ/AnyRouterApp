@@ -10,6 +10,20 @@ struct UnattendedApprover: ToolApproving {
     }
 }
 
+/// The time that iOS leaves an app after the user goes away, about half a minute, so a run can still finish.
+@MainActor
+private final class AgentRunTime {
+    private var id = UIBackgroundTaskIdentifier.invalid
+
+    init() { id = UIApplication.shared.beginBackgroundTask(withName: "Agent run") { [weak self] in self?.end() } }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
+    }
+}
+
 /// The one path for a run that nobody is typing in: it writes into the agent's chat with the chat's own loop, so its tools,
 /// limits, compaction and waiting approvals work as they do there.
 @MainActor
@@ -227,7 +241,9 @@ final class AgentRunner {
             throw error
         }
         let runID = run.id
+        let time = AgentRunTime()
         let task = Task {
+            defer { time.end() }
             await chat.finishReplying()
             // A second try after a chat that was too long writes the model into the chat again.
             if let thread = self.store.thread(threadID), thread.modelID == model.id, thread.modelID != chosenModelID {

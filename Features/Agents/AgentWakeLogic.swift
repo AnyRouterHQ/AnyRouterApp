@@ -1,0 +1,79 @@
+import Foundation
+
+/// A notification about an agent. The id names the schedule or the agent, so a newer one takes the place of an older one.
+struct AgentNote: Equatable, Sendable {
+    var id: String
+    var agentID: String
+    var title: String
+    var body: String
+    /// Nil shows it at once.
+    var date: Date?
+}
+
+/// What the app leaves with iOS for the time it does not run.
+struct AgentWakePlan: Equatable, Sendable {
+    /// The next slot of each schedule, soonest first.
+    var ready: [AgentNote] = []
+    /// Agents that wait for the user's answer.
+    var waiting: [AgentNote] = []
+    /// Notes that iOS may show already and that still hold: their slot has not run yet.
+    var dueIDs: Set<String> = []
+    /// The next slot of all.
+    var nextSlot: Date?
+}
+
+enum AgentWakeLogic {
+    /// An agent that may run: active, and not of another account.
+    struct Agent: Equatable, Sendable {
+        struct Schedule: Equatable, Sendable {
+            var id: String
+            var timing: AgentScheduleTiming
+        }
+
+        var id: String
+        var name: String
+        var schedules: [Schedule] = []
+        var isWaiting = false
+    }
+
+    /// iOS keeps 64 waiting notifications of an app.
+    static let notesLimit = 30
+    /// How long a slot that is due waits before iOS is asked to wake the app for it again.
+    static let retryAfter: TimeInterval = 900
+
+    private static let waitingPrefix = "agent-waiting-"
+
+    static func readyID(_ scheduleID: String) -> String { "agent-ready-" + scheduleID }
+    static func waitingID(_ agentID: String) -> String { waitingPrefix + agentID }
+    static func isWaitingNote(_ id: String) -> Bool { id.hasPrefix(waitingPrefix) }
+
+    /// The words stand on a locked screen, so they hold the agent's name and nothing that it was told to do.
+    static func plan(for agents: [Agent], at now: Date) -> AgentWakePlan {
+        var plan = AgentWakePlan()
+        var slots: [(date: Date, note: AgentNote)] = []
+        for agent in agents {
+            if agent.isWaiting {
+                plan.waiting.append(AgentNote(
+                    id: waitingID(agent.id), agentID: agent.id, title: agent.name,
+                    body: "Waiting for your approval. Tap to answer."))
+            }
+            for schedule in agent.schedules {
+                let id = readyID(schedule.id)
+                if schedule.timing.dueSlot(at: now) != nil { plan.dueIDs.insert(id) }
+                guard let next = schedule.timing.nextSlot(after: now) else { continue }
+                let note = AgentNote(
+                    id: id, agentID: agent.id, title: agent.name, body: "A scheduled run is due. Tap to start it.", date: next)
+                slots.append((next, note))
+            }
+        }
+        slots.sort { $0.date < $1.date }
+        plan.ready = slots.prefix(notesLimit).map(\.note)
+        plan.nextSlot = slots.first?.date
+        return plan
+    }
+
+    /// When background time would help. A slot that could not run is tried again a little later.
+    static func wakeAt(_ plan: AgentWakePlan, now: Date) -> Date? {
+        plan.dueIDs.isEmpty ? plan.nextSlot : now.addingTimeInterval(retryAfter)
+    }
+}

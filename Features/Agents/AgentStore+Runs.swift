@@ -57,6 +57,14 @@ extension AgentStore {
         fetch(#Predicate<AgentInstanceRun> { $0.id == id }, by: SortDescriptor(\.startedAt)).first
     }
 
+    /// What the run wrote in the agent's chat, nil when that is gone.
+    func answer(of run: AgentInstanceRun) -> String? { run.messageID.flatMap(message)?.content }
+
+    /// Agents with a run that waits for an answer in a chat of this device. A run of another device is answered there.
+    var agentsWaitingHere: Set<String> {
+        Set(openRuns.filter { $0.status == .waitingApproval && $0.messageID != nil }.map(\.agentID))
+    }
+
     // MARK: - Replies
 
     /// What the agent of a chat adds to its replies, nil for a plain chat.

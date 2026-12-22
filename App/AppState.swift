@@ -49,6 +49,8 @@ final class AppState {
     let agents: AgentStore
     /// Runs the agents by themselves. Nil with demo data, where nothing runs.
     @ObservationIgnored private(set) var agentRunner: AgentRunner?
+    /// Starts due agents and plans their notifications. Nil with demo data.
+    @ObservationIgnored private(set) var agentWakeUps: AgentWakeUps?
     /// The cloud image reader for Extract, given a file name; nil while signed out. Never handed to a tool.
     @ObservationIgnored var cloudOCR: (String?) -> (any ImageTextReading)? = { _ in nil }
     /// The sign-in key, read only by the Skills page to sync the user's hub skills. Never handed to a model or a tool.
@@ -239,6 +241,9 @@ final class AppState {
             isOnline: { [network] in await network.currentlyOnline() })
         agentRunner = runner
         agentStore.startRun = { [weak runner] id in _ = try await runner?.start(id) }
+        agentWakeUps = AgentWakeUps(
+            store: agentStore, runner: runner, models: modelStore, notifier: SystemAgentNotifier(),
+            scheduler: AgentBackgroundScheduler())
         // Takes up a voice download the system kept running (or finished) while the app was gone.
         Task { [voice] in voice.restoreDownloads() }
         telemetry.track(.appOpen)
