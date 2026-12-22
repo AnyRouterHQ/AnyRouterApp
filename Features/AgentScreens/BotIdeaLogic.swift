@@ -126,7 +126,7 @@ enum BotIdeaLogic {
 
     /// "7:30", "7pm", "7 pm", and a plain "7" only when "at" announces it. `isExact` says that am or pm was given.
     private static func clock(_ word: String, next: String?, isAnnounced: Bool) -> (hour: Int, minute: Int, isExact: Bool)? {
-        let half = ["am", "pm"].first { word.hasSuffix($0) || next == $0 }
+        let half: String? = ["am", "pm"].first { (half: String) -> Bool in word.hasSuffix(half) || next == half }
         let isGlued = half.map { word.hasSuffix($0) } == true
         let parts = (isGlued ? String(word.dropLast(2)) : word).split(separator: ":").map { Int($0) }
         guard half != nil || isAnnounced || parts.count == 2, let first = parts.first, let hour = first else { return nil }
