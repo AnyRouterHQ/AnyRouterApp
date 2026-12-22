@@ -169,6 +169,8 @@ struct OpenChatsStoreTests {
         store.close(screen: screen)
         await chat.finishReplying()
         #expect(chat.isParked && rig.approvals.pending == nil && rig.sent.next() == 1, "no card without a screen, and nothing is sent")
+        chat.resumeWaitingRun()
+        #expect(!chat.isBusy, "a hidden screen that hears of new models does not ask either")
 
         let again = open(chat)
         let hasCard = await isAsked(rig)

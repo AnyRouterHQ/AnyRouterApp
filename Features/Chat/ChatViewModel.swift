@@ -631,6 +631,8 @@ final class ChatViewModel {
     /// A screen shows the chat again, or for the first time.
     func comeBack() {
         isAway = false
+        // The composer shows this chat's text in place of another's, which is not a paste.
+        ownText = input
         resumeWaitingRun()
     }
 
@@ -1054,7 +1056,7 @@ final class ChatViewModel {
     /// After a launch the server of the tool that waits is not connected yet, and the call would answer "Unknown tool". Until it
     /// is, the chat is as busy as with the card on the screen, so what the user writes is queued behind the answer.
     func resumeWaitingRun() {
-        guard let waiting = waitingRun() else { return }
+        guard !isAway, let waiting = waitingRun() else { return }
         let sources = Set(waiting.reply.toolSteps.filter { $0.result == nil }.compactMap(\.sourceID))
         guard isOnline(), let connecting = connectTools(sources) else {
             _ = startStream(model: waiting.model, thread: waiting.thread, resuming: (waiting.reply, waiting.run))

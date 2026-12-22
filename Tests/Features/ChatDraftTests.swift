@@ -113,6 +113,9 @@ struct ChatDraftTests {
         #expect(again.input == text && again.hasDraft && again.id == chat.id)
         again.inputChanged(from: "", to: text)
         #expect(!again.pasteOffered, "a draft that comes back is not a paste")
+        chat.comeBack()
+        chat.inputChanged(from: "", to: text)
+        #expect(!chat.pasteOffered, "nor is one of a chat that was still open")
     }
 
     @Test func typingIsSavedOnItsOwnAfterAMoment() async throws {
