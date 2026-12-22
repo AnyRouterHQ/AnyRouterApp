@@ -111,7 +111,11 @@ struct MemorySettings: View {
             Text("Keep it short. It goes to the model you chat with.")
         }
         .confirmationDialog("Delete all memories?", isPresented: $confirmsDeleteAll, titleVisibility: .visible) {
-            Button("Delete All Memories", role: .destructive) { perform { try MemoryStore(context: context).deleteAll() } }
+            Button("Delete All Memories", role: .destructive) {
+                // An Undo from an earlier delete would bring one memory back after all of them were deleted.
+                undo = nil
+                perform { try MemoryStore(context: context).deleteAll() }
+            }
         } message: {
             Text("This removes every memory on this device. Your chats stay.")
         }
