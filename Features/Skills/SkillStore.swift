@@ -71,6 +71,9 @@ struct SkillStore {
     }
 
     func restore(_ copy: SkillRecord) throws {
+        // A hub sync or an import can have brought the same skill back since the delete.
+        let stored = try all()
+        guard !stored.contains(where: { $0.name == copy.name }) else { throw SkillStoreError.duplicate(copy.name) }
         context.insert(copy)
         try context.save()
     }

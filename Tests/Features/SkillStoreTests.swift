@@ -88,6 +88,16 @@ struct SkillStoreTests {
         #expect(back.createdAt == Date(timeIntervalSince1970: 1) && back.updatedAt == Date(timeIntervalSince1970: 2))
     }
 
+    @Test func undoDoesNotDoubleASkillThatIsBackAlready() throws {
+        let store = try makeStore()
+        let skill = try store.add(draft("alpha"), source: .hub, sourceRef: "me/alpha")
+        let copy = SkillStore.copy(skill)
+        try store.delete(skill)
+        try store.add(draft("alpha"), source: .hub, sourceRef: "me/alpha")
+        #expect(thrown { try store.restore(copy) } == .duplicate("alpha"))
+        #expect(try store.all().count == 1)
+    }
+
     @Test func errorsSayWhatToDo() {
         #expect(SkillStoreError.duplicate("x").errorDescription?.contains("x") == true)
         #expect(SkillStoreError.full(100).errorDescription?.contains("100") == true)
