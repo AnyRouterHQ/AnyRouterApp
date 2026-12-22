@@ -99,6 +99,135 @@ enum PreAgentSchema {
     }
 }
 
+/// The four tables of an agent as version 0.1.16 saved them, the first release that had them, with every stored field. The
+/// other records have not changed since.
+enum FirstAgentSchema {
+    @Model
+    final class AgentInstanceRecord {
+        @Attribute(.unique) var id: String
+        var name: String
+        var detailDescription: String?
+        var icon: String?
+        var modelRef: String?
+        var statusRaw: String = "active"
+        var configJSON: Data?
+        var metadataJSON: Data?
+        var authConfigured: Bool
+        var authHint: String?
+        var createdAt: Date
+        var updatedAt: Date
+        var isDirty: Bool
+        var deletedAt: Date?
+        var lastSyncedAt: Date?
+        var baseJSON: Data?
+        var accountID: String?
+        var memorySince: Int64 = 0
+        var isCopyDeletionPending: Bool = false
+
+        init(id: String, name: String, date: Date) {
+            self.id = id
+            self.name = name
+            self.authConfigured = false
+            self.createdAt = date
+            self.updatedAt = date
+            self.isDirty = true
+        }
+    }
+
+    @Model
+    final class AgentMemoryItem {
+        @Attribute(.unique) var id: String
+        var agentID: String?
+        var scopeRaw: String
+        var kind: String
+        var text: String
+        var sourceRaw: String
+        var createdAt: Date
+        var updatedAt: Date
+        var deletedAt: Date?
+        var isDirty: Bool = true
+        var baseUpdatedAt: Int64?
+        var accountID: String?
+        var isLocalOnly: Bool = false
+
+        init(id: String, agentID: String, text: String, date: Date) {
+            self.id = id
+            self.agentID = agentID
+            self.scopeRaw = "agent"
+            self.kind = "fact"
+            self.text = text
+            self.sourceRaw = "user"
+            self.createdAt = date
+            self.updatedAt = date
+        }
+    }
+
+    @Model
+    final class AgentInstanceRun {
+        @Attribute(.unique) var id: String
+        var agentID: String
+        var triggerRaw: String
+        var scheduleID: String?
+        var dueAt: Date?
+        var statusRaw: String
+        var modelRef: String?
+        var deviceID: String?
+        var deviceName: String?
+        var summary: String?
+        var errorCode: String?
+        var inputTokens: Int = 0
+        var outputTokens: Int = 0
+        var costUSD: Double?
+        var toolCalls: Int = 0
+        var startedAt: Date
+        var updatedAt: Date
+        var endedAt: Date?
+        var messageID: UUID?
+        var isDirty: Bool = true
+        var isOnServer: Bool = false
+        var isReserved: Bool = false
+
+        init(id: String, agentID: String, date: Date) {
+            self.id = id
+            self.agentID = agentID
+            self.triggerRaw = "schedule"
+            self.statusRaw = "done"
+            self.startedAt = date
+            self.updatedAt = date
+        }
+    }
+
+    @Model
+    final class AgentScheduleRecord {
+        @Attribute(.unique) var id: String
+        var agentID: String
+        var title: String
+        var prompt: String
+        var ruleJSON: Data?
+        var timeZoneID: String
+        var isEnabled: Bool
+        var lastRunAt: Date?
+        var createdAt: Date
+        var updatedAt: Date
+        var activeFrom: Date
+        var deletedAt: Date?
+        var isDirty: Bool = true
+        var baseUpdatedAt: Int64?
+
+        init(id: String, agentID: String, prompt: String, date: Date) {
+            self.id = id
+            self.agentID = agentID
+            self.title = "Daily"
+            self.prompt = prompt
+            self.timeZoneID = "UTC"
+            self.isEnabled = true
+            self.createdAt = date
+            self.updatedAt = date
+            self.activeFrom = date
+        }
+    }
+}
+
 /// An update must not cost anybody their chats. A store that fails to open is moved aside and the user starts empty, so
 /// this goes through `StoreOpening`, as the launch does, and expects no note.
 @MainActor
@@ -151,6 +280,65 @@ struct AgentStoreFixtureTests {
         try store.addMemory("Likes tea", for: agent.id)
         thread.agentID = agent.id
         try context.save()
+    }
+
+    /// The fields that came after 0.1.16 start out empty, and nothing that was there is lost, also what had not been sent.
+    @Test func anAgentThatTheFirstReleaseSavedKeepsEverything() throws {
+        let url = makeTempDirectory().appending(path: "default.store")
+        let messageID = UUID(), later = date.addingTimeInterval(60)
+        do {
+            let old = try ModelContainer(
+                for: ThreadRecord.self, MessageRecord.self, DecisionRunRecord.self, MemoryRecord.self, AgentRunRecord.self,
+                SkillRecord.self, ArtifactRecord.self, SavedDecisionApp.self, FirstAgentSchema.AgentInstanceRecord.self,
+                FirstAgentSchema.AgentMemoryItem.self, FirstAgentSchema.AgentInstanceRun.self, FirstAgentSchema.AgentScheduleRecord.self,
+                configurations: ModelConfiguration(url: url))
+            let context = ModelContext(old)
+            let agent = FirstAgentSchema.AgentInstanceRecord(id: "a", name: "Bot", date: date)
+            (agent.modelRef, agent.accountID, agent.memorySince) = ("apple/foundation", "user_a", 7_000)
+            (agent.configJSON, agent.baseJSON) = (Data(#"{"goal":"Watch the news"}"#.utf8), Data("{}".utf8))
+            let item = FirstAgentSchema.AgentMemoryItem(id: "m", agentID: "a", text: "Likes tea", date: date)
+            item.baseUpdatedAt = 6_000
+            let run = FirstAgentSchema.AgentInstanceRun(id: "r", agentID: "a", date: date)
+            (run.scheduleID, run.dueAt, run.endedAt, run.messageID) = ("s", date, later, messageID)
+            (run.inputTokens, run.costUSD, run.summary) = (90, 0.5, "All well.")
+            let schedule = FirstAgentSchema.AgentScheduleRecord(id: "s", agentID: "a", prompt: "Look for news", date: date)
+            schedule.ruleJSON = try JSONEncoder().encode(AgentScheduleRule.interval(minutes: 60))
+            schedule.lastRunAt = later
+            context.insert(agent)
+            context.insert(item)
+            context.insert(run)
+            context.insert(schedule)
+            context.insert(ThreadRecord(title: "Old chat"))
+            try context.save()
+        }
+
+        let outcome = try StoreOpening.open(at: url)
+        #expect(outcome.note == nil, "a note means the old store was moved aside")
+        let context = ModelContext(outcome.container)
+        let agent = try #require(try context.fetch(FetchDescriptor<AgentInstanceRecord>()).first)
+        #expect(agent.id == "a" && agent.name == "Bot" && agent.modelRef == "apple/foundation" && agent.isDirty)
+        #expect(agent.setup.goal == "Watch the news" && agent.accountID == "user_a" && agent.memorySince == 7_000)
+        #expect(agent.baseJSON == Data("{}".utf8) && agent.createdAt == date)
+        #expect(agent.memoryDeletes == 0 && agent.memoryListedAt == nil && agent.tidiedAt == nil && agent.tidiedNotesJSON == nil)
+        let item = try #require(try context.fetch(FetchDescriptor<AgentMemoryItem>()).first)
+        #expect(item.text == "Likes tea" && item.agentID == "a" && item.baseUpdatedAt == 6_000 && item.isDirty && !item.isTooLarge)
+        let run = try #require(try context.fetch(FetchDescriptor<AgentInstanceRun>()).first)
+        #expect(run.scheduleID == "s" && run.dueAt == date && run.endedAt == later && run.messageID == messageID && run.isDirty)
+        #expect(run.inputTokens == 90 && run.costUSD == 0.5 && run.summary == "All well." && run.status == .done)
+        #expect(run.cutShort == 0 && !run.isTooLarge)
+        let schedule = try #require(try context.fetch(FetchDescriptor<AgentScheduleRecord>()).first)
+        #expect(schedule.rule == .interval(minutes: 60) && schedule.lastRunAt == later && schedule.activeFrom == date)
+        #expect(schedule.prompt == "Look for news" && schedule.isEnabled && schedule.isDirty)
+        #expect(schedule.heldSlot == nil && schedule.heldTools == nil && !schedule.isTooLarge)
+        #expect(try context.fetch(FetchDescriptor<ThreadRecord>()).map(\.title) == ["Old chat"])
+
+        // The new fields can be written to the old rows.
+        (agent.memoryDeletes, agent.tidiedAt, agent.tooLargeEdit) = (3, later, later)
+        (item.tooLargeEdit, run.cutShort, run.tooLargeEdit) = (later, 1, later)
+        (schedule.heldSlot, schedule.heldTools, schedule.tooLargeEdit) = (later, "look_up", later)
+        try context.save()
+        let kept = try ModelContext(outcome.container).fetch(FetchDescriptor<AgentInstanceRecord>())
+        #expect(kept.map(\.memoryDeletes) == [3])
     }
 
     /// The file is read again, by a second launch, with what the first one added.
