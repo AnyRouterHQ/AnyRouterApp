@@ -49,6 +49,8 @@ final class AppState {
     let agents: AgentStore
     /// Runs the agents by themselves. Nil with demo data, where nothing runs.
     @ObservationIgnored private(set) var agentRunner: AgentRunner?
+    /// Runs what the user asks in channels. Nil while channels are not shown.
+    @ObservationIgnored private(set) var channelRunner: ChannelRunner?
     /// Starts due agents and plans their notifications. Nil with demo data, and while agents are not shown.
     @ObservationIgnored private(set) var agentWakeUps: AgentWakeUps?
     /// The cloud image reader for Extract, given a file name; nil while signed out. Never handed to a tool.
@@ -247,6 +249,11 @@ final class AppState {
             isOnline: { [network] in await network.currentlyOnline() })
         agentRunner = runner
         runner.watchApp()
+        if ChannelsEntry.isShown {
+            let channels = ChannelRunner(runner: runner, approver: toolApprovals)
+            channels.watchApp()
+            channelRunner = channels
+        }
         agentStore.startRun = { [weak runner] id in _ = try await runner?.start(id) }
         if AgentsEntry.isShown {
             agentWakeUps = AgentWakeUps(

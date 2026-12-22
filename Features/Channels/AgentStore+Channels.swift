@@ -74,6 +74,7 @@ extension AgentStore {
             }
             context.delete(channel)
         }
+        settleRuns()
     }
 
     func ownedChannel(_ id: String) throws -> ChannelRecord {

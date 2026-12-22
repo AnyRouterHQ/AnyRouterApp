@@ -807,7 +807,7 @@ final class ChatViewModel {
         LiveReplies.shared.begin(replyID) { [weak self] in self?.stop() }
         let agent = agents?.chatAgent(for: thread)
         // Nobody watches a run, so it gets no tool that changes something of the user's unasked.
-        let isRun = isUnattended || agents?.isRun(writing: replacing ?? replyID) == true
+        let isRun = isUnattended || agent?.work != nil || agents?.isRun(writing: replacing ?? replyID) == true
         let recalled = memoryRecall(for: thread, model: model)
         let instructions = InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt)
         let profile = memoryProfile(for: thread, model: model)

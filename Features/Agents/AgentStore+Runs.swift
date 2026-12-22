@@ -86,7 +86,11 @@ extension AgentStore {
     /// What the agent of a chat adds to its replies, nil for a plain chat.
     func chatAgent(for thread: ThreadRecord) -> ChatAgent? {
         guard let id = thread.agentID, let record = agent(id) else { return nil }
-        return ChatAgent(store: self, id: id, setup: record.setup)
+        guard let taskID = thread.taskID else { return ChatAgent(store: self, id: id, setup: record.setup) }
+        guard let task = self.task(taskID) else { return nil }
+        var setup = record.setup
+        setup.maxToolRounds = min(setup.maxToolRounds, ChannelLimits.toolRounds)
+        return ChatAgent(store: self, id: id, setup: setup, work: ChannelWork(store: self, task: task))
     }
 
     /// The reply asked for something nobody was there to allow.
@@ -190,11 +194,11 @@ extension AgentStore {
         }
     }
 
-    /// Ends the replies that an agent about to be deleted is writing.
-    func stopReplies(of id: String) {
+    /// Ends the replies that an agent about to be deleted is writing, or only those of its tasks in channels.
+    func stopReplies(of id: String, inChannels: Bool = false) {
         guard let context, let threads = try? AgentParts.threads(of: id, in: context) else { return }
-        let waiting = waitingReplies
-        for message in threads.flatMap(\.messages) where waiting.contains(message.id) || LiveReplies.shared.ids.contains(message.id) {
+        let open = waitingReplies.union(LiveReplies.shared.ids)
+        for message in threads.filter({ !inChannels || $0.taskID != nil }).flatMap(\.messages) where open.contains(message.id) {
             try? endReply(message.id)
         }
     }
@@ -227,11 +231,13 @@ extension AgentStore {
     }
 
     /// Puts right what a closed app left behind: a run whose reply is no longer written has ended, one whose reply waits
-    /// for an answer waits, and a kept slot that a newer one replaced is given up.
+    /// for an answer waits, a kept slot that a newer one replaced is given up, and a plan ends with the message it was for.
     func settleRuns(now: Date = Date()) {
         let live = LiveReplies.shared.ids, waiting = waitingReplies
         let left = openRuns.filter { run in
-            guard let id = run.messageID, !live.contains(id) else { return run.isReserved && !isDue(run, now) }
+            guard let id = run.messageID, !live.contains(id) else {
+                return run.isReserved && !isDue(run, now) || isPlanForNothing(run)
+            }
             return !waiting.contains(id) || run.status != .waitingApproval
         }
         guard !left.isEmpty else { return }
@@ -244,11 +250,18 @@ extension AgentStore {
                     } else {
                         settle(run, stopped: message(id) == nil, now)
                     }
-                } else {
+                } else if run.isReserved {
                     giveUp(run, in: context, now)
+                } else {
+                    (run.status, run.endedAt, run.updatedAt) = (.cancelled, now, now)
                 }
             }
         }
+    }
+
+    /// The plan of a channel has no reply, and its request was deleted with the channel or with all chats.
+    private func isPlanForNothing(_ run: AgentInstanceRun) -> Bool {
+        run.messageID == nil && run.channelRequestID.map { request($0) == nil } == true
     }
 
     /// A kept slot that will not run. AnyRouter hears of the end when it has the run, and a try that cost something stays.
@@ -265,7 +278,8 @@ extension AgentStore {
     private func settle(_ run: AgentInstanceRun, stopped: Bool, _ now: Date) {
         let reply = run.messageID.flatMap(message)
         let setup = agent(run.agentID)?.setup ?? AgentConfig()
-        let outcome = AgentRunOutcomeLogic.outcome(of: reply, stopped: stopped, maxToolRounds: setup.maxToolRounds)
+        let rounds = run.channelRequestID == nil ? setup.maxToolRounds : min(setup.maxToolRounds, ChannelLimits.toolRounds)
+        let outcome = AgentRunOutcomeLogic.outcome(of: reply, stopped: stopped, maxToolRounds: rounds)
         run.status = outcome.status
         run.failure = outcome.failure
         run.endedAt = now
@@ -306,7 +320,7 @@ extension AgentStore {
         fetch(#Predicate<ThreadRecord> { $0.id == id }, by: SortDescriptor(\.createdAt)).first
     }
 
-    private func message(_ id: UUID) -> MessageRecord? {
+    func message(_ id: UUID) -> MessageRecord? {
         fetch(#Predicate<MessageRecord> { $0.id == id }, by: SortDescriptor(\.createdAt)).first
     }
 
@@ -319,7 +333,7 @@ extension AgentStore {
     private func openRun(writing messageID: UUID) -> AgentInstanceRun? { openRuns.first { $0.messageID == messageID } }
 
     /// The replies that wait for the user's answer.
-    private var waitingReplies: Set<UUID> {
+    var waitingReplies: Set<UUID> {
         Set(stored(AgentRunRecord.self).filter { $0.status == .awaitingApproval }.map(\.messageID))
     }
 

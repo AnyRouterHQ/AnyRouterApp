@@ -7,37 +7,53 @@ struct ChatAgent {
     let store: AgentStore
     let id: String
     let setup: AgentConfig
+    /// The task of a channel that is done in this chat. Nil in the agent's own chat.
+    var work: ChannelWork?
 
     var toolNames: [String]? { setup.toolNames }
     /// The user's own words outside the chat: an address in them may be opened without asking.
-    var userTexts: [String] { [setup.goal, setup.instructions] }
+    var userTexts: [String] { [setup.goal, setup.instructions] + (work?.userTexts ?? []) }
     var stops: [StopCondition] { [.steps(setup.maxToolRounds), .repeatedCall] }
+
+    /// What it remembers for itself stays out of a channel, unless the user allowed it there.
+    private var memory: [AgentMemoryItem] {
+        let all = store.memory(for: id)
+        guard let work, !work.usesOwnMemory else { return all }
+        return all.filter { $0.scope == .user }
+    }
 
     /// What the agent knows and could send out in a run that nobody watches. The agent's chat has no other memory in it.
     func knowledge(in thread: ThreadRecord?) -> AgentKnowledge {
-        AgentKnowledge(
-            notes: store.memory(for: id).map(\.text),
-            passages: (thread?.messages ?? []).flatMap { $0.toolSteps.compactMap { $0.result?.text } })
+        let messages = thread?.messages ?? []
+        var passages = messages.flatMap { $0.toolSteps.compactMap { $0.result?.text } }
+        // What the channel gave it: results of others and earlier messages.
+        if work != nil { passages += messages.compactMap(\.injectedContext) }
+        return AgentKnowledge(notes: memory.map(\.text), passages: passages)
     }
 
     /// The newest memory that fits the model, as notes in front of the question. Nil when the model reads the same notes
-    /// with an earlier question already.
+    /// with an earlier question already. For a task, what the channel says about it follows.
     func memoryBlock(for model: ModelDescriptor, besides earlier: [String]) -> String? {
-        let items = store.memory(for: id).map(\.text)
-        guard let block = AgentMemoryLogic.block(items, budget: PromptBudget.forModel(model).memoryHits) else { return nil }
-        return earlier.contains { $0.contains(block) } ? nil : block
+        let block = AgentMemoryLogic.block(memory.map(\.text), budget: PromptBudget.forModel(model).memoryHits)
+        let isKnown = block.map { block in earlier.contains { $0.contains(block) } } ?? false
+        return PromptAssembler.injectedContext(isKnown ? nil : block, work?.note(for: model))
     }
 
     /// The chat's tools with the agent's memory tools. They stand beside a small model's few slots, not in them, and such a
-    /// model gets only `remember`: what it knows is in front of its question.
+    /// model gets only `remember`: what it knows is in front of its question. In a channel nothing is saved to the agent's memory,
+    /// and an agent whose tools the user did not choose only reads.
     func host(
         over base: (any ToolHost)?, model: any ChatModel, reply: MessageRecord, approver: (any ToolApproving)?
     ) -> any ToolHost {
         let memory = AgentMemoryTools(store: store, agentID: id, reply: reply)
         let isSmall = ToolProfile.forModel(model.descriptor.source, contextLength: model.descriptor.contextLength).maxTools <= 4
+        var tools = isSmall ? [memory.tools[0]] : memory.tools
+        if let work { tools = work.usesOwnMemory && !isSmall ? [memory.tools[1]] : [] }
+        var base = base
+        if work != nil, toolNames == nil, let all = base { base = ReadOnlyToolHost(base: all) }
         // With `knowledge` the guard only looks at what leaves the device, which nothing here does.
         let own = AgentToolHost(
-            builtIns: isSmall ? [memory.tools[0]] : memory.tools, search: nil, mcp: nil, approver: approver,
+            builtIns: tools, search: nil, mcp: nil, approver: approver,
             exfiltration: ExfiltrationGuard(userTexts: [], knowledge: { AgentKnowledge() }))
         // The app's loop counts rounds. A framework that runs its own loop is held to as many calls.
         let limit = model.traits.runsTools ? setup.maxToolRounds : nil

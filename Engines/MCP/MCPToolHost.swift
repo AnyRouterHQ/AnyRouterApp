@@ -14,6 +14,17 @@ struct ToolApprovalRequest: Sendable, Equatable {
     var canRemember = false
     /// The bot that asks, nil in a plain chat.
     var botName: String?
+    /// Set for a bot that works on a task of a channel.
+    var asker: ChannelAsker?
+}
+
+/// Where a request comes from that the user did not ask for in a chat.
+struct ChannelAsker: Sendable, Equatable {
+    var channelName: String
+    /// The bot that gave out the task. Nil when the user's message went to the bot as it is.
+    var askedBy: String?
+    /// The bot had read text that is neither the user's nor the app's.
+    var readOutside: Bool
 }
 
 /// Asks the user. The chat UI implements this with a sheet; it suspends until the user decides.

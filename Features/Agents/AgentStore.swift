@@ -73,6 +73,7 @@ final class AgentStore {
         self.context = context
         keepUnownedAgentsLocal()
         settleRuns()
+        interruptRequests()
         refresh()
     }
 
@@ -193,7 +194,11 @@ final class AgentStore {
         }
     }
 
-    func pause(_ id: String, now: Date = Date()) throws { try setStatus(.paused, on: id, now: now) }
+    /// What it does for a channel ends. Its own chat goes on: the user is in it, or can stop its run.
+    func pause(_ id: String, now: Date = Date()) throws {
+        try setStatus(.paused, on: id, now: now)
+        stopReplies(of: id, inChannels: true)
+    }
     func resume(_ id: String, now: Date = Date()) throws { try setStatus(.active, on: id, now: now) }
 
     private func setStatus(_ status: AgentStatus, on id: String, now: Date) throws {

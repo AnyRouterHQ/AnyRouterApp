@@ -28,7 +28,14 @@ enum OutsideText {
 
     /// For what a model writes from the chat as it is now.
     static func isRead(in thread: ThreadRecord) -> Bool {
-        thread.messages.contains { isRead(by: $0) } || thread.compactions.last?.mayHoldOutsideText == true || isInMemory(of: thread)
+        thread.messages.contains { isRead(by: $0) } || wasRead(in: thread)
+    }
+
+    /// For a card that asks about a call. The call has brought nothing yet, so it does not count.
+    static func wasRead(in thread: ThreadRecord) -> Bool {
+        let steps = thread.messages.flatMap(\.toolSteps).filter { $0.result != nil }
+        return steps.contains { isRead(by: $0) } || thread.messages.contains { $0.role == .user && isRead(by: $0) }
+            || thread.compactions.last?.mayHoldOutsideText == true || isInMemory(of: thread)
     }
 
     /// For what a model saves while it writes `reply`, or the user takes from it.
@@ -44,13 +51,21 @@ enum OutsideText {
             || thread.messages.contains { folded.contains($0.id) && isRead(by: $0) }
     }
 
-    /// What is remembered goes in front of the questions, so its marks count for the chat.
+    /// What is remembered goes in front of the questions, so its marks count for the chat. So does what the task of a channel
+    /// was given.
     private static func isInMemory(of thread: ThreadRecord) -> Bool {
         guard let context = thread.modelContext else { return true }
         if let id = thread.agentID {
+            var usesOwnMemory = true
+            if let taskID = thread.taskID {
+                let sameID = FetchDescriptor(predicate: #Predicate<ChannelTaskRecord> { $0.id == taskID })
+                guard let task = try? context.fetch(sameID).first, !task.readOutside else { return true }
+                usesOwnMemory = task.usesOwnMemory
+            }
             let live = FetchDescriptor(predicate: #Predicate<AgentMemoryItem> { $0.deletedAt == nil })
             guard let items = try? context.fetch(live) else { return true }
-            if items.contains(where: { ($0.agentID == id || $0.scope == .user) && $0.mayHoldOutsideText }) { return true }
+            let read = items.filter { $0.scope == .user || usesOwnMemory && $0.agentID == id }
+            if read.contains(where: { $0.mayHoldOutsideText }) { return true }
         }
         let read = thread.messages.flatMap(\.memoryHits).map(\.memoryID) + (thread.profileSnapshot ?? []).map(\.id)
         guard !read.isEmpty else { return false }

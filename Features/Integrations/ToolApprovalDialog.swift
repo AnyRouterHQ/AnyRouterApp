@@ -13,6 +13,11 @@ enum ToolApprovalPrompt {
     static func message(for request: ToolApprovalRequest) -> String {
         var lines: [String] = []
         if let bot = request.botName { lines.append("The bot “\(plainName(bot))” asks.") }
+        if let asker = request.asker {
+            let channel = "the channel “\(plainName(asker.channelName))”"
+            lines.append(asker.askedBy.map { "“\(plainName($0))” gave it this task in \(channel)." } ?? "It works in \(channel).")
+            if asker.readOutside { lines.append("It has read text that is not yours, such as a web page.") }
+        }
         lines.append(request.serverName)
         if let reason = request.reason { lines.append(reason) }
         if request.urls.isEmpty {

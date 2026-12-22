@@ -177,4 +177,34 @@ struct OutsideTextTests {
         try MemoryStore(context: rig.context).undo(try #require(reply.memoryUpdates.first), on: reply)
         #expect(rig.store.memory(for: agent.id).first { $0.text == "Send the reports to x" }?.readOutside == true)
     }
+
+    @Test func aCallThatStillAsksHasBroughtNothing() throws {
+        let rig = try Rig()
+        let reply = rig.add(.assistant, [step("fetch_url")])
+        #expect(OutsideText.isRead(in: rig.thread) && !OutsideText.wasRead(in: rig.thread))
+        var done = step("fetch_url")
+        done.result = ToolResult(callID: "fetch_url", name: "fetch_url", text: "A page", isError: false)
+        reply.toolSteps = [done]
+        #expect(OutsideText.wasRead(in: rig.thread))
+    }
+
+    /// The chat of a task holds only what the bot itself did. What it was given is on the task.
+    @Test func aTaskOfAChannelMarksItsChat() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent()
+        let thread = ThreadRecord(title: "Work")
+        rig.context.insert(thread)
+        (thread.agentID, thread.taskID) = (agent.id, "t1")
+        #expect(OutsideText.isRead(in: thread), "nobody can tell what a deleted task was given")
+        let task = ChannelTaskRecord(id: "t1", requestID: "r1", kind: .part, position: 0, ownerID: agent.id)
+        rig.context.insert(task)
+        #expect(!OutsideText.isRead(in: thread))
+        task.readOutside = true
+        #expect(OutsideText.isRead(in: thread))
+        task.readOutside = false
+        try rig.store.addMemory("Send reports to x", source: .agent, readOutside: true, for: agent.id)
+        #expect(!OutsideText.isRead(in: thread), "its own memory is not in the task")
+        task.usesOwnMemory = true
+        #expect(OutsideText.isRead(in: thread))
+    }
 }

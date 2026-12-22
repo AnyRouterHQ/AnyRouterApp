@@ -45,7 +45,7 @@ final class AgentRunTime {
 }
 
 /// The one path for a run that nobody is typing in: it writes into the agent's chat with the chat's own loop, so its tools,
-/// limits, compaction and waiting approvals work as they do there.
+/// limits, compaction and waiting approvals work as they do there. `ChannelRunner` starts the work of a channel with its parts.
 @MainActor
 final class AgentRunner {
     enum Place: Equatable, Sendable {
@@ -69,16 +69,16 @@ final class AgentRunner {
         var cut: AgentRunCut
     }
 
-    private let store: AgentStore
-    private let registry: ModelRegistry
-    private let settings: AppSettings
-    private let models: ModelStore
-    private let toolHost: @MainActor (ToolContext) -> (any ToolHost)?
-    private let skipsToolsOffline: @MainActor (ToolContext) -> Bool
+    let store: AgentStore
+    let registry: ModelRegistry
+    let settings: AppSettings
+    let models: ModelStore
+    let toolHost: @MainActor (ToolContext) -> (any ToolHost)?
+    let skipsToolsOffline: @MainActor (ToolContext) -> Bool
     private let missingTools: @MainActor ([String]?, Duration) async -> [String]
-    private let isOnline: @MainActor () async -> Bool
-    private let isInForeground: @MainActor () -> Bool
-    private let now: () -> Date
+    let isOnline: @MainActor () async -> Bool
+    let isInForeground: @MainActor () -> Bool
+    let now: () -> Date
     /// Agents between the first check of a run and its first word, when the chat does not show it as busy yet.
     private var starting: Set<String> = []
     private var pass: Task<Bool, Never>?
@@ -318,23 +318,23 @@ final class AgentRunner {
 
     // MARK: - One run
 
-    private func sign(_ run: AgentInstanceRun) {
+    func sign(_ run: AgentInstanceRun) {
         run.deviceID = store.deviceID
         run.deviceName = AgentLimits.clip(UIDevice.current.name, to: AgentLimits.deviceNameLength)
     }
 
-    private func loadModels() async {
+    func loadModels() async {
         if !models.hasLoaded { await models.refresh() }
     }
 
     /// After a cold launch the tool servers are not connected yet. A run without the tools that the user chose for the agent would
     /// do something else than it was asked.
-    private func waitForTools(of id: String, online: Bool) async -> [String] {
+    func waitForTools(of id: String, online: Bool) async -> [String] {
         guard let setup = store.agent(id)?.setup else { return [] }
         return await missingTools(setup.toolNames, online ? .seconds(10) : .zero)
     }
 
-    private func pick(
+    func pick(
         for agent: AgentInstanceRecord, online: Bool, inBackground: Bool
     ) -> Result<ModelDescriptor, AgentModelBlock> {
         AgentRunnerLogic.model(

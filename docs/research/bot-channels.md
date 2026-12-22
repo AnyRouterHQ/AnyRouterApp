@@ -116,7 +116,7 @@ there, unless money or time is gone; then the results show as they are.
 | Money | $0.10 for a request by default. A round reports its cost at its end, so one can pass the limit, and the app says "about" |
 | Time | 10 minutes of work. Waiting for the user does not count |
 | Requests | One at a time for each channel, the next message is queued. 12 a day by default |
-| Cards | 3 for a request, then the task ends |
+| Cards | 3 for a request. After that the app answers no by itself, and the bot goes on without the tool |
 
 **No endless talk.** A request starts from a message of the user or a slot of a schedule, never from a bot's text. The steps go one way,
 and `steps` ends what a bug would let run.
@@ -126,7 +126,9 @@ and `steps` ends what a bug would let run.
 
 **After the app was killed,** a finished task is not done again, and one that waits for an approval gets its card back. A request that
 was at work says "Stopped when the app closed" with Continue, which runs only what is missing. It does not go on by itself, for
-the reason a chat does not: a paid request is not sent twice without the user. A scheduled request gets one more try and then ends
+the reason a chat does not: a paid request is not sent twice without the user. Messages that were queued behind it wait for Continue
+too. The same holds when iOS takes the time away from a cloud model; work with a model of this device starts over by itself when the
+user is back. A scheduled request gets one more try and then ends
 with `out_of_time`, as runs do today. An approved call without a result does not run again (`AgentRunLogic.settled`).
 
 **An estimate comes first,** before a channel with a cloud bot is made and before a schedule is turned on. For example: "Up to 12
@@ -168,7 +170,7 @@ with "Ask everyone" and fixed steps. These numbers are a choice, not a measureme
   instructions. A lead's line, a result or a note is never in it, so an address from one of them asks first.
 - **Strict data-out rules in every task,** also while the user watches.
 - **Own memory stays out.** In a task a bot does not read its own memory and has no `recall`, unless the user turns on "May use its own
-  memory" for this member. `remember` writes a channel note. What all bots share (`user` scope) can be read.
+  memory" for this member. `remember` is not offered; it writes a channel note once there are notes. What all bots share (`user` scope) can be read.
 - **`readOutside` travels.** A task that used a page, a file, a tool server or a marked note gets the mark, and so does all that is made
   from its result. The host sets it from the tools that ran, not a model. Notes show it.
 - **Cards say who.** `ToolApprovalRequest` gets the bot that acts and the one that asked, filled in by the app from the task: "Writer wants
@@ -227,7 +229,7 @@ All of it stays behind `ChannelsEntry.isReleased`: no row, no notification, no p
 |---|---|---|
 | 0 | **Built.** A workspace folder for each bot, and the bot's name on its cards. Useful without channels | Bot B cannot list or read a file of A; plain chats keep the old folder; the card names the bot |
 | 1 | **Built.** The four records, `ChannelLogic`, the plan parser, clipping | The old store opens; every state and limit of `next`; unknown letters, extra lines, names with instructions, Vietnamese; no list shows a work chat |
-| 2 | `ChannelRunner`, app open, in turn, any model | Scripted models: three owners with their own tools, one that fails, Stop and relaunch in each step, money limit, paused member, other account, a page's request that reaches the card with both names |
+| 2 | **Built.** `ChannelRunner`, app open, in turn, any model | Scripted models: three owners with their own tools, one that fails, Stop and relaunch in each step, money limit, paused member, other account, a page's request that reaches the card with both names |
 | 3 | Screens: make a channel, chat, plan card, work of a bot, `@Name`, Stop, Continue, agreement for cloud bots. **First release** | UI tests on demo data, VoiceOver on the plan card, the gate on an iPhone |
 | 4 | Notes and files | `readOutside` travels; a bot cannot change the user's note |
 | 5 | Fixed steps | The order, a failed step |

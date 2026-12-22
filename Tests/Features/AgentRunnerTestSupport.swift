@@ -6,7 +6,7 @@ import SwiftData
 final class AgentStepScript: @unchecked Sendable {
     enum Step {
         case parts([ModelPart])
-        /// Writes and then goes on until it is stopped.
+        /// Writes and then goes on until it is stopped, or until `endHanging`.
         case hang([ModelPart])
         case fail(String)
 
@@ -19,12 +19,21 @@ final class AgentStepScript: @unchecked Sendable {
     private let lock = NSLock()
     private var steps: [Step]
     private var asked: [ModelRequest] = []
+    private var hanging: [AsyncThrowingStream<ModelPart, Error>.Continuation] = []
 
     init(_ steps: [Step]) { self.steps = steps }
 
     var requests: [ModelRequest] { lock.withLock { asked } }
 
     func add(_ step: Step) { lock.withLock { steps.append(step) } }
+
+    func endHanging() {
+        let open = lock.withLock { () -> [AsyncThrowingStream<ModelPart, Error>.Continuation] in
+            defer { hanging = [] }
+            return hanging
+        }
+        for continuation in open { continuation.finish() }
+    }
 
     func answer(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         let step = lock.withLock { () -> Step in
@@ -38,6 +47,7 @@ final class AgentStepScript: @unchecked Sendable {
                 continuation.finish()
             case .hang(let parts):
                 for part in parts { continuation.yield(part) }
+                lock.withLock { hanging.append(continuation) }
             case .fail(let message):
                 continuation.finish(throwing: TestFailure(message: message))
             }
