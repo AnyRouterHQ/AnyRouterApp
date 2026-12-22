@@ -33,6 +33,8 @@ struct MemoryUpdate: Codable, Equatable, Sendable, Identifiable {
         /// All agents share it, those of `accountID` when it has one.
         var isShared: Bool?
         var accountID: String?
+        /// The item's own mark (`AgentMemoryItem.readOutside`), for a removed one that comes back.
+        var readOutside: Bool?
     }
 
     var id: UUID
@@ -77,10 +79,13 @@ struct MemoryHit: Codable, Equatable, Sendable {
     var useCount: Int = 0
     var embedding: Data?
     var embeddingModel: String?
+    /// The chat that this was saved in had read text that is neither the user's nor the app's (`OutsideText`). Nil for an item
+    /// typed in Settings and for one saved before this was noted.
+    var readOutside: Bool?
 
     init(
         id: UUID = UUID(), kind: MemoryKind, text: String, origin: MemoryOrigin, scope: MemoryScope,
-        sourceThreadID: UUID? = nil, sourceMessageID: UUID? = nil, now: Date = Date()
+        sourceThreadID: UUID? = nil, sourceMessageID: UUID? = nil, readOutside: Bool? = nil, now: Date = Date()
     ) {
         self.id = id
         self.kindRaw = kind.rawValue
@@ -89,6 +94,7 @@ struct MemoryHit: Codable, Equatable, Sendable {
         self.scopeRaw = scope.rawValue
         self.sourceThreadID = sourceThreadID
         self.sourceMessageID = sourceMessageID
+        self.readOutside = readOutside
         self.createdAt = now
         self.updatedAt = now
     }
@@ -110,6 +116,8 @@ struct MemoryHit: Codable, Equatable, Sendable {
         get { MemoryScope(rawValue: scopeRaw) ?? .deviceOnly }
         set { scopeRaw = newValue.rawValue }
     }
+
+    var mayHoldOutsideText: Bool { readOutside ?? (origin != .typedInSettings) }
 
     var lastTouched: Date { lastUsedAt ?? createdAt }
 }

@@ -8,6 +8,11 @@ struct Compaction: Codable, Equatable, Identifiable, Sendable {
     var summary: String
     var droppedCount: Int
     var createdAt: Date
+    /// What was folded had text in it that is neither the user's nor the app's (`OutsideText`). Nil in a summary stored
+    /// before this was noted.
+    var readOutside: Bool?
+
+    var mayHoldOutsideText: Bool { readOutside ?? true }
 }
 
 struct CompactionPlan: Equatable {
@@ -15,6 +20,7 @@ struct CompactionPlan: Equatable {
     var lastMessageID: UUID
     var previousSummary: String?
     var previousDropped: Int
+    var previousMayHoldOutsideText = false
 }
 
 enum CompactionLogic {
@@ -113,7 +119,7 @@ enum CompactionLogic {
         }
         return CompactionPlan(
             messages: chosen, lastMessageID: chosen[chosen.count - 1].id, previousSummary: applied?.summary,
-            previousDropped: previousDropped)
+            previousDropped: previousDropped, previousMayHoldOutsideText: applied?.mayHoldOutsideText == true)
     }
 
     static func request(for plan: CompactionPlan, structured: Bool = false) -> (system: String, messages: [ModelMessage]) {
@@ -153,10 +159,10 @@ enum CompactionLogic {
         return String(trimmed.prefix(maxSummaryCharacters))
     }
 
-    static func record(summary: String, plan: CompactionPlan, now: Date) -> Compaction {
+    static func record(summary: String, plan: CompactionPlan, readOutside: Bool, now: Date) -> Compaction {
         Compaction(
             lastMessageID: plan.lastMessageID, summary: summary,
-            droppedCount: plan.previousDropped + plan.messages.count, createdAt: now)
+            droppedCount: plan.previousDropped + plan.messages.count, createdAt: now, readOutside: readOutside)
     }
 
     static func subtitle(droppedCount: Int) -> String {

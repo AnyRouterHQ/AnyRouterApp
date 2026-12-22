@@ -83,7 +83,7 @@ struct CompactionChatTests {
         await r.vm.compactConversation()?.value
         let compaction = try #require(r.vm.compactions.first)
         #expect(compaction.summary == "They talked about actors.")
-        #expect(compaction.droppedCount == 6)
+        #expect(compaction.droppedCount == 6 && compaction.readOutside == false)
         #expect(compaction.lastMessageID == r.vm.messages[5].id)
         #expect(r.vm.messages.count == 8, "nothing is deleted")
         #expect(r.vm.phase == .idle)

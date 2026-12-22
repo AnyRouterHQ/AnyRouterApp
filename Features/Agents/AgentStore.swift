@@ -393,7 +393,7 @@ final class AgentStore {
     @discardableResult
     func addMemory(
         _ text: String, kind: String = "fact", scope: AgentMemoryScope = .agent, source: AgentMemorySource = .user,
-        for id: String, now: Date = Date()
+        readOutside: Bool? = nil, for id: String, now: Date = Date()
     ) throws -> AgentMemoryItem {
         let record = try owned(id)
         let known = memory(for: id)
@@ -402,23 +402,30 @@ final class AgentStore {
         return try change { context in
             let item = AgentMemoryItem(
                 agentID: id, scope: scope, kind: kind, text: clean, source: source, accountID: scope == .user ? owner : nil,
-                isLocalOnly: !record.setup.sync, now: now)
+                isLocalOnly: !record.setup.sync, readOutside: readOutside, now: now)
             context.insert(item)
             return item
         }
     }
 
-    /// An item the user edits becomes the user's own, so tidying never changes it.
-    func editMemory(_ item: AgentMemoryItem, text: String, source: AgentMemorySource = .user, now: Date = Date()) throws {
+    /// An item the user edits becomes the user's own, so tidying never changes it. It keeps its mark: the rest of the text may
+    /// still be what the agent read somewhere.
+    func editMemory(
+        _ item: AgentMemoryItem, text: String, source: AgentMemorySource = .user, readOutside: Bool? = nil, now: Date = Date()
+    ) throws {
         let clean = try Self.memoryText(text, besides: visible(to: item.agentID).filter { $0.id != item.id })
-        try change { try rewrite(item, text: clean, source: source, in: $0, now: now) }
+        let mark = readOutside ?? item.mayHoldOutsideText
+        try change { try rewrite(item, text: clean, source: source, readOutside: mark, in: $0, now: now) }
     }
 
-    func rewrite(_ item: AgentMemoryItem, text: String, source: AgentMemorySource, in context: ModelContext, now: Date) throws {
+    func rewrite(
+        _ item: AgentMemoryItem, text: String, source: AgentMemorySource, readOutside: Bool, in context: ModelContext, now: Date
+    ) throws {
         try AgentParts.dropFromPrompts(item.text, in: context)
         forgetTidied(item, withRemoved: false)
         item.text = text
         item.sourceRaw = source.rawValue
+        item.readOutside = readOutside
         item.updatedAt = now
         item.isDirty = true
     }

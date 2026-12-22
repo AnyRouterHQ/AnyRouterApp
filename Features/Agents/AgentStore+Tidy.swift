@@ -26,6 +26,8 @@ extension AgentStore {
         let present = tidyNotes(of: id)
         guard read.allSatisfy({ present.contains($0) }) else { return false }
         let items = memory(for: id)
+        // The model had all the notes in front of it, so a new text may repeat any of them.
+        let readOutside = items.contains(where: \.mayHoldOutsideText)
         // What others have not saved yet must not go back with a tidy that fails.
         try context.save()
         do {
@@ -36,9 +38,9 @@ extension AgentStore {
                     guard text != nil || into != nil else { continue }
                     kept.append(AgentTidyLogic.Kept(
                         id: item.id, text: item.text, kind: item.kind, source: item.source, createdAt: item.createdAt,
-                        rewritten: text, into: into))
+                        rewritten: text, into: into, readOutside: item.readOutside))
                     if let text {
-                        try rewrite(item, text: text, source: .tidy, in: context, now: now)
+                        try rewrite(item, text: text, source: .tidy, readOutside: readOutside, in: context, now: now)
                     } else {
                         try erase(item, in: context, now: now)
                     }
@@ -64,9 +66,10 @@ extension AgentStore {
         for note in undoable(of: record).sorted(by: { $0.into == nil && $1.into != nil }) {
             do {
                 if note.into == nil, let item = memory(for: id).first(where: { $0.id == note.id }) {
-                    try editMemory(item, text: note.text, source: note.source, now: now)
+                    try editMemory(item, text: note.text, source: note.source, readOutside: note.readOutside, now: now)
                 } else {
-                    let item = try addMemory(note.text, kind: note.kind, source: note.source, for: id, now: now)
+                    let item = try addMemory(
+                        note.text, kind: note.kind, source: note.source, readOutside: note.readOutside, for: id, now: now)
                     item.createdAt = note.createdAt
                 }
             } catch AgentStoreError.memoryDuplicate {

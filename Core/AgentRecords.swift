@@ -60,10 +60,13 @@ enum AgentMemorySource: String, Codable, CaseIterable, Sendable {
     /// Written under an agent that is not saved to AnyRouter: a shared item does not leave through another agent.
     var isLocalOnly: Bool = false
     var tooLargeEdit: Date?
+    /// The agent had read text that is neither the user's nor the app's when it saved this (`OutsideText`). Nil when that is not
+    /// known, as for an item of another device: AnyRouter does not keep it. Local only.
+    var readOutside: Bool?
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String?, scope: AgentMemoryScope, kind: String, text: String,
-        source: AgentMemorySource, accountID: String? = nil, isLocalOnly: Bool = false, now: Date = Date()
+        source: AgentMemorySource, accountID: String? = nil, isLocalOnly: Bool = false, readOutside: Bool? = nil, now: Date = Date()
     ) {
         self.id = id
         self.agentID = agentID
@@ -73,6 +76,7 @@ enum AgentMemorySource: String, Codable, CaseIterable, Sendable {
         self.sourceRaw = source.rawValue
         self.accountID = accountID
         self.isLocalOnly = isLocalOnly
+        self.readOutside = readOutside
         self.createdAt = now
         self.updatedAt = now
     }
@@ -87,6 +91,7 @@ enum AgentMemorySource: String, Codable, CaseIterable, Sendable {
     }
     /// An unknown raw value reads as written by the agent, the source that is trusted least.
     var source: AgentMemorySource { AgentMemorySource(rawValue: sourceRaw) ?? .agent }
+    var mayHoldOutsideText: Bool { readOutside ?? (source != .user) }
 }
 
 enum AgentRunTrigger: String, Codable, CaseIterable, Sendable {

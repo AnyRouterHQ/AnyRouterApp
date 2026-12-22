@@ -4,8 +4,8 @@ import Testing
 @testable import AnyRouter
 
 /// The chat store as version 0.1.15 saved it, the last release before persistent agents: `ThreadRecord` without `agentID`
-/// and none of the agent tables. The three records that relate to each other are copied here with every stored field; the
-/// others have not changed since. Nested like a `VersionedSchema`, so the entity names stay the app's own.
+/// and none of the agent tables. The records that changed since, and those they relate to, are copied here with every
+/// stored field. Nested like a `VersionedSchema`, so the entity names stay the app's own.
 enum PreAgentSchema {
     @Model
     final class ThreadRecord {
@@ -71,6 +71,33 @@ enum PreAgentSchema {
             self.roleRaw = role
             self.content = content
             self.createdAt = date
+        }
+    }
+
+    @Model
+    final class MemoryRecord {
+        @Attribute(.unique) var id: UUID
+        var kindRaw: String
+        var text: String
+        var originRaw: String
+        var scopeRaw: String
+        var sourceThreadID: UUID?
+        var sourceMessageID: UUID?
+        var createdAt: Date
+        var updatedAt: Date
+        var lastUsedAt: Date?
+        var useCount: Int = 0
+        var embedding: Data?
+        var embeddingModel: String?
+
+        init(text: String, origin: String, date: Date) {
+            self.id = UUID()
+            self.kindRaw = "fact"
+            self.text = text
+            self.originRaw = origin
+            self.scopeRaw = "everywhere"
+            self.createdAt = date
+            self.updatedAt = date
         }
     }
 
@@ -236,8 +263,9 @@ struct AgentStoreFixtureTests {
 
     private func saveOldStore(at url: URL, threadID: UUID, replyID: UUID) throws {
         let old = try ModelContainer(
-            for: PreAgentSchema.ThreadRecord.self, PreAgentSchema.MessageRecord.self, DecisionRunRecord.self, MemoryRecord.self,
-            AgentRunRecord.self, SkillRecord.self, PreAgentSchema.ArtifactRecord.self, SavedDecisionApp.self,
+            for: PreAgentSchema.ThreadRecord.self, PreAgentSchema.MessageRecord.self, DecisionRunRecord.self,
+            PreAgentSchema.MemoryRecord.self, AgentRunRecord.self, SkillRecord.self, PreAgentSchema.ArtifactRecord.self,
+            SavedDecisionApp.self,
             configurations: ModelConfiguration(url: url))
         let context = ModelContext(old)
         let thread = PreAgentSchema.ThreadRecord(id: threadID, title: "Old chat", date: date)
@@ -253,6 +281,8 @@ struct AgentStoreFixtureTests {
         (question.thread, reply.thread) = (thread, thread)
         artifact.message = reply
         context.insert(AgentRunRecord(threadID: threadID, messageID: replyID, modelID: "apple/foundation", now: date))
+        context.insert(PreAgentSchema.MemoryRecord(text: "Has a cat", origin: "typedInSettings", date: date))
+        context.insert(PreAgentSchema.MemoryRecord(text: "Likes tea", origin: "modelTool", date: date.addingTimeInterval(1)))
         try context.save()
     }
 
@@ -270,6 +300,9 @@ struct AgentStoreFixtureTests {
         #expect(thread.orderedMessages.map(\.content) == ["Old question", "Old answer"])
         #expect(thread.messages.first(where: { $0.id == replyID })?.artifacts.map(\.title) == ["Chart"])
         #expect(try context.fetch(FetchDescriptor<AgentRunRecord>()).map(\.messageID) == [replyID])
+        let memories = try MemoryStore(context: context).all()
+        #expect(memories.map(\.text) == ["Has a cat", "Likes tea"] && memories.map(\.readOutside) == [nil, nil])
+        #expect(memories.map(\.mayHoldOutsideText) == [false, true])
 
         // The new tables and the new field work in the old file.
         let store = AgentStore(context: context)
@@ -322,6 +355,7 @@ struct AgentStoreFixtureTests {
         #expect(agent.memoryDeletes == 0 && agent.memoryListedAt == nil && agent.tidiedAt == nil && agent.tidiedNotesJSON == nil)
         let item = try #require(try context.fetch(FetchDescriptor<AgentMemoryItem>()).first)
         #expect(item.text == "Likes tea" && item.agentID == "a" && item.baseUpdatedAt == 6_000 && item.isDirty && !item.isTooLarge)
+        #expect(item.readOutside == nil)
         let run = try #require(try context.fetch(FetchDescriptor<AgentInstanceRun>()).first)
         #expect(run.scheduleID == "s" && run.dueAt == date && run.endedAt == later && run.messageID == messageID && run.isDirty)
         #expect(run.inputTokens == 90 && run.costUSD == 0.5 && run.summary == "All well." && run.status == .done)

@@ -14,7 +14,7 @@ struct ReplyStreamLogicTests {
             turns: [older, olderReply, question, reply], excluding: reply.id, compaction: compaction,
             instructions: "Be brief.", profile: nil, skills: "S")
         #expect(prompt.messages.map(\.id) == [question.id], "folded turns and the empty reply stay out of the request")
-        #expect(prompt.messages[0].content == PromptAssembler.summaryHeading + "\nThey plan a trip.\n\nHanoi in May")
+        #expect(prompt.messages[0].content == PromptAssembler.summaryHeading + "\n> They plan a trip.\n\nHanoi in May")
         #expect(prompt.systemPrompt == AppPrompt.text + "\n\nBe brief.\n\nS")
     }
 

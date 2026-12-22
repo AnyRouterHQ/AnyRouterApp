@@ -39,7 +39,9 @@ final class ChatMemoryTools {
             guard settings.saveMemoriesAutomatically else {
                 throw BuiltInToolError("The user turned off automatic saving. They can say \"remember that …\" themselves.")
             }
-            let update = store.save(text, kind: kind, origin: .modelTool, source: .anyrouter, threadID: thread.id, messageID: reply.id)
+            let update = store.save(
+                text, kind: kind, origin: .modelTool, source: .anyrouter, threadID: thread.id, messageID: reply.id,
+                readOutside: OutsideText.isRead(in: thread))
             return record(update)
         case .remove(let id):
             guard let item = visible.first(where: { $0.id == id }) else { throw BuiltInToolError("No saved memory has that id.") }

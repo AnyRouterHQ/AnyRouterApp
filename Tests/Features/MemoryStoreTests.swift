@@ -108,6 +108,7 @@ struct MemoryStoreTests {
         record.useCount = 4
         record.embedding = Data([1, 2])
         record.embeddingModel = "test"
+        record.readOutside = true
         let id = record.id
         let copy = MemoryStore.copy(record)
         try store.delete(record)
@@ -120,6 +121,7 @@ struct MemoryStoreTests {
         #expect(back.createdAt == Date(timeIntervalSince1970: 1) && back.updatedAt == Date(timeIntervalSince1970: 2))
         #expect(back.lastUsedAt == Date(timeIntervalSince1970: 3) && back.useCount == 4)
         #expect(back.embedding == Data([1, 2]) && back.embeddingModel == "test")
+        #expect(back.readOutside == true, "Undo must not make a page's words the user's")
     }
 
     /// Forgetting an item clears the stored context of the question that recalled it: the newest question before the

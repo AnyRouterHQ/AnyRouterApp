@@ -282,7 +282,8 @@ final class ChatViewModel {
         isCompacting = true
         defer { isCompacting = false }
         guard let summary = await summarize(plan, model: model), !Self.isGone(thread) else { return false }
-        thread.compactions = thread.compactions + [CompactionLogic.record(summary: summary, plan: plan, now: Date())]
+        thread.compactions = thread.compactions + [CompactionLogic.record(
+            summary: summary, plan: plan, readOutside: OutsideText.isRead(by: plan, of: thread), now: Date())]
         // A failed save is reported by the save that ends the next reply; the summary stays in memory until then.
         try? save(context)
         return true

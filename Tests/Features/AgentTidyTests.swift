@@ -289,6 +289,18 @@ struct AgentTidyTests {
         #expect(rig.store.tidiedCount(for: "nobody") == 0)
     }
 
+    /// The model reads all notes at once, so a page's words can end up in any text it writes.
+    @Test func aTidiedNoteCarriesTheMarkOfTheNotesThatWereRead() async throws {
+        let rig = try await AgentRig([.text(answer)])
+        let agent = try makeFullAgent(rig)
+        for item in rig.store.memory(for: agent.id) { item.readOutside = item.text == "Story 1 was told" }
+        func marked() -> Set<String> { Set(rig.store.memory(for: agent.id).filter { $0.readOutside == true }.map(\.text)) }
+        await rig.runner.runDue(in: .processing)
+        #expect(rig.store.tidiedCount(for: agent.id) == 3 && marked().contains(tidied[0]) && !marked().contains("Story 2 was told"))
+        try rig.store.undoTidy(for: agent.id, now: rig.now)
+        #expect(marked() == ["Story 1 was told"])
+    }
+
     @Test func anUndoLeavesWhatTheUserEditedOrDeletedSince() async throws {
         let rig = try await AgentRig([.text(answer)])
         let agent = try await makeTidiedAgent(rig)

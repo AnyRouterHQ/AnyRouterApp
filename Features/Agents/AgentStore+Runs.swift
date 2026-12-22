@@ -494,7 +494,8 @@ extension AgentStore {
         if wasRemoved {
             do {
                 let saved = try addMemory(
-                    text, kind: item.kind, scope: item.isShared == true ? .user : .agent, source: item.source, for: item.agentID)
+                    text, kind: item.kind, scope: item.isShared == true ? .user : .agent, source: item.source,
+                    readOutside: item.readOutside, for: item.agentID)
                 // The store of a message does not know who is signed in. No other account may see what this one shared.
                 try change { _ in saved.accountID = item.accountID }
             } catch AgentStoreError.memoryDuplicate {

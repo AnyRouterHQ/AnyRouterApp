@@ -92,7 +92,7 @@ struct MemoryStore {
     @discardableResult
     func add(
         _ text: String, kind: MemoryKind, origin: MemoryOrigin = .typedInSettings, scope: MemoryScope = .everywhere,
-        sourceThreadID: UUID? = nil, sourceMessageID: UUID? = nil, now: Date = Date()
+        sourceThreadID: UUID? = nil, sourceMessageID: UUID? = nil, readOutside: Bool? = nil, now: Date = Date()
     ) throws -> MemoryRecord {
         let clean = try Self.validated(text, kind: kind)
         let all = try all()
@@ -105,7 +105,7 @@ struct MemoryStore {
         }
         let record = MemoryRecord(
             kind: kind, text: clean, origin: origin, scope: scope,
-            sourceThreadID: sourceThreadID, sourceMessageID: sourceMessageID, now: now)
+            sourceThreadID: sourceThreadID, sourceMessageID: sourceMessageID, readOutside: readOutside, now: now)
         context.insert(record)
         try context.save()
         return record
@@ -131,7 +131,8 @@ struct MemoryStore {
     static func copy(_ record: MemoryRecord) -> MemoryRecord {
         let copy = MemoryRecord(
             id: record.id, kind: record.kind, text: record.text, origin: record.origin, scope: record.scope,
-            sourceThreadID: record.sourceThreadID, sourceMessageID: record.sourceMessageID, now: record.createdAt)
+            sourceThreadID: record.sourceThreadID, sourceMessageID: record.sourceMessageID, readOutside: record.readOutside,
+            now: record.createdAt)
         copy.updatedAt = record.updatedAt
         copy.lastUsedAt = record.lastUsedAt
         copy.useCount = record.useCount

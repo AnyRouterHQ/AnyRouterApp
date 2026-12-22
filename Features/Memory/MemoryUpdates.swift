@@ -13,30 +13,45 @@ extension MemoryStore {
     ) -> [MemoryUpdate] {
         guard settings.useMemory, !thread.memoryOff, let candidate = RememberLogic.candidate(in: text),
               candidate.explicit || settings.saveMemoriesAutomatically else { return [] }
-        return [save(candidate.text, kind: candidate.kind, origin: .askedInChat, source: source, threadID: thread.id, messageID: messageID)]
+        let from = origin(of: messageID, in: thread)
+        return [save(
+            candidate.text, kind: candidate.kind, origin: from == MessageRecord.choiceOrigin ? .modelTool : .askedInChat,
+            source: source, threadID: thread.id, messageID: messageID, readOutside: from != nil)]
     }
 
     /// Saves what the on-device model found in the user's message (unit M6) as extracted items that stay off cloud models.
     /// Only a saved item is a row: a repeat or a refusal is not worth a line the user did not ask for.
     func rememberExtracted(_ statements: [String], messageID: UUID, thread: ThreadRecord) -> [MemoryUpdate] {
-        statements.map { save($0, kind: .fact, origin: .extracted, source: .apple, threadID: thread.id, messageID: messageID) }
-            .filter { $0.outcome == .saved }
+        let isOutside = origin(of: messageID, in: thread) != nil
+        return statements.map {
+            save(
+                $0, kind: .fact, origin: .extracted, source: .apple, threadID: thread.id, messageID: messageID, readOutside: isOutside)
+        }.filter { $0.outcome == .saved }
+    }
+
+    /// What the app takes from a message is the user's own text, unless the message is a copy or a choice that a model wrote.
+    private func origin(of messageID: UUID, in thread: ThreadRecord) -> String? {
+        thread.messages.first { $0.id == messageID }?.origin
     }
 
     func pin(_ text: String, from reply: MessageRecord) throws {
         let source = reply.modelID.flatMap { ModelSource(rawValue: String($0.prefix { $0 != "/" })) } ?? .apple
-        let update = save(text, kind: .note, origin: .askedInChat, source: source, threadID: reply.thread?.id, messageID: reply.id)
+        let update = save(
+            text, kind: .note, origin: .askedInChat, source: source, threadID: reply.thread?.id, messageID: reply.id,
+            readOutside: OutsideText.isRead(before: reply))
         reply.memoryUpdates.append(update)
         try context.save()
     }
 
     /// An item from a chat with a model on this device stays off cloud models (`deviceOnly`). A refusal is a row too.
     func save(
-        _ text: String, kind: MemoryKind, origin: MemoryOrigin, source: ModelSource, threadID: UUID?, messageID: UUID
+        _ text: String, kind: MemoryKind, origin: MemoryOrigin, source: ModelSource, threadID: UUID?, messageID: UUID, readOutside: Bool
     ) -> MemoryUpdate {
         let scope: MemoryScope = source == .anyrouter ? .everywhere : .deviceOnly
         do {
-            let record = try add(text, kind: kind, origin: origin, scope: scope, sourceThreadID: threadID, sourceMessageID: messageID)
+            let record = try add(
+                text, kind: kind, origin: origin, scope: scope, sourceThreadID: threadID, sourceMessageID: messageID,
+                readOutside: readOutside)
             return MemoryUpdate(memoryID: record.id, text: record.text, outcome: .saved)
         } catch MemoryError.duplicate {
             return MemoryUpdate(text: text, outcome: .alreadySaved)

@@ -10,10 +10,13 @@ extension MemoryStore {
         if let existing = summary(of: thread.id) {
             existing.text = text
             existing.scope = scope
+            existing.readOutside = OutsideText.isRead(in: thread)
             existing.updatedAt = now
             try context.save()
         } else {
-            try add(text, kind: .chatSummary, origin: .extracted, scope: scope, sourceThreadID: thread.id, now: now)
+            try add(
+                text, kind: .chatSummary, origin: .extracted, scope: scope, sourceThreadID: thread.id,
+                readOutside: OutsideText.isRead(in: thread), now: now)
         }
     }
 }

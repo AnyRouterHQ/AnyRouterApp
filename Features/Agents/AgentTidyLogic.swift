@@ -30,6 +30,7 @@ enum AgentTidyLogic {
         var rewritten: String?
         /// The note that stays in place of a removed one.
         var into: String?
+        var readOutside: Bool?
     }
 
     /// More new notes of the agent's own than this make a tidy worth it.

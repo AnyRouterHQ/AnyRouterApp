@@ -160,8 +160,8 @@ page". It is `.mixed` when one of these is in what the model reads now, not only
 | Files and photos | `attachments` | Yes |
 | Pages, searches, files, tool servers, in any earlier turn | `toolSteps` of the replies that are sent again | Yes |
 | A tool server the user added, by its descriptions alone | the tools listed for this request | Yes |
-| A summary | – | **Not marked** |
-| A memory the model saved | `MemoryOrigin.modelTool`, `AgentMemorySource.agent` | Origin yes, but not whether it had read a page |
+| A summary | `Compaction.readOutside` | Yes |
+| A memory the model saved | `readOutside` on both kinds of memory | Yes; one from another device counts as mixed |
 | A skill from a URL, another bot's text | `SkillRecord`, `authorID` | Yes, with channels |
 
 So a message needs an `authorship` (own words, mixed) when it is sent and while it is queued. Old messages have none and count as mixed. The
@@ -200,13 +200,14 @@ A short paste under 24 characters counts as typed. It stands in the field before
 | Mode | Chat or Task (`ChatModePicker`, which is `toolsEnabled`), Thinking, memory off for this chat, instructions for this chat | Keys. No new modes, and none that approves by itself | S |
 | Voice | Dictation that stops at silence, live text, replies read aloud as they arrive, a download offer | The mode itself: listen, send, speak, listen again; stop when the user speaks; its audio session; a screen that says what it hears; a phone call or a headset in between | L |
 
-**Compacting and trust.** Two facts today: a summary is written from the text of old replies, which may quote a page, and it is put in front of
-the user's oldest message that is still sent (`PromptAssembler.assemble`), so a model reads it as the user's words. Therefore:
+**Compacting and trust.** Built. A summary is written from the text of old replies, which may quote a page, and it is put in front of the user's
+oldest message that is still sent (`PromptAssembler.assemble`), so without a mark a model reads it as the user's words. Therefore:
 
-- `Compaction` gets `readOutside`, true when a folded message, reply or earlier summary was mixed. A stored one without the field
-  counts as true. The fold inside a long run (`StepPreparing`) follows the same rule.
-- The heading says it is a note by the app, may repeat outside text, and is not a request.
-- A summary is never saved as memory, never becomes instructions, and is never in `userTexts`. This last point holds today.
+- `Compaction` has `readOutside`, true when a folded message, reply or earlier summary was mixed (`OutsideText`). A stored one without
+  the field counts as true. The summary of a long run (`StepPreparing`) is not saved, so it has the heading but no field.
+- Every line of the summary starts with `>`, so none can pass for the end of the note. The heading says it is a note of the
+  app, may repeat outside text, and asks for nothing.
+- Saved to memory as the summary of its chat, it keeps the mark. It never becomes instructions and is never in `userTexts`.
 - Undo is always possible, because the messages are kept.
 
 **Voice and changes.** Dictation only fills the field, and the user sends (Read), so it counts as typed. In voice mode a sentence is sent without a
@@ -233,7 +234,7 @@ Everything is behind `AppControlEntry.isReleased` and the switch, so each step c
 | Step | Work | Tests |
 |---|---|---|
 | 1 | Avatar in `icon`: value type, drawing, picker | Round trip, unknown part and set, old symbol, 64 characters, same default for one id |
-| 2 | `authorship` on messages and the queue; `readOutside` on `Compaction` and both kinds of memory; the new heading | Old store opens; every source of the table; it lasts through the queue, a relaunch and a second compaction |
+| 2 | `authorship` on messages and the queue. **Built:** `readOutside` on `Compaction` and both kinds of memory; the new heading | Old store opens; every source of the table; it lasts through the queue, a relaunch and a second compaction |
 | 3 | `SettingTable`: rows for Settings, levels, parsing, the three checks | Every row there and back, a value outside, each direction of a switch |
 | 4 | `AppControl`, `read_app`, `change_app`, Undo in the reply. Direct rows only | No tools in a run, schedule, subagent, channel, intent or link. Mixed gives a card. Undo after a change elsewhere |
 | 5 | The card with old and new value; Confirm rows; `open_screen` | A changed old value, a relaunch while it waits, a long text, three changes, a no |

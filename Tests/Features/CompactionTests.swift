@@ -124,10 +124,10 @@ struct CompactionLogicTests {
         #expect(plan.messages == Array(messages[4..<10]))
         #expect(plan.previousSummary == "S1")
         #expect(plan.previousDropped == 4)
-        let record = CompactionLogic.record(summary: "S2", plan: plan, now: Date(timeIntervalSince1970: 5))
+        let record = CompactionLogic.record(summary: "S2", plan: plan, readOutside: true, now: Date(timeIntervalSince1970: 5))
         #expect(record.droppedCount == 10)
         #expect(record.lastMessageID == messages[9].id)
-        #expect(record.summary == "S2")
+        #expect(record.summary == "S2" && record.readOutside == true)
     }
 
     @Test func aCompactionThatNoLongerAppliesStartsFromTheTop() throws {
@@ -188,6 +188,18 @@ struct CompactionRecordTests {
         #expect(thread.compactions == [one])
         thread.compactions = []
         #expect(thread.compactionData == nil)
+    }
+
+    /// A summary from before the mark may hold a page's words, so it counts as one that does, and so does the next one.
+    @Test func aSummaryStoredWithoutItsMarkCountsAsOutsideText() throws {
+        let messages = (0..<8).map { ModelMessage(role: $0.isMultiple(of: 2) ? .user : .assistant, content: "Message \($0)") }
+        let stored = #"[{"id":"\#(UUID())","lastMessageID":"\#(messages[1].id)","summary":"S","droppedCount":2,"createdAt":0}]"#
+        let thread = ThreadRecord()
+        thread.compactionData = Data(stored.utf8)
+        let old = try #require(thread.compactions.first)
+        #expect(old.readOutside == nil && old.mayHoldOutsideText)
+        #expect(CompactionLogic.plan(messages: messages, compaction: old, window: nil, keepRecent: 2)?.previousMayHoldOutsideText == true)
+        #expect(CompactionLogic.plan(messages: messages, compaction: nil, window: nil, keepRecent: 2)?.previousMayHoldOutsideText == false)
     }
 
     @Test func unreadableDataReadsAsNoCompactions() {

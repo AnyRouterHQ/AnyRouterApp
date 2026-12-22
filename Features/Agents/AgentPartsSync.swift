@@ -172,6 +172,8 @@ final class AgentPartsSyncer {
     }
 
     private func write(_ remote: AgentMemoryDTO, to item: AgentMemoryItem, isShared: Bool) {
+        // Another device wrote this text, and AnyRouter does not say what it had read.
+        if item.text != remote.text, item.readOutside == false { item.readOutside = nil }
         (item.scopeRaw, item.kind, item.text, item.sourceRaw) = (remote.scope, remote.kind, remote.text, remote.source)
         item.accountID = isShared ? account : nil
         item.createdAt = AgentInstanceClock.date(fromMillis: remote.createdAt)

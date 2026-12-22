@@ -21,7 +21,7 @@ final class AgentMemoryTools {
         guard !ChatViewModel.isGone(reply) else { throw AgentStoreError.notFound }
         let update: MemoryUpdate
         do {
-            let item = try store.addMemory(text, source: .agent, for: agentID)
+            let item = try store.addMemory(text, source: .agent, readOutside: OutsideText.isRead(before: reply), for: agentID)
             update = MemoryUpdate(text: item.text, outcome: .saved, agentItem: Self.link(item, of: agentID))
         } catch AgentStoreError.memoryDuplicate {
             update = MemoryUpdate(text: text, outcome: .alreadySaved)
@@ -62,7 +62,7 @@ final class AgentMemoryTools {
     private static func link(_ item: AgentMemoryItem, of agentID: String) -> MemoryUpdate.AgentItem {
         MemoryUpdate.AgentItem(
             agentID: agentID, id: item.id, kind: item.kind, source: item.source, isShared: item.scope == .user ? true : nil,
-            accountID: item.accountID)
+            accountID: item.accountID, readOutside: item.readOutside)
     }
 
     private func note(_ update: MemoryUpdate) -> String {

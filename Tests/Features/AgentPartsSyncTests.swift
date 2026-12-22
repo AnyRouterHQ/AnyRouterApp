@@ -90,6 +90,22 @@ struct AgentPartsSyncTests {
         #expect(Set(server.partRequests.dropFirst(sent)) == ["GET a/schedules", "GET a/memory", "GET a/runs"], "nothing to send")
     }
 
+    /// AnyRouter does not keep what an item's writer had read. A mark made here stays, and the text of another device has none.
+    @Test func theMarkOfOutsideTextStaysOnThisDevice() async throws {
+        server.put("a")
+        server.putPart("memory", "read", of: "a", fact("From a page"))
+        server.putPart("memory", "own", of: "a", fact("Said by the user"))
+        try await sync()
+        let read = try #require(try item("read")), own = try #require(try item("own"))
+        #expect(read.readOutside == nil && read.mayHoldOutsideText, "nobody says what the other device had read")
+        (read.readOutside, own.readOutside) = (true, false)
+        server.putPart("memory", "read", of: "a", fact("From a page, shorter"))
+        server.putPart("memory", "own", of: "a", fact("Changed elsewhere"))
+        try await sync()
+        #expect(read.text == "From a page, shorter" && read.readOutside == true)
+        #expect(own.text == "Changed elsewhere" && own.readOutside == nil)
+    }
+
     /// A read of what changed looks a minute further back, so recent items come again and again.
     @Test func recentItemsThatComeAgainChangeNothing() async throws {
         server.put("a")
