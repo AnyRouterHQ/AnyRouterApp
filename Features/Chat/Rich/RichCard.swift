@@ -13,7 +13,7 @@ struct RichCard: Equatable, Sendable {
     /// The newest version of the kinds below. A block that names a later one (`"v":2`) shows as text.
     static let version = 1
 
-    enum Kind: String, CaseIterable, Sendable { case checklist, choice, table, chart, figures, draft, timeline }
+    enum Kind: String, CaseIterable, Sendable { case checklist, choice, table, chart, figures, draft, timeline, digest }
 
     struct Check: Equatable, Sendable {
         var text: String
@@ -65,6 +65,12 @@ struct RichCard: Equatable, Sendable {
         var amount: String?
     }
 
+    /// A page the model picked. `RichSource.articles` finds it in the search results; `title` is only for the text form.
+    struct Article: Equatable, Sendable {
+        var title: String?
+        var link: String
+    }
+
     enum Content: Equatable, Sendable {
         case checklist([Check])
         case choice(Choice)
@@ -73,6 +79,7 @@ struct RichCard: Equatable, Sendable {
         case figures([Figure])
         case draft(String)
         case timeline([Entry])
+        case digest([Article])
     }
 
     var title: String?
@@ -89,6 +96,7 @@ struct RichCard: Equatable, Sendable {
         case .figures: .figures
         case .draft: .draft
         case .timeline: .timeline
+        case .digest: .digest
         }
     }
 }
@@ -108,6 +116,8 @@ enum RichLimits {
     static let points = 2...60
     static let figures = 1...3
     static let entries = 1...14
+    static let articles = 1...10
+    static let address = 500
     static let magnitude = 1e15
 }
 
@@ -179,8 +189,9 @@ extension RichCard {
         var amount: Loose?
         var done: Bool?
         var suggested: Bool?
+        var url: String?
 
-        enum CodingKeys: String, CodingKey { case title, text, label, name, value, detail, change, when, time, amount, done, suggested }
+        enum CodingKeys: String, CodingKey { case title, text, label, name, value, detail, change, when, time, amount, done, suggested, url }
 
         init(from decoder: any Decoder) throws {
             if let alone = try? decoder.singleValueContainer().decode(Loose.self) {
@@ -198,6 +209,7 @@ extension RichCard {
             amount = try object.decodeIfPresent(Loose.self, forKey: .amount)
             done = try object.decodeIfPresent(Bool.self, forKey: .done)
             suggested = try object.decodeIfPresent(Bool.self, forKey: .suggested)
+            url = try object.decodeIfPresent(String.self, forKey: .url)
         }
     }
 
@@ -223,6 +235,7 @@ extension RichCard {
             case .figures: .figures(try items(wire.items, RichLimits.figures).map(figure))
             case .draft: .draft(try draft(wire.text))
             case .timeline: .timeline(try items(wire.entries ?? wire.items, RichLimits.entries).map(entry))
+            case .digest: .digest(try articles(wire.items))
             }
         }
 
@@ -284,6 +297,17 @@ extension RichCard {
                   detail: try optional(item.detail, RichLimits.value), amount: try optional(item.amount, RichLimits.unit))
         }
 
+        /// While a block arrives, an article without its address yet is left out.
+        private func articles(_ items: [Item]?) throws -> [Article] {
+            let articles = try (items ?? []).map { item in
+                Article(title: item.url == nil ? nil : try optional(item.name, RichLimits.value),
+                        link: RichText.withoutHiddenCharacters(item.url ?? item.name?.text ?? ""))
+            }.filter { isWhole || $0.link.contains("://") }
+            try check(articles.count, in: RichLimits.articles)
+            guard articles.allSatisfy({ !$0.link.isEmpty && $0.link.count <= RichLimits.address }) else { throw Unfit() }
+            return articles
+        }
+
         /// Word for word: line breaks and marks are part of what the person sends.
         private func draft(_ text: Loose?) throws -> String {
             let draft = RichText.withoutHiddenCharacters(text?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -342,6 +366,8 @@ extension RichCard {
                 let words = [entry.title, entry.detail, entry.amount].compactMap { $0 }.joined(separator: ", ")
                 return "- " + [entry.when, words].compactMap { $0 }.joined(separator: ": ")
             }.joined(separator: "\n")
+        case .digest(let articles):
+            return articles.map { "- " + [$0.title, $0.link].compactMap { $0 }.joined(separator: ": ") }.joined(separator: "\n")
         }
     }
 
@@ -357,6 +383,7 @@ extension RichCard {
         case .figures(let figures): figures.flatMap { [$0.value, $0.label, $0.change] }
         case .draft(let text): [text]
         case .timeline(let entries): entries.flatMap { [$0.when, $0.title, $0.detail, $0.amount] }
+        case .digest(let articles): articles.map(\.title)
         }
         return ([title] + shown).compactMap { $0 }
     }

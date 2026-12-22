@@ -76,6 +76,7 @@ struct RichBlocksTests {
         #"{"kind":"timeline","entries":[{"title":"Pack","when":"09:00","detail":"Two bags\u0021"},"Leave"]}"#,
         #"{"kind":"chart","style":"line","unit":"km","points":[{"label":"Mon","value":5.5},{"label":"Tue","value":-7}]}"#,
         #"{"kind":"choice","question":"Where?","many":false,"options":["Hue",{"title":"Hanoi","suggested":true}]}"#,
+        #"{"kind":"digest","items":[{"title":"Tram 28","url":"https://a.example/1"},"https://b.example/2"]}"#,
         #"{"kind":"draft","title":"Email","text":"Hi Ana,\n\n\"Friday\" is fine \u00e0 9h.\\"}"#,
     ])
     func everyStartOfAGoodCardWaitsOrShowsPartOfIt(json: String) throws {
@@ -104,6 +105,7 @@ struct RichBlocksTests {
         case .figures(let figures): figures.count
         case .draft(let text): text.count
         case .timeline(let entries): entries.count
+        case .digest(let articles): articles.count
         }
     }
 

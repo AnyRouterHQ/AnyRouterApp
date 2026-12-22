@@ -12,6 +12,23 @@ enum DemoCards {
         Regional, leaves 10:05, 4 h 55 min, from €18
         """
 
+    private static let news = """
+        Title: The old tram 28 gets new cars
+        URL: https://news.example.com/tram-28
+        Highlights:
+        The first new cars run in spring.
+
+        Title: Tiles museum opens until ten on Fridays
+        URL: https://times.example.org/tiles
+        Highlights:
+        The longer hours start this week.
+
+        Title: More ferries across the river
+        URL: https://post.example.net/ferries
+        Highlights:
+        One leaves every ten minutes.
+        """
+
     static let turns: [(question: String, answer: String)] = [
         ("Plan four days in Lisbon for two, under €500", """
             Here is a plan that leaves some money over.
@@ -41,6 +58,13 @@ enum DemoCards {
         ("Write to Alex about the train", """
             ```card
             {"kind":"draft","title":"Message for Alex","text":"Hi Alex, we take the 9:30 train on Friday and stay in Graça. See you at the station at 9!"}
+            ```
+            """),
+        ("Any news about Lisbon?", """
+            Three stories from today:
+
+            ```card
+            {"kind":"digest","items":["https://news.example.com/tram-28","https://times.example.org/tiles","https://post.example.net/ferries"]}
             ```
             """),
         ("What should I pack for Lisbon?", """
@@ -81,9 +105,17 @@ enum DemoCards {
                 context.insert(message)
                 message.thread = thread
             }
-            guard turn.answer.contains(#""source""#) else { continue }
-            let call = ToolCall(id: "demo-cards-\(index)", name: "fetch_url", argumentsJSON: #"{"url":"https://trains.example.com/friday"}"#)
-            answer.toolSteps = [ToolStep(call: call, result: ToolResult(callID: call.id, name: call.name, text: trains, isError: false))]
+            let id = "demo-cards-\(index)"
+            let call: ToolCall
+            if turn.answer.contains(#""digest""#) {
+                call = ToolCall(id: id, name: "web_search", argumentsJSON: #"{"query":"Lisbon news"}"#)
+            } else if turn.answer.contains(#""source""#) {
+                call = ToolCall(id: id, name: "fetch_url", argumentsJSON: #"{"url":"https://trains.example.com/friday"}"#)
+            } else {
+                continue
+            }
+            let text = call.name == "web_search" ? news : trains
+            answer.toolSteps = [ToolStep(call: call, result: ToolResult(callID: id, name: call.name, text: text, isError: false))]
         }
     }
 }

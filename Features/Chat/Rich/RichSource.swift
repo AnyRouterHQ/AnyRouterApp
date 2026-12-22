@@ -29,6 +29,16 @@ enum RichSource {
         return .wrong
     }
 
+    /// The pages of a digest as the search results of the reply have them, in the order of the model. Nil when one is not
+    /// there: the model made it up, or repeats an address it read somewhere else.
+    static func articles(_ picked: [RichCard.Article], in steps: [ToolStep]) -> [ReplyFooter.Source]? {
+        let known = ReplySources.extract(from: steps)
+        let found = picked.compactMap { article in
+            ReplyFooter.Source(title: "", link: article.link).flatMap { page in known.first { $0.id == page.id } }
+        }
+        return found.count == picked.count ? found : nil
+    }
+
     /// The numbers in a text, each with the values it can mean: "1,234" is 1234 in one country and 1.234 in another.
     static func numbers(in text: String) -> [Set<Double>] {
         let characters = Array(text)

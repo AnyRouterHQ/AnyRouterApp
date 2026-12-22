@@ -38,10 +38,11 @@ private struct RichBlockReader: View {
             asText(text)
         case .card(let card, let isWhole):
             let verdict = RichSource.check(card, against: reply.steps)
-            if verdict == .wrong {
+            let found = pages(of: card)
+            if verdict == .wrong || found == nil {
                 asText(card.text)
             } else {
-                RichCardView(card: card, isWhole: isWhole, source: sourceLine(verdict), id: isWhole ? cardID : nil)
+                RichCardView(card: card, isWhole: isWhole, source: sourceLine(verdict), id: isWhole ? cardID : nil, articles: found ?? [])
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isWhole)
             }
         }
@@ -49,6 +50,11 @@ private struct RichBlockReader: View {
 
     /// Nothing on a card can be tapped while it is written, or outside a chat.
     private var cardID: String? { reply.isLive ? nil : reply.messageID.map { "\($0.uuidString)#\(index)" } }
+
+    /// Nil when a page of a digest is not one the reply found.
+    private func pages(of card: RichCard) -> [ReplyFooter.Source]? {
+        if case .digest(let picked) = card.content { RichSource.articles(picked, in: reply.steps) } else { [] }
+    }
 
     private func sourceLine(_ verdict: RichSource.Verdict) -> String? {
         if case .proven(let step) = verdict { RichSource.line(for: step, at: reply.date) } else { nil }

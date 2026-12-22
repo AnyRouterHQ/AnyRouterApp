@@ -87,6 +87,15 @@ struct RichCardTests {
         ]))
     }
 
+    @Test func aDigestIsAListOfPages() {
+        let json = #"{"kind":"digest","items":["https://a.example/1",{"title":"Two","url":"https://b.example/2"}]}"#
+        #expect(content(json) == .digest([
+            RichCard.Article(link: "https://a.example/1"), RichCard.Article(title: "Two", link: "https://b.example/2"),
+        ]))
+        #expect(content(#"{"kind":"digest","items":[{"title":"Two"}]}"#) == .digest([RichCard.Article(link: "Two")]), "no search has that page")
+        #expect(content(#"{"kind":"digest","items":[{"title":"Two","url":""}]}"#) == nil)
+    }
+
     @Test(arguments: [
         "", "{", "null", "[]", #""table""#, "{}", #"{"items":["a"]}"#, #"{"kind":"weather","items":["a"]}"#, #"{"kind":7}"#,
         #"{"kind":"checklist","v":2,"items":["a"]}"#, #"{"kind":"checklist","v":0,"items":["a"]}"#,
@@ -141,6 +150,8 @@ struct RichCardTests {
          "€412 for two (€88 left), 4 days"),
         (#"{"kind":"draft","title":"To Ana","text":"Hi Ana"}"#, "Hi Ana"),
         (#"{"kind":"timeline","entries":[{"when":"Fri","title":"Train","amount":"€52"},"Rest"]}"#, "- Fri: Train, €52\n- Rest"),
+        (#"{"kind":"digest","items":[{"title":"Tram","url":"https://a.example/1"},"https://b.example/2"]}"#,
+         "- Tram: https://a.example/1\n- https://b.example/2"),
     ])
     func aCardIsReadableAsText(json: String, text: String) throws {
         let card = try #require(RichCard.decode(json))

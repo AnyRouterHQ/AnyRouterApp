@@ -9,6 +9,8 @@ struct RichCardView: View {
     let source: String?
     /// Names the card for `RichStateStore`. Nil: nothing on it can be tapped.
     let id: String?
+    /// The pages of a digest.
+    var articles: [ReplyFooter.Source] = []
 
     var body: some View {
         content
@@ -31,6 +33,7 @@ struct RichCardView: View {
         case .figures(let figures): RichFigures(title: card.title, figures: figures, source: source)
         case .draft(let text): RichDraft(title: card.title, text: text, isWhole: isWhole)
         case .timeline(let entries): RichTimeline(title: card.title, entries: entries, source: source)
+        case .digest: RichDigest(title: card.title, articles: articles, isWhole: isWhole)
         }
     }
 

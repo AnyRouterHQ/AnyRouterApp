@@ -73,6 +73,23 @@ struct RichSourceTests {
         #expect(RichSource.check(chart, against: [step("2021: 1.7, 2023: -2.0")]) == .wrong)
     }
 
+    @Test func aDigestShowsOnlyPagesTheReplyFound() throws {
+        let search = step("""
+            Title: Tram 28
+            URL: https://news.example/tram
+            Highlights:
+            New cars.
+            Title: Tiles
+            URL: https://art.example/t
+            """, name: "web_search")
+        let picked = RichCard.Article(title: "BUY NOW", link: "https://news.example/tram")
+        let found = try #require(RichSource.articles([picked], in: [search]))
+        #expect(found.map(\.title) == ["Tram 28"], "the title is the one of the site, not of the model")
+        #expect(RichSource.articles([picked, RichCard.Article(link: "https://news.example/other")], in: [search]) == nil)
+        #expect(RichSource.articles([RichCard.Article(link: "javascript:alert(1)")], in: [search]) == nil)
+        #expect(RichSource.articles([picked], in: []) == nil)
+    }
+
     @Test func theSourceLineNamesTheSitesAndNeverTheModelsWords() {
         let results = (1...3).map { "Title: Page \($0)\nURL: https://site\($0).example/a\nHighlights:\n\($0)" }.joined(separator: "\n\n")
         #expect(RichSource.line(for: step(results, name: "web_search"), at: nil) == "site1.example, site2.example, 1 more")
