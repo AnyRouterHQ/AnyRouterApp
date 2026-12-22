@@ -10,7 +10,7 @@ enum ThreadShareText {
     static func text(for thread: ThreadRecord) -> String {
         var parts = ["# " + thread.title]
         for message in thread.messages.sorted(by: { $0.createdAt < $1.createdAt }) where message.role != .system {
-            let body = message.content.trimmingCharacters(in: .whitespacesAndNewlines)
+            let body = message.plainContent.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !body.isEmpty else { continue }
             let name = message.role == .user ? "You" : speaker(message.modelName)
             parts.append("\(name):\n\(body)")

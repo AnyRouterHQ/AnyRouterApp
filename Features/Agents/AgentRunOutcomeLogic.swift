@@ -42,7 +42,7 @@ enum AgentRunOutcomeLogic {
 
     /// The start of the answer, for the run's row. Nil when there is no text.
     static func summary(of text: String) -> String? {
-        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let clean = RichBlocks.markdown(text).trimmingCharacters(in: .whitespacesAndNewlines)
         guard clean.count > summaryLength else { return clean.isEmpty ? nil : clean }
         return String(clean.prefix(summaryLength)) + "…"
     }

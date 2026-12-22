@@ -8,7 +8,8 @@ enum ReplyStreamLogic {
     ) -> AssembledPrompt {
         let live = CompactionLogic.context(messages: turns.filter { $0.id != replyID }, compaction: compaction)
         return PromptAssembler.assemble(
-            instructions: instructions, profile: profile, skills: skills, summary: live.summary, turns: live.messages)
+            instructions: instructions, profile: profile, skills: skills, summary: live.summary,
+            turns: live.messages.map(\.withCardsAsText))
     }
 
     /// Only a device chat picks its tools (agent v2 U23). Nil keeps the fixed order.

@@ -726,7 +726,7 @@ final class ChatViewModel {
         let hasChosenTools = agent?.toolNames != nil
         let offersSkills = model.source == .anyrouter && toolsEnabled && model.capabilities.contains(.tools) && !hasChosenTools
         let offered = offersSkills ? SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills()) : []
-        let skills = offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil
+        let skills = RichGuide.adding(to: offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil, for: model.source)
         let budget = PromptBudget.forModel(model)
         let presetSteps = SkillPickLogic.preset(presetSkill, budget: model.source == .anyrouter ? budget.skills : budget.skillSteps)
         let deviceSkill = presetSteps == nil && model.source != .anyrouter && toolsEnabled && mentions.isEmpty

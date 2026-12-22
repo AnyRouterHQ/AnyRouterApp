@@ -17,7 +17,7 @@ enum ThreadRowLogic {
         let newestFirst = thread.messages.filter { $0.role != .system }.sorted { $0.createdAt > $1.createdAt }
         var summary = Summary(modelID: thread.modelID)
         for message in newestFirst {
-            let text = message.role == .user ? oneLine(message.content.prefix(previewLength)) : plainLine(message.content)
+            let text = message.role == .user ? oneLine(message.content.prefix(previewLength)) : plainLine(message.plainContent)
             if text.isEmpty { continue }
             summary.preview = message.role == .user ? String(localized: "You: \(text)") : text
             break

@@ -67,7 +67,7 @@ struct MessageRow: View {
     /// record: Remember finds the reply again in the container's main context, the one the chat reads.
     private var replyMenu: ReplyMenuActions {
         let id = message.id
-        let content = message.content
+        let content = message.plainContent
         let state = app
         let container = context.container
         var remember: (@MainActor @Sendable (String) -> Void)?
@@ -115,7 +115,7 @@ struct MessageRow: View {
                             messageID: message.id, date: message.createdAt, isLive: isStreamingThis, canAnswer: showsRegenerate, steps: steps))
                         .accessibilityActions {
                             if !isStreamingThis {
-                                Button("Copy reply") { UIPasteboard.general.string = message.content }
+                                Button("Copy reply") { UIPasteboard.general.string = message.plainContent }
                                 if showsRegenerate { Button("Regenerate", action: onRegenerate) }
                                 Button("Report reply") { report.asking = true }
                             }
