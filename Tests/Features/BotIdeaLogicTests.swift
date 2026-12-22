@@ -74,6 +74,7 @@ struct BotIdeaLogicTests {
             #expect(rule(example.sentence)?.isValid(now: .now) == true, "\(example.name)")
         }
         #expect(Set(BotIdeaLogic.examples.map(\.face.body)).count == BotIdeaLogic.examples.count)
+        #expect(Set(BotIdeaLogic.examples.map(\.id)).count == BotIdeaLogic.examples.count, "a list needs one id for each")
     }
 
     @Test func anExampleTwiceDoesNotLookTheSame() {
