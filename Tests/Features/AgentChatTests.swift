@@ -146,6 +146,30 @@ struct AgentChatTests {
         #expect(try rig.chatMessages(of: agent).last?.id == run.messageID)
     }
 
+    @Test func aRunCanBeStoppedWhileItsChatIsShortened() async throws {
+        let (rig, agent) = try await longChat([.fail(Self.tooLong), .hang([.text("They")])])
+        let work = try await rig.runner.start(agent.id)
+        let isShortening = await waitUntil { rig.script.requests.count == 4 }
+        try #require(isShortening)
+        await #expect(throws: AgentStoreError.busy) { try await rig.runner.start(agent.id) }
+        try rig.store.stopRun(work.runID)
+        await work.task.value
+        #expect(rig.store.run(work.runID)?.status == .cancelled && rig.store.occupation(of: agent.id) == nil)
+        #expect(rig.script.requests.count == 4, "it does not try again")
+    }
+
+    @Test func aRunIsTakenBackWhileItsChatIsShortened() async throws {
+        let (rig, agent) = try await longChat([.fail(Self.tooLong), .hang([.text("They")])])
+        try rig.addHourlySchedule(to: agent)
+        rig.now += 3_600
+        let pass = Task { await rig.runner.runDue(in: .processing) }
+        let isShortening = await waitUntil { rig.script.requests.count == 4 }
+        try #require(isShortening)
+        rig.runner.expire()
+        _ = await pass.value
+        #expect(try rig.chatMessages(of: agent).count == 4 && rig.store.dueRuns(at: rig.now).count == 1)
+    }
+
     @Test func aRunFailsWhenTheChatCannotBeShortened() async throws {
         let (rig, agent) = try await longChat([.fail(Self.tooLong), .fail("No summary")])
         try await rig.runner.start(agent.id).task.value

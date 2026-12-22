@@ -85,6 +85,8 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     case offline
     case signedOut = "signed_out"
     case noCredit = "no_credit"
+    /// iOS ended the time of the app, twice for a run of a schedule.
+    case outOfTime = "out_of_time"
     case other
 }
 
@@ -117,6 +119,8 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     var isOnServer: Bool = false
     /// The run has its slot and has not started, or iOS cut it short and it starts over. Local only.
     var isReserved: Bool = false
+    /// Tries that reached a model and were taken back. The tokens and the cost of the run have them in it. Local only.
+    var cutShort: Int = 0
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String, trigger: AgentRunTrigger, scheduleID: String? = nil,

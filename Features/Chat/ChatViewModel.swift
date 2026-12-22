@@ -1173,17 +1173,17 @@ final class ChatViewModel {
         phase = .compacting
         let failure = failed.failure
         let failedID = failed.id
-        task = Task { [weak self] in
-            guard let self else { return }
+        // The agent's run goes on, so it can still be stopped and no other one may start.
+        if thread.agentID != nil { LiveReplies.shared.begin(failedID) { [weak self] in self?.stop() } }
+        // Strong on purpose, as in `startStream`: the run has to end also when the chat screen is gone.
+        task = Task {
             let folded = await self.fold(plan, model: model, thread: thread)
+            LiveReplies.shared.end(failedID)
             self.phase = .idle
             self.task = nil
-            if folded {
-                self.regenerate()
-            } else {
-                self.agents?.replyEnded(failedID, stopped: Task.isCancelled)
-                self.queueReplyEnded(failure: failure)
-            }
+            if folded, self.regenerate() != nil { return }
+            self.agents?.replyEnded(failedID, stopped: Task.isCancelled)
+            self.queueReplyEnded(failure: failure)
         }
         return true
     }

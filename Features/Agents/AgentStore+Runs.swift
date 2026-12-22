@@ -11,6 +11,13 @@ enum AgentRunClaim: Equatable, Sendable {
     case paused, overLimit
 }
 
+/// What puts the chat and the schedule of a run back when it is cut short.
+struct AgentRunCut: Equatable, Sendable {
+    var question: UUID
+    /// `lastRunAt` of the schedule before the run.
+    var lastRunAt: Date?
+}
+
 /// The records of what an agent did: a run starts with a reply in the agent's chat and ends with it.
 extension AgentStore {
     static let deviceKey = "agents.deviceID"
@@ -75,6 +82,7 @@ extension AgentStore {
 
     /// The reply asked for something nobody was there to allow.
     func replyWaits(_ messageID: UUID, now: Date = Date()) {
+        if let run = openRun(writing: messageID) { cuts[run.id] = nil }
         move(messageID, to: .waitingApproval, now)
     }
 
@@ -98,7 +106,65 @@ extension AgentStore {
 
     func replyEnded(_ messageID: UUID, stopped: Bool, now: Date = Date()) {
         guard let run = openRun(writing: messageID) else { return }
-        try? change { _ in settle(run, stopped: stopped, now) }
+        guard let cut = cuts.removeValue(forKey: run.id), stopped else {
+            try? change { _ in settle(run, stopped: stopped, now) }
+            return
+        }
+        // A slot gets one more try. After that the run says why it failed, so it is not paid for again and again.
+        if run.scheduleID != nil, run.cutShort == 0 {
+            try? takeBack(run, cut, now)
+        } else {
+            try? change { _ in
+                settle(run, stopped: true, now)
+                (run.status, run.failure) = (.failed, .outOfTime)
+            }
+        }
+    }
+
+    /// Stops a run whose time is over, or whose model may not go on now.
+    func cutShort(_ runID: String, _ cut: AgentRunCut) {
+        guard let messageID = run(runID)?.messageID, LiveReplies.shared.ids.contains(messageID) else { return }
+        cuts[runID] = cut
+        LiveReplies.shared.stop(messageID)
+    }
+
+    /// The chat and the agent's memory go back to where they were, and the slot waits for the next chance: half an answer
+    /// helps nobody. What the try used stays counted.
+    private func takeBack(_ run: AgentInstanceRun, _ cut: AgentRunCut, _ now: Date) throws {
+        guard let messageID = run.messageID else { return }
+        if let reply = message(messageID) { revertMemory(of: reply) }
+        try change { context in
+            settle(run, stopped: true, now)
+            for saved in stored(AgentRunRecord.self) where saved.messageID == messageID { context.delete(saved) }
+            for id in [messageID, cut.question] {
+                guard let gone = message(id) else { continue }
+                gone.thread?.messages.removeAll { $0.id == id }
+                context.delete(gone)
+            }
+            run.status = .running
+            (run.messageID, run.endedAt, run.summary, run.errorCode) = (nil, nil, nil, nil)
+            run.toolCalls = 0
+            run.cutShort += 1
+            (run.isReserved, run.isDirty) = (true, !run.isOnServer)
+            run.scheduleID.flatMap(schedule)?.lastRunAt = cut.lastRunAt
+        }
+    }
+
+    /// Undoes what the agent did to its memory in `reply`. What somebody changed since stays.
+    private func revertMemory(of reply: MessageRecord) {
+        for update in reply.memoryUpdates.reversed() {
+            guard let item = update.agentItem else { continue }
+            switch update.outcome {
+            case .removed:
+                try? undo(item, text: update.text, wasRemoved: true)
+            case .saved:
+                guard let saved = memory(for: item.agentID).first(where: { $0.id == item.id }),
+                    saved.text == update.text, saved.source != .user
+                else { continue }
+                try? deleteMemory(saved)
+            case .alreadySaved, .refused, .undone: continue
+            }
+        }
     }
 
     /// Ends the replies that an agent about to be deleted is writing.
@@ -155,15 +221,22 @@ extension AgentStore {
                     } else {
                         settle(run, stopped: message(id) == nil, now)
                     }
-                } else if run.isOnServer {
-                    run.status = .cancelled
-                    run.endedAt = now
-                    Self.mark(run, now)
                 } else {
-                    context.delete(run)
+                    giveUp(run, in: context, now)
                 }
             }
         }
+    }
+
+    /// A kept slot that will not run. AnyRouter hears of the end when it has the run, and a try that cost something stays.
+    private func giveUp(_ run: AgentInstanceRun, in context: ModelContext, _ now: Date) {
+        guard run.isOnServer || run.cutShort > 0 else {
+            context.delete(run)
+            return
+        }
+        run.status = .cancelled
+        run.endedAt = now
+        Self.mark(run, now)
     }
 
     private func settle(_ run: AgentInstanceRun, stopped: Bool, _ now: Date) {
@@ -176,9 +249,12 @@ extension AgentStore {
         if let reply {
             run.summary = AgentRunOutcomeLogic.summary(of: reply.content)
             run.toolCalls = reply.toolSteps.count
-            run.inputTokens = reply.metadata?.promptTokens ?? 0
-            run.outputTokens = reply.metadata?.completionTokens ?? 0
-            if let cost = reply.metadata?.costUSD, cost > 0 { run.costUSD = NSDecimalNumber(decimal: cost).doubleValue }
+            // On top of what a try that was cut short has used.
+            run.inputTokens += reply.metadata?.promptTokens ?? 0
+            run.outputTokens += reply.metadata?.completionTokens ?? 0
+            if let cost = reply.metadata?.costUSD, cost > 0 {
+                run.costUSD = (run.costUSD ?? 0) + NSDecimalNumber(decimal: cost).doubleValue
+            }
         }
         Self.mark(run, now)
     }
@@ -219,13 +295,15 @@ extension AgentStore {
         return replies.isDisjoint(with: LiveReplies.shared.ids) ? nil : .busy
     }
 
-    /// The agent's limit when it has used it up, as AnyRouter counts: the runs that started in the last 24 hours.
+    /// The agent's limit when it has used it up: the runs of the last 24 hours, as AnyRouter counts them, and each try that
+    /// was cut short, which cost as much.
     func reachedLimit(of record: AgentInstanceRecord, now: Date) -> Int? {
         let limit = min(record.setup.maxRunsPerDay, AgentLimits.runsPerDay)
-        let counted = runs(for: record.id).filter {
-            $0.startedAt > now.addingTimeInterval(-86_400) && !$0.isReserved && $0.failure != .dailyLimit
-        }
-        return counted.count >= limit ? limit : nil
+        let (id, dayAgo) = (record.id, now.addingTimeInterval(-86_400))
+        let recent = fetch(
+            #Predicate<AgentInstanceRun> { $0.agentID == id && $0.startedAt > dayAgo }, by: SortDescriptor(\.startedAt))
+        let tries = recent.reduce(0) { $0 + $1.cutShort + ($1.isReserved || $1.failure == .dailyLimit ? 0 : 1) }
+        return tries >= limit ? limit : nil
     }
 
     /// The slots that wait to run, longest wait first. An agent of another account waits for its own.
@@ -291,26 +369,7 @@ extension AgentStore {
             run.messageID = messageID
             run.isReserved = false
             (run.startedAt, run.updatedAt) = (now, now)
-            use(run.scheduleID, now)
-        }
-    }
-
-    /// iOS ended the background time in the middle of the run. The chat goes back to where it was, and the slot waits for
-    /// the next chance: half an answer helps nobody.
-    func takeBack(_ runID: String, question: UUID, lastRunAt: Date?) throws {
-        guard let run = run(runID), let reply = run.messageID else { return }
-        try change { context in
-            for saved in stored(AgentRunRecord.self) where saved.messageID == reply { context.delete(saved) }
-            for id in [reply, question] {
-                guard let gone = message(id) else { continue }
-                gone.thread?.messages.removeAll { $0.id == id }
-                context.delete(gone)
-            }
-            run.status = .running
-            (run.messageID, run.endedAt, run.summary, run.errorCode, run.costUSD) = (nil, nil, nil, nil, nil)
-            (run.toolCalls, run.inputTokens, run.outputTokens) = (0, 0, 0)
-            (run.isReserved, run.isDirty) = (true, !run.isOnServer)
-            run.scheduleID.flatMap(schedule)?.lastRunAt = lastRunAt
+            use(run.scheduleID, run.dueAt)
         }
     }
 
@@ -318,8 +377,8 @@ extension AgentStore {
     func skip(_ due: AgentDueRun, now: Date) throws {
         let kept = reserved(for: due)
         try change { context in
-            if let kept { context.delete(kept) }
-            use(due.scheduleID, now)
+            if let kept { giveUp(kept, in: context, now) }
+            use(due.scheduleID, due.slot)
         }
     }
 
@@ -334,13 +393,14 @@ extension AgentStore {
             Self.mark(run, now)
             // AnyRouter takes no more runs today, so it is not asked to store that there was none.
             if failure == .dailyLimit, !run.isOnServer { run.isDirty = false }
-            use(run.scheduleID, now)
+            use(run.scheduleID, run.dueAt)
         }
     }
 
-    private func use(_ scheduleID: String?, _ now: Date) {
-        guard let schedule = scheduleID.flatMap(schedule) else { return }
-        schedule.lastRunAt = now
+    /// The slot itself and not the time of the run: a device with a clock that is ahead would hold back all the others.
+    private func use(_ scheduleID: String?, _ slot: Date?) {
+        guard let slot, let schedule = scheduleID.flatMap(schedule) else { return }
+        schedule.lastRunAt = slot
         schedule.isDirty = true
     }
 

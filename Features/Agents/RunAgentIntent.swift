@@ -1,5 +1,5 @@
 import AppIntents
-import UIKit
+import Foundation
 
 struct AgentEntity: AppEntity {
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Agent")
@@ -71,7 +71,6 @@ struct AgentShortcut {
     let store: AgentStore
     let runner: AgentRunner?
     var isShown = AgentsEntry.isShown
-    var isAppActive: @MainActor () -> Bool = { UIApplication.shared.applicationState == .active }
     /// iOS ends an action after 30 seconds. The run goes on in the time the app has left, and its answer is in the chat.
     var patience = Duration.seconds(25)
 
@@ -80,7 +79,7 @@ struct AgentShortcut {
         guard isShown, let runner else { throw failure(AgentStoreError.cannotRunYet) }
         let runID: String
         do {
-            runID = try await runner.start(id, in: isAppActive() ? .app : .processing).runID
+            runID = try await runner.start(id).runID
         } catch {
             throw failure(error)
         }

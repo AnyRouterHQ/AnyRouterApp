@@ -229,7 +229,8 @@ struct AgentRunnerTests {
         let run = try newestRun(of: agent, in: rig)
         #expect(run.status == .done && run.trigger == .schedule && run.scheduleID == schedule.id)
         #expect(run.dueAt == first + 2 * hour, "slots that were missed count once")
-        #expect(schedule.lastRunAt == rig.now && rig.store.runs(for: agent.id).count == 1)
+        #expect(schedule.lastRunAt == first + 2 * hour, "not the clock of this device, which may be ahead")
+        #expect(rig.store.runs(for: agent.id).count == 1)
         #expect(try rig.chatMessages(of: agent).first?.content == "Look for news")
         #expect(await rig.runner.runDue(in: .app) == false)
         try rig.store.pause(agent.id)
@@ -275,10 +276,11 @@ struct AgentRunnerTests {
         let rig = try await AgentRig()
         let agent = try rig.makeAgent { $0.modelRef = "gguf/gone" }
         let schedule = try rig.addHourlySchedule(to: agent)
-        rig.now += hour
+        rig.now += hour + 60
         await rig.runner.runDue(in: .app)
         let run = try newestRun(of: agent, in: rig)
-        #expect(run.status == .failed && run.failure == .modelUnavailable && schedule.lastRunAt == rig.now && run.endedAt == rig.now)
+        #expect(run.status == .failed && run.failure == .modelUnavailable && run.endedAt == rig.now)
+        #expect(schedule.lastRunAt == rig.now - 60, "the slot is used")
 
         var draft = AgentDraft(agent)
         (draft.modelRef, draft.setup.maxRunsPerDay) = ("apple/foundation", 1)
@@ -304,6 +306,7 @@ struct AgentRunnerTests {
         _ = await pass.value
         #expect(try rig.chatMessages(of: agent).isEmpty && rig.store.runs(for: agent.id).isEmpty)
         #expect(schedule.lastRunAt == nil && rig.store.dueRuns(at: rig.now).count == 1)
+        #expect(rig.store.reachedLimit(of: agent, now: rig.now) == nil)
         let kept = try #require(try rig.context.fetch(FetchDescriptor<AgentInstanceRun>()).first)
         #expect(kept.isReserved && kept.status == .running)
         await rig.runner.runDue(in: .refresh)
@@ -311,6 +314,130 @@ struct AgentRunnerTests {
         await rig.runner.runDue(in: .processing)
         let run = try newestRun(of: agent, in: rig)
         #expect(run.id == kept.id && run.status == .done && run.summary == "A whole answer." && !run.isReserved)
+    }
+
+    /// Starts what is due and returns once the model has written "Half an".
+    private func startHalfAPass(
+        _ rig: AgentRig, _ agent: AgentInstanceRecord, in place: AgentRunner.Place
+    ) async throws -> Task<Bool, Never> {
+        let pass = Task { await rig.runner.runDue(in: place) }
+        let isWriting = await waitUntil { (try? rig.chatMessages(of: agent).last?.content) == "Half an" }
+        try #require(isWriting)
+        return pass
+    }
+
+    @Test func aSlotThatNeverFitsIsTriedTwiceAndCountsTwice() async throws {
+        let usage = Usage(input: 90, output: 7, costUSD: 0.5)
+        let half = AgentStepScript.Step.hang([.usage(usage), .text("Half an")])
+        let rig = try await AgentRig([half, half])
+        rig.store.isSignedIn = { true }
+        let agent = try rig.makeAgent { ($0.modelRef, $0.setup.maxRunsPerDay) = ("anyrouter/auto", 2) }
+        let schedule = try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        for _ in 1...2 {
+            let pass = try await startHalfAPass(rig, agent, in: .processing)
+            rig.runner.expire()
+            _ = await pass.value
+        }
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.status == .failed && run.failure == .outOfTime && !run.isReserved)
+        #expect(run.inputTokens == 180 && run.outputTokens == 14 && run.costUSD == 1, "both tries are paid for")
+        #expect(try rig.chatMessages(of: agent).last?.content == "Half an", "the last try stays to be read")
+        #expect(schedule.lastRunAt == rig.now && rig.store.dueRuns(at: rig.now).isEmpty)
+        #expect(rig.store.reachedLimit(of: agent, now: rig.now) == 2)
+        await rig.runner.runDue(in: .processing)
+        #expect(rig.script.requests.count == 2)
+    }
+
+    @Test func aTryThatWasCutShortUsesUpTheLimit() async throws {
+        let rig = try await AgentRig([.hang([.usage(Usage(input: 90, output: 7)), .text("Half an")])])
+        let agent = try rig.makeAgent { $0.setup.maxRunsPerDay = 1 }
+        try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        let pass = try await startHalfAPass(rig, agent, in: .processing)
+        rig.runner.expire()
+        _ = await pass.value
+        await rig.runner.runDue(in: .processing)
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.failure == .dailyLimit && run.inputTokens == 90 && rig.script.requests.count == 1)
+    }
+
+    @Test func aRunThatIsTakenBackLeavesMemoryAsItWas() async throws {
+        let rig = try await AgentRig()
+        rig.store.isSignedIn = { true }
+        let agent = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
+        try rig.addHourlySchedule(to: agent)
+        let cat = try rig.store.addMemory("Has a cat", kind: "preference", source: .agent, for: agent.id)
+        rig.script.add(.call("remember", #"{"text":"Likes tea"}"#))
+        rig.script.add(.call("remember", #"{"text":"Has a dog"}"#, id: "c2"))
+        rig.script.add(.call("forget", #"{"id":"\#(cat.id)"}"#, id: "c3"))
+        rig.script.add(.hang([.text("Half an")]))
+        rig.now += hour
+        let pass = try await startHalfAPass(rig, agent, in: .processing)
+        #expect(Set(rig.store.memory(for: agent.id).map(\.text)) == ["Likes tea", "Has a dog"])
+        let dog = try #require(rig.store.memory(for: agent.id).first { $0.text == "Has a dog" })
+        try rig.store.editMemory(dog, text: "Has two dogs")
+        rig.runner.expire()
+        _ = await pass.value
+        #expect(try rig.chatMessages(of: agent).isEmpty)
+        #expect(Set(rig.store.memory(for: agent.id).map(\.text)) == ["Has a cat", "Has two dogs"], "what the user wrote stays")
+        let back = try #require(rig.store.memory(for: agent.id).first { $0.text == "Has a cat" })
+        #expect(back.kind == "preference" && back.source == .agent)
+    }
+
+    // MARK: - Leaving the app
+
+    @Test func aDownloadedModelStopsWhenTheUserLeavesTheApp() async throws {
+        let rig = try await AgentRig([.hang([.text("Half an")]), .text("A whole answer.")])
+        let agent = try rig.makeAgent { $0.modelRef = "gguf/small" }
+        try rig.addHourlySchedule(to: agent)
+        let other = try rig.makeAgent()
+        rig.now += 60
+        try rig.addHourlySchedule(to: other)
+        rig.now += hour
+        let pass = try await startHalfAPass(rig, agent, in: .app)
+        rig.runner.appLeft()
+        #expect(rig.store.runs(for: agent.id).first?.status == .running, "the app is still open")
+        rig.isInForeground = false
+        rig.runner.appLeft()
+        _ = await pass.value
+        #expect(try rig.chatMessages(of: agent).isEmpty && rig.store.dueRuns(at: rig.now).count == 2)
+        #expect(rig.script.requests.count == 1, "the open app's pass starts nothing more after the user left")
+        rig.isInForeground = true
+        await rig.runner.runDue(in: .app)
+        #expect(try newestRun(of: agent, in: rig).summary == "A whole answer." && rig.store.dueRuns(at: rig.now).isEmpty)
+    }
+
+    @Test func aRunThatWasAboutToStartWaitsWhenTheUserLeaves() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent { $0.modelRef = "gguf/small" }
+        try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        rig.whileChecking = { [unowned rig] in rig.isInForeground = false }
+        await rig.runner.runDue(in: .app)
+        #expect(rig.script.requests.isEmpty && rig.store.dueRuns(at: rig.now).count == 1 && rig.store.runs(for: agent.id).isEmpty)
+        rig.isInForeground = true
+        await #expect(throws: AgentStoreError.model(.needsApp)) { try await rig.runner.start(agent.id) }
+    }
+
+    @Test func onlyADownloadedModelNeedsTheOpenApp() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent()
+        let work = try await startLongRun(rig, agent)
+        rig.isInForeground = false
+        rig.runner.appLeft()
+        #expect(try newestRun(of: agent, in: rig).status == .running && rig.store.cuts.isEmpty)
+        try rig.store.stopRun(work.runID)
+        await work.task.value
+
+        rig.isInForeground = true
+        let local = try rig.makeAgent { $0.modelRef = "gguf/small" }
+        let started = try await startLongRun(rig, local)
+        rig.isInForeground = false
+        rig.runner.appLeft()
+        await started.task.value
+        let run = try newestRun(of: local, in: rig)
+        #expect(run.status == .failed && run.failure == .outOfTime, "a run that the user started says so and does not vanish")
     }
 
     // MARK: - Other devices
@@ -341,11 +468,12 @@ struct AgentRunnerTests {
         let server = AgentServerDouble()
         let rig = try await AgentRig(server: server)
         let (agent, schedule) = try await savedAgent(rig)
+        let slot = try #require(rig.store.dueRuns(at: rig.now).first).slot
         for (code, status) in [("run_claimed", 409), ("agent_paused", 409), ("error", 404)] {
             server.refuse("POST \(agent.id)/runs", status: status, code: code)
             schedule.lastRunAt = nil
             await rig.runner.runDue(in: .app)
-            #expect(schedule.lastRunAt == rig.now && rig.store.runs(for: agent.id).isEmpty, "\(code)")
+            #expect(schedule.lastRunAt == slot && rig.store.runs(for: agent.id).isEmpty, "\(code)")
         }
         server.refuse("POST \(agent.id)/runs", status: 409, code: "agent_run_limit")
         schedule.lastRunAt = nil

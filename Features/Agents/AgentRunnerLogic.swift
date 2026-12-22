@@ -52,12 +52,14 @@ enum AgentRunnerLogic {
 
     static func source(of modelID: String) -> ModelSource? { ModelSource(rawValue: String(modelID.prefix { $0 != "/" })) }
 
+    /// A downloaded model, which needs the app in the foreground: the GPU, or more memory than the background gives.
+    static func isLocal(_ modelID: String) -> Bool { [.gguf, .mlx].contains(source(of: modelID)) }
+
     /// The model for a run: the agent's own, or in the background its fallback when the own one cannot run there. It never
     /// picks another model by itself, because that could cost money or send data the user did not agree to.
     static func model(
         for setup: AgentConfig, modelRef: String?, in models: [ModelDescriptor], conditions: AgentRunConditions
     ) -> Result<ModelDescriptor, AgentModelBlock> {
-        func isLocal(_ id: String) -> Bool { [.gguf, .mlx].contains(source(of: id)) }
         var id = modelRef ?? AppleFoundationEngine.modelID
         if conditions.isInBackground, isLocal(id) {
             guard let fallback = setup.fallbackModelRef, !isLocal(fallback) else { return .failure(.needsApp) }

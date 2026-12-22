@@ -88,6 +88,9 @@ final class AgentRig {
     let sent = Counter()
     let approvals = ToolApprovalCenter()
     var isOnline = true
+    var isInForeground = true
+    /// Called each time a run looks for the connection, which is the first thing it waits for.
+    var whileChecking: () -> Void = {}
     var now = Date(timeIntervalSince1970: 1_800_000_000)
     private(set) var runner: AgentRunner!
     /// What each reply asked its tools with.
@@ -114,7 +117,11 @@ final class AgentRig {
         runner = AgentRunner(
             store: store, registry: registry, settings: settings, models: models,
             toolHost: { [unowned self] in self.host(for: $0) },
-            isOnline: { [unowned self] in self.isOnline }, now: { [unowned self] in self.now })
+            isOnline: { [unowned self] in
+                self.whileChecking()
+                return self.isOnline
+            },
+            isInForeground: { [unowned self] in self.isInForeground }, now: { [unowned self] in self.now })
     }
 
     private func host(for context: ToolContext) -> AgentToolHost {

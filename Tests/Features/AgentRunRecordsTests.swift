@@ -48,8 +48,9 @@ struct AgentRunRecordsTests {
         let schedule = try rig.addHourlySchedule(to: agent)
         rig.now += 3_600
         let due = try #require(rig.store.dueRuns(at: rig.now).first)
-        for (id, isOnServer) in [("here", false), ("there", true)] {
+        for (id, isOnServer) in [("here", false), ("there", true), ("paid", false)] {
             let run = AgentInstanceRun(id: id, agentID: agent.id, trigger: .schedule, scheduleID: schedule.id, dueAt: due.slot)
+            run.cutShort = id == "paid" ? 1 : 0
             try rig.store.reserve(run, isOnServer: isOnServer)
         }
         rig.store.settleRuns(now: rig.now)
@@ -59,6 +60,21 @@ struct AgentRunRecordsTests {
         #expect(rig.store.reserved(for: due) == nil && rig.store.run("here") == nil)
         let there = try #require(rig.store.run("there"))
         #expect(there.status == .cancelled && there.isDirty, "AnyRouter has it, so it hears that it is over")
+        #expect(rig.store.run("paid")?.status == .cancelled, "a try that cost something stays in the history")
+    }
+
+    @Test func aSlotOfAnotherDeviceKeepsWhatATryHereHasCost() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent { $0.setup.maxRunsPerDay = 1 }
+        let schedule = try rig.addHourlySchedule(to: agent)
+        rig.now += 3_600
+        let due = try #require(rig.store.dueRuns(at: rig.now).first)
+        let run = AgentInstanceRun(agentID: agent.id, trigger: .schedule, scheduleID: schedule.id, dueAt: due.slot, now: rig.now)
+        run.cutShort = 1
+        try rig.store.reserve(run, isOnServer: false)
+        try rig.store.skip(due, now: rig.now)
+        #expect(run.status == .cancelled && schedule.lastRunAt == due.slot)
+        #expect(rig.store.reachedLimit(of: agent, now: rig.now) == 1)
     }
 
     @Test func theDeviceKeepsItsName() async throws {
@@ -66,9 +82,10 @@ struct AgentRunRecordsTests {
         #expect(rig.store.deviceID == rig.store.deviceID && !rig.store.deviceID.isEmpty)
     }
 
-    @Test func aRunThatWasNeverStartedDoesNotGoBack() async throws {
+    @Test func onlyARunThatIsWritingCanBeCutShort() async throws {
         let rig = try await AgentRig()
-        try rig.store.takeBack("nothing", question: UUID(), lastRunAt: nil)
-        #expect(try rig.context.fetchCount(FetchDescriptor<AgentInstanceRun>()) == 0)
+        let run = record("answered", in: rig, of: try rig.makeAgent(), writing: reply("Two stories.", in: rig).id)
+        for id in ["nothing", run.id] { rig.store.cutShort(id, AgentRunCut(question: UUID())) }
+        #expect(rig.store.cuts.isEmpty && run.status == .running)
     }
 }

@@ -33,6 +33,7 @@ enum AgentRunTextLogic {
         case .offline: "no internet connection"
         case .signedOut: "not signed in to AnyRouter"
         case .noCredit: "no credit left"
+        case .outOfTime: "iOS gave the app too little time"
         case .other: "something went wrong"
         }
     }
@@ -46,6 +47,7 @@ enum AgentRunTextLogic {
         case .offline: "The device had no internet connection."
         case .signedOut: "You were not signed in to AnyRouter. Sign in, or choose a model on this device."
         case .noCredit: "Your AnyRouter account had no credit left. Add credit, or choose a model on this device."
+        case .outOfTime: "iOS stopped the app before the run was done. Open AnyRouter and keep it open while the agent works."
         case .other: "Something went wrong. Open the chat to see how far it got."
         }
     }

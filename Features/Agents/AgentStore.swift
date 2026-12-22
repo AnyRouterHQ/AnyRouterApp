@@ -48,6 +48,8 @@ final class AgentStore {
     @ObservationIgnored private var sessionCount = 0
     /// No automatic sync before this moment. An older server that refuses is not asked again and again.
     @ObservationIgnored private var nextAutomaticSync = Date.distantPast
+    /// Runs that are being cut short, by id, until their replies have ended.
+    @ObservationIgnored var cuts: [String: AgentRunCut] = [:]
 
     static let accountHintKey = "agents.accountID"
 

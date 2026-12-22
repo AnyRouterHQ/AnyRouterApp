@@ -237,8 +237,8 @@ struct AgentsHiddenTests {
 
 @MainActor
 struct AgentShortcutTests {
-    private func shortcut(_ rig: AgentRig, isActive: Bool = true, patience: Duration = .seconds(5)) -> AgentShortcut {
-        AgentShortcut(store: rig.store, runner: rig.runner, isShown: true, isAppActive: { isActive }, patience: patience)
+    private func shortcut(_ rig: AgentRig, patience: Duration = .seconds(5)) -> AgentShortcut {
+        AgentShortcut(store: rig.store, runner: rig.runner, isShown: true, patience: patience)
     }
 
     @Test func theActionGivesTheAnswer() async throws {
@@ -257,7 +257,8 @@ struct AgentShortcutTests {
         await #expect(throws: waits) { try await shortcut(rig).run(agent.id) }
         let local = try rig.makeAgent { $0.modelRef = "gguf/small" }
         let needsApp = AgentShortcutError(message: AgentModelBlock.needsApp.message)
-        await #expect(throws: needsApp) { try await shortcut(rig, isActive: false).run(local.id) }
+        rig.isInForeground = false
+        await #expect(throws: needsApp) { try await shortcut(rig).run(local.id) }
         let missing = AgentShortcutError(message: AgentStoreError.cannotRunYet.localizedDescription)
         await #expect(throws: missing) { try await AgentShortcut(store: rig.store, runner: nil, isShown: true).run(agent.id) }
     }

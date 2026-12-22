@@ -10,12 +10,22 @@ struct UnattendedApprover: ToolApproving {
     }
 }
 
-/// The time that iOS leaves an app after the user goes away, about half a minute, so a run can still finish.
+/// The time that iOS leaves an app after the user goes away, about half a minute, so a run can still finish. Before it is
+/// over, `whenOver` takes a run back that did not.
 @MainActor
 private final class AgentRunTime {
     private var id = UIBackgroundTaskIdentifier.invalid
 
-    init() { id = UIApplication.shared.beginBackgroundTask(withName: "Agent run") { [weak self] in self?.end() } }
+    init(whenOver: @escaping @MainActor () -> Void) {
+        id = UIApplication.shared.beginBackgroundTask(withName: "Agent run") { [weak self] in
+            whenOver()
+            Task { [weak self] in
+                // A moment for the run to end. iOS closes an app that keeps its background task much longer.
+                try? await Task.sleep(for: .seconds(1))
+                self?.end()
+            }
+        }
+    }
 
     func end() {
         guard id != .invalid else { return }
@@ -44,6 +54,11 @@ final class AgentRunner {
         let task: Task<Void, Never>
     }
 
+    private struct Going {
+        var isLocal: Bool
+        var cut: AgentRunCut
+    }
+
     private let store: AgentStore
     private let registry: ModelRegistry
     private let settings: AppSettings
@@ -51,10 +66,13 @@ final class AgentRunner {
     private let toolHost: @MainActor (ToolContext) -> (any ToolHost)?
     private let skipsToolsOffline: @MainActor (ToolContext) -> Bool
     private let isOnline: @MainActor () async -> Bool
+    private let isInForeground: @MainActor () -> Bool
     private let now: () -> Date
     /// Agents between the first check of a run and its first word, when the chat does not show it as busy yet.
     private var starting: Set<String> = []
     private var pass: Task<Bool, Never>?
+    /// The runs that are writing, by id.
+    private var going: [String: Going] = [:]
     /// The run of the pass that is going.
     private var passRunID: String?
     private(set) var isExpired = false
@@ -67,7 +85,9 @@ final class AgentRunner {
         store: AgentStore, registry: ModelRegistry, settings: AppSettings, models: ModelStore,
         toolHost: @escaping @MainActor (ToolContext) -> (any ToolHost)?,
         skipsToolsOffline: @escaping @MainActor (ToolContext) -> Bool = { _ in false },
-        isOnline: @escaping @MainActor () async -> Bool, now: @escaping () -> Date = { Date() }
+        isOnline: @escaping @MainActor () async -> Bool,
+        isInForeground: @escaping @MainActor () -> Bool = { UIApplication.shared.applicationState != .background },
+        now: @escaping () -> Date = { Date() }
     ) {
         self.store = store
         self.registry = registry
@@ -76,6 +96,7 @@ final class AgentRunner {
         self.toolHost = toolHost
         self.skipsToolsOffline = skipsToolsOffline
         self.isOnline = isOnline
+        self.isInForeground = isInForeground
         self.now = now
     }
 
@@ -83,7 +104,7 @@ final class AgentRunner {
 
     /// Returns when the run has started, and throws why it cannot.
     @discardableResult
-    func start(_ id: String, in place: Place = .app) async throws -> Work {
+    func start(_ id: String) async throws -> Work {
         guard starting.insert(id).inserted else { throw AgentStoreError.busy }
         defer { starting.remove(id) }
         let online = await isOnline()
@@ -95,13 +116,13 @@ final class AgentRunner {
         store.settleRuns(now: now())
         if let occupation = store.occupation(of: id) { throw occupation }
         let model: ModelDescriptor
-        switch pick(for: agent, online: online, in: place) {
+        switch pick(for: agent, online: online, inBackground: !isInForeground()) {
         case .success(let found): model = found
         case .failure(let block): throw AgentStoreError.model(block)
         }
         if let limit = store.reachedLimit(of: agent, now: now()) { throw AgentStoreError.dailyLimit(limit) }
         let run = AgentInstanceRun(agentID: id, trigger: .manual, now: now())
-        return try begin(run, asking: AgentRunnerLogic.manualPrompt, model: model, online: online)
+        return try begin(run, asking: AgentRunnerLogic.manualPrompt, model: model, online: online, in: .app)
     }
 
     // MARK: - Schedules
@@ -117,19 +138,28 @@ final class AgentRunner {
         return hadWork
     }
 
-    /// The background time is over. The run that is going starts over at the next chance.
+    /// The background time is over.
     func expire() {
         isExpired = true
         tidying?.cancel()
-        guard let messageID = passRunID.flatMap(store.run)?.messageID else { return }
-        LiveReplies.shared.stop(messageID)
+        if let id = passRunID, let run = going[id] { store.cutShort(id, run.cut) }
     }
+
+    /// The user left the app. A downloaded model may not go on without it.
+    func appLeft() {
+        guard !isInForeground() else { return }
+        for (id, run) in going where run.isLocal { store.cutShort(id, run.cut) }
+    }
+
+    /// Asked again before each step, because a pass that began in the open app goes on when the user leaves. What is still
+    /// due then waits for the time that iOS gives.
+    private func mayGoOn(in place: Place) -> Bool { !isExpired && (place.isBackground || isInForeground()) }
 
     private func goThroughDueRuns(in place: Place) async -> Bool {
         isExpired = false
         store.settleRuns(now: now())
         var tried: Set<String> = []
-        while !isExpired, let due = store.dueRuns(at: now()).first(where: { !tried.contains($0.scheduleID) }) {
+        while mayGoOn(in: place), let due = store.dueRuns(at: now()).first(where: { !tried.contains($0.scheduleID) }) {
             tried.insert(due.scheduleID)
             guard let work = await start(due, in: place) else { continue }
             passRunID = work.runID
@@ -150,10 +180,11 @@ final class AgentRunner {
         await loadModels()
         guard let agent = store.agent(due.agentID) else { return nil }
         let model: ModelDescriptor
-        switch pick(for: agent, online: online, in: place) {
+        let isInBackground = place.isBackground || !isInForeground()
+        switch pick(for: agent, online: online, inBackground: isInBackground) {
         case .success(let found): model = found
         case .failure(let block):
-            if let failure = block.failure(inBackground: place.isBackground) { fail(due, failure) }
+            if let failure = block.failure(inBackground: isInBackground) { fail(due, failure) }
             return nil
         }
         if store.reachedLimit(of: agent, now: now()) != nil {
@@ -176,12 +207,12 @@ final class AgentRunner {
             guard store.agent(due.agentID) != nil else { return nil }
             try? store.reserve(run, isOnServer: claim == .claimed)
         }
-        guard !isExpired, store.occupation(of: due.agentID) == nil, store.dueRuns(at: now()).contains(due),
+        guard mayGoOn(in: place), store.occupation(of: due.agentID) == nil, store.dueRuns(at: now()).contains(due),
             let kept = store.reserved(for: due)
         else { return nil }
         run = kept
         do {
-            return try begin(run, asking: due.prompt, model: model, online: online)
+            return try begin(run, asking: due.prompt, model: model, online: online, in: place)
         } catch {
             fail(due, .other)
             return nil
@@ -205,7 +236,7 @@ final class AgentRunner {
         // The half minute of a refresh belongs to the runs.
         guard place != .refresh else { return false }
         var hasTidied = false
-        for id in store.agents.map(\.id) where !isExpired {
+        for id in store.agents.map(\.id) where mayGoOn(in: place) {
             if let last = tidyTries[id], now().timeIntervalSince(last) < AgentTidyLogic.interval { continue }
             guard let agent = store.agent(id), store.mayTidy(agent, now: now()) else { continue }
             tidyTries[id] = now()
@@ -246,17 +277,19 @@ final class AgentRunner {
     }
 
     private func pick(
-        for agent: AgentInstanceRecord, online: Bool, in place: Place
+        for agent: AgentInstanceRecord, online: Bool, inBackground: Bool
     ) -> Result<ModelDescriptor, AgentModelBlock> {
         AgentRunnerLogic.model(
             for: agent.setup, modelRef: agent.modelRef, in: models.models,
             conditions: AgentRunConditions(
                 isOnline: online, isSignedIn: store.isSignedIn(), isCloudAllowed: settings.cloudSharingAccepted,
-                isInBackground: place.isBackground))
+                isInBackground: inBackground))
     }
 
     /// Asks in the agent's chat, with nothing awaited, so nobody else can write there first.
-    private func begin(_ run: AgentInstanceRun, asking prompt: String, model: ModelDescriptor, online: Bool) throws -> Work {
+    private func begin(
+        _ run: AgentInstanceRun, asking prompt: String, model: ModelDescriptor, online: Bool, in place: Place
+    ) throws -> Work {
         if let block = store.accountBlock(run.agentID) { throw block }
         let threadID = try store.openThread(for: run.agentID, now: now())
         guard let context = store.context, let thread = store.thread(threadID) else { throw AgentStoreError.notFound }
@@ -275,7 +308,7 @@ final class AgentRunner {
         guard sent != nil, let question = ChatViewModel.newestQuestion(in: thread)?.id,
             let reply = chat.messages.last(where: { $0.role == .assistant })?.id
         else { throw AgentStoreError.couldNotStart(chat.errorMessage ?? "Try again.") }
-        let lastRunAt = run.scheduleID.flatMap(store.schedule)?.lastRunAt
+        let cut = AgentRunCut(question: question, lastRunAt: run.scheduleID.flatMap(store.schedule)?.lastRunAt)
         run.modelRef = model.id
         if run.deviceID == nil { sign(run) }
         do {
@@ -285,16 +318,18 @@ final class AgentRunner {
             throw error
         }
         let runID = run.id
-        let time = AgentRunTime()
+        going[runID] = Going(isLocal: AgentRunnerLogic.isLocal(model.id), cut: cut)
+        // The time that iOS gives a background task has its own end, which `expire` hears of.
+        let time = place.isBackground ? nil : AgentRunTime { [weak store] in store?.cutShort(runID, cut) }
         let task = Task {
-            defer { time.end() }
+            defer {
+                time?.end()
+                self.going[runID] = nil
+            }
             await chat.finishReplying()
             // A second try after a chat that was too long writes the model into the chat again.
             if let thread = self.store.thread(threadID), thread.modelID == model.id, thread.modelID != chosenModelID {
                 thread.modelID = chosenModelID
-            }
-            if self.isExpired, self.passRunID == runID, self.store.run(runID)?.status == .cancelled {
-                try? self.store.takeBack(runID, question: question, lastRunAt: lastRunAt)
             }
         }
         return Work(runID: runID, task: task)
