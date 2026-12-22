@@ -69,7 +69,7 @@ enum OutsideText {
         }
         let read = thread.messages.flatMap(\.memoryHits).map(\.memoryID) + (thread.profileSnapshot ?? []).map(\.id)
         guard !read.isEmpty else { return false }
-        let known = Dictionary(MemoryStore(context: context).items.map { ($0.id, $0.mayHoldOutsideText) }, uniquingKeysWith: { $0 || $1 })
-        return read.contains { known[$0] ?? true }
+        let clean = Set(MemoryStore(context: context).items.filter { !$0.mayHoldOutsideText }.map(\.id))
+        return !clean.isSuperset(of: read)
     }
 }
