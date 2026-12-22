@@ -11,6 +11,7 @@ extension DemoData {
         let news = demoAgent("news", "Morning news", "newspaper", "Tell me what changed in AI policy since yesterday.", now)
         // The one agent that is saved, so turning saving off asks what happens to its copy.
         news.setup.sync = true
+        news.accountID = AgentOwner.unclaimed
         news.base = news.makeDTO()
         context.insert(news)
         context.insert(AgentScheduleRecord(

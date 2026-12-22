@@ -20,10 +20,17 @@ struct AgentInstancesClient: Sendable {
         var errorDescription: String? { AgentInstancesClient.sessionNeededText }
     }
 
+    /// Someone else signed in while a sync was going. Nothing more is sent for the account it started with.
+    struct AccountChanged: LocalizedError, Equatable {
+        var errorDescription: String? { "The signed-in account changed. Agents sync again shortly." }
+    }
+
     var config: AnyRouterConfig = .standard
     var session: URLSession = .shared
     /// A fresh Clerk session token for the Bearer header.
     var sessionToken: @Sendable () async throws -> String
+    /// The account every request must be for. Each request carries a fresh token, and one of another account is not sent.
+    var account: String?
 
     static let pageSize = 100
     /// Stops a cursor that never ends, as `ArtifactsClient.maxPages` does.
@@ -33,6 +40,41 @@ struct AgentInstancesClient: Sendable {
     private var collectionURL: URL {
         // Append component by component, as ArtifactsClient does, so the base path `/api/v1` is preserved.
         config.baseURL.appending(path: "agent").appending(path: "instances")
+    }
+
+    // MARK: - Account
+
+    /// The id of the signed-in account.
+    func accountID() async throws -> String {
+        guard let id = Self.accountID(of: try await freshToken()) else { throw SessionNeeded() }
+        return id
+    }
+
+    func acting(as account: String) -> AgentInstancesClient {
+        var copy = self
+        copy.account = account
+        return copy
+    }
+
+    /// The `sub` claim of a session token. The token is not verified: the id only tells one account from another here, and
+    /// the server checks the token itself.
+    static func accountID(of token: String) -> String? {
+        let parts = token.split(separator: ".")
+        guard parts.count == 3 else { return nil }
+        var text = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        text += String(repeating: "=", count: (4 - text.count % 4) % 4)
+        guard let data = Data(base64Encoded: text) else { return nil }
+        return try? JSONDecoder().decode(Claims.self, from: data).sub
+    }
+
+    private struct Claims: Decodable { var sub: String }
+
+    private func freshToken() async throws -> String {
+        do {
+            return try await sessionToken()
+        } catch is ClerkSignInFailure {
+            throw SessionNeeded()
+        }
     }
 
     // MARK: - Read
@@ -63,8 +105,11 @@ struct AgentInstancesClient: Sendable {
 
     /// `PATCH /instances/:id`. The sync layer always has the whole local document, so this sends the editable
     /// fields; `config` and `metadata` replace the server's, and omitted optionals are sent as null to clear them.
-    func update(id: String, patch instance: AgentInstanceDTO, tokens: any TokenStoring) async throws -> AgentInstanceDTO {
-        let body = try Self.patchBody(instance)
+    /// `baseUpdatedAt` is the version the edit was made on: a row that moved on answers `AgentRefused.agentConflict`.
+    func update(
+        id: String, patch instance: AgentInstanceDTO, baseUpdatedAt: Int64? = nil, tokens: any TokenStoring
+    ) async throws -> AgentInstanceDTO {
+        let body = try Self.patchBody(instance, baseUpdatedAt: baseUpdatedAt)
         let request = try await makeRequest(
             url: collectionURL.appending(path: id), method: "PATCH", tokens: tokens, body: body)
         return try Self.decodeInstance(try await send(request))
@@ -96,12 +141,8 @@ struct AgentInstancesClient: Sendable {
         url: URL, method: String, tokens: any TokenStoring, body: Data? = nil, timeout: TimeInterval = 30
     ) async throws -> URLRequest {
         guard tokens.token() != nil else { throw AnyRouterError.signedOut }
-        let bearer: String
-        do {
-            bearer = try await sessionToken()
-        } catch is ClerkSignInFailure {
-            throw SessionNeeded()
-        }
+        let bearer = try await freshToken()
+        if let account, Self.accountID(of: bearer) != account { throw AccountChanged() }
         var request = URLRequest(url: url, timeoutInterval: timeout)
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
@@ -115,6 +156,7 @@ struct AgentInstancesClient: Sendable {
         let (data, response) = try await session.data(for: request)
         let status = AnyRouterError.status(of: response)
         if status == 401 { throw SessionNeeded() }
+        if let refusal = AgentRefused.read(data, status: status) { throw refusal }
         guard (200..<300).contains(status) else {
             throw AnyRouterError.http(
                 status: status, message: AnyRouterError.message(from: data, status: status))
@@ -130,8 +172,10 @@ struct AgentInstancesClient: Sendable {
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes])
     }
 
-    static func patchBody(_ dto: AgentInstanceDTO) throws -> Data {
-        try JSONSerialization.data(withJSONObject: editableBody(dto), options: [.sortedKeys, .withoutEscapingSlashes])
+    static func patchBody(_ dto: AgentInstanceDTO, baseUpdatedAt: Int64? = nil) throws -> Data {
+        var body = editableBody(dto)
+        if let baseUpdatedAt { body["baseUpdatedAt"] = baseUpdatedAt }
+        return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys, .withoutEscapingSlashes])
     }
 
     private static func editableBody(_ dto: AgentInstanceDTO) -> [String: Any] {
@@ -195,5 +239,37 @@ struct AgentInstancesClient: Sendable {
         private enum CodingKeys: String, CodingKey {
             case items, nextCursor
         }
+    }
+}
+
+/// An answer with a code the app acts on. Every other refusal stays `AnyRouterError.http`.
+struct AgentRefused: LocalizedError, Equatable {
+    enum Code: String {
+        /// The agent was changed on another device since `baseUpdatedAt`.
+        case agentConflict = "agent_conflict"
+        /// Another device has the run of this slot.
+        case runClaimed = "run_claimed"
+        /// The run has ended and does not change again.
+        case runFinal = "run_final"
+        case agentPaused = "agent_paused"
+        case runLimit = "agent_run_limit"
+        case memoryLimit = "agent_memory_limit"
+        case scheduleLimit = "agent_schedule_limit"
+    }
+
+    var code: Code
+    var message: String
+    var errorDescription: String? { message }
+
+    static func read(_ data: Data, status: Int) -> AgentRefused? {
+        guard status == 409 || status == 429, let body = try? JSONDecoder().decode(Body.self, from: data),
+            let code = Code(rawValue: body.error.code)
+        else { return nil }
+        return AgentRefused(code: code, message: AnyRouterError.message(from: data, status: status))
+    }
+
+    private struct Body: Decodable {
+        struct Failure: Decodable { var code: String }
+        var error: Failure
     }
 }

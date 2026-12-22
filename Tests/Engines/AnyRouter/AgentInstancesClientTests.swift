@@ -240,6 +240,44 @@ struct AgentInstancesClientTests {
         }
     }
 
+    // MARK: - Account and versions
+
+    @Test func theAccountIsReadFromTheSessionToken() async throws {
+        let account = try await AgentInstancesClient(sessionToken: { agentSession("user_2?>") }).accountID()
+        #expect(account == "user_2?>")
+        for token in ["eyJ.session", "a.%%%.c", "a.e30.c"] {
+            #expect(AgentInstancesClient.accountID(of: token) == nil)
+            await #expect(throws: AgentInstancesClient.SessionNeeded()) {
+                try await AgentInstancesClient(sessionToken: { token }).accountID()
+            }
+        }
+    }
+
+    @Test func aSessionOfAnotherAccountSendsNothing() async throws {
+        let api = StubbedAPI { _ in
+            Issue.record("no request for another account")
+            return StubRegistry.Reply(status: 500)
+        }
+        let client = AgentInstancesClient(config: api.config, session: api.session, sessionToken: { agentSession("user_b") })
+        await #expect(throws: AgentInstancesClient.AccountChanged()) {
+            try await client.acting(as: "user_a").list(tokens: tokens)
+        }
+        #expect(!AgentInstancesClient.AccountChanged().localizedDescription.isEmpty)
+    }
+
+    @Test func aPatchNamesTheVersionItWasMadeOnAndAConflictHasItsOwnError() async throws {
+        let dto = AgentInstanceDTO(id: "a1", name: "Bot")
+        let body = try JSONDecoder().decode([String: JSONValue].self, from: AgentInstancesClient.patchBody(dto, baseUpdatedAt: 7))
+        #expect(body["baseUpdatedAt"] == .number(7))
+        let api = StubbedAPI { _ in
+            StubRegistry.Reply(status: 409, body: Data(##"{"error":{"code":"agent_conflict","message":"Changed"}}"##.utf8))
+        }
+        let refusal = AgentRefused(code: .agentConflict, message: "Changed")
+        await #expect(throws: refusal) { try await client(api).update(id: "a1", patch: dto, baseUpdatedAt: 7, tokens: tokens) }
+        #expect(refusal.localizedDescription == "Changed")
+        #expect(AgentRefused.read(Data(##"{"error":{"code":"other"}}"##.utf8), status: 409) == nil)
+    }
+
     @Test func theDefaultClientTalksToAnyRouter() {
         #expect(
             AgentInstancesClient(sessionToken: { "eyJ.session" }).config.baseURL

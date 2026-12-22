@@ -75,12 +75,17 @@ enum AgentStatus: String, Codable, CaseIterable, Sendable {
     case active, paused
 }
 
-/// The server's caps. The app checks them first, so a limit is said while the user types and not at the next sync.
+/// The server's caps. The app checks them first, so a limit is said while the user types and not at the next sync. Lengths
+/// are UTF-16 units, as the server counts them.
 enum AgentLimits {
     static let nameLength = 120
     static let descriptionLength = 2_000
+    static let setupBytes = 64 * 1024
     static let memoryLength = 2_000
     static let memoryItems = 500
     static let schedules = 10
+    static let scheduleTitleLength = 120
+    static let schedulePromptLength = 4_000
     static let intervalMinutes = 60
+    static let intervalMinutesMax = 366 * 24 * 60
 }

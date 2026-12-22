@@ -27,6 +27,9 @@ final class AgentStore {
     /// Agents with a run that waits for the user's answer.
     private(set) var waitingAgentIDs: Set<String> = []
     private var exchange = AgentSyncState.idle(last: nil)
+    /// The id of the signed-in account, nil until a session told it. Kept for the next launch, so what belongs to which
+    /// account is known offline too.
+    private var knownAccountID: String?
     /// Read by every query and raised by every change, so a view that reads through the store follows it.
     private var revision = 0
 
@@ -34,18 +37,92 @@ final class AgentStore {
     @ObservationIgnored private var context: ModelContext?
     private let client: AgentInstancesClient?
     private let tokens: (any TokenStoring)?
+    @ObservationIgnored private let hints: UserDefaults?
+    /// Counts sign-ins and sign-outs, so a sync that began under another account knows that it is over.
+    @ObservationIgnored private var sessionCount = 0
+    /// No automatic sync before this moment. An older server that refuses is not asked again and again.
+    @ObservationIgnored private var nextAutomaticSync = Date.distantPast
+
+    static let accountHintKey = "agents.accountID"
 
     /// Without a client nothing leaves the device (previews and demo data).
-    init(client: AgentInstancesClient? = nil, tokens: (any TokenStoring)? = nil, context: ModelContext? = nil) {
+    init(
+        client: AgentInstancesClient? = nil, tokens: (any TokenStoring)? = nil, hints: UserDefaults? = nil,
+        context: ModelContext? = nil
+    ) {
         self.client = client
         self.tokens = tokens
+        self.hints = hints
         self.context = context
+        knownAccountID = hints?.string(forKey: Self.accountHintKey)
+        keepUnownedAgentsLocal()
         refresh()
     }
 
     func attach(_ context: ModelContext) {
         self.context = context
+        keepUnownedAgentsLocal()
         refresh()
+    }
+
+    // MARK: - Account
+
+    /// Whose the agents and shared items made now are: nil while signed out, `AgentOwner.unclaimed` while the id of the
+    /// signed-in account is not known yet.
+    private var owner: String? { isSignedIn() ? knownAccountID ?? AgentOwner.unclaimed : nil }
+
+    /// The agent is saved to an account that is not the signed-in one. It stays on this device as it is: nothing of it is
+    /// read, sent or deleted on AnyRouter until its own account signs in again.
+    func belongsToAnotherAccount(_ id: String) -> Bool {
+        guard let saved = agent(id)?.accountID, let owner, owner != AgentOwner.unclaimed else { return false }
+        return saved != owner
+    }
+
+    /// Called at every sign-in and sign-out. What was made for an account that never became known turns local, so it does
+    /// not go to the next one.
+    func accountChanged(signedIn: Bool) {
+        sessionCount += 1
+        remember(nil)
+        for record in stored(AgentInstanceRecord.self) where record.accountID == AgentOwner.unclaimed { makeLocal(record) }
+        for item in stored(AgentMemoryItem.self) where item.accountID == AgentOwner.unclaimed {
+            item.accountID = nil
+            // Its agent keeps it. Shared with all agents it could reach the next account.
+            if item.agentID == nil { context?.delete(item) } else { item.scopeRaw = AgentMemoryScope.agent.rawValue }
+        }
+        exchange = exchange == .syncing ? .syncing : .idle(last: nil)
+        nextAutomaticSync = .distantPast
+        try? context?.save()
+        refresh()
+        if signedIn { Task { await sync() } }
+    }
+
+    private func remember(_ account: String?) {
+        knownAccountID = account
+        hints?.set(account, forKey: Self.accountHintKey)
+    }
+
+    /// Gives what was made since the sign-in to the account, now that its id is known.
+    private func claim(for account: String) {
+        remember(account)
+        for record in stored(AgentInstanceRecord.self) where record.accountID == AgentOwner.unclaimed { record.accountID = account }
+        for item in stored(AgentMemoryItem.self) where item.accountID == AgentOwner.unclaimed { item.accountID = account }
+    }
+
+    /// An agent that is marked as saved and has no account (only builds that were never released wrote one) is an agent of
+    /// this device.
+    private func keepUnownedAgentsLocal() {
+        for record in stored(AgentInstanceRecord.self) where record.accountID == nil && record.setup.sync { makeLocal(record) }
+        try? context?.save()
+    }
+
+    private func makeLocal(_ record: AgentInstanceRecord) {
+        if record.deletedAt != nil {
+            context?.delete(record)
+            return
+        }
+        (record.accountID, record.base, record.isCopyDeletionPending) = (nil, nil, false)
+        record.setup.sync = false
+        for item in items(of: record.id) where item.scope == .agent { item.isLocalOnly = true }
     }
 
     // MARK: - Agents
@@ -67,10 +144,12 @@ final class AgentStore {
     @discardableResult
     func create(_ draft: AgentDraft, now: Date = Date()) throws -> AgentInstanceRecord {
         let clean = try draft.validated()
+        if clean.setup.sync, owner == nil { throw AgentStoreError.signInFirst }
         return try change { context in
             let record = AgentInstanceRecord(
                 id: UUID().uuidString.lowercased(), name: clean.name, createdAt: now, updatedAt: now, isDirty: true)
             clean.write(to: record)
+            if clean.setup.sync { record.accountID = owner }
             context.insert(record)
             return record
         }
@@ -107,7 +186,7 @@ final class AgentStore {
         let record = try owned(id)
         try change { context in
             try AgentParts.remove(of: id, in: context)
-            if record.base == nil, !record.setup.sync {
+            if record.accountID == nil {
                 context.delete(record)
             } else {
                 record.deletedAt = now
@@ -133,10 +212,20 @@ final class AgentStore {
 
     private func setSaving(_ isOn: Bool, on id: String, deletingCopy: Bool, now: Date) throws {
         let record = try owned(id)
+        if isOn, record.accountID == nil, owner == nil { throw AgentStoreError.signInFirst }
+        if isOn, belongsToAnotherAccount(id) { throw AgentStoreError.otherAccount }
         try change { context in
             record.setup.sync = isOn
             record.isCopyDeletionPending = deletingCopy && record.base != nil
-            for item in try AgentParts.memory(of: id, in: context) { item.isLocalOnly = !isOn }
+            if isOn { record.accountID = record.accountID ?? owner } else if record.base == nil { record.accountID = nil }
+            // A shared item that AnyRouter has belongs to all agents there, so it stays saved without this one.
+            for item in try AgentParts.memory(of: id, in: context) where item.scope == .agent || item.baseUpdatedAt == nil {
+                if item.scope == .user {
+                    guard item.accountID == nil || item.accountID == owner else { continue }
+                    if isOn { item.accountID = owner }
+                }
+                item.isLocalOnly = !isOn
+            }
             Self.touch(record, now)
         }
     }
@@ -145,31 +234,62 @@ final class AgentStore {
     func hasUnsentChanges(_ id: String) -> Bool {
         guard let record = agent(id) else { return false }
         guard record.setup.sync else { return record.isCopyDeletionPending }
-        let owner: String? = id
-        let items = fetch(#Predicate<AgentMemoryItem> { $0.agentID == owner && $0.isDirty }, by: SortDescriptor(\.createdAt))
+        let items = self.items(of: id).filter(\.isDirty)
         let schedules = fetch(
             #Predicate<AgentScheduleRecord> { $0.agentID == id && $0.isDirty }, by: SortDescriptor(\.createdAt))
         let runs = fetch(#Predicate<AgentInstanceRun> { $0.agentID == id && $0.isDirty }, by: SortDescriptor(\.startedAt))
         return record.isDirty || !(items.isEmpty && schedules.isEmpty && runs.isEmpty)
     }
 
+    /// The sync of a launch and of a return to the app: at most one in five minutes, and one in half an hour after a server
+    /// that refused something. A sign-in and `sync()` do not wait.
+    func syncIfDue(now: Date = Date()) async {
+        guard now >= nextAutomaticSync else { return }
+        await sync(now: now)
+    }
+
     /// Reads and sends what changed. It does nothing signed out, and never throws: `syncState` says how it went.
-    func sync() async {
+    func sync(now: Date = Date()) async {
         guard let client, let tokens, let context, isSignedIn(), exchange != .syncing else { return }
         exchange = .syncing
+        nextAutomaticSync = now.addingTimeInterval(300)
+        let session = sessionCount
         do {
-            try await AgentSyncer(client: client, tokens: tokens, context: context).run()
-            exchange = .idle(last: Date())
+            let account = try await client.accountID()
+            if session == sessionCount {
+                claim(for: account)
+                try await AgentSyncer(client: client, tokens: tokens, context: context, account: account).run()
+            }
+            exchange = .idle(last: now)
         } catch {
-            exchange = .failed(error.localizedDescription)
+            exchange = .failed(Self.words(for: error))
+            if AgentSyncer.isRefusal(error) { nextAutomaticSync = now.addingTimeInterval(1_800) }
         }
         refresh()
+        // Another account signed in meanwhile, and its own sync found this one still going.
+        if session != sessionCount {
+            exchange = .idle(last: nil)
+            await sync(now: now)
+        }
+    }
+
+    /// A server that does not know a field or a route yet answers 400 or 404, and its words are not for a user.
+    private static func words(for error: any Error) -> String {
+        switch error {
+        case AnyRouterError.http(status: 400, message: _), AnyRouterError.http(status: 404, message: _):
+            "AnyRouter did not take some changes. They stay on this device and are sent again later."
+        default: error.localizedDescription
+        }
     }
 
     /// Stores a credential for the agent on AnyRouter. It is write-only there and is never kept on the device.
     func setCredential(_ secret: String, hint: String?, for id: String) async throws {
-        guard try owned(id).base != nil, let client, let tokens else { throw AgentStoreError.notSaved }
-        try await client.putAuth(id: id, secret: secret, hint: hint, tokens: tokens)
+        let saved = try owned(id)
+        guard saved.base != nil, let account = saved.accountID, let client, let tokens else { throw AgentStoreError.notSaved }
+        guard isSignedIn() else { throw AgentStoreError.signInFirst }
+        guard !belongsToAnotherAccount(id) else { throw AgentStoreError.otherAccount }
+        // The request goes out only with a session of the agent's own account.
+        try await client.acting(as: account).putAuth(id: id, secret: secret, hint: hint, tokens: tokens)
         let record = try owned(id)
         try change { _ in
             record.authConfigured = true
@@ -225,7 +345,8 @@ final class AgentStore {
 
     // MARK: - Memory
 
-    /// What the agent remembers and what all agents share, latest change first.
+    /// What the agent remembers and what all agents share, latest change first. This is also what a prompt may use: a shared
+    /// item of another account is not in it.
     func memory(for id: String) -> [AgentMemoryItem] {
         visible(to: id)
     }
@@ -233,7 +354,7 @@ final class AgentStore {
     /// No agent sees only the shared items.
     private func visible(to id: String?) -> [AgentMemoryItem] {
         fetch(#Predicate<AgentMemoryItem> { $0.deletedAt == nil }, by: SortDescriptor(\.updatedAt, order: .reverse))
-            .filter { $0.scope == .user || $0.agentID == id }
+            .filter { $0.scope == .user ? $0.accountID == nil || $0.accountID == owner : $0.agentID == id }
     }
 
     @discardableResult
@@ -247,7 +368,8 @@ final class AgentStore {
         guard known.count(where: { $0.scope == scope }) < AgentLimits.memoryItems else { throw AgentStoreError.memoryFull }
         return try change { context in
             let item = AgentMemoryItem(
-                agentID: id, scope: scope, kind: kind, text: clean, source: source, isLocalOnly: !record.setup.sync, now: now)
+                agentID: id, scope: scope, kind: kind, text: clean, source: source, accountID: scope == .user ? owner : nil,
+                isLocalOnly: !record.setup.sync, now: now)
             context.insert(item)
             return item
         }
@@ -283,7 +405,7 @@ final class AgentStore {
         func fold(_ text: String) -> String { text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw AgentStoreError.memoryEmpty }
-        guard clean.count <= AgentLimits.memoryLength else { throw AgentStoreError.tooLong(limit: AgentLimits.memoryLength) }
+        guard clean.utf16.count <= AgentLimits.memoryLength else { throw AgentStoreError.tooLong(limit: AgentLimits.memoryLength) }
         guard !known.contains(where: { fold($0.text) == fold(clean) }) else { throw AgentStoreError.memoryDuplicate }
         return clean
     }
@@ -335,9 +457,9 @@ final class AgentStore {
     }
 
     func deleteSchedule(_ record: AgentScheduleRecord, now: Date = Date()) throws {
-        let isSaved = agent(record.agentID)?.setup.sync == true
+        let isLocal = agent(record.agentID)?.accountID == nil
         try change { context in
-            if record.baseUpdatedAt == nil, !isSaved {
+            if record.baseUpdatedAt == nil, isLocal {
                 context.delete(record)
             } else {
                 record.deletedAt = now
@@ -350,6 +472,8 @@ final class AgentStore {
     private static func prompt(of draft: AgentScheduleDraft) throws -> String {
         let prompt = draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else { throw AgentStoreError.promptMissing }
+        for (text, limit) in [(draft.title, AgentLimits.scheduleTitleLength), (prompt, AgentLimits.schedulePromptLength)]
+        where text.utf16.count > limit { throw AgentStoreError.tooLong(limit: limit) }
         return prompt
     }
 
@@ -382,6 +506,15 @@ final class AgentStore {
         let waiting = AgentInstanceRunStatus.waitingApproval.rawValue
         let runs = fetch(#Predicate<AgentInstanceRun> { $0.statusRaw == waiting }, by: SortDescriptor(\.startedAt))
         waitingAgentIDs = Set(runs.map(\.agentID))
+    }
+
+    private func items(of id: String) -> [AgentMemoryItem] {
+        let agent: String? = id
+        return fetch(#Predicate<AgentMemoryItem> { $0.agentID == agent }, by: SortDescriptor(\.createdAt))
+    }
+
+    private func stored<T: PersistentModel>(_ type: T.Type) -> [T] {
+        (try? context?.fetch(FetchDescriptor<T>())) ?? []
     }
 
     /// Empty before a context is attached.

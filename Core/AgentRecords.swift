@@ -1,6 +1,13 @@
 import Foundation
 import SwiftData
 
+/// Whose an agent or a shared memory item is, beside an account id and nil for this device only.
+enum AgentOwner {
+    /// The signed-in account, before its id is known. The first sync writes the id; a sign-out before that makes the
+    /// record local, so it never goes to the next account.
+    static let unclaimed = ""
+}
+
 enum AgentMemoryScope: String, Codable, CaseIterable, Sendable {
     /// Belongs to one agent.
     case agent
@@ -29,12 +36,15 @@ enum AgentMemorySource: String, Codable, CaseIterable, Sendable {
     var isDirty: Bool = true
     /// `updatedAt` of the server's copy this record last held. Nil until the item has reached the server.
     var baseUpdatedAt: Int64?
+    /// For a shared item, the account that was signed in when it was written; nil when nobody was. An item with an owner is
+    /// shown, used and sent only while that account is signed in.
+    var accountID: String?
     /// Written under an agent that is not saved to AnyRouter: a shared item does not leave through another agent.
     var isLocalOnly: Bool = false
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String?, scope: AgentMemoryScope, kind: String, text: String,
-        source: AgentMemorySource, isLocalOnly: Bool = false, now: Date = Date()
+        source: AgentMemorySource, accountID: String? = nil, isLocalOnly: Bool = false, now: Date = Date()
     ) {
         self.id = id
         self.agentID = agentID
@@ -42,6 +52,7 @@ enum AgentMemorySource: String, Codable, CaseIterable, Sendable {
         self.kind = kind
         self.text = text
         self.sourceRaw = source.rawValue
+        self.accountID = accountID
         self.isLocalOnly = isLocalOnly
         self.createdAt = now
         self.updatedAt = now

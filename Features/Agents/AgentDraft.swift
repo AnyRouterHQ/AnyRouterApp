@@ -26,10 +26,11 @@ struct AgentDraft: Equatable, Sendable {
         clean.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         clean.summary = summary.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.name.isEmpty else { throw AgentStoreError.nameMissing }
-        guard clean.name.count <= AgentLimits.nameLength else { throw AgentStoreError.tooLong(limit: AgentLimits.nameLength) }
-        guard clean.summary.count <= AgentLimits.descriptionLength else {
+        guard clean.name.utf16.count <= AgentLimits.nameLength else { throw AgentStoreError.tooLong(limit: AgentLimits.nameLength) }
+        guard clean.summary.utf16.count <= AgentLimits.descriptionLength else {
             throw AgentStoreError.tooLong(limit: AgentLimits.descriptionLength)
         }
+        guard try JSONEncoder().encode(setup.document).count <= AgentLimits.setupBytes else { throw AgentStoreError.setupTooLong }
         return clean
     }
 
@@ -77,6 +78,9 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
     case paused
     case cannotRunYet
     case notSaved
+    case signInFirst
+    case otherAccount
+    case setupTooLong
 
     var errorDescription: String? {
         switch self {
@@ -93,6 +97,9 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
         case .paused: "This agent is paused. Resume it first."
         case .cannotRunYet: "Agents cannot run by themselves in this version. Open the agent's chat and send a message."
         case .notSaved: "Save this agent to AnyRouter first."
+        case .signInFirst: "Sign in to save agents to AnyRouter."
+        case .otherAccount: "This agent is saved to another AnyRouter account. Sign in to that account to sync it."
+        case .setupTooLong: "The goal and the instructions are too long together. Shorten one of them."
         }
     }
 }

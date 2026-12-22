@@ -219,7 +219,7 @@ Open: Moonshine streaming STT for Vietnamese and English once the language is kn
 
 **Persistent agents** (`docs/research/persistent-agents.md`)
 
-- PA2 Client and sync for memory items, runs and schedules, and `baseUpdatedAt` conflicts. Built: the records, `AgentStore` (every read and write of the UI) and the sync of the agents themselves. Nothing calls `AgentStore.sync` at launch yet.
+- PA2 Client and sync for memory items, runs and schedules. Built: the records, `AgentStore` (every read and write of the UI) and the sync of the agents themselves. An agent belongs to the account it is saved to (`AgentInstanceRecord.accountID`); `AgentStore` syncs after launch, at a sign-in and on return to the app, at most once in 5 minutes, 30 after a refusal.
 - PA3 `AgentRunner`: background tasks, notifications, approvals that wait, limits, the "Run agent" intent.
 - PA4 Agents UI: list, create and edit, chat, memory, schedules, run history.
 - PA5 Memory tidy.

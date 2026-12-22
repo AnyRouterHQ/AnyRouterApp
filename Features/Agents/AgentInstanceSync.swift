@@ -7,7 +7,8 @@ struct AgentInstanceSync: Equatable, Sendable, Identifiable {
     /// `updatedAt` of the server's document this record last held. Nil until the agent has reached the server.
     var baseUpdatedAt: Int64?
     var isDirty = false
-    /// "Save to AnyRouter" is off: a listing changes nothing here, and a copy kept on the server is not read back.
+    /// "Save to AnyRouter" is off, or the agent is not of the signed-in account: a listing changes nothing here, and a copy
+    /// on the server is not read back.
     var isOff = false
     /// Non-nil while a local delete is waiting to reach the server; the value is the delete time.
     var deletedAt: Int64? = nil
@@ -57,12 +58,21 @@ enum AgentInstanceMerge {
     }
 }
 
-/// One exchange with AnyRouter: reads what changed there, merges it in, then pushes what changed here.
+/// One exchange with AnyRouter for one account: reads what changed there, merges it in, then pushes what changed here.
+/// Agents of another account, and agents of this device only, are never read, sent or removed.
 @MainActor
 struct AgentSyncer {
     let client: AgentInstancesClient
     let tokens: any TokenStoring
     let context: ModelContext
+    let account: String
+
+    init(client: AgentInstancesClient, tokens: any TokenStoring, context: ModelContext, account: String) {
+        self.client = client.acting(as: account)
+        self.tokens = tokens
+        self.context = context
+        self.account = account
+    }
 
     /// Whatever was read or sent before a failure is kept.
     func run() async throws {
@@ -72,10 +82,20 @@ struct AgentSyncer {
         if let failure { throw failure }
     }
 
-    /// An answer that refuses one agent does not stop the others; the last refusal is thrown at the end. No network or no
-    /// session stops the exchange. What was not sent stays waiting on the device.
+    /// The server answered and said no to this one request. No network, no session and "too many requests" are not that:
+    /// they stop the exchange.
+    static func isRefusal(_ error: any Error) -> Bool {
+        switch error {
+        case AnyRouterError.http(status: 429, message: _): false
+        case is AgentRefused, AnyRouterError.http, AnyRouterError.badResponse: true
+        default: false
+        }
+    }
+
+    /// An answer that refuses one agent does not stop the others; the last refusal is thrown at the end. What was not sent
+    /// stays waiting on the device.
     private func exchange() async throws {
-        var refusal: AnyRouterError?
+        var refusal: (any Error)?
         let listing = try await list()
         let plan = AgentInstanceMerge.plan(remote: listing.items, isComplete: listing.isComplete, local: try states())
         for record in try records() where plan.toPurge.contains(record.id) { try remove(record) }
@@ -83,17 +103,17 @@ struct AgentSyncer {
         for id in plan.toFetch + plan.toConfirm {
             do {
                 try await fetch(id)
-            } catch let error as AnyRouterError {
+            } catch where Self.isRefusal(error) {
                 unread.insert(id)
                 refusal = error
             }
         }
         // An agent whose newer copy could not be read is not pushed: the push would replace what was not seen.
-        let waiting = try records().filter(Self.isWaiting).map(\.id)
+        let waiting = try records().filter(isWaiting).map(\.id)
         for id in waiting where !unread.contains(id) {
             do {
                 try await push(id)
-            } catch let error as AnyRouterError {
+            } catch where Self.isRefusal(error) {
                 refusal = error
             }
         }
@@ -112,7 +132,11 @@ struct AgentSyncer {
         return (all, false)
     }
 
-    private func records() throws -> [AgentInstanceRecord] { try context.fetch(FetchDescriptor<AgentInstanceRecord>()) }
+    /// The agents of this account.
+    private func records() throws -> [AgentInstanceRecord] {
+        let owner: String? = account
+        return try context.fetch(FetchDescriptor(predicate: #Predicate<AgentInstanceRecord> { $0.accountID == owner }))
+    }
 
     private func stored(_ id: String) throws -> AgentInstanceRecord? { try records().first { $0.id == id } }
 
@@ -122,16 +146,16 @@ struct AgentSyncer {
     }
 
     private func states() throws -> [AgentInstanceSync] {
-        try records().map { record in
+        try context.fetch(FetchDescriptor<AgentInstanceRecord>()).map { record in
             AgentInstanceSync(
                 id: record.id, baseUpdatedAt: record.base?.updatedAt, isDirty: record.isDirty,
-                isOff: record.deletedAt == nil && !record.setup.sync,
+                isOff: record.accountID != account || (record.deletedAt == nil && !record.setup.sync),
                 deletedAt: record.deletedAt.map { AgentInstanceClock.millis(from: $0) })
         }
     }
 
     /// With saving off only a delete is sent: it holds nothing but an id the server already has.
-    private static func isWaiting(_ record: AgentInstanceRecord) -> Bool {
+    private func isWaiting(_ record: AgentInstanceRecord) -> Bool {
         record.deletedAt != nil || record.isCopyDeletionPending || (record.isDirty && record.setup.sync)
     }
 
@@ -141,7 +165,10 @@ struct AgentSyncer {
         do {
             let remote = try await client.get(id: id, tokens: tokens)
             guard let record = try stored(id) else {
-                context.insert(AgentInstanceRecord.make(from: remote))
+                let record = AgentInstanceRecord.make(from: remote)
+                record.accountID = account
+                record.keepSaving()
+                context.insert(record)
                 return
             }
             if let deletedAt = record.deletedAt {
@@ -151,6 +178,7 @@ struct AgentSyncer {
             // Saving was switched off while the answer was on its way: the server's copy no longer counts here.
             guard record.setup.sync else { return }
             record.merge(remote)
+            record.keepSaving()
         } catch AnyRouterError.http(status: 404, message: _) {
             // Deleted on another device. An edit made here since then keeps the agent, and the next push creates it again.
             guard let record = try stored(id) else { return }
@@ -161,7 +189,7 @@ struct AgentSyncer {
     /// Sends one agent's waiting change. Every answer merges against what was sent, so an edit made while the request was
     /// out stays and stays dirty. The record is looked up again after each answer: it may be gone.
     private func push(_ id: String) async throws {
-        guard let waiting = try stored(id), Self.isWaiting(waiting) else { return }
+        guard let waiting = try stored(id), isWaiting(waiting) else { return }
         if waiting.deletedAt != nil || waiting.isCopyDeletionPending {
             do {
                 try await client.delete(id: id, tokens: tokens)
@@ -178,15 +206,34 @@ struct AgentSyncer {
             // A retried create answers with the row the first try made. It may lack edits made since, so they stay dirty.
             try stored(id)?.merge(saved, base: saved.hasSameContent(as: sent) ? sent : saved)
         }
+        do {
+            try await update(id)
+        } catch let conflict as AgentRefused where conflict.code == .agentConflict {
+            // Another device was faster. Its change is merged in, and the result goes out once; a second conflict in the
+            // same moment waits for the next sync.
+            try await fetch(id)
+            try await update(id)
+        }
+    }
+
+    private func update(_ id: String) async throws {
         guard let changed = try stored(id), changed.isDirty, changed.deletedAt == nil, changed.setup.sync else { return }
         let sent = changed.makeDTO()
         do {
-            let saved = try await client.update(id: id, patch: sent, tokens: tokens)
+            let saved = try await client.update(
+                id: id, patch: sent, baseUpdatedAt: changed.base?.updatedAt, tokens: tokens)
             try stored(id)?.merge(saved, base: sent)
         } catch AnyRouterError.http(status: 404, message: _) {
             // Deleted on another device while it was edited here. The edit keeps the agent: the next sync creates it again.
             if let record = try stored(id) { try AgentParts.forgetServer(of: record, in: context) }
         }
+    }
+}
+
+private extension AgentInstanceRecord {
+    /// The switch belongs to this device. A document from elsewhere that says "off" does not turn it off here.
+    func keepSaving() {
+        if !setup.sync { setup.sync = true }
     }
 }
 
@@ -226,6 +273,7 @@ enum AgentParts {
     /// again it starts over as a new one. Deletes that were waiting are done.
     static func forgetServer(of record: AgentInstanceRecord, in context: ModelContext) throws {
         record.base = nil
+        if !record.setup.sync { record.accountID = nil }
         record.isDirty = true
         record.isCopyDeletionPending = false
         for item in try memory(of: record.id, in: context) where item.scope == .agent {

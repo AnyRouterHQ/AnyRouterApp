@@ -14,7 +14,7 @@ struct AgentStoreTests {
         context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         let api = server.makeAPI()
         store = AgentStore(
-            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" }),
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { [server] in server.session() }),
             tokens: FakeTokens("sk-ar-test"), context: context)
         store.isSignedIn = { true }
     }
@@ -47,12 +47,14 @@ struct AgentStoreTests {
         let empty = AgentStore()
         #expect(empty.agents.isEmpty && empty.memory(for: "a").isEmpty && empty.nextDue(for: "a") == nil)
         #expect(empty.syncState == .signedOut && !empty.newDraft().setup.sync)
-        #expect(throws: AgentStoreError.notReady) { try empty.create(draft()) }
+        #expect(throws: AgentStoreError.notReady) { try empty.create(draft(sync: false)) }
+        empty.accountChanged(signedIn: false)
         #expect(throws: AgentStoreError.notReady) { try empty.pause("a") }
         await empty.sync()
         empty.attach(context)
         #expect(throws: AgentStoreError.notFound) { try empty.pause("a") }
-        try empty.create(draft())
+        #expect(throws: AgentStoreError.signInFirst) { try empty.create(draft()) }
+        try empty.create(draft(sync: false))
         #expect(store.agents.count == 1)
     }
 
@@ -77,6 +79,10 @@ struct AgentStoreTests {
         var long = draft()
         long.summary = String(repeating: "a", count: 2_001)
         #expect(throws: AgentStoreError.tooLong(limit: 2_000)) { try store.create(long) }
+        long.summary = ""
+        long.setup.instructions = String(repeating: "a", count: AgentLimits.setupBytes)
+        #expect(throws: AgentStoreError.setupTooLong) { try store.create(long) }
+        #expect(throws: AgentStoreError.tooLong(limit: 120)) { try store.create(draft(String(repeating: "👩‍🚀", count: 40))) }
         #expect(store.agents.isEmpty)
     }
 
@@ -84,7 +90,7 @@ struct AgentStoreTests {
         let agent = try await savedAgent()
         let chat = try store.openThread(for: agent.id, now: now)
         var form = AgentDraft(agent)
-        #expect(form.name == "Bot" && form.summary.isEmpty && form.modelRef == "apple/foundation")
+        #expect(agent.accountID == "user_a" && form.name == "Bot" && form.summary.isEmpty && form.modelRef == "apple/foundation")
         form.name = "Renamed"
         form.summary = "What it does"
         form.setup.sync = false
@@ -174,6 +180,145 @@ struct AgentStoreTests {
         #expect(store.syncState == .signedOut && server.requests.count == sent)
     }
 
+    @Test func anAutomaticSyncWaitsAndLongerAfterARefusal() async throws {
+        await store.syncIfDue(now: now)
+        await store.syncIfDue(now: now.addingTimeInterval(299))
+        #expect(server.requests == ["GET"])
+        let agent = try store.create(draft())
+        await store.syncIfDue(now: now.addingTimeInterval(300))
+        #expect(store.syncState == .idle(last: now.addingTimeInterval(300)) && !agent.isDirty)
+        server.beOld()
+        try store.pause(agent.id)
+        await store.syncIfDue(now: now.addingTimeInterval(600))
+        guard case .failed(let words) = store.syncState else { Issue.record("\(store.syncState)"); return }
+        #expect(words.contains("stay on this device") && store.hasUnsentChanges(agent.id))
+        let sent = server.requests.count
+        await store.syncIfDue(now: now.addingTimeInterval(2_399))
+        #expect(server.requests.count == sent)
+        await store.syncIfDue(now: now.addingTimeInterval(2_400))
+        #expect(server.requests.count > sent)
+    }
+
+    // MARK: - Accounts
+
+    /// The sync that a sign-in starts runs in a task of its own.
+    private func signIn(_ account: String) async throws {
+        server.signIn(account)
+        store.isSignedIn = { true }
+        store.accountChanged(signedIn: true)
+        try await waitUntil { if case .idle(.some) = store.syncState { true } else { false } }
+    }
+
+    private func signOut() {
+        store.isSignedIn = { false }
+        store.accountChanged(signedIn: false)
+    }
+
+    private func waitUntil(_ isDone: () -> Bool) async throws {
+        for _ in 0..<500 where !isDone() { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(isDone())
+    }
+
+    @Test func theNextAccountSeesTheAgentsButSendsAndDeletesNothing() async throws {
+        let agent = try await savedAgent()
+        let gone = try store.create(draft("Gone")).id
+        await store.sync()
+        try store.delete(gone)
+        signOut()
+        #expect(store.syncState == .signedOut && !store.belongsToAnotherAccount(agent.id))
+        try await signIn("user_b")
+        #expect(store.agents.map(\.id) == [agent.id] && store.belongsToAnotherAccount(agent.id))
+        try store.pause(agent.id)
+        #expect(throws: AgentStoreError.otherAccount) { try store.startSaving(agent.id) }
+        await #expect(throws: AgentStoreError.otherAccount) { try await store.setCredential("s", hint: nil, for: agent.id) }
+        try store.stopSaving(agent.id, deletingCopy: true)
+        await store.sync()
+        #expect(agent.isCopyDeletionPending && agent.accountID == "user_a")
+        #expect(server.name(of: agent.id) == "Bot" && server.name(of: gone) == "Gone", "the deletes wait for their account")
+        signOut()
+        try await signIn("user_a")
+        #expect(server.name(of: agent.id) == nil && server.name(of: gone) == nil && agent.accountID == nil)
+    }
+
+    @Test func sharedMemoryStaysWithItsAccount() async throws {
+        let agent = try await savedAgent()
+        try store.addMemory("Lives in Hue", scope: .user, for: agent.id)
+        try store.addMemory("Likes tea", for: agent.id)
+        signOut()
+        #expect(store.memory(for: agent.id).map(\.text) == ["Likes tea"], "nobody is signed in, so it is nobody's to use")
+        let local = try store.create(draft("Local", sync: false))
+        try store.addMemory("The device is a tablet", scope: .user, for: local.id)
+        try await signIn("user_b")
+        #expect(store.memory(for: local.id).map(\.text) == ["The device is a tablet"])
+        try store.startSaving(local.id)
+        try store.addMemory("Lives in Hue", scope: .user, for: local.id)
+        #expect(store.memory(for: local.id).count == 2, "what A shared is not even a duplicate for B")
+        signOut()
+        try await signIn("user_a")
+        #expect(Set(store.memory(for: agent.id).map(\.text)) == ["Lives in Hue", "Likes tea"])
+    }
+
+    /// Signed in, but no session answered yet, so the app does not know as whom.
+    @Test func whatWasMadeForAnAccountThatNeverBecameKnownTurnsLocal() async throws {
+        let agent = try store.create(draft())
+        try store.addMemory("Lives in Hue", scope: .user, for: agent.id)
+        let gone = try store.create(draft("Gone"))
+        try store.addMemory("Has a cat", scope: .user, for: gone.id)
+        try store.delete(gone.id)
+        #expect(agent.accountID == AgentOwner.unclaimed && store.memory(for: agent.id).count == 2)
+        signOut()
+        #expect(agent.accountID == nil && !agent.setup.sync && store.agents.map(\.id) == [agent.id])
+        #expect(try context.fetch(FetchDescriptor<AgentMemoryItem>()).map(\.scope) == [.agent])
+        try await signIn("user_b")
+        #expect(server.name(of: agent.id) == nil && store.memory(for: agent.id).map(\.text) == ["Lives in Hue"])
+        #expect(throws: AgentStoreError.memoryDuplicate) { try store.addMemory("lives in hue", for: agent.id) }
+    }
+
+    @Test func theAccountIsKnownOfflineAfterItsFirstSync() async throws {
+        let hints = try #require(UserDefaults(suiteName: "agents-\(UUID().uuidString)"))
+        let api = server.makeAPI()
+        let first = AgentStore(
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { [server] in server.session() }),
+            tokens: FakeTokens("sk-ar-test"), hints: hints, context: context)
+        first.isSignedIn = { true }
+        await first.sync()
+        let second = AgentStore(hints: hints, context: context)
+        second.isSignedIn = { true }
+        #expect(try second.create(draft()).accountID == "user_a")
+        second.accountChanged(signedIn: false)
+        #expect(hints.string(forKey: AgentStore.accountHintKey) == nil)
+    }
+
+    @Test func anAccountThatSignsInDuringASyncGetsItsOwn() async throws {
+        server.put("a")
+        server.signIn("user_b")
+        server.put("b")
+        server.signIn("user_a")
+        let store = store
+        server.beforeNext("GET a") { server in
+            server.signIn("user_b")
+            DispatchQueue.main.sync { MainActor.assumeIsolated { store.accountChanged(signedIn: true) } }
+        }
+        await store.sync()
+        #expect(Set(store.agents.map(\.id)) == ["a", "b"])
+        #expect(store.agent("a")?.accountID == "user_a" && store.agent("b")?.accountID == "user_b")
+    }
+
+    @Test func anAgentMarkedAsSavedWithoutAnAccountIsLocal() throws {
+        let agent = AgentInstanceRecord.make(from: AgentInstanceDTO(id: "a", name: "Bot", updatedAt: 1))
+        let deleted = AgentInstanceRecord(id: "b", name: "Gone", isDirty: true, deletedAt: now)
+        context.insert(agent)
+        context.insert(deleted)
+        context.insert(AgentMemoryItem(agentID: "a", scope: .agent, kind: "fact", text: "Likes tea", source: .user))
+        store.attach(context)
+        #expect(store.agents.map(\.id) == ["a"] && !agent.setup.sync && agent.base == nil)
+        #expect(store.memory(for: "a").allSatisfy(\.isLocalOnly))
+        signOut()
+        #expect(throws: AgentStoreError.signInFirst) { try store.startSaving("a") }
+    }
+
+    // MARK: - Credential
+
     @Test func aCredentialGoesToTheServerAndOnlyItsHintStays() async throws {
         let api = StubbedAPI { request in
             let body = (try? JSONSerialization.jsonObject(with: agentRequestBody(request))) as? [String: String]
@@ -182,16 +327,23 @@ struct AgentStoreTests {
             return StubRegistry.Reply(status: isRight ? 200 : 400, body: Data("{}".utf8))
         }
         let store = AgentStore(
-            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" }),
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { agentSession("user_a") }),
             tokens: FakeTokens("sk-ar-test"), context: context)
         let agent = AgentInstanceRecord.make(from: AgentInstanceDTO(id: "a1", name: "Bot"))
+        agent.accountID = "user_a"
         context.insert(agent)
+        await #expect(throws: AgentStoreError.signInFirst) { try await store.setCredential("sk-secret", hint: nil, for: "a1") }
+        store.isSignedIn = { true }
         try await store.setCredential("sk-secret", hint: "hint", for: "a1")
         #expect(agent.authConfigured && agent.authHint == "hint")
         await #expect(throws: AnyRouterError.self) { try await store.setCredential("wrong", hint: nil, for: "a1") }
         #expect(agent.authHint == "hint")
         let local = try store.create(draft(sync: false))
         await #expect(throws: AgentStoreError.notSaved) { try await store.setCredential("sk-secret", hint: nil, for: local.id) }
+        agent.accountID = "user_b"
+        await #expect(throws: AgentInstancesClient.AccountChanged()) {
+            try await store.setCredential("sk-secret", hint: nil, for: "a1")
+        }
     }
 
     // MARK: - Chat and runs
@@ -303,6 +455,10 @@ struct AgentStoreTests {
         var empty = schedule()
         empty.prompt = " "
         #expect(throws: AgentStoreError.promptMissing) { try store.addSchedule(empty, for: agent.id) }
+        empty.prompt = String(repeating: "a", count: 4_001)
+        #expect(throws: AgentStoreError.tooLong(limit: 4_000)) { try store.addSchedule(empty, for: agent.id) }
+        (empty.prompt, empty.title) = ("Look", String(repeating: "a", count: 121))
+        #expect(throws: AgentStoreError.tooLong(limit: 120)) { try store.addSchedule(empty, for: agent.id) }
         #expect(throws: AgentStoreError.scheduleInvalid) { try store.addSchedule(schedule(.interval(minutes: 5)), for: agent.id) }
         for _ in 1..<AgentLimits.schedules { try store.addSchedule(schedule(), for: agent.id) }
         #expect(throws: AgentStoreError.schedulesFull) { try store.addSchedule(schedule(), for: agent.id) }
@@ -348,7 +504,7 @@ struct AgentStoreTests {
     @Test func everyErrorSaysWhatToDo() {
         let errors: [AgentStoreError] = [
             .notReady, .notFound, .nameMissing, .tooLong(limit: 120), .memoryEmpty, .memoryDuplicate, .memoryFull, .promptMissing,
-            .schedulesFull, .scheduleInvalid, .paused, .cannotRunYet, .notSaved,
+            .schedulesFull, .scheduleInvalid, .paused, .cannotRunYet, .notSaved, .signInFirst, .otherAccount, .setupTooLong,
         ]
         #expect(Set(errors.map(\.localizedDescription)).count == errors.count)
         #expect(AgentStoreError.tooLong(limit: 120).localizedDescription.contains("120"))

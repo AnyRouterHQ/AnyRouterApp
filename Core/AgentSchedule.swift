@@ -58,7 +58,8 @@ extension AgentScheduleRule: Codable {
         case .daily(let hour, let minute): return isTime(hour, minute)
         case .weekly(let weekdays, let hour, let minute):
             return !weekdays.isEmpty && weekdays.isSubset(of: 1...7) && isTime(hour, minute)
-        case .interval(let minutes): return minutes >= AgentLimits.intervalMinutes
+        case .interval(let minutes):
+            return (AgentLimits.intervalMinutes...AgentLimits.intervalMinutesMax).contains(minutes)
         }
     }
 }

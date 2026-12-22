@@ -39,6 +39,7 @@ struct RootView: View {
                 ) {
                     Task { await appState.models.refresh() }
                 }
+                if phase == .active, launchHandled { Task { await appState.agents.syncIfDue() } }
                 // A scene connected after launch has no override or tap recognizer yet.
                 if phase == .active {
                     WindowAppearance.apply(appState.settings.appearance)
@@ -101,6 +102,8 @@ struct RootView: View {
                 watchdog.mark("launch: shared catalog")
                 await appState.hub.refreshCatalog()
                 watchdog.mark("idle")
+                // Its own task: a slow network must not hold back the model.
+                Task { await appState.agents.syncIfDue() }
                 await warmSelectedModel()
             }
     }

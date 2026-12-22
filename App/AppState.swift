@@ -181,7 +181,13 @@ final class AppState {
         let auth = AnyRouterAuth(store: tokenStore, client: signer, restore: .deferred, hints: dependencies.hints)
         Perf.signposter.endInterval("launch.auth", authSignpost)
         let accountAdapter = AnyRouterAccountAdapter(auth: auth, telemetry: telemetry, cache: dependencies.hints)
-        auth.onSignedInChange = { [integrations, accountAdapter, modelStore] signedIn in
+        let agentStore = AgentStore(
+            client: AgentInstancesClient(sessionToken: { try await signer.sessionToken() }), tokens: tokenStore,
+            hints: dependencies.hints)
+        agentStore.isSignedIn = { auth.isSignedIn }
+        agents = agentStore
+        auth.onSignedInChange = { [integrations, accountAdapter, modelStore, agentStore] signedIn in
+            agentStore.accountChanged(signedIn: signedIn)
             _ = integrations.accountChanged(signedIn: signedIn)
             if !signedIn {
                 accountAdapter.forgetSignedInData()
@@ -203,8 +209,6 @@ final class AppState {
         deleteAccount = { try await accountClient.deleteAccount(tokens: tokenStore) }
         loadArtifactPreview = { try await ArtifactPreviewLoader().load($0, tokens: tokenStore) }
         account = accountAdapter
-        agents = AgentStore(client: AgentInstancesClient(sessionToken: { try await signer.sessionToken() }), tokens: tokenStore)
-        agents.isSignedIn = { accountAdapter.state.isSignedIn }
         let hubSignpost = Perf.signposter.beginInterval("launch.hub")
         // Voice models download on the same background session as chat models, so they finish while the app is away.
         let downloads = ModelDownloadManager(telemetry: telemetry)

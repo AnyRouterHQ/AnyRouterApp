@@ -126,6 +126,9 @@ enum AgentInstanceClock {
     var lastSyncedAt: Date?
     /// The document as the server last had it, as JSON. Nil until the agent has reached the server.
     var baseJSON: Data?
+    /// The AnyRouter account the agent is saved to. Nil for an agent of this device only, `AgentOwner.unclaimed` until the
+    /// signed-in account is known. Only a sync of that account reads, sends or deletes anything for it.
+    var accountID: String?
     /// The user stopped saving the agent and asked for its copy on AnyRouter to be deleted; the server has not confirmed yet.
     var isCopyDeletionPending: Bool = false
 

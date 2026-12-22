@@ -31,6 +31,17 @@ Rules:
   agent stays whole on this device. Other devices then lose the agent, unless they hold an edit that was not sent. Turning
   saving on again merges with a kept copy, or creates a new one. The switch belongs to one device: it is not sent.
   Deleting the agent itself deletes its copy too, also while saving is off; that request holds only the id.
+- **An agent is saved to one account.** Its account id is written when saving is turned on (`AgentInstanceRecord.accountID`)
+  and does not change. Only while that account is signed in does the app read, send or delete anything for the agent or its
+  memory, runs and schedules, or write its credential. With another account, or none, the agent stays on the device as it is:
+  a 404 does not remove it, it is not created again, and its edits and deletes wait for its own account. Each request checks the
+  account of the session it carries, so a sync that is going while somebody else signs in stops.
+  - An agent without an account is an agent of the device. Turning saving on writes the signed-in account.
+  - A shared (`user`) memory item belongs to the account that was signed in when it was written. It is shown, put in a prompt
+    and sent only while that account is signed in. One written while signed out belongs to the device, until the agent it was
+    written under is saved.
+  - Something made before the app knows the id of the signed-in account waits for the first sync. If the person signs out
+    first, the agent turns local, and a shared item becomes a memory of its own agent only.
 - **An agent chat is a chat.** Setting `ThreadRecord.agentID` reuses the composer, tools, approvals, compaction and the
   resumable run. No second chat screen.
 

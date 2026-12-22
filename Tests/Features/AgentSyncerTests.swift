@@ -10,11 +10,18 @@ struct AgentSyncerTests {
 
     init() throws { context = ModelContext(try ModelContainer.anyRouter(inMemory: true)) }
 
-    private func makeSyncer(tokens: FakeTokens = FakeTokens("sk-ar-test")) -> AgentSyncer {
+    private func makeSyncer(tokens: FakeTokens = FakeTokens("sk-ar-test"), account: String = "user_a") -> AgentSyncer {
         let api = server.makeAPI()
         return AgentSyncer(
-            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { "eyJ.session" }),
-            tokens: tokens, context: context)
+            client: AgentInstancesClient(config: api.config, session: api.session, sessionToken: { [server] in server.session() }),
+            tokens: tokens, context: context, account: account)
+    }
+
+    /// An agent made on this device and saved to the signed-in account, before its first sync.
+    private func insertNew(_ id: String, name: String) {
+        let agent = AgentInstanceRecord(id: id, name: name, isDirty: true)
+        agent.accountID = "user_a"
+        context.insert(agent)
     }
 
     private func records() throws -> [AgentInstanceRecord] { try context.fetch(FetchDescriptor<AgentInstanceRecord>()) }
@@ -110,7 +117,7 @@ struct AgentSyncerTests {
         server.put("old")
         let syncer = makeSyncer()
         try await syncer.run()
-        context.insert(AgentInstanceRecord(id: "new", name: "New", isDirty: true))
+        insertNew("new", name: "New")
         try record("old")?.deletedAt = Date()
         try await syncer.run()
         #expect(server.name(of: "new") == "New" && server.name(of: "old") == nil)
@@ -122,7 +129,7 @@ struct AgentSyncerTests {
     @Test func aRetriedCreateSendsTheEditsMadeSince() async throws {
         server.put("a", name: "First try")
         server.leaveOutOfTheList("a")
-        context.insert(AgentInstanceRecord(id: "a", name: "Edited since", isDirty: true))
+        insertNew("a", name: "Edited since")
         try await makeSyncer().run()
         #expect(server.requests == ["GET", "POST", "PATCH a"])
         #expect(server.name(of: "a") == "Edited since")
@@ -163,7 +170,7 @@ struct AgentSyncerTests {
         let noSession = AgentSyncer(
             client: AgentInstancesClient(
                 config: api.config, session: api.session, sessionToken: { throw ClerkSignInFailure.message("ended") }),
-            tokens: FakeTokens("sk-ar-test"), context: context)
+            tokens: FakeTokens("sk-ar-test"), context: context, account: "user_a")
         await #expect(throws: AgentInstancesClient.SessionNeeded()) { try await noSession.run() }
         #expect(server.requests.isEmpty)
     }
@@ -184,6 +191,109 @@ struct AgentSyncerTests {
         context.insert(schedule)
         return try #require(try record("a"))
     }
+
+    // MARK: - Versions
+
+    @Test func twoDevicesThatPatchFromTheSameCopyBothKeepTheirChange() async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        agent.icon = "bolt"
+        agent.isDirty = true
+        // The other device writes after this one has read the list.
+        server.beforeNext("PATCH a") { $0.put("a", name: "Renamed elsewhere", config: ["goal": .string("g")]) }
+        try await syncer.run()
+        #expect(Array(server.requests.suffix(3)) == ["PATCH a", "GET a", "PATCH a"])
+        #expect(server.name(of: "a") == "Renamed elsewhere" && agent.name == "Renamed elsewhere")
+        #expect(agent.icon == "bolt" && !agent.isDirty)
+    }
+
+    @Test func anOlderServerLeavesTheEditWaiting() async throws {
+        let syncer = makeSyncer()
+        let agent = try await syncedAgent(syncer)
+        server.beOld()
+        agent.name = "Edited"
+        agent.isDirty = true
+        await #expect(throws: AnyRouterError.http(status: 400, message: "Refused 400")) { try await syncer.run() }
+        #expect(server.requests.filter { $0 == "PATCH a" }.count == 1, "asked once, not again and again")
+        #expect(agent.isDirty && agent.name == "Edited" && server.name(of: "a") == "Bot")
+        server.beOld(false)
+        try await syncer.run()
+        #expect(!agent.isDirty && server.name(of: "a") == "Edited")
+    }
+
+    @Test func tooManyRequestsStopsTheSync() async throws {
+        server.put("a")
+        server.put("b")
+        server.refuse("GET a", status: 429)
+        server.refuse("GET b", status: 429)
+        await #expect(throws: AnyRouterError.http(status: 429, message: "Refused 429")) { try await makeSyncer().run() }
+        #expect(server.requests.count == 2)
+    }
+
+    @Test func aDocumentThatSaysOffDoesNotTurnSavingOffHere() async throws {
+        server.put("a", config: ["sync": .bool(false)])
+        let syncer = makeSyncer()
+        try await syncer.run()
+        let agent = try #require(try record("a"))
+        #expect(agent.setup.sync && !agent.isDirty && agent.accountID == "user_a")
+        server.put("a", name: "Renamed", config: ["sync": .bool(false)])
+        try await syncer.run()
+        #expect(agent.setup.sync && agent.name == "Renamed")
+    }
+
+    // MARK: - Accounts
+
+    /// A signs out and B signs in. What A saved, edited, made and deleted stays on the device, and none of it reaches B.
+    @Test func anotherAccountLeavesTheAgentsAlone() async throws {
+        server.put("clean")
+        server.put("edited")
+        server.put("deleted")
+        try await makeSyncer().run()
+        let edited = try #require(try record("edited"))
+        edited.name = "Edited by A"
+        edited.isDirty = true
+        try record("deleted")?.deletedAt = Date()
+        insertNew("new", name: "Made by A")
+
+        server.signIn("user_b")
+        server.put("b")
+        let before = server.requests.count
+        try await makeSyncer(account: "user_b").run()
+        #expect(Array(server.requests.dropFirst(before)) == ["GET", "GET b"])
+        #expect(Set(try records().map(\.id)) == ["clean", "edited", "deleted", "new", "b"])
+        #expect(try record("b")?.accountID == "user_b" && edited.accountID == "user_a" && edited.isDirty)
+        #expect(server.name(of: "new") == nil && server.name(of: "deleted") == "Bot" && server.name(of: "edited") == "Bot")
+
+        server.signIn("user_a")
+        try await makeSyncer().run()
+        #expect(server.name(of: "new") == "Made by A" && server.name(of: "edited") == "Edited by A")
+        #expect(server.name(of: "deleted") == nil)
+        #expect(try record("deleted") == nil)
+        #expect(try record("b") != nil, "and B's agent stays while A is signed in")
+    }
+
+    @Test func aSyncStopsWhenAnotherAccountSignsInMeanwhile() async throws {
+        server.put("a")
+        try await makeSyncer().run()
+        let agent = try #require(try record("a"))
+        agent.name = "Edited by A"
+        agent.isDirty = true
+        let syncer = makeSyncer()
+        server.beforeNext("GET") { $0.signIn("user_b") }
+        await #expect(throws: AgentInstancesClient.AccountChanged()) { try await syncer.run() }
+        #expect(agent.isDirty && server.name(of: "a") == "Bot" && !server.requests.contains("PATCH a"))
+    }
+
+    @Test func anAgentOfThisDeviceIsNeverOverwrittenByOneWithItsId() async throws {
+        let local = AgentInstanceRecord(id: "a", name: "Mine", isDirty: true)
+        context.insert(local)
+        server.put("a", name: "Theirs")
+        try await makeSyncer().run()
+        #expect(server.requests == ["GET"] && local.name == "Mine")
+        #expect(try records().count == 1)
+    }
+
+    // MARK: - Save to AnyRouter
 
     @Test func aKeptCopyIsNeverReadBackAndNothingIsSent() async throws {
         let syncer = makeSyncer()
@@ -237,7 +347,7 @@ struct AgentSyncerTests {
         let item = try #require(try AgentParts.memory(of: "a", in: context).first)
         #expect(item.text == "Likes tea" && item.baseUpdatedAt == nil && item.isDirty)
         let run = try #require(try AgentParts.runs(of: "a", in: context).first)
-        #expect(!run.isOnServer && run.isDirty)
+        #expect(!run.isOnServer && run.isDirty && agent.accountID == nil)
         #expect(try AgentParts.schedules(of: "a", in: context).map(\.prompt) == ["Look"])
         try await syncer.run()
         #expect(server.name(of: "a") == nil, "an agent that is not saved is not created again")
