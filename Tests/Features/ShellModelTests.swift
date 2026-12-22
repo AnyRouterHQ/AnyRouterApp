@@ -314,6 +314,17 @@ struct ShellModelTests {
         #expect(!shell.isAgentsPresented && shell.selectedTab == .bots, "the sheet becomes the tab")
     }
 
+    /// The Bots tab must not keep an empty chat screen where the deleted chat was.
+    @Test func deletingTheOpenChatOfABotGoesBackToItsPage() {
+        let (shell, chat) = shellWithBot()
+        shell.openAgents([.agent("a")])
+        shell.select(threadID: chat, closeSidebar: false)
+        shell.threadDeleted(UUID())
+        #expect(shell.agentPath == [.agent("a"), .chat("a")])
+        shell.threadDeleted(chat)
+        #expect(shell.selectedThreadID == nil && shell.agentPath == [.agent("a")])
+    }
+
     @Test func theSidebarCommandFlipsBetweenTheChatAndItsList() {
         let (shell, chat) = shellWithBot()
         shell.toggleChatAndList()

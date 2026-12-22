@@ -265,6 +265,8 @@ final class ShellModel {
     }
 
     func threadDeleted(_ id: UUID) {
-        if selectedThreadID == id { selectedThreadID = nil }
+        guard selectedThreadID == id else { return }
+        selectedThreadID = nil
+        leaveBotChat()
     }
 }
