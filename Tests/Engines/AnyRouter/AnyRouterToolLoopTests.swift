@@ -114,7 +114,7 @@ struct AnyRouterToolLoopTests {
         let call = ToolCall(id: "call_a", name: "web_search", argumentsJSON: #"{"q":"swift"}"#)
         #expect(host.calls == [call])
         #expect(result.deltas == [
-            .toolCall(call),
+            .usage(Usage(input: 10, output: 3)), .toolCall(call),
             .toolResult(ToolResult(callID: "call_a", name: "web_search", text: "result of web_search", isError: false)),
             .text("Swift "), .text("is great"),
             .usage(Usage(input: 30, output: 7)),

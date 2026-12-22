@@ -448,8 +448,11 @@ struct AgentRunnerTests {
 
     @Test func aSlotThatNeverFitsIsTriedTwiceAndCountsTwice() async throws {
         let usage = Usage(input: 90, output: 7, costUSD: 0.5)
-        let half = AgentStepScript.Step.hang([.usage(usage), .text("Half an")])
-        let rig = try await AgentRig([half, half])
+        let look = AgentStepScript.Step.parts([
+            .toolCall(ToolCall(id: "c1", name: "remember", argumentsJSON: #"{"text":"Likes tea"}"#)), .usage(usage),
+            .finish(reason: "tool_calls"),
+        ])
+        let rig = try await AgentRig([look, .hang([.text("Half an")]), look, .hang([.text("Half an")])])
         rig.store.isSignedIn = { true }
         let agent = try rig.makeAgent { ($0.modelRef, $0.setup.maxRunsPerDay) = ("anyrouter/auto", 2) }
         let schedule = try rig.addHourlySchedule(to: agent)
@@ -466,11 +469,11 @@ struct AgentRunnerTests {
         #expect(schedule.lastRunAt == rig.now && rig.store.dueRuns(at: rig.now).isEmpty)
         #expect(rig.store.reachedLimit(of: agent, now: rig.now) == 2)
         await rig.runner.runDue(in: .processing)
-        #expect(rig.script.requests.count == 2)
+        #expect(rig.script.requests.count == 4)
     }
 
     @Test func aTryThatWasCutShortUsesUpTheLimit() async throws {
-        let rig = try await AgentRig([.hang([.usage(Usage(input: 90, output: 7)), .text("Half an")])])
+        let rig = try await AgentRig([.hang([.text("Half an")])])
         let agent = try rig.makeAgent { $0.setup.maxRunsPerDay = 1 }
         try rig.addHourlySchedule(to: agent)
         rig.now += hour
@@ -479,7 +482,7 @@ struct AgentRunnerTests {
         _ = await pass.value
         await rig.runner.runDue(in: .processing)
         let run = try newestRun(of: agent, in: rig)
-        #expect(run.failure == .dailyLimit && run.inputTokens == 90 && rig.script.requests.count == 1)
+        #expect(run.failure == .dailyLimit && rig.script.requests.count == 1)
     }
 
     @Test func aRunThatIsTakenBackLeavesMemoryAsItWas() async throws {

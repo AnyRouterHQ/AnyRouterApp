@@ -172,7 +172,8 @@ agent's thread, saving the same resumable run state the chat saves.
   with `out_of_time`. A run that the user started is not taken back; it fails with that reason. If another device reads the slot
   as used before the second try, there is none.
 - **Limits.** `maxRunsPerDay`, `maxToolRounds` and the existing repeated-call stop. A run that hits a limit ends as `failed` with
-  a reason; it never ends quietly as `done`. Each try that reached a model counts and keeps its tokens and cost.
+  a reason; it never ends quietly as `done`. Each try that reached a model counts and keeps the tokens
+  and cost of its finished rounds. AnyRouter reports a round when it ends, so the one that was cut is not in them.
 - **`lastRunAt` is the slot, not the time of the run,** so a device with a clock that is ahead does not hold back the others.
 - **Only with the right account.** An agent of an account starts nothing, goes on with nothing and is not offered in Shortcuts
   while another account is signed in, or while the app does not know yet which one is. When the account changes, the replies that

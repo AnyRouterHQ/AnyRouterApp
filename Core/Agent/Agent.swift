@@ -76,7 +76,8 @@ struct StopCondition: Sendable {
 /// The app's one tool loop (PLAN D28, agent design 1.2 and 3.4, agent v2 K2a). It walks `AgentNode`s (assemble, generate, act): asks the model for
 /// one round at a time, runs the calls it proposes through the `ToolHost` inside a `ToolRunScope`, and calls no more
 /// tools once a `StopCondition` says so. It streams text and reasoning as they come, `.toolCall` before each call runs
-/// and `.toolResult` after it, then the metadata and the usage of all rounds, then `.finish`. A model that runs its
+/// and `.toolResult` after it, then the metadata and the usage of all rounds, then `.finish`. The usage so far also
+/// comes before the calls of each round, so a run that is stopped later says what it cost. A model that runs its
 /// framework's own tool loop (`ModelTraits.runsTools`) gets the host as its executor and is asked once.
 struct Agent: Sendable {
     static let repeatedCallNote = "\n\n[You made this exact call before, so it was not run again. This is its earlier result.]"
@@ -222,7 +223,10 @@ struct Agent: Sendable {
                 limit(AgentProgress(round: rounds.count, usage: usage))
                 // A round at or past `maxRounds` was asked with tools off, so calls it still proposes end the run.
                 node = proposed.calls.isEmpty || rounds.count >= maxRounds ? .finish : .act
-                if node == .act { await host?.willRun(proposed.text, calls: proposed.calls) }
+                if node == .act {
+                    if let usage { emit(.usage(usage)) }
+                    await host?.willRun(proposed.text, calls: proposed.calls)
+                }
             case .act:
                 guard let host else { break graph }
                 var round = proposed

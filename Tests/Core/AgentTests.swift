@@ -127,7 +127,8 @@ struct AgentTests {
         #expect(run.error == nil)
         let result = ToolResult(callID: "c1", name: "look", text: "saw {}", isError: false)
         #expect(run.deltas == [
-            .reasoning("hmm"), .text("Let me look. "), .toolCall(call("c1")), .toolResult(result), .text("Done."),
+            .reasoning("hmm"), .text("Let me look. "), .usage(Usage(input: 10, output: 2)), .toolCall(call("c1")),
+            .toolResult(result), .text("Done."),
             .metadata(ResponseMetadata.combining(first, second)!), .usage(Usage(input: 15, output: 3)), .finish(reason: "stop"),
         ])
         #expect(step.requests.map(\.toolsOn) == [true, true])
