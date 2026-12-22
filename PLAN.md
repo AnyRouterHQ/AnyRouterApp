@@ -352,6 +352,7 @@ Open:
 - Q9 Decisions photos: confirm the server returns 400 `invalid_images` when a backend cannot read images (the app maps it to "This model can't read photos"), and what an empty `state` with photos does.
 - Q10 Model picker "Not available" (01be7d1): the "Get credits" link `https://anyrouter.dev/dashboard/credits` is a guess; confirm the URL. The "Hide models that need your key" filter no longer changes the list (models that need a key always sit under Not available): remove it or give it another job?
 - Q11 "Scroll to bottom not working" (operator) also names "finishing a reply doesn't land at the end". D27 says a reply that ends leaves the reader where they are (`ScrollFollow.settle(.streamEnded) -> .stay`), with the question settled at the top, so a reply longer than the screen ends below the fold by design. Which wins: keep D27, or scroll to the end when a reply finishes?
+- Q13 Bot channels, a few bots on one topic: design and its six questions are in `docs/research/bot-channels.md`. Nothing is built.
 
 ## Out of scope
 
