@@ -150,6 +150,15 @@ struct AgentStoreTests {
         #expect(agent.setup.sync && store.hasUnsentChanges(agent.id) && !store.memory(for: agent.id).contains(where: \.isLocalOnly))
     }
 
+    @Test func sharedMemoryThatWasNotSentStaysHereToo() async throws {
+        let agent = try await savedAgent()
+        let item = try store.addMemory("Lives in Hue", scope: .user, for: agent.id)
+        try store.stopSaving(agent.id, deletingCopy: false)
+        #expect(item.isLocalOnly && item.accountID == "user_a")
+        await store.sync()
+        #expect(server.part("memory", item.id) == nil && store.memory(for: agent.id).map(\.text) == ["Lives in Hue"])
+    }
+
     @Test func stoppingWithTheCopyDeletedKeepsTheAgentHere() async throws {
         let agent = try await savedAgent()
         try store.stopSaving(agent.id, deletingCopy: true)
@@ -170,6 +179,9 @@ struct AgentStoreTests {
         server.refuse("POST", status: 500)
         await store.sync()
         #expect(store.syncState == .failed("Refused 500") && store.agents.count == 1)
+        server.refuse("POST", status: 401)
+        await store.sync()
+        #expect(store.syncState == .failed(AgentInstancesClient.sessionNeededText), "it says what to do about it")
         server.refuse("POST", status: nil)
         await store.sync()
         guard case .idle(let last) = store.syncState else { Issue.record("\(store.syncState)"); return }

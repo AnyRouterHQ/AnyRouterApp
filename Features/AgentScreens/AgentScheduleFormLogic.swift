@@ -2,10 +2,8 @@ import Foundation
 
 /// The choices of the schedule editor. Each kind keeps its own values, so looking at another kind loses nothing.
 struct AgentScheduleFormLogic: Equatable {
-    enum Kind: String, CaseIterable, Identifiable {
+    enum Kind: CaseIterable {
         case once, daily, weekly, interval
-
-        var id: String { rawValue }
 
         var title: String {
             switch self {

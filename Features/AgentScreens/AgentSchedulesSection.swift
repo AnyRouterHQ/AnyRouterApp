@@ -103,7 +103,7 @@ struct AgentScheduleSheet: View {
                 }
                 Section {
                     Picker("Repeat", selection: $form.kind) {
-                        ForEach(AgentScheduleFormLogic.Kind.allCases) { Text($0.title).tag($0) }
+                        ForEach(AgentScheduleFormLogic.Kind.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .accessibilityIdentifier("schedule-form.kind")
                     timeRows

@@ -129,6 +129,7 @@ struct ThreadListLogicTests {
         let groups = ThreadListLogic.dateGroups(of: all, now: day(calendar, 10), calendar: calendar)
         #expect(groups.map(\.title) == ["Today", "Yesterday", "Previous 7 Days", "Previous 30 Days", "November", "2025"])
         #expect(groups.map { $0.threads.map(\.title) } == [["clock set back", "a"], ["b"], ["c", "d"], ["e", "f"], ["g"], ["h", "i"]])
+        #expect(Set(groups.map(\.id)).count == groups.count, "the list draws each header once")
         #expect(ThreadListLogic.dateGroups(of: [], now: day(calendar, 10), calendar: calendar).isEmpty)
     }
 

@@ -79,8 +79,10 @@ struct AgentScheduleFormLogicTests {
         var form = AgentScheduleFormLogic(rule: .daily(hour: 7, minute: 15), now: now)
         for kind in AgentScheduleFormLogic.Kind.allCases {
             form.kind = kind
-            #expect(form.rule.isValid(now: now), "\(kind.title) \(kind.id)")
+            #expect(form.rule.isValid(now: now), "\(kind)")
         }
+        let titles = AgentScheduleFormLogic.Kind.allCases.map(\.title)
+        #expect(Set(titles).count == 4, "the picker tells the kinds apart")
         form.kind = .weekly
         #expect(form.rule == .weekly(weekdays: Set(1...5), hour: 7, minute: 15))
     }
