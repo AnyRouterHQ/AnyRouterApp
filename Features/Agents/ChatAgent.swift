@@ -13,6 +13,13 @@ struct ChatAgent {
     var userTexts: [String] { [setup.goal, setup.instructions] }
     var stops: [StopCondition] { [.steps(setup.maxToolRounds), .repeatedCall] }
 
+    /// What the agent knows and could send out in a run that nobody watches. The agent's chat has no other memory in it.
+    func knowledge(in thread: ThreadRecord?) -> AgentKnowledge {
+        AgentKnowledge(
+            notes: store.memory(for: id).map(\.text),
+            passages: (thread?.messages ?? []).flatMap { $0.toolSteps.compactMap { $0.result?.text } })
+    }
+
     /// The newest memory that fits the model, as notes in front of the question. Nil when the model reads the same notes
     /// with an earlier question already.
     func memoryBlock(for model: ModelDescriptor, besides earlier: [String]) -> String? {
@@ -23,10 +30,15 @@ struct ChatAgent {
 
     /// The chat's tools with the agent's memory tools. They stand beside a small model's few slots, not in them, and such a
     /// model gets only `remember`: what it knows is in front of its question.
-    func host(over base: (any ToolHost)?, model: any ChatModel, reply: MessageRecord) -> any ToolHost {
+    func host(
+        over base: (any ToolHost)?, model: any ChatModel, reply: MessageRecord, approver: (any ToolApproving)?
+    ) -> any ToolHost {
         let memory = AgentMemoryTools(store: store, agentID: id, reply: reply)
         let isSmall = ToolProfile.forModel(model.descriptor.source, contextLength: model.descriptor.contextLength).maxTools <= 4
-        let own = AgentToolHost(builtIns: isSmall ? [memory.tools[0]] : memory.tools, search: nil, mcp: nil)
+        // With `knowledge` the guard only looks at what leaves the device, which nothing here does.
+        let own = AgentToolHost(
+            builtIns: isSmall ? [memory.tools[0]] : memory.tools, search: nil, mcp: nil, approver: approver,
+            exfiltration: ExfiltrationGuard(userTexts: [], knowledge: { AgentKnowledge() }))
         // The app's loop counts rounds. A framework that runs its own loop is held to as many calls.
         let limit = model.traits.runsTools ? setup.maxToolRounds : nil
         return ChatAgentHost(base: base, own: own, limit: limit, calls: CallCount(reply.toolSteps.count(where: { $0.result != nil })))

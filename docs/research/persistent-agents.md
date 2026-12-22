@@ -142,8 +142,18 @@ schedule's prompt), gets a model from the registry and a host from `ToolRegistry
 agent's thread, saving the same resumable run state the chat saves.
 
 - **One run at a time for each agent.** A chat message goes first; a due schedule waits for it.
-- **Unattended runs only read.** With nobody present a call that needs approval is not answered and not denied: the run stops in
+- **Unattended runs only read, and keep their own memory.** With nobody present a call that needs approval is not answered and not denied: the run stops in
   `waiting_approval`, keeps its state, and a notification opens the chat, where the normal card asks. No process waits.
+  - `remember` adds to the agent's own memory unasked, and `forget` removes unasked only what the agent itself saved (source
+    `agent` or `tidy`, scope `agent`). Shared memory, and items the user wrote or edited, wait for approval. The tidy follows the
+    same rule and leaves those items alone.
+  - Chat notes, creating and updating artifacts, `propose_skill`, the app's own memory tools and helpers that research on their
+    own are not offered in a run. They come back when the user types in the agent's chat.
+  - A page can tell the model to send out what it knows, so a tool that reaches the network asks first for an address the user did
+    not give in full, and for text that has a whole note of the agent's memory (24 characters or more) or 80 characters in a row
+    of the chat, a file or a tool result in it. This finds copies. It does not find text that the model rewords, encodes or
+    splits over many calls, or a note of a few words.
+  - A run keeps these rules when the user opens the chat to answer it.
 - **Wake-ups.** iOS decides when an app may run in the background, so a schedule is a "not before" time, and the UI says so.
   1. `BGAppRefreshTask` / `BGProcessingTask` run what is due when iOS allows.
   2. A local notification at the due time says the agent is ready; tapping it runs it. It is removed when the run already happened.

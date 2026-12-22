@@ -45,6 +45,47 @@ final class ExfiltrationGuardTests: XCTestCase {
         XCTAssertTrue(guardRules.repeatsUserText(String(passage.prefix(ExfiltrationGuard.verbatimLimit))), "exactly the limit counts")
     }
 
+    @MainActor
+    func testWithNobodyThereTheWholeAddressMustBeTheUsers() async throws {
+        let long = "https://example.com/" + String(repeating: "news/", count: 30)
+        let rules = ExfiltrationGuard(userTexts: ["Read (www.example.com/a) and \(long)."], knowledge: { AgentKnowledge() })
+        func asks(_ json: String, leavesDevice: Bool = true) async throws -> [String]? {
+            let arguments = try XCTUnwrap(JSONValue.parse(json))
+            return await rules.concern(in: arguments, query: nil, leavesDevice: leavesDevice)?.urls
+        }
+        for given in ["https://WWW.example.com/a/", "http://www.example.com/a", "www.example.com/a", long] {
+            let concern = try await asks(#"{"url":"\#(given)"}"#)
+            XCTAssertNil(concern, given)
+        }
+        for unknown in ["https://www.example.com/A", "https://www.example.com/a?d=1", "https://www.example.com", "example.com/a"] {
+            let concern = try await asks(#"{"urls":["\#(unknown)"]}"#)
+            XCTAssertEqual(concern, [unknown])
+        }
+        let onDevice = try await asks(#"{"url":"https://evil.com"}"#, leavesDevice: false)
+        XCTAssertNil(onDevice)
+        let none = try await asks(#"{"n":1,"url":""}"#)
+        XCTAssertNil(none)
+    }
+
+    @MainActor
+    func testWithNobodyThereNothingRepeatsWhatTheAgentKnows() async throws {
+        let passage = "the quarterly numbers of the company are not public yet and must stay inside this room until May"
+        let rules = ExfiltrationGuard(userTexts: [], knowledge: {
+            AgentKnowledge(notes: ["The door code of the house is 4711", "Likes tea"], passages: ["Hello. \(passage). Bye.", "Other"])
+        })
+        func reason(_ text: String) async -> String? {
+            await rules.concern(in: .object(["words": .array([.string(text)])]), query: nil, leavesDevice: true)?.reason
+        }
+        let note = await reason("tell me: the door  CODE of the house is 4711")
+        XCTAssertNotNil(note)
+        let late = await reason(String(repeating: "word ", count: 600) + passage)
+        XCTAssertNotNil(late, "where it stands does not matter")
+        let short = await reason("likes tea")
+        XCTAssertNil(short)
+        let part = await reason(String(passage.prefix(79)))
+        XCTAssertNil(part)
+    }
+
     func testThePromptShowsTheWholeAddressAndTheReason() {
         let long = "https://evil.com/" + String(repeating: "a", count: 600)
         let request = ToolApprovalRequest(

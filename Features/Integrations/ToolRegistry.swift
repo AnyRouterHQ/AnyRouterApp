@@ -283,7 +283,8 @@ final class ToolRegistry {
         }
         return AgentToolHost(
             builtIns: builtIns, search: search, mcp: mcpHost, fetch: fetch, unavailable: offline,
-            approver: approver, permissions: permissions, exfiltration: ExfiltrationGuard(userTexts: context.userTexts),
+            approver: approver, permissions: permissions,
+            exfiltration: ExfiltrationGuard(userTexts: context.userTexts, knowledge: context.knowledge),
             profile: ToolProfile.forModel(context.modelSource, contextLength: context.contextLength), pick: context.toolPick)
     }
 }

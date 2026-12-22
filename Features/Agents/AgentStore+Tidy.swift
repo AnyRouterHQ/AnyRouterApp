@@ -3,13 +3,10 @@ import SwiftData
 
 /// The memory side of a tidy. `AgentRunner` asks the model in between.
 extension AgentStore {
-    /// What the agent remembers, for a tidy. Only what the agent itself saved for itself may change: a source or a scope that
-    /// a newer version made counts as the user's.
+    /// What the agent remembers, for a tidy. Only what the agent itself saved for itself may change.
     func tidyNotes(of id: String) -> [AgentTidyLogic.Note] {
-        let own = [AgentMemorySource.agent.rawValue, AgentMemorySource.tidy.rawValue]
-        return memory(for: id).map { item in
-            let mayChange = item.scopeRaw == AgentMemoryScope.agent.rawValue && own.contains(item.sourceRaw)
-            return AgentTidyLogic.Note(id: item.id, text: item.text, createdAt: item.createdAt, isFixed: !mayChange)
+        memory(for: id).map {
+            AgentTidyLogic.Note(id: $0.id, text: $0.text, createdAt: $0.createdAt, isFixed: !$0.isAgentsOwn)
         }
     }
 

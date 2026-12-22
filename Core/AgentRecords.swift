@@ -60,6 +60,12 @@ enum AgentMemorySource: String, Codable, CaseIterable, Sendable {
 
     /// An unknown raw value reads as the narrow scope, which shows the item to one agent only.
     var scope: AgentMemoryScope { AgentMemoryScope(rawValue: scopeRaw) ?? .agent }
+    /// The agent saved it for itself, so it may change or delete it unasked. A scope or a source that a newer version made
+    /// counts as somebody else's.
+    var isAgentsOwn: Bool {
+        let own = [AgentMemorySource.agent.rawValue, AgentMemorySource.tidy.rawValue]
+        return scopeRaw == AgentMemoryScope.agent.rawValue && own.contains(sourceRaw)
+    }
     /// An unknown raw value reads as written by the agent, the source that is trusted least.
     var source: AgentMemorySource { AgentMemorySource(rawValue: sourceRaw) ?? .agent }
 }

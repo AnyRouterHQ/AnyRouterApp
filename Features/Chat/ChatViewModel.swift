@@ -702,6 +702,8 @@ final class ChatViewModel {
         isParked = false
         LiveReplies.shared.begin(replyID) { [weak self] in self?.stop() }
         let agent = agents?.chatAgent(for: thread)
+        // Nobody watches a run, so it gets no tool that changes something of the user's unasked.
+        let isRun = isUnattended || agents?.isRun(writing: replyID) == true
         let recalled = memoryRecall(for: thread, model: model)
         let instructions = InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt)
         let profile = memoryProfile(for: thread, model: model)
@@ -751,31 +753,35 @@ final class ChatViewModel {
             toolContext.onlyForced = !toolsEnabled
             toolContext.listsFileTools = model.source == .anyrouter
             toolContext.isOffline = !isOnline()
-            if model.source == .anyrouter, settings.useMemory, !thread.memoryOff {
+            if model.source == .anyrouter, settings.useMemory, !thread.memoryOff, !isRun {
                 toolContext.memoryTools = ChatMemoryTools(context: context, thread: thread, reply: assistant, settings: settings).tools
             }
             if offersSkills {
                 toolContext.memoryTools.append(ReadSkillTool(skills: offered))
-                toolContext.memoryTools.append(ProposeSkillTool(store: SkillProposalStore(context: context, reply: assistant)))
+                if !isRun {
+                    toolContext.memoryTools.append(ProposeSkillTool(store: SkillProposalStore(context: context, reply: assistant)))
+                }
             }
-            let notes = model.source == .anyrouter && !hasChosenTools ? ChatNotes(context: context, thread: thread) : nil
+            let notes = model.source == .anyrouter && !hasChosenTools && !isRun ? ChatNotes(context: context, thread: thread) : nil
             if let notes { toolContext.memoryTools.append(NotesTool(notes: notes)) }
-            if model.source == .anyrouter, !hasChosenTools {
+            if model.source == .anyrouter, !hasChosenTools, !isRun {
                 toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools
             }
             if let agent {
                 toolContext.toolNames = agent.toolNames
                 toolContext.userTexts += agent.userTexts
+                if isRun { toolContext.knowledge = { [weak self] in agent.knowledge(in: self?.thread) } }
             }
             toolContext.approver = approver.map { recordingApprover($0, run: run, reply: assistant) }
             let picksAgain = thread.toolPick.isEmpty || thread.toolPickCompactions != thread.compactions.count
             toolContext.toolPick = hasChosenTools ? nil : ReplyStreamLogic.toolPick(
                 source: model.source, question: question?.content, picksAgain: picksAgain, routed: routedNames, kept: thread.toolPick)
             let runID = run.id
-            let mayDelegate = subagentsEnabled() && !hasChosenTools
+            let mayDelegate = subagentsEnabled() && !hasChosenTools && !isRun
             let subagent = model.source == .anyrouter && toolsEnabled && mayDelegate ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
             let offeredHost = toolHost(toolContext)
-            let agentHost = agent?.host(over: offeredHost, model: chatModel, reply: assistant)
+            let agentHost = agent?.host(
+                over: offeredHost, model: chatModel, reply: assistant, approver: toolContext.approver)
             host = (agentHost ?? offeredHost).map { base -> any ToolHost in
                 if model.source != .anyrouter, picksAgain, !hasChosenTools, let offeredHost {
                     thread.toolPick = offeredHost.specs.map(\.name)

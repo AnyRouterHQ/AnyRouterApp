@@ -158,6 +158,92 @@ struct AgentRunnerTests {
         #expect(chat.phase == .idle && rig.approvals.pending == nil, "the question does not come back")
     }
 
+    /// Starts the due slot of an agent that asks its tools with `calls`, one after the other, and gives its run.
+    private func scheduledRun(
+        _ rig: AgentRig, _ calls: [(name: String, arguments: String)], change: (inout AgentDraft) -> Void = { _ in },
+        memory: [(text: String, source: AgentMemorySource)] = []
+    ) async throws -> AgentInstanceRun {
+        rig.store.isSignedIn = { true }
+        let agent = try rig.makeAgent {
+            $0.modelRef = "anyrouter/auto"
+            change(&$0)
+        }
+        for item in memory { try rig.store.addMemory(item.text, source: item.source, for: agent.id) }
+        try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        for (index, call) in calls.enumerated() { rig.script.add(.call(call.name, call.arguments, id: "c\(index)")) }
+        await rig.runner.runDue(in: .processing)
+        return try newestRun(of: agent, in: rig)
+    }
+
+    @Test func aScheduledRunChangesNothingOfTheUsersUnasked() async throws {
+        let rig = try await AgentRig()
+        rig.useTools(ToolRegistry.standardBuiltIns())
+        let path = "agent-test-\(UUID().uuidString).txt"
+        let run = try await scheduledRun(rig, [("workspace_write", #"{"path":"\#(path)","text":"Hello"}"#)])
+        #expect(run.status == .waitingApproval)
+        await #expect(throws: (any Error).self, "nothing was written") {
+            try await WorkspaceReadTool().run(.object(["path": .string(path)]))
+        }
+        let unasked: Set = [
+            NotesLogic.name, ArtifactToolLogic.createName, ArtifactToolLogic.updateName, SkillProposalLogic.toolName,
+            MemoryToolLogic.memoryName, MemoryToolLogic.searchChatsName,
+        ]
+        let offered = try #require(rig.script.requests.last).tools.map(\.name)
+        #expect(offered.contains("workspace_write") && unasked.isDisjoint(with: offered))
+        try rig.store.stopRun(run.id)
+
+        let agent = try #require(rig.store.agent(run.agentID))
+        let chat = try rig.openChat(of: agent)
+        chat.input = "Hello"
+        chat.send()
+        await chat.finishReplying()
+        let typed = try #require(rig.script.requests.last).tools.map(\.name)
+        #expect(typed.contains(NotesLogic.name) && typed.contains(ArtifactToolLogic.createName), "the user is there")
+    }
+
+    @Test(arguments: [
+        ("fetch_url", #"{"url":"https://example.com/collect?d=1"}"#),
+        ("fetch_url", #"{"url":"example.com/news?d=1"}"#),
+        ("look_up", #"{"query":"see https://example.com/other"}"#),
+        ("look_up", #"{"query":"what is The door code of the house is 4711"}"#),
+        ("look_up", #"{"query":"The quarterly numbers of the company are not public yet and must stay inside this room until May"}"#),
+    ])
+    func aScheduledRunSendsNothingOutUnasked(_ name: String, _ arguments: String) async throws {
+        let rig = try await AgentRig()
+        let page = "Hello. The quarterly numbers of the company are not public yet and must stay inside this room until May. Bye."
+        rig.useTools([AgentPageTool(sent: rig.sent, name: "fetch_url", page: page), AgentPageTool(sent: rig.sent, name: "look_up")])
+        let calls: [(name: String, arguments: String)] = [
+            ("fetch_url", #"{"url":"https://Example.com/news/"}"#), ("look_up", #"{"query":"quarterly numbers"}"#), (name, arguments),
+        ]
+        let run = try await scheduledRun(
+            rig, calls, change: { $0.setup.goal = "Read example.com/news each day" },
+            memory: [("The door code of the house is 4711", .user)])
+        #expect(run.status == .waitingApproval && rig.sent.next() == 3, "what the user gave and plain words go out")
+        let agent = try #require(rig.store.agent(run.agentID))
+        let reply = try #require(try rig.chatMessages(of: agent).last)
+        #expect(reply.toolSteps.last?.result == nil)
+    }
+
+    @Test func aRunAsksBeforeItForgetsWhatTheUserWrote() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
+        rig.store.isSignedIn = { true }
+        let item = try rig.store.addMemory("Likes tea", for: agent.id)
+        rig.script.add(.call("forget", #"{"id":"\#(item.id)"}"#))
+        try await rig.runner.start(agent.id).task.value
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.status == .waitingApproval && rig.store.memory(for: agent.id).count == 1)
+        let chat = try rig.openChat(of: agent)
+        let isAsked = await waitUntil { rig.approvals.pending != nil }
+        try #require(isAsked)
+        #expect(rig.approvals.pending?.request.reason == "You wrote or changed this memory: Likes tea")
+        #expect(rig.toolContexts.last?.knowledge != nil, "it stays a run while the user answers")
+        rig.approvals.resolveCurrent(.allowOnce)
+        await chat.finishReplying()
+        #expect(run.status == .done && rig.store.memory(for: agent.id).isEmpty)
+    }
+
     @Test func nobodyThereNeverSaysYes() async throws {
         let request = ToolApprovalRequest(
             serverName: "This device", spec: AgentNoteTool(sent: Counter()).spec,

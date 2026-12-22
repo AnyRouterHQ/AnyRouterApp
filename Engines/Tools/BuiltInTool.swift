@@ -11,7 +11,8 @@ protocol BuiltInTool: Sendable {
     /// The tool needs an internet connection, so it is left out while the device is offline.
     var needsNetwork: Bool { get }
     var sideEffect: ToolSideEffect { get }
-    /// A write that runs without asking because the reply shows what it changed with Undo.
+    /// A write that runs without asking because the reply shows what it changed with Undo. It asks after all when
+    /// `approvalNote` gives a reason.
     var undoesInsteadOfAsking: Bool { get }
     /// The source a reply shows for a call: this device, unless the tool sends its work to a service.
     var sourceID: String { get }

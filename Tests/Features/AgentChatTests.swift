@@ -66,7 +66,8 @@ struct AgentChatTests {
         rig.context.insert(reply)
         reply.thread = thread
         let model = ScriptedModel(agentTestModel("apple/foundation", .apple)) { [script = rig.script] in script.answer($0) }
-        let host = try #require(rig.store.chatAgent(for: thread)).host(over: nil, model: model, reply: reply)
+        let host = try #require(rig.store.chatAgent(for: thread)).host(
+            over: nil, model: model, reply: reply, approver: nil)
         #expect(host.specs.map(\.name) == ["remember"])
         #expect(host.sourceID(forTool: "remember") != nil && host.sourceID(forTool: "send_note") == nil)
         let unknown = await host.execute(ToolCall(id: "c1", name: "send_note", argumentsJSON: "{}"))
@@ -96,7 +97,8 @@ struct AgentChatTests {
         #expect(saved.agentItem?.id == tea.id && saved.memoryID == nil)
         try memory.edit(saved, to: "Likes green tea", on: reply)
         #expect(tea.text == "Likes green tea" && tea.source == .user && reply.memoryUpdates.first?.text == "Likes green tea")
-        #expect(throws: BuiltInToolError.self) { try tools.forget(.object(["id": .string(tea.id)])) }
+        #expect(try tools.reasonToAsk(.object(["id": .string(tea.id)])) == "You wrote or changed this memory: Likes green tea")
+        #expect(throws: BuiltInToolError.self) { try tools.reasonToAsk(.object(["id": .string("nothing")])) }
         #expect(throws: BuiltInToolError.self) { try tools.forget(.object(["id": .string("nothing")])) }
         try memory.undo(try #require(reply.memoryUpdates.first), on: reply)
         #expect(rig.store.memory(for: agent.id).isEmpty && reply.memoryUpdates.first?.outcome == .undone)
@@ -104,6 +106,7 @@ struct AgentChatTests {
         #expect(rig.store.memory(for: agent.id).isEmpty)
 
         let cat = try rig.store.addMemory("Has a cat", kind: "preference", source: .agent, for: agent.id)
+        #expect(try tools.reasonToAsk(.object(["id": .string(cat.id)])) == nil)
         #expect(try tools.forget(.object(["id": .string(cat.id)])).hasPrefix("Removed"))
         let removed = try #require(reply.memoryUpdates.last)
         #expect(removed.outcome == .removed && removed.text == "Has a cat" && rig.store.memory(for: agent.id).isEmpty)
@@ -112,6 +115,26 @@ struct AgentChatTests {
         #expect(back.text == "Has a cat" && back.kind == "preference" && back.source == .agent && back.id != cat.id)
         try memory.undo(removed, on: reply)
         #expect(rig.store.memory(for: agent.id).count == 1, "undone twice, it is there once")
+    }
+
+    @Test func aSharedMemoryIsAskedForAndComesBackShared() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent()
+        let reply = MessageRecord(role: .assistant, content: "")
+        rig.context.insert(reply)
+        let tools = AgentMemoryTools(store: rig.store, agentID: agent.id, reply: reply)
+        let shared = try rig.store.addMemory("Speaks German", scope: .user, source: .agent, for: agent.id)
+        let id = JSONValue.object(["id": .string(shared.id)])
+        #expect(try tools.reasonToAsk(id) == "All your agents share this memory: Speaks German")
+        shared.accountID = "user_a"
+        let ofAccount = AgentMemoryTools(store: rig.store, agentID: agent.id, reply: reply)
+        #expect(throws: BuiltInToolError.self, "another account does not see it") { try ofAccount.reasonToAsk(id) }
+        shared.accountID = nil
+        _ = try tools.forget(id)
+        let removed = try #require(reply.memoryUpdates.first)
+        try MemoryStore(context: rig.context).undo(removed, on: reply)
+        let back = try #require(rig.store.memory(for: agent.id).first)
+        #expect(back.text == "Speaks German" && back.scope == .user && back.source == .agent)
     }
 
     // MARK: - Leaving and trying again

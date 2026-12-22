@@ -76,6 +76,23 @@ struct AgentNoteTool: BuiltInTool {
     func run(_ arguments: JSONValue) async throws -> String { "sent \(sent.next())" }
 }
 
+/// Reads something from outside this device, without asking.
+struct AgentPageTool: BuiltInTool {
+    let sent: Counter
+    let name: String
+    var page = "A page."
+    let title = "Page"
+    let summary = ""
+    let description = "Reads a page."
+    let schema: JSONSchema = #"{"type":"object"}"#
+    let needsNetwork = true
+
+    func run(_ arguments: JSONValue) async throws -> String {
+        _ = sent.next()
+        return page
+    }
+}
+
 /// A store, a runner and a scripted model of every source, with a clock and a connection that a test moves.
 @MainActor
 final class AgentRig {
@@ -95,6 +112,8 @@ final class AgentRig {
     private(set) var runner: AgentRunner!
     /// What each reply asked its tools with.
     private(set) var toolContexts: [ToolContext] = []
+    /// The app's own list of tools, for the tests that need its rules. Without it there is `send_note`.
+    var tools: ToolRegistry?
 
     init(_ steps: [AgentStepScript.Step] = [], server: AgentServerDouble? = nil) async throws {
         script = AgentStepScript(steps)
@@ -124,8 +143,17 @@ final class AgentRig {
             isInForeground: { [unowned self] in self.isInForeground }, now: { [unowned self] in self.now })
     }
 
-    private func host(for context: ToolContext) -> AgentToolHost {
+    /// The registry of the app with `builtIns` and nothing connected.
+    func useTools(_ builtIns: [any BuiltInTool]) {
+        let defaults = testDefaults()
+        let integrations = IntegrationsStore(
+            defaults: defaults, credentials: FakeCredentialStore(), anyRouterToken: { nil }, session: MCPStubProtocol.session())
+        tools = ToolRegistry(integrations: integrations, builtIns: builtIns, defaults: defaults)
+    }
+
+    private func host(for context: ToolContext) -> AgentToolHost? {
         toolContexts.append(context)
+        if let tools { return tools.makeHost(approver: context.approver ?? UnattendedApprover(), context: context) }
         let note: any BuiltInTool = AgentNoteTool(sent: sent)
         return AgentToolHost(builtIns: [note] + context.memoryTools, search: nil, mcp: nil, approver: context.approver)
     }

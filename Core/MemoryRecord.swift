@@ -30,6 +30,9 @@ struct MemoryUpdate: Codable, Equatable, Sendable, Identifiable {
         var id: String
         var kind: String
         var source: AgentMemorySource
+        /// All agents share it, those of `accountID` when it has one.
+        var isShared: Bool?
+        var accountID: String?
     }
 
     var id: UUID

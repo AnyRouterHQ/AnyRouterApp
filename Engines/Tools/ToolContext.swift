@@ -21,5 +21,7 @@ struct ToolContext: Sendable {
     var memoryTools: [any BuiltInTool] = []
     /// The tools an agent may use, by name, whatever the switches in Settings say. Nil keeps to the switches.
     var toolNames: [String]?
+    /// Set for a run that nobody watches: what may not leave the device unasked (`ExfiltrationGuard`).
+    var knowledge: (@MainActor @Sendable () -> AgentKnowledge)?
     var approver: (any ToolApproving)?
 }

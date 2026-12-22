@@ -89,33 +89,27 @@ struct AgentToolHost: ToolHost {
     }
 
     /// A built-in write or external call, asked every time; or a call that needs no approval of its own but could carry
-    /// chat text out: a URL the user never wrote, or a search that repeats a long passage of the chat. MCP tools that
-    /// need approval already ask in `MCPToolHost`.
+    /// text out, as `ExfiltrationGuard` says. MCP tools that need approval already ask in `MCPToolHost`.
     private func approvalRequest(for call: ToolCall) async throws -> ToolApprovalRequest? {
-        if let tool = builtIns[call.name], !tool.sideEffect.isRead, !tool.undoesInsteadOfAsking {
+        if let tool = builtIns[call.name], !tool.sideEffect.isRead {
             var note: String?
             if let arguments = MCPToolHost.arguments(from: call.argumentsJSON) { note = try await tool.approvalNote(for: arguments) }
+            if tool.undoesInsteadOfAsking, note == nil { return nil }
             // A reason keeps "Always allow" off the card and the dialog.
             let reason = note ?? (tool.sideEffect == .write ? "This changes data in the app." : "This sends something outside the app.")
             let receiver = tool.sourceID == ToolSourceCatalog.anyRouter.id ? "AnyRouter" : "This device"
             return ToolApprovalRequest(serverName: receiver, spec: tool.spec, call: call, reason: reason)
         }
         guard let spec = allSpecs.first(where: { $0.name == call.name }), spec.isReadOnly,
-            let arguments = MCPToolHost.arguments(from: call.argumentsJSON)
+            let arguments = MCPToolHost.arguments(from: call.argumentsJSON),
+            let concern = await exfiltration.concern(
+                in: arguments, query: ToolSourceCatalog.queryArgument(forTool: call.name).flatMap { arguments[$0]?.string },
+                leavesDevice: builtIns[call.name]?.needsNetwork ?? true)
         else { return nil }
-        let urls = exfiltration.unsuppliedURLs(in: arguments)
-        let reason: String
-        if !urls.isEmpty {
-            reason = "This address is not in your messages."
-        } else if let key = ToolSourceCatalog.queryArgument(forTool: call.name), let query = arguments[key]?.string,
-            exfiltration.repeatsUserText(query) {
-            reason = "This search repeats a long passage of the chat."
-        } else {
-            return nil
-        }
         let onDevice = builtIns[call.name]?.sourceID == ToolSourceCatalog.device.id && !(call.name == FetchURLTool.toolName && fetch != nil)
         return ToolApprovalRequest(
-            serverName: onDevice ? "This device" : (mcp?.serverName(for: call.name) ?? "AnyRouter"), spec: spec, call: call, reason: reason, urls: urls)
+            serverName: onDevice ? "This device" : (mcp?.serverName(for: call.name) ?? "AnyRouter"), spec: spec, call: call,
+            reason: concern.reason, urls: concern.urls)
     }
 
     /// Asked before the tool's deadline starts, so the time the user takes on the card and the system prompt is not

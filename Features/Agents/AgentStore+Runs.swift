@@ -74,6 +74,9 @@ extension AgentStore {
 
     // MARK: - Replies
 
+    /// The reply belongs to a run. It keeps to the rules of one also when the user opens the chat to answer it.
+    func isRun(writing messageID: UUID) -> Bool { openRun(writing: messageID) != nil }
+
     /// What the agent of a chat adds to its replies, nil for a plain chat.
     func chatAgent(for thread: ThreadRecord) -> ChatAgent? {
         guard let id = thread.agentID, let record = agent(id) else { return nil }
@@ -410,7 +413,10 @@ extension AgentStore {
     func undo(_ item: MemoryUpdate.AgentItem, text: String, wasRemoved: Bool) throws {
         if wasRemoved {
             do {
-                try addMemory(text, kind: item.kind, source: item.source, for: item.agentID)
+                let saved = try addMemory(
+                    text, kind: item.kind, scope: item.isShared == true ? .user : .agent, source: item.source, for: item.agentID)
+                // The store of a message does not know who is signed in. No other account may see what this one shared.
+                try change { _ in saved.accountID = item.accountID }
             } catch AgentStoreError.memoryDuplicate {
                 // It is there already.
             }

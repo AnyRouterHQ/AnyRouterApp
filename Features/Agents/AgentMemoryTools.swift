@@ -1,6 +1,7 @@
 import Foundation
 
-/// The agent's tools over its own memory. They save and delete without asking, because the reply shows each change with Undo.
+/// The agent's tools over its own memory. They save, and delete what the agent itself saved, without asking, because the reply
+/// shows each change with Undo.
 @MainActor
 final class AgentMemoryTools {
     private let store: AgentStore
@@ -35,22 +36,33 @@ final class AgentMemoryTools {
         return AgentMemoryLogic.render(AgentMemoryLogic.found(arguments["query"]?.string ?? "", in: items))
     }
 
-    func forget(_ arguments: JSONValue) throws -> String {
-        guard !ChatViewModel.isGone(reply) else { throw AgentStoreError.notFound }
+    private func item(_ arguments: JSONValue) throws -> AgentMemoryItem {
         guard let id = arguments["id"]?.string, let item = store.memory(for: agentID).first(where: { $0.id == id }) else {
             throw BuiltInToolError("No memory has that id. Use an id from recall.")
         }
-        // Text the agent read must not talk it out of what the user or another agent keeps.
-        guard item.scope == .agent, item.source != .user else {
-            throw BuiltInToolError("Only the user can delete this one: the user wrote it, or all agents share it.")
-        }
+        return item
+    }
+
+    /// Text the agent read must not talk it out of what the user or another agent keeps, so the user answers for that.
+    func reasonToAsk(_ arguments: JSONValue) throws -> String? {
+        let found = try item(arguments)
+        if found.isAgentsOwn { return nil }
+        let whose = found.scope == .user ? "All your agents share this memory" : "You wrote or changed this memory"
+        return "\(whose): \(found.text)"
+    }
+
+    func forget(_ arguments: JSONValue) throws -> String {
+        guard !ChatViewModel.isGone(reply) else { throw AgentStoreError.notFound }
+        let item = try self.item(arguments)
         let update = MemoryUpdate(text: item.text, outcome: .removed, agentItem: Self.link(item, of: agentID))
         try store.deleteMemory(item)
         return note(update)
     }
 
     private static func link(_ item: AgentMemoryItem, of agentID: String) -> MemoryUpdate.AgentItem {
-        MemoryUpdate.AgentItem(agentID: agentID, id: item.id, kind: item.kind, source: item.source)
+        MemoryUpdate.AgentItem(
+            agentID: agentID, id: item.id, kind: item.kind, source: item.source, isShared: item.scope == .user ? true : nil,
+            accountID: item.accountID)
     }
 
     private func note(_ update: MemoryUpdate) -> String {
@@ -94,8 +106,11 @@ struct ForgetTool: BuiltInTool {
     let name = "forget"
     let title = "Forget"
     let summary = "Delete something the agent remembers"
-    let description = "Delete one memory of your own that is wrong or out of date, by its id from recall. The user sees it and can undo it."
+    let description = "Delete one memory that is wrong or out of date, by its id from recall. The user sees it and can undo it, "
+        + "and is asked first about one you did not save yourself."
     let schema: JSONSchema = #"{"type":"object","properties":{"id":{"type":"string","description":"An id from recall"}},"required":["id"]}"#
+
+    func approvalNote(for arguments: JSONValue) async throws -> String? { try await backend.reasonToAsk(arguments) }
 
     func run(_ arguments: JSONValue) async throws -> String { try await backend.forget(arguments) }
 }
