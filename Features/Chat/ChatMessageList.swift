@@ -16,6 +16,12 @@ struct ChatMessageList: View {
     /// The sent question that holds the top of the view (D27) until the reader scrolls. Layout after the send (the new rows,
     /// the keyboard going down, the reply growing) moves the content under it, so the list scrolls back to it each time.
     @State private var anchoredQuestion: UUID?
+    /// The oldest message that is laid out. Fixed by its ID, so a new message does not push an old one out at the top.
+    @State private var firstShown: UUID?
+    @State private var showsEarlierButton = false
+    /// The row that stays where it was on screen while older messages are added above it, until the reader scrolls.
+    @State private var heldRow: HeldRow?
+    @State private var place = ListPlace()
     /// Decision D27's numbers, shown on the chat for ScrollJumpTests with `-ARAnchorProbe YES` only. Three anchor fixes
     /// were guesses without them (verify-ui 46154947700, 46160490847, 46166828054).
     private static let probesAnchor = UserDefaults.standard.bool(forKey: "ARAnchorProbe")
@@ -29,6 +35,7 @@ struct ChatMessageList: View {
             probe("question")
             following = false
             anchoredQuestion = id
+            heldRow = nil
             // A send puts the keyboard down, so the question and its reply get the whole view (manager, 2026-11-28). A send
             // adds the question and the empty reply together, so the event is a change of messages, not "last is a question".
             if case .messagesChanged = event { endTyping() }
@@ -39,10 +46,41 @@ struct ChatMessageList: View {
             probe("bottom")
             following = true
             anchoredQuestion = nil
+            heldRow = nil
             proxy.scrollTo("bottom", anchor: .bottom)
         case .stay:
             probe("stay")
         }
+    }
+
+    private var earlierButton: some View {
+        Button("Earlier messages") { showEarlier() }
+            .font(.footnote)
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("chat.earlier")
+            .onScrollVisibilityChange(threshold: 0.1) { visible in
+                showsEarlierButton = visible
+                if EarlierMessages.loadsByItself(buttonVisible: visible, phase: place.phase, following: following) {
+                    showEarlier()
+                }
+            }
+    }
+
+    private func showEarlier() {
+        let ids = chat.messages.map(\.id)
+        let start = EarlierMessages.start(from: firstShown, in: ids)
+        guard start > 0 else { return }
+        following = false
+        anchoredQuestion = nil
+        heldRow = HeldRow(id: ids[start], gap: place.firstRow - place.top)
+        firstShown = ids[EarlierMessages.pageBefore(start)]
+    }
+
+    private func pinFirstShown() {
+        guard firstShown == nil else { return }
+        let ids = chat.messages.map(\.id)
+        guard !ids.isEmpty else { return }
+        firstShown = ids[EarlierMessages.start(from: nil, in: ids)]
     }
 
     private func probe(_ event: String) {
@@ -53,8 +91,12 @@ struct ChatMessageList: View {
     var body: some View {
         let messages = chat.messages
         let lastID = messages.last?.id
+        // From all the messages: a change of model shows against the reply before it, also when that one is not laid out.
         let events = ChatEvents.make(messages: messages, compactions: chat.compactions)
-        let lastQuestionID = messages.last(where: { $0.role == .user })?.id
+        let start = EarlierMessages.start(from: firstShown, in: messages.map(\.id))
+        let shown = messages[start...]
+        let firstID = shown.first?.id
+        let lastQuestionID = shown.last(where: { $0.role == .user })?.id
         let rowSpacing: CGFloat = 20
         let listPadding: CGFloat = 12
         let lastIsQuestion = messages.last?.role == .user
@@ -69,8 +111,10 @@ struct ChatMessageList: View {
             // chat those estimates never settled, so after a swipe the list laid itself out without end (ShortChatTests),
             // and scrollTo("bottom") landed short of the end, the last row not even laid out (ScrollEndTests). Bisect runs
             // 46113949078 to 46129022686 cleared every other suspect, plain Text rows included.
+            // Every row it holds is laid out, so it holds the newest messages first (EarlierMessages).
             VStack(spacing: rowSpacing) {
-                ForEach(messages) { message in
+                if start > 0 { earlierButton }
+                ForEach(shown) { message in
                     ForEach(events.before[message.id] ?? []) { ChatEventRow(event: $0) }
                     let row = MessageRow(
                         message: message,
@@ -84,6 +128,8 @@ struct ChatMessageList: View {
                         onFailureAction: onFailureAction,
                         canAskCloud: message.id == lastID && chat.escalationModel != nil
                     )
+                    .modifier(RowMarks(place: message.id == firstID ? place : nil,
+                                       heldGap: message.id == heldRow?.id ? heldRow?.gap : nil))
                     // The last turn is at least one view tall, so a new question can settle at the top (decision D27).
                     if message.id == lastID {
                         row.frame(minHeight: lastMinHeight, alignment: .top)
@@ -118,6 +164,7 @@ struct ChatMessageList: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("chat.content")
             .padding(.vertical, listPadding)
+            .coordinateSpace(.named("chat.column"))
             .readableWidth()
         }
         .scrollDismissesKeyboard(.interactively)
@@ -147,6 +194,9 @@ struct ChatMessageList: View {
         } action: { _, geometry in
             if Self.probesAnchor { probeGeometry = geometry }
         }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, top in
+            place.top = top
+        }
         // Rows that finish their layout late (photo and file cards, text views) grew the end of the chat after it opened,
         // so the "Reply parts" thread opened about 250 pt short of its end (lane B, screenshots 46075429647). While
         // following, any growth of the content keeps the end on screen.
@@ -154,16 +204,26 @@ struct ChatMessageList: View {
             if let anchoredQuestion {
                 probe("cs\(Int(new - old))")
                 proxy.scrollTo(anchoredQuestion, anchor: .top)
+            } else if heldRow != nil {
+                proxy.scrollTo("held-top", anchor: .top)
             } else if following, new > old {
                 proxy.scrollTo("bottom", anchor: .bottom)
             }
         }
         .onScrollPhaseChange { old, new in
             probe("\(old)>\(new)")
-            if new == .tracking || new == .interacting { anchoredQuestion = nil }
-            following = ScrollFollow.following(from: old, to: new, atBottom: atBottom, was: following)
+            place.phase = new
+            if new == .tracking || new == .interacting {
+                anchoredQuestion = nil
+                heldRow = nil
+            }
+            let follows = ScrollFollow.following(from: old, to: new, atBottom: atBottom, was: following)
+            following = follows
+            if EarlierMessages.loadsByItself(buttonVisible: showsEarlierButton, phase: new, following: follows) { showEarlier() }
         }
+        .onAppear { pinFirstShown() }
         .onChange(of: messages.count) {
+            pinFirstShown()
             settle(proxy, .messagesChanged(isStreaming: chat.isStreaming, lastIsQuestion: lastIsQuestion), lastQuestionID)
         }
         .onChange(of: chat.isStreaming) { _, streaming in
@@ -177,6 +237,7 @@ struct ChatMessageList: View {
                 Button {
                     following = true
                     anchoredQuestion = nil
+                    heldRow = nil
                     proxy.scrollTo("bottom", anchor: .bottom)
                 } label: {
                     Label("Jump to latest", systemImage: "arrow.down").labelStyle(.iconOnly)
@@ -203,6 +264,46 @@ struct ChatMessageList: View {
             }
         }
         }
+    }
+}
+
+private struct HeldRow: Equatable {
+    let id: UUID
+    /// How far below the top of the view the row was.
+    let gap: CGFloat
+}
+
+/// Where the list is. A plain class: it changes on every scroll frame, and nothing is redrawn for it.
+@MainActor
+private final class ListPlace {
+    /// What the top of the view shows, and the first row's top, both measured in the column.
+    var top: CGFloat = 0
+    var firstRow: CGFloat = 0
+    var phase: ScrollPhase = .idle
+}
+
+/// Two marks that take no room: one tells where the first row is, one is what the list scrolls to so that a held row stays.
+private struct RowMarks: ViewModifier {
+    /// Set on the first row only.
+    let place: ListPlace?
+    let heldGap: CGFloat?
+
+    func body(content: Content) -> some View {
+        content
+            .background(alignment: .top) {
+                if let place {
+                    Color.clear.frame(height: 1)
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("chat.column")).minY } action: { place.firstRow = $0 }
+                }
+            }
+            .background(alignment: .top) {
+                // As far above the row as the row was below the top of the view.
+                if let heldGap {
+                    Color.clear.frame(height: 1)
+                        .alignmentGuide(.top) { _ in heldGap }
+                        .id("held-top")
+                }
+            }
     }
 }
 
