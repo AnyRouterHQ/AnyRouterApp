@@ -197,7 +197,7 @@ agent's thread, saving the same resumable run state the chat saves.
   nobody is signed in: then it has no key to use, only a model on the device.
 - **Tools first.** After a cold launch a run waits up to 10 seconds for the tool servers. When a tool that the user chose for the
   agent is still missing, the run does not start and the slot ends as `failed` with `tools_unavailable`. Without a connection the
-  slot waits.
+  slot waits. A call that waited for the user's answer waits for its own server in the same way before it is asked again.
 
 ## Memory
 

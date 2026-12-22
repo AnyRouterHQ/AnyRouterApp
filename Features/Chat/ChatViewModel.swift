@@ -66,6 +66,9 @@ final class ChatViewModel {
     /// Nobody is there to answer: a call that has to ask first parks the reply, and its card shows when the chat opens.
     @ObservationIgnored var isUnattended = false
     @ObservationIgnored private(set) var isParked = false
+    /// Connects those of the named tool sources that are servers and not connected. Nil when there is nothing to wait for.
+    @ObservationIgnored private let connectTools: @MainActor (Set<String>) -> Task<Void, Never>?
+    @ObservationIgnored private var toolWait: Task<Void, Never>?
     /// The call the user was asked about last.
     @ObservationIgnored var askedCallID: String?
 
@@ -75,6 +78,7 @@ final class ChatViewModel {
          approver: (any ToolApproving)? = nil,
          isOnline: @escaping @MainActor () -> Bool = { true },
          skipsToolsOffline: @escaping @MainActor (ToolContext) -> Bool = { _ in false },
+         connectTools: @escaping @MainActor (Set<String>) -> Task<Void, Never>? = { _ in nil },
          webSearch: PreSearcher = .none,
          attachments: AttachmentStore = .shared,
          agents: AgentStore? = nil,
@@ -87,6 +91,7 @@ final class ChatViewModel {
         self.agents = agents
         self.isOnline = isOnline
         self.skipsToolsOffline = skipsToolsOffline
+        self.connectTools = connectTools
         self.webSearch = webSearch
         self.attachmentStore = attachments
         self.thread = thread
@@ -976,15 +981,33 @@ final class ChatViewModel {
             text: reply.content, done: steps.compactMap(\.result), calls: steps.filter { $0.result == nil }.map(\.call))
     }
 
+    /// After a launch the server of the tool that waits is not connected yet, and the call would answer "Unknown tool".
     func resumeWaitingRun() {
+        guard toolWait == nil, let waiting = waitingRun() else { return }
+        let sources = Set(waiting.reply.toolSteps.filter { $0.result == nil }.compactMap(\.sourceID))
+        guard isOnline(), let connecting = connectTools(sources) else {
+            _ = startStream(model: waiting.model, thread: waiting.thread, resuming: (waiting.reply, waiting.run))
+            return
+        }
+        toolWait = Task { [weak self] in
+            await connecting.value
+            // The chat may have changed meanwhile, or be gone.
+            guard let self else { return }
+            self.toolWait = nil
+            guard let waiting = self.waitingRun() else { return }
+            _ = self.startStream(model: waiting.model, thread: waiting.thread, resuming: (waiting.reply, waiting.run))
+        }
+    }
+
+    private func waitingRun() -> (model: ModelDescriptor, thread: ThreadRecord, reply: MessageRecord, run: AgentRunRecord)? {
         guard phase == .idle, let thread, accountBlock == nil,
             let run = (try? context.fetch(FetchDescriptor<AgentRunRecord>()))?
                 .first(where: { $0.threadID == thread.id && $0.status == .awaitingApproval }),
             let reply = thread.messages.first(where: { $0.id == run.messageID }),
             !LiveReplies.shared.ids.contains(reply.id),
             let model = models.models.first(where: { $0.id == run.modelID })
-        else { return }
-        _ = startStream(model: model, thread: thread, resuming: (reply, run))
+        else { return nil }
+        return (model, thread, reply, run)
     }
 
     func liveRun(_ id: UUID) -> AgentRunRecord? {

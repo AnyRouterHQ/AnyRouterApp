@@ -154,6 +154,7 @@ struct ChatScreen: View {
                                   approver: app.toolApprovals,
                                   isOnline: { [app] in app.network.isOnline },
                                   skipsToolsOffline: { [app] in app.tools.skipsOffline($0) },
+                                  connectTools: { [app] in app.tools.connect($0) },
                                   webSearch: PreSearcher(
                                       isOn: { [app] in app.tools.canPreSearch(modelSource: $0) },
                                       search: { [app] query, context in

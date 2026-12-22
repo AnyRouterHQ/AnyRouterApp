@@ -69,6 +69,18 @@ final class IntegrationsStoreTests: XCTestCase {
         XCTAssertEqual(store.state(for: slow).status, .connected)
     }
 
+    /// A call that waits after a launch needs its own server, not every one.
+    func testOnlyTheNamedServersAreConnected() async throws {
+        let store = makeStore(token: nil)
+        let (named, other) = (try addServer(store), try addServer(store))
+        let registry = ToolRegistry(integrations: store, builtIns: [], defaults: testDefaults())
+        XCTAssertNil(registry.connect([ToolSourceCatalog.device.id]))
+        await registry.connect([named.id, ToolSourceCatalog.device.id])?.value
+        XCTAssertEqual(store.state(for: named).status, .connected)
+        XCTAssertEqual(store.state(for: other).status, .idle)
+        XCTAssertNil(registry.connect([named.id]))
+    }
+
     func testRefreshFailureShowsTheReason() async throws {
         let store = makeStore()
         let server = try addServer(store) { _ in StubResponse(status: 500, body: #"{"error":{"message":"upstream down"}}"#) }

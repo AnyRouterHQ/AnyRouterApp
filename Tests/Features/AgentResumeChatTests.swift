@@ -119,6 +119,11 @@ private func seed(_ url: URL, step: ToolStep, status: AgentRunStatus, rounds: [A
 }
 
 @MainActor
+private final class AskedSources {
+    var list: [Set<String>] = []
+}
+
+@MainActor
 struct AgentResumeChatTests {
     private let call = ToolCall(id: "c1", name: "send_note", argumentsJSON: "{}")
     private let sent = ToolResult(callID: "c1", name: "send_note", text: "sent", isError: false)
@@ -199,6 +204,69 @@ struct AgentResumeChatTests {
         #expect(reply.content == "Sending. It is sent.")
         #expect(reply.toolSteps.count == 1 && reply.toolSteps.first?.result == sent && reply.toolSteps.first?.approval == .allowOnce)
         #expect(engine.messagesSeen.lastTexts == [Agent.continuationText([sent])])
+    }
+
+    /// After a launch no tool server is connected, and a call that is allowed before that would find no such tool.
+    @Test func aWaitingCallOfAToolServerWaitsForItsServer() async throws {
+        let url = try storeURL()
+        let threadID = try seed(
+            url, step: ToolStep(call: call, result: nil, sourceID: "server"), status: .awaitingApproval, rounds: [])
+        let registry = ModelRegistry()
+        registry.register(ScriptedEngine(models: [testModelWithTools()], chunks: ["It is sent."]))
+        let models = ModelStore(registry: registry, defaults: testDefaults())
+        await models.refresh()
+        let context = ModelContext(try ModelContainer.anyRouter(storeURL: url))
+        let thread = try context.fetch(FetchDescriptor<ThreadRecord>(predicate: #Predicate { $0.id == threadID })).first
+        let (runs, center, isConnected) = (RunCount(), ToolApprovalCenter(), Flag())
+        let asked = AskedSources()
+        let vm = ChatViewModel(
+            thread: thread, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()), models: models,
+            toolHost: { toolContext in
+                guard isConnected.value else { return nil }
+                return AgentToolHost(builtIns: [SendNote(runs: runs)], search: nil, mcp: nil, approver: toolContext.approver)
+            },
+            approver: center,
+            connectTools: { sources in
+                asked.list.append(sources)
+                return Task { while !isConnected.value { try? await Task.sleep(for: .milliseconds(5)) } }
+            })
+        vm.resumeWaitingRun()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(vm.phase == .idle && center.pending == nil && asked.list == [["server"]], "asked for once")
+        isConnected.value = true
+        #expect(await waitUntil { center.pending?.request.call.id == "c1" })
+        center.resolveCurrent(.allowOnce)
+        #expect(await waitUntil { vm.phase == .idle })
+        #expect(runs.value == 1 && vm.messages.last?.toolSteps.first?.result == sent)
+    }
+
+    @Test func aRunThatEndedWhileItsServerConnectedDoesNotGoOn() async throws {
+        let url = try storeURL()
+        let threadID = try seed(url, step: ToolStep(call: call, result: nil), status: .awaitingApproval, rounds: [])
+        let registry = ModelRegistry()
+        registry.register(ScriptedEngine(models: [testModelWithTools()], chunks: ["It is sent."]))
+        let models = ModelStore(registry: registry, defaults: testDefaults())
+        await models.refresh()
+        let context = ModelContext(try ModelContainer.anyRouter(storeURL: url))
+        let thread = try context.fetch(FetchDescriptor<ThreadRecord>(predicate: #Predicate { $0.id == threadID })).first
+        let (isConnected, hasEnded) = (Flag(), Flag())
+        func open() -> ChatViewModel {
+            ChatViewModel(
+                thread: thread, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()), models: models,
+                connectTools: { _ in
+                    Task {
+                        while !isConnected.value { try? await Task.sleep(for: .milliseconds(5)) }
+                        hasEnded.value = true
+                    }
+                })
+        }
+        let vm = open()
+        for run in try storedRuns(context) { context.delete(run) }
+        try context.save()
+        isConnected.value = true
+        #expect(await waitUntil { hasEnded.value })
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(vm.phase == .idle && vm.messages.last?.toolSteps.first?.result == nil)
     }
 
     /// A chat restored at launch opens before the device models are listed: the run goes on once they are, and only once.

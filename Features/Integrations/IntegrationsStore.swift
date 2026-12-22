@@ -114,7 +114,9 @@ final class IntegrationsStore {
 
     /// Connects the servers that are not connected and waits for them, at most `limit`: an agent may start right after a cold
     /// launch, before anything else asked for them. A connection that takes longer goes on.
-    func connect(within limit: Duration) async {
+    func connect(within limit: Duration) async { await connect(servers, within: limit) }
+
+    func connect(_ servers: [MCPServer], within limit: Duration) async {
         for server in servers where mayConnect(server) {
             connecting.insert(server.id)
             Task {

@@ -228,6 +228,13 @@ final class ToolRegistry {
         return unknown(in: chosen ?? [])
     }
 
+    /// Connects those of `sources` that are servers of the user and not connected, for at most 10 seconds. Nil when there is none.
+    func connect(_ sources: Set<String>) -> Task<Void, Never>? {
+        let servers = integrations.servers.filter { sources.contains($0.id) && integrations.state(for: $0).status != .connected }
+        guard !servers.isEmpty else { return nil }
+        return Task { await integrations.connect(servers, within: .seconds(10)) }
+    }
+
     private func unknown(in names: [String]) -> [String] {
         let reachable = reachableMCPTools
         var known = Set(listedBuiltIns.map(\.name) + reachable.map(\.tool.name))
