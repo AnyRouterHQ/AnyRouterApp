@@ -111,6 +111,8 @@ struct MessageRow: View {
                 case .subagent(let subagent): SubagentCard(subagent: subagent)
                 case .text(let text):
                     MarkdownReply(text: text).environment(\.replyMenuActions, replyMenu)
+                        .environment(\.richReply, RichReplyContext(
+                            messageID: message.id, date: message.createdAt, isLive: isStreamingThis, canAnswer: showsRegenerate, steps: steps))
                         .accessibilityActions {
                             if !isStreamingThis {
                                 Button("Copy reply") { UIPasteboard.general.string = message.content }

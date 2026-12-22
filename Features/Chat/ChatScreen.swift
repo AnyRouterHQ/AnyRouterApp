@@ -235,6 +235,7 @@ private struct ChatContent: View {
             Composer(model: chat, hasModel: chat.model != nil, presets: presets, focused: $composerFocused)
         }
         .refreshesMemory(app.memory, activity: chat.memoryActivity)
+        .environment(chat)
         .prewarmsOnFocus(composerFocused, chat: chat)
         .onChange(of: scenePhase) { _, phase in chat.setForeground(phase == .active) }
         .onChange(of: chat.isStreaming) { _, streaming in

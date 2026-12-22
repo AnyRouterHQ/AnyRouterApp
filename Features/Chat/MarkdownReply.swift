@@ -8,7 +8,7 @@ struct MarkdownReply: View {
 
     var body: some View {
         let signpost = Perf.signposter.beginInterval("markdown.split")
-        let blocks = MarkdownBlocks.split(text)
+        let blocks = RichBlocks.split(text)
         Perf.signposter.endInterval("markdown.split", signpost)
         let points = ReplyText.points(size, step: settings.replyTextStep)
         let base = ReplyText.points(17, step: settings.replyTextStep)
@@ -16,7 +16,9 @@ struct MarkdownReply: View {
         return VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 Group {
-                    if MarkdownBlocks.isSelectableText(block) {
+                    if RichBlocks.isCard(block) {
+                        RichBlock(text: block, index: index).equatable()
+                    } else if MarkdownBlocks.isSelectableText(block) {
                         SelectableReplyBlock(text: block, size: base, scaledSize: points, font: font).equatable()
                     } else {
                         MarkdownBlock(text: block, size: points, font: font).equatable()
