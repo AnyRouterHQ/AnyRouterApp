@@ -17,6 +17,17 @@ struct BotIdeaLogicTests {
         #expect(rule(sentence) == .daily(hour: hour, minute: minute))
     }
 
+    /// Twelve is midnight at night and noon in the day.
+    @Test(arguments: [
+        ("Every night at 12, sum up my day", 0, 0), ("Every day at 12:30 at night, back up", 0, 30), ("Every night at 2, look", 2, 0),
+        ("Every night at 9, read to me", 21, 0), ("Every night at 12 pm", 12, 0), ("Every day at 12, plan my night", 12, 0),
+        ("Every day at 12, a recipe", 12, 0), ("Every day at 12 noon, plan the night at home", 12, 0), ("Every afternoon at 12", 12, 0),
+        ("Every night, at 12 midday, look", 12, 0), ("Each night, plan my lunch at 12", 12, 0), ("Every night at 8, plan my lunch", 20, 0),
+    ])
+    func twelveIsReadAsPeopleSayIt(_ sentence: String, _ hour: Int, _ minute: Int) {
+        #expect(rule(sentence) == .daily(hour: hour, minute: minute))
+    }
+
     @Test(arguments: [
         ("Every Monday and Thursday at 10, plan my week", [1, 4], 10), ("Water the plants on Sundays", [7], 9),
         ("On weekdays at 8:00, check the trains", [1, 2, 3, 4, 5], 8), ("Every weekday, a new word", [1, 2, 3, 4, 5], 9),

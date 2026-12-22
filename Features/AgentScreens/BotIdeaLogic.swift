@@ -105,17 +105,24 @@ enum BotIdeaLogic {
         return days
     }
 
-    /// The clock time the sentence names, or the usual one of a part of the day, or 9:00. "Every evening at 7" is 19:00.
+    /// The clock time the sentence names, or the usual one of a part of the day, or 9:00. "Every evening at 7" is 19:00,
+    /// "every night at 12" is midnight and "every night at 2" is two hours later.
     private static func firstTime(in words: [String]) -> (hour: Int, minute: Int) {
         let part = (words.compactMap { partsOfDay[$0] } + [9])[0]
         for (index, word) in words.enumerated() {
             let next = index + 1 < words.count ? words[index + 1] : nil
             guard let time = clock(word, next: next, isAnnounced: index > 0 && words[index - 1] == "at") else { continue }
-            if part > 12, !time.isExact, time.hour < 12 { return (hour: time.hour + 12, minute: time.minute) }
-            return (hour: time.hour, minute: time.minute)
+            if part <= 12 || time.isExact { return (hour: time.hour, minute: time.minute) }
+            // "At 12, plan my night" is about the night, not at night.
+            let isAtNight = words[..<index].contains("night") || words[(index + 1)...].starts(with: ["at", "night"])
+            if isAtNight, time.hour < 5 { return (hour: time.hour, minute: time.minute) }
+            if isAtNight, time.hour == 12, !words.contains(where: noons.contains) { return (hour: 0, minute: time.minute) }
+            return (hour: time.hour < 12 ? time.hour + 12 : time.hour, minute: time.minute)
         }
         return (hour: part, minute: 0)
     }
+
+    private static let noons: Set<String> = ["noon", "midday", "lunch"]
 
     /// "7:30", "7pm", "7 pm", and a plain "7" only when "at" announces it. `isExact` says that am or pm was given.
     private static func clock(_ word: String, next: String?, isAnnounced: Bool) -> (hour: Int, minute: Int, isExact: Bool)? {
@@ -133,9 +140,14 @@ enum BotIdeaLogic {
 
     /// The words as they were typed, without the marks around them. The colon of "7:30" stays.
     private static func tokens(_ sentence: String) -> [String] {
-        sentence.split { !$0.isLetter && !$0.isNumber && $0 != ":" && $0 != "'" && $0 != "’" }
-            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ":'’")) }
-            .filter { !$0.isEmpty }
+        let marks = CharacterSet(charactersIn: ":'’")
+        let words: [String] = sentence.split { !isPartOfWord($0) }.map { $0.trimmingCharacters(in: marks) }
+        return words.filter { !$0.isEmpty }
+    }
+
+    private static func isPartOfWord(_ character: Character) -> Bool {
+        if character.isLetter || character.isNumber { return true }
+        return ":'’".contains(character)
     }
 
     private static let dayNames = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -143,8 +155,9 @@ enum BotIdeaLogic {
 
     /// Whether the word says when, or only leads to what the bot is about.
     private static func isFiller(_ word: String) -> Bool {
-        leads.contains(word) || partsOfDay[word] != nil || !weekdays([word]).isEmpty || Int(word) != nil
-            || clock(word, next: nil, isAnnounced: false) != nil
+        if leads.contains(word) || partsOfDay[word] != nil { return true }
+        if Int(word) != nil || !weekdays([word]).isEmpty { return true }
+        return clock(word, next: nil, isAnnounced: false) != nil
     }
 
     private static let leads: Set<String> = [
