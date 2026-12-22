@@ -56,19 +56,20 @@ struct AvatarLogicTests {
     }
 
     /// The red cross is a protected emblem.
-    @Test func thePlusIsNeverRed() {
-        #expect(!BotAvatar.colors(for: .plus).contains(.red))
+    @Test func thePlusIsNeverRedOrOrange() {
+        #expect(BotAvatar.colors(for: .plus).allSatisfy { ![.red, .orange].contains($0) })
+        #expect(BotAvatar(icon: "a1.plus.orange.tall", id: "x").color == .teal)
         #expect(BotAvatar.colors(for: .round).contains(.red))
-        #expect(BotAvatar(icon: "a1.plus.red.tall", id: "x").color != .red)
-        #expect(BotAvatar(.round, .red).with(body: .plus).color != .red)
-        #expect(BotAvatar(.plus, .blue).with(color: .red).color != .red)
-        for avatar in BotAvatar.readyMade where avatar.body == .plus { #expect(avatar.color != .red) }
+        #expect(BotAvatar(icon: "a1.plus.red.tall", id: "x").color == .teal)
+        #expect(BotAvatar(.round, .red).with(body: .plus).color == .teal)
+        #expect(BotAvatar(.plus, .blue).with(color: .orange).color == .teal)
+        for avatar in BotAvatar.readyMade where avatar.body == .plus { #expect(![.red, .orange].contains(avatar.color)) }
         #expect(BotAvatar(.house, .red).copy(besides: []).body != .plus, "a copy keeps its color")
         var generator = Counter(), sawPlus = false
         for _ in 0..<500 {
             let avatar = BotAvatar(.round, .red).surprise(besides: [], using: &generator)
             sawPlus = sawPlus || avatar.body == .plus
-            #expect(avatar.body != .plus || avatar.color != .red)
+            #expect(avatar.body != .plus || ![.red, .orange].contains(avatar.color))
         }
         #expect(sawPlus)
     }

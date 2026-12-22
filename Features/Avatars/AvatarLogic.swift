@@ -43,14 +43,14 @@ struct BotAvatar: Hashable, Sendable {
 
     init(_ body: AvatarBody, _ color: AvatarColor, _ eyes: AvatarEyes = .tall, mark: String? = nil) {
         self.body = body
-        // A red cross is the protected emblem of the Red Cross, so this body is never red, whatever was stored.
-        self.color = Self.colors(for: body).contains(color) ? color : .violet
+        // A red cross is the protected emblem of the Red Cross, so this body is never red or orange, whatever was stored.
+        self.color = Self.colors(for: body).contains(color) ? color : .teal
         self.eyes = eyes
         self.mark = mark
     }
 
     static func colors(for body: AvatarBody) -> [AvatarColor] {
-        AvatarColor.allCases.filter { body != .plus || $0 != .red }
+        AvatarColor.allCases.filter { body != .plus || ![.red, .orange].contains($0) }
     }
 
     /// What a bot is good at, as SF Symbols.
