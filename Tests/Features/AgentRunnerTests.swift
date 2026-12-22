@@ -687,7 +687,7 @@ struct AgentRunnerTests {
         let agent = try rig.makeAgent { $0.modelRef = "gguf/small" }
         try rig.addHourlySchedule(to: agent)
         rig.now += hour
-        rig.whileChecking = { [unowned rig] in rig.isInForeground = false }
+        rig.whileChecking = { [weak app = rig.app] in app?.isInForeground = false }
         await rig.runner.runDue(in: .app)
         #expect(rig.script.requests.isEmpty && rig.store.dueRuns(at: rig.now).count == 1 && rig.store.runs(for: agent.id).isEmpty)
         rig.isInForeground = true

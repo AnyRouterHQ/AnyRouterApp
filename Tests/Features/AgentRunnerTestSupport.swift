@@ -93,6 +93,37 @@ struct AgentPageTool: BuiltInTool {
     }
 }
 
+/// What a runner asks the app for. Its closures keep this and not the rig: a run or a wake-up may go on after its test has
+/// ended, and the rig is gone then.
+@MainActor
+final class AgentRigApp {
+    let sent = Counter()
+    var isOnline = true
+    var isInForeground = true
+    var whileChecking: () -> Void = {}
+    var checkTime = Duration.zero
+    var now = Date(timeIntervalSince1970: 1_800_000_000)
+    var tools: ToolRegistry?
+    private(set) var toolContexts: [ToolContext] = []
+
+    func looksForConnection() async -> Bool {
+        whileChecking()
+        if checkTime > .zero { try? await Task.sleep(for: checkTime) }
+        return isOnline
+    }
+
+    func missingTools(of names: [String]?, within time: Duration) async -> [String] {
+        await tools?.missingTools(of: names, within: time) ?? []
+    }
+
+    func host(for context: ToolContext) -> AgentToolHost? {
+        toolContexts.append(context)
+        if let tools { return tools.makeHost(approver: context.approver ?? UnattendedApprover(), context: context) }
+        let note: any BuiltInTool = AgentNoteTool(sent: sent)
+        return AgentToolHost(builtIns: [note] + context.memoryTools, search: nil, mcp: nil, approver: context.approver)
+    }
+}
+
 /// A store, a runner and a scripted model of every source, with a clock and a connection that a test moves.
 @MainActor
 final class AgentRig {
@@ -102,20 +133,40 @@ final class AgentRig {
     let models: ModelStore
     let settings = AppSettings(defaults: testDefaults())
     let registry = ModelRegistry()
-    let sent = Counter()
     let approvals = ToolApprovalCenter()
-    var isOnline = true
-    var isInForeground = true
-    /// Called each time a run looks for the connection, which is the first thing it waits for.
-    var whileChecking: () -> Void = {}
-    /// How long that look takes.
-    var checkTime = Duration.zero
-    var now = Date(timeIntervalSince1970: 1_800_000_000)
+    let app = AgentRigApp()
     private(set) var runner: AgentRunner!
+
+    var sent: Counter { app.sent }
+    var isOnline: Bool {
+        get { app.isOnline }
+        set { app.isOnline = newValue }
+    }
+    var isInForeground: Bool {
+        get { app.isInForeground }
+        set { app.isInForeground = newValue }
+    }
+    /// Called each time a run looks for the connection, which is the first thing it waits for.
+    var whileChecking: () -> Void {
+        get { app.whileChecking }
+        set { app.whileChecking = newValue }
+    }
+    /// How long that look takes.
+    var checkTime: Duration {
+        get { app.checkTime }
+        set { app.checkTime = newValue }
+    }
+    var now: Date {
+        get { app.now }
+        set { app.now = newValue }
+    }
     /// What each reply asked its tools with.
-    private(set) var toolContexts: [ToolContext] = []
+    var toolContexts: [ToolContext] { app.toolContexts }
     /// The app's own list of tools, for the tests that need its rules. Without it there is `send_note`.
-    var tools: ToolRegistry?
+    var tools: ToolRegistry? {
+        get { app.tools }
+        set { app.tools = newValue }
+    }
 
     init(_ steps: [AgentStepScript.Step] = [], server: AgentServerDouble? = nil) async throws {
         script = AgentStepScript(steps)
@@ -137,14 +188,10 @@ final class AgentRig {
         settings.cloudSharingAccepted = true
         runner = AgentRunner(
             store: store, registry: registry, settings: settings, models: models,
-            toolHost: { [unowned self] in self.host(for: $0) },
-            missingTools: { [unowned self] in await self.tools?.missingTools(of: $0, within: $1) ?? [] },
-            isOnline: { [unowned self] in
-                self.whileChecking()
-                if self.checkTime > .zero { try? await Task.sleep(for: self.checkTime) }
-                return self.isOnline
-            },
-            isInForeground: { [unowned self] in self.isInForeground }, now: { [unowned self] in self.now })
+            toolHost: { [app] in app.host(for: $0) },
+            missingTools: { [app] in await app.missingTools(of: $0, within: $1) },
+            isOnline: { [app] in await app.looksForConnection() },
+            isInForeground: { [app] in app.isInForeground }, now: { [app] in app.now })
     }
 
     /// The registry of the app with `builtIns`, and a tool server that nothing has connected yet.
@@ -154,13 +201,6 @@ final class AgentRig {
             defaults: defaults, credentials: FakeCredentialStore(), anyRouterToken: { nil }, session: MCPStubProtocol.session())
         if let server { try integrations.addServer(name: "Status", urlString: server.absoluteString, token: "") }
         tools = ToolRegistry(integrations: integrations, builtIns: builtIns, defaults: defaults)
-    }
-
-    private func host(for context: ToolContext) -> AgentToolHost? {
-        toolContexts.append(context)
-        if let tools { return tools.makeHost(approver: context.approver ?? UnattendedApprover(), context: context) }
-        let note: any BuiltInTool = AgentNoteTool(sent: sent)
-        return AgentToolHost(builtIns: [note] + context.memoryTools, search: nil, mcp: nil, approver: context.approver)
     }
 
     @discardableResult
@@ -187,7 +227,7 @@ final class AgentRig {
         let thread = store.thread(try store.openThread(for: agent.id))
         return ChatViewModel(
             thread: thread, context: context, registry: registry, settings: settings, models: models,
-            toolHost: { [unowned self] in self.host(for: $0) },
+            toolHost: { [app] in app.host(for: $0) },
             approver: approvals, agents: store)
     }
 

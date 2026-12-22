@@ -46,6 +46,14 @@ struct AgentRunnerLogicTests {
         #expect(pick("anyrouter/auto", fallback: "apple/foundation", background) == .success("anyrouter/auto"))
     }
 
+    @Test func onlyACloudModelNeedsAConnectionInTheBackground() {
+        let withFallback = AgentConfig(fallbackModelRef: "anyrouter/auto")
+        #expect(AgentRunnerLogic.needsNetwork(AgentConfig(), modelRef: "anyrouter/auto"))
+        #expect(!AgentRunnerLogic.needsNetwork(AgentConfig(), modelRef: nil), "a bot without a model uses Apple's")
+        #expect(!AgentRunnerLogic.needsNetwork(AgentConfig(), modelRef: "gguf/small"))
+        #expect(AgentRunnerLogic.needsNetwork(withFallback, modelRef: "gguf/small"), "the fallback runs in its place")
+    }
+
     @Test func whatPassesByItselfWaitsAndTheRestIsRecorded() {
         let blocks: [AgentModelBlock] = [.offline, .signedOut, .unavailable, .notAllowed, .needsApp]
         #expect(blocks.map { $0.dueRun(inBackground: false) } == [.waits, .isHeld, .isHeld, .isHeld, .waits])

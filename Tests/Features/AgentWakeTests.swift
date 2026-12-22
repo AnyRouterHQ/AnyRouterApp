@@ -130,7 +130,7 @@ struct AgentWakeUpsTests {
     private func makeWakeUps(for rig: AgentRig) -> AgentWakeUps {
         AgentWakeUps(
             store: rig.store, runner: rig.runner, models: rig.models, notifier: notifier, scheduler: scheduler,
-            now: { [unowned rig] in rig.now })
+            now: { [app = rig.app] in app.now })
     }
 
     @Test func withoutAgentsIOSIsAskedForNothing() async throws {
