@@ -54,7 +54,7 @@ enum ThreadListLogic {
     }
 
     /// Counts days from `now`, not the system clock, which `isDateInYesterday` reads.
-    private static func daysAgo(_ date: Date, now: Date, calendar: Calendar) -> Int {
+    static func daysAgo(_ date: Date, now: Date, calendar: Calendar) -> Int {
         calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day!
     }
 
