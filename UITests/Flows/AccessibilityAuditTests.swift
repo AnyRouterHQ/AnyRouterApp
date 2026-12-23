@@ -5,19 +5,85 @@ import XCTest
 /// primary to pass would break the hierarchy. A second note: "Dynamic Type font sizes are partially unsupported". It
 /// fired on the home greeting and subtitle (.largeTitle, .subheadline) and on stock section headers (verify-ui
 /// 46175057758), yet at AccessibilityXXXL they grow in full (screenshots 46191650965, testLargestTextSize): an audit
-/// false positive. "Contrast failed", clipped text, hit areas and fully unsupported Dynamic Type still fail.
+/// false positive. "Contrast failed", clipped text, hit areas and fully unsupported Dynamic Type still fail, except the
+/// false alarms in `falseAlarms`, each one element on one screen with the reason.
 @MainActor
 final class AccessibilityAuditTests: XCTestCase {
     private let auditTypes: XCUIAccessibilityAuditType = [.hitRegion, .contrast, .textClipped, .dynamicType]
     private let appearances = ["light", "dark"]
 
+    /// One finding that was checked by hand and is not a fault. It covers one finding, so a second one of the same kind on
+    /// the screen still fails. Never add one for a whole kind or a whole screen.
+    private struct FalseAlarm {
+        let screens: [String]
+        /// nil is both.
+        var appearance: String?
+        let kind: String
+        /// A part of the finding's line, or empty for a finding the audit gives no element for.
+        let element: String
+        let reason: String
+
+        func covers(_ line: String, _ screen: String, _ appearance: String) -> Bool {
+            guard screens.contains(screen), line.contains("| \(kind) |") else { return false }
+            guard self.appearance == nil || self.appearance == appearance else { return false }
+            return element.isEmpty ? line.hasSuffix("| id= label=") : line.contains(element)
+        }
+    }
+
+    /// Checked on the pictures and recordings of a full run (iPhone 17 Pro, light and dark). "Pushed": the audit sets every
+    /// text size up to the largest. The text grows in full and wraps, and only its row moves below the edge of the list,
+    /// where a person scrolls to it.
+    private static let falseAlarms: [FalseAlarm] = [
+        FalseAlarm(screens: ["agent-page"], kind: "Text clipped", element: "label=Run Now type=", reason: "pushed"),
+        FalseAlarm(screens: ["agent-page"], kind: "Text clipped", element: "label=Runs type=", reason: "pushed"),
+        FalseAlarm(screens: ["agent-page"], kind: "Text clipped", element: "", reason: "pushed: a row below Runs"),
+        FalseAlarm(screens: ["chat-list"], kind: "Text clipped", element: "", reason: "pushed: the last chat above the tab bar"),
+        FalseAlarm(screens: ["model-picker-local"], kind: "Text clipped", element: "label=Browse models type=", reason: "pushed"),
+        FalseAlarm(
+            screens: ["model-picker-local", "model-picker-anyrouter"], kind: "Text clipped", element: "label=Search models type=45",
+            reason: "the system search field: both words are whole at the largest size"),
+        FalseAlarm(
+            screens: ["model-picker-local", "model-picker-anyrouter"], appearance: "dark", kind: "Contrast failed",
+            element: "label=Search models type=45", reason: "the system search field: its prompt measures 6.4:1"),
+        FalseAlarm(
+            screens: ["model-picker-local", "model-picker-anyrouter"], appearance: "dark", kind: "Contrast failed",
+            element: "label=Model type=48", reason: "the system sheet title: white on dark, 17:1"),
+        FalseAlarm(
+            screens: ["new-bot"], appearance: "dark", kind: "Contrast failed", element: "label=New Bot type=48",
+            reason: "the system sheet title: white on dark, 17:1"),
+        FalseAlarm(
+            screens: ["new-bot"], kind: "Contrast failed", element: "id=new-bot.next label=Next type=9 (disabled)",
+            reason: "off until a sentence is typed; an inactive control has no contrast minimum (WCAG 1.4.3)"),
+        FalseAlarm(
+            screens: ["chat"], kind: "Text clipped", element: "label=actor Counter {",
+            reason: "code keeps its lines and scrolls sideways in its block"),
+        FalseAlarm(
+            screens: ["channel-plan"], kind: "Contrast failed", element: "label=Morning news helped type=48 (behind the navigation bar)",
+            reason: "scrolled out of sight behind the bar, so the audit measures the bar")
+    ]
+
+    /// What the audit says in full about findings it gives no element for. Only for the attachment, never compared.
+    private var unnamedDetails: Set<String> = []
+
     private func issues(_ app: XCUIApplication) -> [String]? {
         var found: [String] = []
+        let navigationBar = app.navigationBars.firstMatch
+        let barFrame = navigationBar.exists ? navigationBar.frame : .zero
         do {
             try app.performAccessibilityAudit(for: auditTypes) { issue in
                 let id = issue.element?.identifier ?? ""
                 let label = (issue.element?.label ?? "").replacingOccurrences(of: "\n", with: " ")
-                let place = issue.element.map { " type=\($0.elementType.rawValue) frame=\($0.frame)" } ?? ""
+                var place = ""
+                if let element = issue.element {
+                    let frame = element.frame
+                    let isBehindBar = barFrame.contains(CGPoint(x: frame.midX, y: frame.midY))
+                    place = " type=\(element.elementType.rawValue)"
+                    if !element.isEnabled { place += " (disabled)" }
+                    if isBehindBar { place += " (behind the navigation bar)" }
+                    place += " frame=\(frame)"
+                } else {
+                    self.unnamedDetails.insert("\(issue.compactDescription): \(issue.detailedDescription)")
+                }
                 found.append("\(issue.auditType.rawValue) | \(issue.compactDescription) | id=\(id) label=\(label)\(place)")
                 return true
             }
@@ -30,6 +96,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Audits twice, a second apart, after the screen has settled. Only an issue seen in both passes is reported:
     /// one that shows in a single pass came from a screen still animating (sheet, tab switch).
     private func audit(_ app: XCUIApplication, _ screen: String, _ appearance: String) {
+        unnamedDetails = []
         sleep(1)
         guard let first = issues(app) else {
             XCTFail("\(screen) (\(appearance)): the audit itself failed")
@@ -45,16 +112,27 @@ final class AccessibilityAuditTests: XCTestCase {
             line.contains("| Contrast nearly passed |") || line.contains("| Dynamic Type font sizes are partially unsupported |")
         }
         let nearlyPassed = stable.filter(isNote)
-        let failing = stable.filter { !isNote($0) }
+        var alarms = Self.falseAlarms.filter { $0.screens.contains(screen) }
+        var excepted: [String] = []
+        var failing: [String] = []
+        for line in stable where !isNote(line) {
+            if let index = alarms.firstIndex(where: { $0.covers(line, screen, appearance) }) {
+                excepted.append("false alarm (\(alarms.remove(at: index).reason)): \(line)")
+            } else {
+                failing.append(line)
+            }
+        }
         let transient = Set(first).symmetricDifference(Set(second)).count
         let note = "\(failing.count) stable issue(s), \(transient) seen in only one pass (animation)"
             + ", \(nearlyPassed.count) noted, not failed (contrast nearly passed, Dynamic Type partially unsupported)"
-        let attachment = XCTAttachment(string: note + "\n" + (failing + nearlyPassed).joined(separator: "\n"))
+            + ", \(excepted.count) known false alarm(s)"
+        let details = unnamedDetails.sorted().map { "unnamed, in full: \($0)" }
+        let attachment = XCTAttachment(string: ([note] + failing + excepted + nearlyPassed + details).joined(separator: "\n"))
         attachment.name = "audit-\(screen)-\(appearance)"
         attachment.lifetime = .keepAlways
         add(attachment)
         guard !failing.isEmpty else { return }
-        XCTFail("\(screen) (\(appearance)): \(note)\n\(failing.joined(separator: "\n"))")
+        XCTFail("\(screen) (\(appearance)): \(note)\n\((failing + details).joined(separator: "\n"))")
     }
 
     private func button(_ app: XCUIApplication, containing text: String) -> XCUIElement {
