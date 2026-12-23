@@ -41,6 +41,7 @@ struct ThreadSearchScreen: View {
                 }
             }
             .listStyle(.plain)
+            .accessibilityIdentifier("search.list")
             .scrollDismissesKeyboard(.immediately)
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $query, isPresented: $isSearching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search chats")

@@ -25,10 +25,14 @@ final class SearchTests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 10), .completed, "the field has focus without a tap")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard is up")
 
+        // Only the rows of this screen: the chat list that it covers is in the tree too, with the same chats (verify-ui 51218726776).
+        let rows = app.collectionViews["search.list"].buttons
+        let other = rows.matching(NSPredicate(format: "label CONTAINS[c] %@", "Rust or Go")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 5), "every chat is listed before the search")
         field.typeText("lisbon")
-        let result = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Trip ideas for Lisbon")).firstMatch
+        XCTAssertTrue(other.waitForNonExistence(timeout: 5), "non-matches are gone")
+        let result = rows.matching(NSPredicate(format: "label CONTAINS[c] %@", "Trip ideas for Lisbon")).firstMatch
         XCTAssertTrue(result.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Rust or Go")).firstMatch.exists, "non-matches are gone")
         result.tap()
 
         XCTAssertFalse(app.searchFields.firstMatch.waitForExistence(timeout: 2), "the search screen closes")
