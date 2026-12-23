@@ -22,7 +22,7 @@ struct SlashLogicTests {
     }
 
     @Test func modeListsTheModesInTheSameList() {
-        #expect(words("/mode") == ["/mode"])
+        #expect(words("/mode") == ["/model", "/mode"] && SlashLogic.command(in: "/mode") == .mode)
         let rows = SlashLogic.items(for: SlashLogic.modePrefix, state: .init(thinkingEnabled: false))
         #expect(rows.map(\.title) == ["Chat", "Task", "Thinking"])
         #expect(rows.map(\.detail) == ["/mode chat", "/mode task · On", "/mode thinking · Off"])

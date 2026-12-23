@@ -73,10 +73,10 @@ struct Composer: View {
         if !commandRows.isEmpty {
             MentionSuggestions(
                 items: commandRows, glassNamespace: glassSpace, visibleRows: commandRows.count,
-                announcement: SlashLogic.announcement(commandRows)
-            ) { item in
-                if case .command(let command) = item.kind { run(command) }
-            }
+                announcement: SlashLogic.announcement(commandRows),
+                onPick: { item in
+                    if case .command(let command) = item.kind { run(command) }
+                })
         } else if let query = mentionQuery ?? (showsPluginList ? "" : nil) {
             let close: (() -> Void)? = mentionQuery == nil ? { showsPluginList = false } : nil
             MentionSuggestions(

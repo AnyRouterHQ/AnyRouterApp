@@ -184,7 +184,8 @@ struct ChatMessageList: View {
                     } else {
                         row
                     }
-                    ForEach(events.after[message.id] ?? []) { ChatEventRow(event: $0, chat: chat) }
+                    // The id is what `show` scrolls to.
+                    ForEach(events.after[message.id] ?? []) { ChatEventRow(event: $0, chat: chat).id($0.id) }
                 }
                 if let note = chat.compactionNote {
                     Text(note)
