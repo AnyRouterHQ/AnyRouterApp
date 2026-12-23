@@ -59,7 +59,7 @@ final class GGUFEngine: ModelProvider {
         guard let manifest = storage.readManifest(entryID: model.id), let file = manifest.files.first,
               let llama = try? await loadWeights(model.id, file: file.path, installedAt: manifest.completedAt)
         else { return nil }
-        let formatted = llama.format([PromptMessage(role: "user", content: "hi")])
+        let formatted = llama.format([PromptMessage(role: "user", content: "hi")], thinking: false)
         return (formatted.path.rawValue, formatted.text, llama.stopReport(for: stopTexts))
     }
 
@@ -155,14 +155,14 @@ final class GGUFEngine: ModelProvider {
         // The photo context can be smaller than the planned one, so trim to what generate will really have.
         let budget = min(contextSize, contextCap ?? contextSize) - reserve
         let fitted = try PromptBuilder.trimmed(built.messages) {
-            try llama.tokenize(llama.formatPrompt($0)).count + photoTokens <= budget
+            try llama.tokenize(llama.formatPrompt($0, thinking: params.thinking)).count + photoTokens <= budget
         }
         guard let fitted else {
-            let needed = try llama.tokenize(llama.formatPrompt(built.messages)).count + photoTokens
+            let needed = try llama.tokenize(llama.formatPrompt(built.messages, thinking: params.thinking)).count + photoTokens
             throw GGUFError.promptTooLong(tokens: needed, limit: budget)
         }
         let scaled = try photos.photos(built.images, side: input.side, store: store)
-        let text = llama.formatPrompt(fitted)
+        let text = llama.formatPrompt(fitted, thinking: params.thinking)
         let prepared = try llama.prepareImages(
             text: text, images: scaled, projectorPath: input.projectorPath, contextCap: contextCap)
         if let opened = PromptBuilder.openedReasoning(in: text) { emit(opened) }
@@ -179,12 +179,14 @@ final class GGUFEngine: ModelProvider {
         let reserve = min(params.maxTokens ?? 1024, contextSize / 2)
         let budget = contextSize - reserve
         let all = PromptBuilder.promptMessages(from: prompt.messages, systemPrompt: prompt.system)
-        let fitted = try PromptBuilder.trimmed(all) { try llama.tokenize(llama.formatPrompt($0)).count <= budget }
+        let fitted = try PromptBuilder.trimmed(all) {
+            try llama.tokenize(llama.formatPrompt($0, thinking: params.thinking)).count <= budget
+        }
         guard let fitted else {
-            let needed = try llama.tokenize(llama.formatPrompt(all)).count
+            let needed = try llama.tokenize(llama.formatPrompt(all, thinking: params.thinking)).count
             throw GGUFError.promptTooLong(tokens: needed, limit: budget)
         }
-        let text = llama.formatPrompt(fitted)
+        let text = llama.formatPrompt(fitted, thinking: params.thinking)
         let tokens = try llama.tokenize(text)
         if let opened = PromptBuilder.openedReasoning(in: text) { emit(opened) }
         return try llama.generate(

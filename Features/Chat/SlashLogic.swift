@@ -54,7 +54,7 @@ enum SlashLogic {
         case .model, .new: nil
         case .mode: state.supportsTools || state.supportsThinking ? nil : ComposerMention.noToolsReason
         case .chat, .task: state.supportsTools ? nil : ComposerMention.noToolsReason
-        case .thinking: state.supportsThinking ? nil : "This model has no thinking"
+        case .thinking: state.supportsThinking ? nil : "This model has no thinking switch"
         case .context: state.hasContext ? nil : "No messages yet"
         case .compact: state.isStreaming ? "After this reply" : state.canCompact ? nil : "Nothing to compact yet"
         case .voice: state.isStreaming ? "After this reply" : nil

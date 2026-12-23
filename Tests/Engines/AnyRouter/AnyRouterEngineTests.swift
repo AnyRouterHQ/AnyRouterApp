@@ -255,6 +255,27 @@ struct AnyRouterRequestTests {
         }
     }
 
+    /// The Thinking switch is one more field, and only when it is on for a model that takes it. Off is the bytes that a
+    /// model without the switch gets, so nothing changes for a person who never touches it.
+    @Test func theThinkingSwitchAddsOnlyTheEffort() throws {
+        let engine = AnyRouterEngine(tokens: FakeTokens("k"))
+        let prompt = ModelPrompt(system: "Be brief.", messages: [ModelMessage(role: .user, content: "Hi")])
+        func body(_ model: ModelDescriptor, thinking: Bool) throws -> String {
+            var params = GenerationParams()
+            params.thinking = thinking
+            let request = try engine.makeChatRequest(key: "k", model: model, prompt: prompt, params: params)
+            return String(decoding: try #require(request.httpBody), as: UTF8.self)
+        }
+        let plain = cloudModel("openai/thinker", reasoning: true)
+        let before = try body(plain, thinking: false)
+        #expect(!before.contains("reasoning"))
+        #expect(try body(thinkingCloudModel(), thinking: false) == before)
+        #expect(try body(plain, thinking: true) == before, "a model that does not take the field is not sent it")
+        let on = try body(thinkingCloudModel(), thinking: true)
+        #expect(on.contains(#""reasoning_effort":"high","#))
+        #expect(on.replacingOccurrences(of: #""reasoning_effort":"high","#, with: "") == before)
+    }
+
     /// Device tools D1: a result's display is for the row. A reply sent again with its run is the same bytes with or
     /// without it, so the prompt cache keeps its prefix.
     @Test func whatARowShowsNeverReachesTheBody() throws {

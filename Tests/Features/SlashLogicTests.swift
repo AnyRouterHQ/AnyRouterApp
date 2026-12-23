@@ -50,7 +50,7 @@ struct SlashLogicTests {
         let noTools = ComposerMention.noToolsReason
         #expect(reasons(.init(supportsTools: false)) == [.chat: noTools, .task: noTools], "Mode still has thinking")
         #expect(reasons(.init(supportsTools: false, supportsThinking: false))
-            == [.mode: noTools, .chat: noTools, .task: noTools, .thinking: "This model has no thinking"])
+            == [.mode: noTools, .chat: noTools, .task: noTools, .thinking: "This model has no thinking switch"])
         #expect(SlashLogic.items(for: "/mode ", state: .init(supportsTools: false, supportsThinking: false)).map(\.isOn) == [nil, nil, nil])
     }
 

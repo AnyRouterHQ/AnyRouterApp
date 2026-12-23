@@ -167,6 +167,29 @@ final class GGUFModelSmokeTests: XCTestCase {
         if reported.completion >= 8 { SmokeReport.record("GGUF tokens/sec (decode)", String(format: "%.1f", perSecond)) }
     }
 
+    /// The chat's Thinking switch on a real model: its reply starts with reasoning, then answers.
+    func testTheThinkingSwitchMakesTheModelThinkFirst() async throws {
+        let ctx = try await Self.makeContext()
+        try XCTSkipUnless(ctx.model.supportsThinking, "this model has no Thinking switch")
+        var params = GenerationParams()
+        params.temperature = 0
+        params.maxTokens = SmokeEnv.maxTokens ?? 1024
+        params.thinking = true
+        let messages = [ModelMessage(role: .user, content: "What is 2+2? Answer with one number.")]
+        var text = ""
+        var splitter = ReasoningSplitter()
+        var reasoning = ""
+        for try await delta in ctx.engine.model(for: ctx.model).stream(ModelRequest(prompt: ModelPrompt(messages: messages), settings: params)) {
+            guard case .text(let piece) = delta else { continue }
+            let split = splitter.feed(piece)
+            reasoning += split.reasoning
+            text += split.text
+        }
+        XCTAssertFalse(reasoning.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "the switch is on, so the model thinks")
+        XCTAssertFalse(text.contains("think>"), "no think tag in the answer")
+        SmokeReport.record("GGUF thinking on", "\(reasoning.count) characters of reasoning, \(text.count) of answer")
+    }
+
     /// What a chat with tools off sends ahead of the turns: a short version of the app's system prompt, so a kept context
     /// has a fixed prefix to reuse as it does in the app.
     private static let chatSystemPrompt = """

@@ -849,7 +849,6 @@ final class ChatViewModel {
         preferredModelID = model.id
         let assistant = resuming?.reply ?? MessageRecord(role: .assistant, content: "", modelName: model.shortName, modelID: model.id)
         if resuming == nil {
-            assistant.thinkingWasOn = thinkingEnabled
             assistant.toolsWereOn = toolsEnabled
         }
         // Read before the reply can be deleted with its chat: a deleted record must not be read.
@@ -859,6 +858,8 @@ final class ChatViewModel {
         let agent = agents?.chatAgent(for: thread)
         // Nobody watches a run, so it gets no tool that changes something of the user's unasked.
         let isRun = isUnattended || agent?.work != nil || agents?.isRun(writing: replacing ?? replyID) == true
+        // Only the user's own reply follows the Thinking switch.
+        if resuming == nil, !isRun { assistant.thinkingWasOn = thinkingEnabled && model.supportsThinking }
         let recalled = memoryRecall(for: thread, model: model)
         let instructions = InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt)
         let profile = memoryProfile(for: thread, model: model)
@@ -893,7 +894,9 @@ final class ChatViewModel {
         }
         assistant.failure = ReplyFailure(kind: .interrupted, detail: String(localized: "The app closed while this reply was being written."))
         try? save(context)
-        let params = settings.generationParams
+        var generation = settings.generationParams
+        generation.thinking = assistant.thinkingWasOn == true && model.supportsThinking
+        let params = generation
         let system = prompt.systemPrompt
         let autoPlan = resuming == nil ? automaticPlan(thread: thread, model: model, used: prompt.total, maxOutput: params.maxTokens, placeholder: assistant.id) : nil
         compactionNote = nil
@@ -1021,6 +1024,13 @@ final class ChatViewModel {
                 thoughts.end(at: clock())
                 assistant.reasoning = thoughts.trace
             }
+            /// Shows what the splitter still holds. The next round can open a think block of its own.
+            @MainActor func endRound() {
+                let rest = splitter.finish()
+                splitter = ReasoningSplitter()
+                if !rest.reasoning.isEmpty { showThoughts(rest.reasoning) }
+                if !rest.text.isEmpty { pending.add(rest.text) }
+            }
             var checkpoint = AgentRunLogic.Checkpoint(node: .generate, round: run.round)
             var toolStarts: [String: TimeInterval] = [:]
             var toolMs = 0
@@ -1058,6 +1068,7 @@ final class ChatViewModel {
                         }
                         pending.add(split.text)
                     case .toolCall(let call):
+                        endRound()
                         endThoughts()
                         written = ""
                         let step = ToolStep(call: call, result: nil, sourceID: tools?.sourceID(forTool: call.name))
@@ -1094,9 +1105,7 @@ final class ChatViewModel {
                 self.abandon(replyID)
                 return
             }
-            let rest = splitter.finish()
-            if !rest.reasoning.isEmpty { showThoughts(rest.reasoning) }
-            if !rest.text.isEmpty { pending.add(rest.text) }
+            endRound()
             pending.flush()
             endThoughts()
             if thoughts.trace != nil { assistant.reasoning = thoughts.trace }
@@ -1106,7 +1115,10 @@ final class ChatViewModel {
                 self.leaveWaiting(replyID)
                 return
             }
-            if [.gguf, .mlx].contains(source), assistant.toolSteps.isEmpty, !written.isEmpty { assistant.writtenText = written }
+            // A reply with thinking on goes back as its answer alone.
+            if [.gguf, .mlx].contains(source), assistant.toolSteps.isEmpty, !params.thinking, !written.isEmpty {
+                assistant.writtenText = written
+            }
             if !assistant.content.isEmpty || !assistant.toolSteps.isEmpty || assistant.reasoning != nil {
                 assistant.metadata = metadata()
             }

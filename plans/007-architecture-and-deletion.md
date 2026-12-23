@@ -91,7 +91,7 @@ Also seen and left to its owner: `project.yml:228` keeps `Journeys/**` out of `A
 - **F3 Tests-only.** `useClipboard` and the `.clipboard` branch of `choose` (`ChatViewModel.swift:580-594`; `Composer.swift:301` never passes it); `FooterSummary.price/speed/parts/line` and `ReplyFooter.modelLabel` (`ReplyFooterLogic.swift:87-101`); `PromptSection` and `AssembledPrompt.used` (`PromptAssemblerLogic.swift:5-7,34,56-63`); `TextPacer.hasPending`.
 - **F4 `isCompacting` beside `phase == .compacting`** (`ChatViewModel.swift:220,261,277,893,1281`); the newest user question is looked up five ways (`:778,863,1309,1337,1354`); `perMessageTokens = 4` twice (`PromptAssemblerLogic.swift:45`, `CompactionLogic.swift:55`).
 - **F5 One-caller files.** `ChatModeLogic.swift`, `ChatHeaderLogic.swift`, `EscalationLogic.confirmTitle`. Kept: they are tested logic seams the coverage gate and plan 006 name.
-- Kept on purpose: the "Enable thinking" switch has no engine reader yet (PLAN.md F17 wires it). AGENTS.md says a surface that is not wired stays.
+- The "Enable Thinking" switch is wired: the engines read `GenerationParams.thinking`. It shows only for a model it changes (`ModelDescriptor.supportsThinking`).
 
 ### Features: models, hub, settings, shell, voice
 - **M1 `ModelPickerLogic.sections` and `PickerSection` are tests-only** (`ModelPickerLogic.swift:4-104,119-134`); the live picker uses `CloudListLogic.arrange` and `PickerRow.make`.

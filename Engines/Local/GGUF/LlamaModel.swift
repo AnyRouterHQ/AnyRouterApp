@@ -244,19 +244,20 @@ final class LlamaModel: @unchecked Sendable {
 
     /// The prompt in the model's own chat format, and which formatter produced it. In order: the Gemma 4 and Inkling
     /// formatters, the model's own template rendered with Jinja, llama.cpp's built-in list of templates, and ChatML as the last resort.
-    func format(_ messages: [PromptMessage]) -> (path: PromptPath, text: String) {
+    /// `thinking` reaches the model's own template only.
+    func format(_ messages: [PromptMessage], thinking: Bool) -> (path: PromptPath, text: String) {
         switch style {
         case .gemma4: return (.gemma4, Gemma4Formatter.format(messages))
         case .inkling: return (.inkling, InklingFormatter.format(messages))
         case .generic: break
         }
-        if let rendered = jinja?.renderAsWritten(messages, bos: bosText, eos: eosText) { return (.jinja, rendered) }
+        if let rendered = jinja?.renderAsWritten(messages, bos: bosText, eos: eosText, thinking: thinking) { return (.jinja, rendered) }
         if let native = formatWithTemplate(messages) { return (.native, native) }
         return (.chatML, ChatMLFormatter.format(messages))
     }
 
-    func formatPrompt(_ messages: [PromptMessage]) -> String {
-        format(messages).text
+    func formatPrompt(_ messages: [PromptMessage], thinking: Bool) -> String {
+        format(messages, thinking: thinking).text
     }
 
     /// For each text: its token id when it is one special token, and whether generation stops on it.

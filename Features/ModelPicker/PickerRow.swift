@@ -54,7 +54,7 @@ enum RowCapability: String, CaseIterable, Identifiable, Sendable {
     private func isSupported(by model: ModelDescriptor) -> Bool {
         switch self {
         case .vision: return model.supportsVision
-        case .reasoning: return model.supportsThinking || model.cloud?.supportsReasoning == true
+        case .reasoning: return model.capabilities.contains(.reasoning) || model.cloud?.supportsReasoning == true
         case .tools: return model.capabilities.contains(.tools)
         }
     }

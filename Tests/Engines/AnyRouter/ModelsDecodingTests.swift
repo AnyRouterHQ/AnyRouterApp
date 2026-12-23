@@ -36,6 +36,30 @@ final class ModelsDecodingTests: XCTestCase {
         XCTAssertNil(models[1].summary)
     }
 
+    /// The Thinking switch asks for a high effort, so a model gets it only when that is a level it takes and more than it
+    /// uses by itself. An entry whose `reasoning` cannot be read stays in the list.
+    func testOnlyAModelThatAHighEffortChangesHasTheThinkingSwitch() throws {
+        let effort = #""supported_parameters":["tools","reasoning_effort"]"#
+        let levels = #""levels":["low","medium","high"]"#
+        let body = """
+            {"data":[{"id":"a/effort",\(effort)},
+                     {"id":"anyrouter/auto",\(effort)},
+                     {"id":"a/medium",\(effort),"reasoning":{\(levels),"default":"medium"}},
+                     {"id":"a/unreadable",\(effort),"reasoning":true},
+                     {"id":"a/high-already",\(effort),"reasoning":{\(levels),"default":"high"}},
+                     {"id":"a/default-unknown",\(effort),"reasoning":{\(levels)}},
+                     {"id":"a/no-high",\(effort),"reasoning":{"levels":["low","medium"],"default":"low"}},
+                     {"id":"anthropic/ignores-it",\(effort)},
+                     {"id":"a/only-reasoning","supported_parameters":["reasoning","include_reasoning"]},
+                     {"id":"a/says-nothing"}]}
+            """
+        let models = try JSONDecoder().decode(ModelsResponse.self, from: Data(body.utf8)).descriptors(usable: true)
+        XCTAssertEqual(models.count, 10)
+        let switched = models.filter { $0.cloud?.thinkingEffort == "high" }.map(\.wireID)
+        XCTAssertEqual(switched, ["a/effort", "anyrouter/auto", "a/medium", "a/unreadable"])
+        XCTAssertEqual(models.filter { $0.cloud?.thinkingEffort != nil }.count, switched.count)
+    }
+
     func testSignedOutModelsAreNotUsable() throws {
         let response = try JSONDecoder().decode(ModelsResponse.self, from: Data(json.utf8))
         XCTAssertTrue(response.descriptors(usable: false).allSatisfy { !$0.isInstalled })

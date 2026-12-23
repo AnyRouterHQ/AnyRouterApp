@@ -18,6 +18,13 @@ func cloudModel(
             created: created.map { Date(timeIntervalSince1970: $0) }, logoURL: nil))
 }
 
+/// A cloud model that the Thinking switch changes.
+func thinkingCloudModel(tools: Bool = false) -> ModelDescriptor {
+    var model = cloudModel("openai/thinker", reasoning: true, tools: tools)
+    model.cloud?.thinkingEffort = "high"
+    return model
+}
+
 func localModel(
     _ id: String, name: String? = nil, source: ModelSource = .gguf, size: Int64? = 1_050_000_000, installed: Bool = true
 ) -> ModelDescriptor {

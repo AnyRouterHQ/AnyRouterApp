@@ -98,6 +98,8 @@ struct GenerationParams: Codable, Sendable {
     /// The user message whose photos a vision model reads as images; nil means the last user message. A local tool run
     /// sets it to the turn's own message, because each tool round adds a user message with the results and no photos.
     var imagesFrom: UUID? = nil
+    /// The chat's Thinking switch. False sends what an engine sends without it.
+    var thinking = false
 }
 
 enum ModelPart: Sendable, Equatable {

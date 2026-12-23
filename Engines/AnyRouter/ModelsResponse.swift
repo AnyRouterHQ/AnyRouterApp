@@ -20,6 +20,25 @@ struct ModelsResponse: Decodable {
         var provider: LenientString?
         var knowledgeCutoff: LenientString?
         var topProvider: TopProvider?
+        var reasoning: Reasoning?
+
+        /// The effort levels the model takes, and the one it uses when a request names none. Read leniently: an entry
+        /// that fails to decode is dropped from the list.
+        struct Reasoning: Decodable {
+            let levels: [String]?
+            let defaultLevel: String?
+
+            enum CodingKeys: String, CodingKey {
+                case levels
+                case defaultLevel = "default"
+            }
+
+            init(from decoder: Decoder) throws {
+                let values = try? decoder.container(keyedBy: CodingKeys.self)
+                levels = try? values?.decode([String].self, forKey: .levels)
+                defaultLevel = try? values?.decode(String.self, forKey: .defaultLevel)
+            }
+        }
 
         struct TopProvider: Decodable {
             var maxCompletionTokens: Amount?
@@ -57,7 +76,7 @@ struct ModelsResponse: Decodable {
         }
 
         enum CodingKeys: String, CodingKey {
-            case id, name, category, description, capabilities, architecture, created, providers, members, pricing, logo, provider
+            case id, name, category, description, capabilities, architecture, created, providers, members, pricing, logo, provider, reasoning
             case contextLength = "context_length"
             case knowledgeCutoff = "knowledge_cutoff"
             case topProvider = "top_provider"
@@ -96,7 +115,17 @@ struct ModelsResponse: Decodable {
                 providerName: provider?.value,
                 knowledgeCutoff: knowledgeCutoff?.value,
                 upstreamNames: providers,
-                maxOutputTokens: topProvider?.maxCompletionTokens?.value.map { NSDecimalNumber(decimal: $0).intValue })
+                maxOutputTokens: topProvider?.maxCompletionTokens?.value.map { NSDecimalNumber(decimal: $0).intValue },
+                thinkingEffort: thinkingEffort)
+        }
+
+        /// Nil unless the switch changes the answer: the model takes `reasoning_effort`, and a high effort is one of its
+        /// levels and more than it uses by itself. Anthropic's chat endpoint ignores the field.
+        private var thinkingEffort: String? {
+            guard supportedParameters?.contains("reasoning_effort") == true, !id.hasPrefix("anthropic/") else { return nil }
+            guard let levels = reasoning?.levels else { return "high" }
+            let isLowByDefault = ["none", "minimal", "low", "medium"].contains(reasoning?.defaultLevel)
+            return levels.contains("high") && isLowByDefault ? "high" : nil
         }
 
         /// This entry as a descriptor of `kind`. Every kind gets the same cloud info, so the picker shows prices and logos.

@@ -163,6 +163,7 @@ struct AnyRouterEngine: ModelProvider {
             "top_p": params.topP,
         ]
         if let max = params.maxTokens { body["max_tokens"] = max }
+        if params.thinking, let effort = model.cloud?.thinkingEffort { body["reasoning_effort"] = effort }
         if let sessionID { body["session_id"] = sessionID.uuidString }
         if !tools.isEmpty {
             body["tools"] = tools.map(Self.wireTool)

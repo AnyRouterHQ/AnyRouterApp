@@ -1,7 +1,9 @@
 import Foundation
 
 extension ModelDescriptor {
-    var supportsThinking: Bool { capabilities.contains(.reasoning) }
+    /// Whether the Thinking switch changes how the model answers. Not whether it can reason: some always do, and Apple's
+    /// models take no such setting here.
+    var supportsThinking: Bool { cloud?.thinkingEffort != nil || LocalThinking.hasSwitch(self) }
 }
 
 enum HomeLogic {

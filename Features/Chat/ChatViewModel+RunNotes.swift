@@ -17,13 +17,15 @@ extension ChatViewModel {
 
     /// The rounds the reply's run sent and its answer, for the next turn on this model to send again (agent v2 U5b). The
     /// rounds stay as sent, reasoning included, so the next request starts with the last one; the answer was never sent,
-    /// so it goes back without its reasoning.
+    /// so it goes back without its reasoning. With the Thinking switch on, no round keeps its reasoning.
     func noteSent(_ rounds: [AgentRound], replyID: UUID) {
         guard let thread, !Self.isGone(thread), let reply = thread.messages.first(where: { $0.id == replyID }),
             !Self.isGone(reply)
         else { return }
         var kept = rounds
-        if let last = kept.indices.last { kept[last].text = ReasoningSplitter.answer(kept[last].text) }
+        for index in kept.indices where index == kept.indices.last || reply.thinkingWasOn == true {
+            kept[index].text = ReasoningSplitter.answer(kept[index].text)
+        }
         reply.sentRounds = kept
     }
 

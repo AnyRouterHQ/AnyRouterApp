@@ -22,10 +22,22 @@ struct HomeTests {
         #expect(!local.contains("Qwen3"))
     }
 
-    @Test func thinkingOnlyForReasoningModels() {
-        #expect(model("a", .gguf, caps: [.chat, .reasoning]).supportsThinking)
-        #expect(!model("b", .anyrouter, caps: [.chat, .tools]).supportsThinking)
-        #expect(!model("c", .apple).supportsThinking)
+    @Test func theThinkingSwitchShowsOnlyWhereItChangesTheAnswer() {
+        let reasons: ModelCapabilities = [.chat, .reasoning]
+        for id in [
+            "gguf/unsloth/Qwen3-1.7B-GGUF/q4.gguf", "gguf/unsloth/Qwen3.5-4B-GGUF/q4.gguf", "gguf/LiquidAI/LFM3-VL-2B-GGUF/q4.gguf",
+            "gguf/openbmb/MiniCPM5-2B-GGUF/q4.gguf", "gguf/ibm-granite/granite-4.2-3b-GGUF/q4.gguf",
+            "gguf/ggml-org/SmolLM3-3B-GGUF/q4.gguf", "gguf/Nanbeige/Nanbeige4.3-3B-GGUF/q4.gguf",
+        ] {
+            #expect(model(id, .gguf, caps: reasons).supportsThinking, "\(id)")
+        }
+        #expect(!model("gguf/someone/Qwen3-Coder-GGUF/q4.gguf", .gguf).supportsThinking, "the catalog does not say it can think")
+        #expect(!model("gguf/anyrouter/Inkling-2-Mini-GGUF/q2.gguf", .gguf, caps: reasons).supportsThinking, "it always thinks")
+        #expect(!model("gguf/Mincofficial/Minico-M2-1.7B-GGUF/q4.gguf", .gguf, caps: reasons).supportsThinking, "it always thinks")
+        #expect(!model("mlx/mlx-community/Qwen3-1.7B-4bit", .mlx, caps: reasons).supportsThinking, "MLX is not told")
+        #expect(!model("apple/foundation", .apple, caps: reasons).supportsThinking)
+        #expect(!cloudModel("x/reasons-its-own-way", reasoning: true).supportsThinking, "a reasoning model without the setting")
+        #expect(thinkingCloudModel().supportsThinking)
     }
 
     private func makeVM(engineModel: ModelDescriptor, container: ModelContainer, context: ModelContext? = nil, thread: ThreadRecord? = nil) async -> ChatViewModel {
@@ -39,7 +51,7 @@ struct HomeTests {
 
     @Test func viewModelExposesThinkingSupportPerSelectedModel() async throws {
         let container = try ModelContainer.anyRouter(inMemory: true)
-        let reasoning = await makeVM(engineModel: model("apple/r", .apple, caps: [.chat, .reasoning]), container: container)
+        let reasoning = await makeVM(engineModel: thinkingCloudModel(), container: container)
         let plain = await makeVM(engineModel: model("apple/p", .apple), container: container)
         #expect(reasoning.supportsThinking)
         #expect(!plain.supportsThinking)
@@ -47,7 +59,7 @@ struct HomeTests {
 
     @Test func thinkingFlagPersistsWithTheThread() async throws {
         let container = try ModelContainer.anyRouter(inMemory: true)
-        let r = model("apple/r", .apple, caps: [.chat, .reasoning])
+        let r = thinkingCloudModel()
         let context = ModelContext(container)
         let vm = await makeVM(engineModel: r, container: container, context: context)
         vm.setThinkingEnabled(true)

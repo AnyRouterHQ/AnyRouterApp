@@ -31,4 +31,6 @@ struct CloudInfo: Hashable, Codable, Sendable {
     /// Upstream providers that can serve it, by catalog name. Optional so a saved list from an older build still decodes.
     var upstreamNames: [String]? = nil
     var maxOutputTokens: Int? = nil
+    /// The `reasoning_effort` that the Thinking switch asks for. Nil when the switch would not change how the model answers.
+    var thinkingEffort: String? = nil
 }

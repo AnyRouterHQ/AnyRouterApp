@@ -73,11 +73,12 @@ struct JinjaChatTemplateTests {
         #expect(text == "<|im_start|>system\nBe brief.<|im_end|>\n<|im_start|>user\nhi<|im_end|>\n<|im_start|>assistant\n")
     }
 
-    @Test func theTemplateSeesTheSpecialTokensAndKnowsThinkingIsOff() throws {
+    @Test func theTemplateSeesTheSpecialTokensAndTheThinkingSwitch() throws {
         let source = #"{{ bos_token }}{% for m in messages %}[{{ m.role }}]{{ m.content }}{{ eos_token }}{% endfor %}{% if enable_thinking %}T{% else %}N{% endif %}"#
         let template = try #require(JinjaChatTemplate(source: source))
         #expect(template.render([PromptMessage(role: "user", content: "x")], bos: "<s>", eos: "</s>") == "<s>[user]x</s>N")
         #expect(template.render([PromptMessage(role: "user", content: "x")], bos: nil, eos: nil) == "[user]xN", "no BOS renders as nothing")
+        #expect(template.render([PromptMessage(role: "user", content: "x")], bos: nil, eos: nil, thinking: true) == "[user]xT")
     }
 
     @Test func aTemplateThatFailsOrRendersNothingGivesNilSoTheNextFormatterRuns() throws {

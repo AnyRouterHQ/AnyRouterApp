@@ -128,8 +128,8 @@ private enum ChatFormats {
 
     /// A short template in the LFM3 chat format, written for this test (the published one is under the LFM Open License).
     /// It keeps what decides the bytes: `{% generation %}`, a past reply written after an empty think block, a reply with
-    /// reasoning cut after `</think>` and trimmed, and the same empty block opening the reply. With Python's jinja2 it
-    /// renders the test's chats as LiquidAI/LFM3-1.7B's template does, and the one-question prompt equals model-smoke's.
+    /// reasoning cut after `</think>` and trimmed, and the same block opening the reply, left open when `enable_thinking`
+    /// is true. With Python's jinja2 it renders the test's chats as LiquidAI/LFM3-1.7B's template does, and the one-question prompt equals model-smoke's.
     static func lfm3Template() throws -> JinjaChatTemplate {
         try #require(JinjaChatTemplate(source: templateFixture("lfm3-chat-template")))
     }
@@ -379,6 +379,32 @@ struct AppendOnlyPromptTests {
         for format in try [ChatFormats.chatML, ChatFormats.inkling, ChatFormats.qwen3(), ChatFormats.lfm3()] {
             let sent = format.render(Chats.messages(chat, 1), true) + format.modelHeader + "It is 4.\n" + format.turnEnd
             #expect(isPrefix(sent, of: format.render(Chats.messages(chat, 3), false)), "\(format.name) keeps the break")
+        }
+    }
+
+    /// The Thinking switch changes only how the prompt opens the reply. The chat before it, a reply kept as the model wrote
+    /// it included, stays the bytes that thinking off sends, so a kept context is read again from there and no further.
+    @Test(arguments: [
+        ("qwen3-chat-template", ""), ("qwen3_5-chat-template", "<think>\n"), ("lfm3-chat-template", "<think>"),
+    ])
+    func theThinkingSwitchChangesOnlyHowTheReplyIsOpened(fixture: String, opening: String) throws {
+        let template = try #require(JinjaChatTemplate(source: templateFixture(fixture)))
+        var kept = Chats.make()
+        kept[1].written = "It is 4.\n"
+        for chat in [Chats.make(), kept] {
+            for count in [1, 3, 5] {
+                let messages = Chats.messages(chat, count)
+                func prompt(_ thinking: Bool, opens: Bool = true) throws -> String {
+                    try #require(template.renderAsWritten(messages, bos: "", eos: "<|im_end|>", addGenerationPrompt: opens, thinking: thinking))
+                }
+                let on = try prompt(true)
+                let off = try prompt(false)
+                let history = try prompt(false, opens: false)
+                #expect(on == history + "<|im_start|>assistant\n" + opening, "\(fixture), \(count) messages")
+                #expect(PromptBuilder.openedReasoning(in: on) == (opening.isEmpty ? nil : opening), "what is open is streamed as thinking")
+                #expect(template.renderAsWritten(messages, bos: "", eos: "<|im_end|>") == off, "off is the default")
+                #expect(off != on && PromptBuilder.openedReasoning(in: off) == nil, "off opens with a closed block")
+            }
         }
     }
 
