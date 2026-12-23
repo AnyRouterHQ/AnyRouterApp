@@ -67,6 +67,24 @@ struct ReasoningSplitterTests {
         #expect(run(["<th"]) == .init(text: "<th"))
     }
 
+    @Test func theNextRoundCanOpenABlockOfItsOwn() {
+        var splitter = ReasoningSplitter()
+        #expect(splitter.feed("<think>one</th") == .init(reasoning: "one"))
+        #expect(splitter.endRound() == .init(reasoning: "</th"))
+        #expect(splitter.feed("<think>two</think>\n\nHi") == .init(reasoning: "two", text: "Hi"))
+    }
+
+    @Test func spaceBeforeACallWaitsForTheWordsOfTheNextRound() {
+        var plain = ReasoningSplitter()
+        #expect(plain.feed("\n") == .init())
+        #expect(plain.endRound() == .init())
+        #expect(plain.feed("Hi") == .init(text: "\nHi"))
+        var thought = ReasoningSplitter()
+        #expect(thought.feed("<think>a</think>\n\n") == .init(reasoning: "a"))
+        #expect(thought.endRound() == .init())
+        #expect(thought.feed("\nHi") == .init(text: "Hi"))
+    }
+
     @Test func aBlockThatNeverClosesStaysReasoning() {
         #expect(run(["<think>abc</thi"]) == .init(reasoning: "abc</thi"))
     }

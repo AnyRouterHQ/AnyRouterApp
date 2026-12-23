@@ -67,6 +67,15 @@ struct ReasoningSplitter: Equatable {
         return splitter.feed(text).text + splitter.finish().text
     }
 
+    /// The end of a round that calls tools: the next round can open a block of its own. Space before the first word goes
+    /// on waiting for it.
+    mutating func endRound() -> Output {
+        if state == .start, held.allSatisfy(\.isWhitespace) { return Output() }
+        let rest = finish()
+        state = .start
+        return rest
+    }
+
     mutating func finish() -> Output {
         defer { held = "" }
         return state == .thinking ? Output(reasoning: held) : Output(text: held)

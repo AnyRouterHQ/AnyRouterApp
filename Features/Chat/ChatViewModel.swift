@@ -1024,10 +1024,8 @@ final class ChatViewModel {
                 thoughts.end(at: clock())
                 assistant.reasoning = thoughts.trace
             }
-            /// Shows what the splitter still holds. The next round can open a think block of its own.
-            @MainActor func endRound() {
-                let rest = splitter.finish()
-                splitter = ReasoningSplitter()
+            /// Shows what the splitter still held.
+            @MainActor func show(_ rest: ReasoningSplitter.Output) {
                 if !rest.reasoning.isEmpty { showThoughts(rest.reasoning) }
                 if !rest.text.isEmpty { pending.add(rest.text) }
             }
@@ -1068,7 +1066,7 @@ final class ChatViewModel {
                         }
                         pending.add(split.text)
                     case .toolCall(let call):
-                        endRound()
+                        show(splitter.endRound())
                         endThoughts()
                         written = ""
                         let step = ToolStep(call: call, result: nil, sourceID: tools?.sourceID(forTool: call.name))
@@ -1105,7 +1103,7 @@ final class ChatViewModel {
                 self.abandon(replyID)
                 return
             }
-            endRound()
+            show(splitter.finish())
             pending.flush()
             endThoughts()
             if thoughts.trace != nil { assistant.reasoning = thoughts.trace }
