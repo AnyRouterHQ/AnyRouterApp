@@ -69,6 +69,33 @@ extension XCUIApplication {
         action.tap()
     }
 
+    /// Taps the button `title` of an alert or a confirmation. iOS lists such a button twice when it has an identifier, one
+    /// inside the other. A second one somewhere else is a button that a person sees twice.
+    func answer(_ title: String) {
+        let matches = buttons.matching(identifier: title)
+        let button = matches.firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "\(title) is offered")
+        let isOne = FlowWait.until {
+            let place = button.frame.insetBy(dx: -1, dy: -1)
+            return matches.allElementsBoundByIndex.allSatisfy { place.contains($0.frame) }
+        }
+        XCTAssertTrue(isOne, "there is one button \(title)")
+        button.tap()
+    }
+
+    /// Closes a confirmation without an answer. In a popover iOS leaves out Cancel, and a tap beside it closes it.
+    func closeWithoutAnswer(_ question: XCUIElement) {
+        let popover = popovers.firstMatch
+        if popover.exists {
+            let window = windows.firstMatch
+            let isHigh = popover.frame.midY < window.frame.midY
+            window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: isHigh ? 0.9 : 0.1)).tap()
+        } else {
+            buttons["Cancel"].tap()
+        }
+        XCTAssertTrue(question.waitForNonExistence(timeout: 5), "the question closes without an answer")
+    }
+
     /// Taps a switch at its trailing edge (a tap at the centre lands on the label) and reports whether its value changed.
     func flipSwitch(_ toggle: XCUIElement) -> Bool {
         let before = toggle.value as? String

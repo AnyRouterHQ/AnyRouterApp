@@ -137,7 +137,11 @@ final class AgentsTests: XCTestCase {
         add.tap()
         let prompt = app.element("schedule-form.prompt")
         XCTAssertTrue(prompt.waitForExistence(timeout: 10), "the schedule form opens")
-        XCTAssertFalse(app.element("schedule-form.save").isEnabled, "a schedule needs something to do")
+        // Save is drawn as disabled, but the first element with its identifier says that it is enabled (verify-ui
+        // 51218726776). So this taps it: an enabled one would save, or say why it cannot.
+        app.element("schedule-form.save").tap()
+        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 2), "a schedule needs something to do")
+        XCTAssertTrue(prompt.exists, "the form stays open")
         prompt.tap()
         prompt.typeText("Look for cheaper flights")
         app.element("schedule-form.save").tap()
@@ -172,7 +176,7 @@ final class AgentsTests: XCTestCase {
         XCTAssertTrue(turnOn.waitForExistence(timeout: 5), "it asks before anything runs")
         XCTAssertTrue(app.alerts.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 run a day")).firstMatch.exists)
         XCTAssertEqual(toggle.value as? String, "0", "the switch waits for the answer")
-        turnOn.tap()
+        app.answer("Turn On")
         XCTAssertTrue(FlowWait.until { toggle.value as? String == "1" }, "the schedule is on")
     }
 
@@ -189,7 +193,7 @@ final class AgentsTests: XCTestCase {
         XCTAssertTrue(keep.waitForExistence(timeout: 5), "it asks before anything changes")
         XCTAssertTrue(app.buttons["Delete the Copy"].exists)
         XCTAssertEqual(saving.value as? String, "1", "the switch waits for the answer")
-        keep.tap()
+        app.answer("Keep the Copy")
         XCTAssertTrue(FlowWait.until { saving.value as? String == "0" }, "saving is off")
     }
 }

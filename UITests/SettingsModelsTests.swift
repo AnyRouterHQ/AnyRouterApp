@@ -162,10 +162,10 @@ final class SettingsModelsTests: XCTestCase {
         XCTAssertTrue(deleteAll.waitForExistence(timeout: 10))
         scrollUntilHittable(deleteAll, in: app)
         deleteAll.tap()
-        XCTAssertTrue(app.staticTexts["Delete all models?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Cancel"].exists)
-        app.buttons["Cancel"].tap()
-        XCTAssertTrue(app.navigationBars["Storage"].waitForExistence(timeout: 5), "cancel keeps the screen and the models")
+        let question = app.staticTexts["Delete all models?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        app.closeWithoutAnswer(question)
+        XCTAssertTrue(app.navigationBars["Storage"].waitForExistence(timeout: 5), "no answer keeps the screen and the models")
     }
 
     private func evidence(_ app: XCUIApplication, _ name: String) {

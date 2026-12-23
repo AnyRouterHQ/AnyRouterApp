@@ -33,12 +33,25 @@ final class PresetSheetTests: XCTestCase {
         reply.tap()
         let message = app.element("preset-options.message")
         XCTAssertTrue(message.waitForExistence(timeout: 10), "a preset with choices asks for the message")
-        XCTAssertFalse(app.buttons["preset-options.confirm"].isEnabled, "Send waits for a message")
+        // Tapped, not read: the element of a confirm button says that it is enabled when it is not (verify-ui 51218726776).
+        let send = app.navigationBars["Reply to this"].buttons["Send"].firstMatch
+        send.tap()
+        XCTAssertFalse(message.waitForNonExistence(timeout: 2), "Send waits for a message")
         message.tap()
         message.typeText("Thanks for the update")
-        XCTAssertTrue(app.buttons["preset-options.confirm"].isEnabled, "a message enables Send")
         app.navigationBars["Reply to this"].buttons["Cancel"].tap()
         XCTAssertTrue(message.waitForNonExistence(timeout: 5), "Cancel closes the choices")
+
+        openSheet(app)
+        search.tap()
+        search.typeText("Reply to this")
+        XCTAssertTrue(reply.waitForExistence(timeout: 5))
+        reply.tap()
+        XCTAssertTrue(message.waitForExistence(timeout: 10))
+        message.tap()
+        message.typeText("Thanks for the update")
+        send.tap()
+        XCTAssertTrue(message.waitForNonExistence(timeout: 5), "a message enables Send")
     }
 
     func testAPlainPresetFillsTheComposer() {

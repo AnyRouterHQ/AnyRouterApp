@@ -30,8 +30,7 @@ final class HubBrowseTests: XCTestCase {
         delete.tap()
         let title = app.labelled(containing: "Delete Qwen 3.5 0.8B?")
         XCTAssertTrue(title.waitForExistence(timeout: 5), "Delete asks first")
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5), "Cancel closes the question")
+        app.closeWithoutAnswer(title)
         XCTAssertTrue(app.buttons["Set as Default"].exists, "and stays on the model's page")
     }
 

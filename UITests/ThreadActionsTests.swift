@@ -42,6 +42,7 @@ final class ThreadActionsTests: XCTestCase {
         field.tap()
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: title.count) + "Hummus supper")
         alert.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "one tap on Save closes the alert, with the keyboard up")
         XCTAssertTrue(app.staticTexts["Hummus supper"].waitForExistence(timeout: 10), "the sidebar lists the chat under its new name")
         XCTAssertFalse(app.staticTexts[title].exists, "the old name is gone")
     }
@@ -51,14 +52,15 @@ final class ThreadActionsTests: XCTestCase {
         let delete = app.element("thread.menu.delete")
         XCTAssertTrue(delete.waitForExistence(timeout: 5), "the menu offers Delete")
         delete.tap()
-        XCTAssertTrue(app.labelled(containing: "Delete this chat?").waitForExistence(timeout: 5), "Delete asks first")
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "Cancel keeps the chat")
+        let question = app.labelled(containing: "Delete this chat?")
+        XCTAssertTrue(question.waitForExistence(timeout: 5), "Delete asks first")
+        app.closeWithoutAnswer(question)
+        XCTAssertTrue(app.staticTexts[title].waitForExistence(timeout: 5), "no answer keeps the chat")
 
         pressRow(app)
         app.element("thread.menu.delete").tap()
-        XCTAssertTrue(app.labelled(containing: "Delete this chat?").waitForExistence(timeout: 5))
-        app.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        app.answer("Delete")
         XCTAssertTrue(app.staticTexts[title].waitForNonExistence(timeout: 10), "the chat is gone from the sidebar")
     }
 }

@@ -24,9 +24,10 @@ final class PrivacyTests: XCTestCase {
         XCTAssertTrue(deleteAll.waitForExistence(timeout: 10))
         XCTAssertTrue(deleteAll.isEnabled, "the demo has conversations")
         deleteAll.tap()
-        XCTAssertTrue(app.staticTexts["Delete all conversations?"].waitForExistence(timeout: 5))
-        app.buttons["Cancel"].tap()
-        XCTAssertTrue(deleteAll.isEnabled, "cancel keeps them")
+        let question = app.staticTexts["Delete all conversations?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        app.closeWithoutAnswer(question)
+        XCTAssertTrue(deleteAll.isEnabled, "no answer keeps them")
         deleteAll.tap()
         app.buttons["Delete All Conversations"].firstMatch.tap()
         let disabled = NSPredicate(format: "isEnabled == false")
