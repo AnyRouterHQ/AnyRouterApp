@@ -8,6 +8,7 @@ struct ListRow<Icon: View, Accessory: View>: View {
     let secondary: Text?
     let icon: Icon
     let accessory: Accessory
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(
         _ title: String, subtitle: String? = nil,
@@ -28,23 +29,36 @@ struct ListRow<Icon: View, Accessory: View>: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Label {
+            if typeSize.isAccessibilitySize {
+                // The label wraps the title around the icon at these sizes. The secondary text goes below both, in full:
+                // inside the label it broke in odd places and was cut after two lines.
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                    if let secondary {
-                        secondary.font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                    }
+                    Label { Text(title) } icon: { icon }
+                    secondaryText(lines: nil)
                 }
-                // Separators start under the title, not under the icon, as in iOS Settings.
-                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-            } icon: {
-                icon
+            } else {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title)
+                        secondaryText(lines: 2)
+                    }
+                    // Separators start under the title, not under the icon, as in iOS Settings.
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                } icon: {
+                    icon
+                }
             }
             Spacer(minLength: 0)
             accessory
         }
         // No height of its own: the list's row height already meets 44 pt, and a frame here stacked on the row padding
         // (Settings rows grew from 52 to 74 pt in screenshots 46014514092).
+    }
+
+    @ViewBuilder private func secondaryText(lines: Int?) -> some View {
+        if let secondary {
+            secondary.font(.subheadline).foregroundStyle(.secondary).lineLimit(lines)
+        }
     }
 }
 
