@@ -196,7 +196,7 @@ struct Composer: View {
             focused.wrappedValue = true
             if let blank = model.placeholder { selection = TextSelection(range: blank) }
         }
-        .onChange(of: model.voiceTick) { app.dictation.begin(text: $model.input, hub: app.voice) }
+        .onChange(of: model.voiceTick) { app.dictation.begin(text: dictated, hub: app.voice) }
         .onChange(of: model.input) { old, new in
             model.inputChanged(from: old, to: new)
             if new != old { deviceNote = nil }
@@ -227,7 +227,7 @@ struct Composer: View {
         .fullScreenCover(item: $voiceGate, onDismiss: {
             guard listensAfterGate else { return }
             listensAfterGate = false
-            app.dictation.begin(text: $model.input, hub: app.voice)
+            app.dictation.begin(text: dictated, hub: app.voice)
         }) { offer in
             VoiceModeGate(
                 model: offer, downloader: app.voice.downloader,
@@ -357,6 +357,10 @@ struct Composer: View {
         return model.suggestions(presets: presets, clipboardKind: app.clipboard.offeredKind, clipboardContent: app.clipboard.contentKind,
                                  isDictating: app.dictation.isActive,
                                  mentionPanelOpen: mentionQuery != nil || showsPluginList || !commandRows.isEmpty)
+    }
+
+    private var dictated: Binding<String> {
+        Binding(get: { model.input }, set: { model.dictate($0) })
     }
 
     private var commandState: SlashLogic.State {
@@ -536,7 +540,7 @@ struct Composer: View {
                 voiceGate = offer
                 return
             }
-            app.dictation.toggle(text: $model.input, hub: app.voice)
+            app.dictation.toggle(text: dictated, hub: app.voice)
         }
     }
 }

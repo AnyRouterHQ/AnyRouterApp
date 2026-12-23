@@ -594,6 +594,12 @@ final class ChatViewModel {
         focusTick += 1
     }
 
+    /// Puts dictated words in the composer. They are never a command, also when they start with a slash.
+    func dictate(_ text: String) {
+        input = text
+        ownText = text
+    }
+
     var placeholderChoices: [String] {
         guard let blank = placeholder, let id = placeholderPresetID, blank.upperBound <= input.endIndex else { return [] }
         return ComposerPlaceholderChoices.choices(for: id, placeholder: String(input[blank]))
@@ -796,6 +802,8 @@ final class ChatViewModel {
         created.memoryOff = memoryOff
         created.instructions = chatInstructions
         created.titleSource = .firstMessage
+        // Before the reply starts: a chat that is left while the tool router decides keeps the model picked for it.
+        created.modelID = preferredModelID
         context.insert(created)
         ownThread = created
         onThreadCreated?(created.id)

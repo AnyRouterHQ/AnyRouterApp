@@ -303,6 +303,17 @@ struct ChatViewModelTests {
         #expect(r.vm.thread?.modelID == "b")
     }
 
+    @Test func aPickIsSavedBeforeTheToolRouterDecides() async throws {
+        let r = try await rig(twoModels())
+        r.vm.toolRouter = { _, _ in nil }
+        r.vm.choose(testModel(id: "b"))
+        r.vm.input = "hi"
+        let reply = try #require(r.vm.send())
+        #expect(r.vm.thread?.modelID == "b", "the reply has not started, and the chat may be left now")
+        await reply.value
+        #expect(r.engine.usedModels.values == ["b"])
+    }
+
     @Test func aPickInOneChatLeavesNewChatsAndOtherChatsAsTheyWere() async throws {
         let r = try await rig(twoModels())
         r.vm.input = "first"

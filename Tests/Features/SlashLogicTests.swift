@@ -101,6 +101,18 @@ struct TypedCommandTests {
         #expect(!chat.typesCommand)
     }
 
+    @Test func aDictatedCommandIsText() throws {
+        let chat = try emptyChat()
+        for words in ["/", "/ne", "/new"] {
+            let old = chat.input
+            chat.dictate(words)
+            chat.inputChanged(from: old, to: words)
+            #expect(!chat.typesCommand, "dictation writes a few characters at a time, like typing")
+        }
+        #expect(chat.input == "/new")
+        #expect(!chat.pasteOffered)
+    }
+
     @Test func wordsOfTheAppOrOfAModelAreText() throws {
         let chat = try emptyChat()
         chat.fill("/new")
