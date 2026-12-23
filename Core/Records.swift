@@ -126,6 +126,8 @@ final class MessageRecord {
     /// Where a user message came from: `clipboardOrigin` for a quick action on a copy,
     /// `choiceOrigin` for a tapped choice or a follow-up question, whose words a model wrote. Optional so existing stores migrate.
     var origin: String?
+    /// `MessageAuthorship` of a user message. Nil, as in older stores, counts as text from somewhere else.
+    var authorshipRaw: String?
     /// Why this reply did not finish, as JSON. Optional so existing stores migrate without a mapping.
     var failureData: Data?
     /// What this turn saved to memory, as JSON (`MemoryUpdate`). Optional so existing stores migrate.
@@ -134,6 +136,9 @@ final class MessageRecord {
     var memoryHitsData: Data?
     /// Skills the model proposed in this reply, as JSON (`SkillProposal`). Optional so existing stores migrate.
     var skillProposalsData: Data?
+    /// What this reply changed in the app and which pages it offers, as JSON (`AppControlTrace`). Optional so existing stores
+    /// migrate.
+    var appControlData: Data?
     /// What was put in front of this question when it was sent (agent v2 U6): web results, recalled memories, a device
     /// skill's steps and the @mention hint. Every later request sends it again byte for byte. Nil keeps old stores working.
     var injectedContext: String? = nil
@@ -207,6 +212,16 @@ final class MessageRecord {
     var memoryUpdates: [MemoryUpdate] {
         get { StoredJSON.value([MemoryUpdate].self, data: memoryUpdatesData, cache: blobCache, key: "memoryUpdates") ?? [] }
         set { memoryUpdatesData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
+
+    var appControl: AppControlTrace {
+        get { StoredJSON.value(AppControlTrace.self, data: appControlData, cache: blobCache, key: "appControl") ?? AppControlTrace() }
+        set { appControlData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
+
+    var authorship: MessageAuthorship? {
+        get { authorshipRaw.flatMap(MessageAuthorship.init) }
+        set { authorshipRaw = newValue?.rawValue }
     }
 
     var toolSteps: [ToolStep] {

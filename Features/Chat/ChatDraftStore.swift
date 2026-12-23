@@ -13,6 +13,8 @@ struct ChatDraft: Codable, Equatable, Sendable {
     var origin: String?
     /// The model picked for a chat that has no message yet.
     var modelID: String?
+    /// Nil in a draft from before the app kept it, which counts as text from somewhere else.
+    var authorship: MessageAuthorship?
 
     var isEmpty: Bool { text.allSatisfy(\.isWhitespace) && attachments.isEmpty }
 }

@@ -9,6 +9,7 @@ struct QueueItem: Codable, Equatable, Identifiable, Sendable {
     var presetSkill: String?
     /// `MessageRecord.origin` of the message it becomes.
     var origin: String?
+    var authorship: MessageAuthorship?
 
     var mentionItems: [MentionItem] { mentions?.map(\.item) ?? [] }
 }
@@ -79,6 +80,7 @@ enum QueueLogic {
         guard let index = result.items.firstIndex(where: { $0.id == id }) else { return queue }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty && result.items[index].attachments.isEmpty { return remove(queue, id: id) }
+        if MessageAuthorship.isPaste(from: result.items[index].text, to: trimmed) { result.items[index].authorship = .mixed }
         result.items[index].text = trimmed
         return result
     }

@@ -142,7 +142,7 @@ final class ChatViewModel {
     var currentDraft: ChatDraft {
         ChatDraft(text: input, attachments: pending, mentions: mentions.compactMap { QueuedMention($0) },
                   presetSkill: presetSkill, isNewChat: thread == nil, origin: inputOrigin,
-                  modelID: thread == nil ? preferredModelID : nil)
+                  modelID: thread == nil ? preferredModelID : nil, authorship: input.isEmpty ? nil : inputAuthorship)
     }
 
     private func restore(_ draft: ChatDraft) {
@@ -154,6 +154,7 @@ final class ChatViewModel {
         presetSkill = draft.presetSkill
         inputOrigin = draft.origin
         if ownThread == nil { preferredModelID = draft.modelID }
+        inputAuthorship = draft.text.isEmpty ? .typed : draft.authorship ?? .mixed
     }
 
     var supportsThinking: Bool { model?.supportsThinking ?? false }
@@ -464,9 +465,11 @@ final class ChatViewModel {
         if nextSendFromClipboard { user.origin = MessageRecord.clipboardOrigin }
         nextSendFromClipboard = false
         if let inputOrigin { user.origin = inputOrigin }
+        user.authorship = isUnattended ? .automatic : inputAuthorship
         pending = []
         input = ""
         inputOrigin = nil
+        inputAuthorship = .typed
         let skill = presetSkill
         presetSkill = nil
         let named = mentions
@@ -504,7 +507,7 @@ final class ChatViewModel {
             return
         }
         errorMessage = nil
-        (input, inputOrigin, mentions) = ("", nil, [])
+        (input, inputOrigin, inputAuthorship, mentions) = ("", nil, .typed, [])
         saveDraft()
     }
 
@@ -521,11 +524,12 @@ final class ChatViewModel {
         guard canQueue, let thread, let adopted = adoptPending(into: thread.id) else { return }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let item = QueueItem(text: text, attachments: adopted, mentions: mentions.compactMap { QueuedMention($0) },
-                             presetSkill: presetSkill, origin: inputOrigin)
+                             presetSkill: presetSkill, origin: inputOrigin, authorship: inputAuthorship)
         storeQueue(QueueLogic.enqueue(thread.queue, item))
         pending = []
         input = ""
         inputOrigin = nil
+        inputAuthorship = .typed
         presetSkill = nil
         mentions = []
         saveDraft()
@@ -550,6 +554,7 @@ final class ChatViewModel {
         user.thread = thread
         user.attachments = item.attachments
         user.origin = item.origin
+        user.authorship = item.authorship
         retriedAfterCompaction = false
         let memory = MemoryStore(context: context).remember(item.text, messageID: user.id, thread: thread, source: model.source, settings: settings)
         _ = startStream(model: model, thread: thread, mentions: item.mentionItems, memory: memory, presetSkill: item.presetSkill)
@@ -569,6 +574,8 @@ final class ChatViewModel {
     /// `MessageRecord.choiceOrigin` while words that a model wrote are in the composer, also after they were edited. Only an
     /// emptied composer or another text drops it.
     @ObservationIgnored private var inputOrigin: String?
+    /// Who wrote what is in the composer. Text from somewhere else counts until the composer is empty, also after edits.
+    @ObservationIgnored var inputAuthorship = MessageAuthorship.typed
 
     /// The bundled skill the preset in the composer names. Its steps go with the next send, then it is gone; any other fill,
     /// or an emptied composer, drops it.
@@ -584,7 +591,10 @@ final class ChatViewModel {
 
     func fill(_ text: String) {
         // A preset trims the words that it goes around.
-        if !text.contains(input.trimmingCharacters(in: .whitespacesAndNewlines)) { inputOrigin = nil }
+        if !text.contains(input.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            inputOrigin = nil
+            inputAuthorship = .typed
+        }
         presetSkill = nil
         input = text
         ownText = text
@@ -621,8 +631,10 @@ final class ChatViewModel {
         if new.isEmpty {
             presetSkill = nil
             inputOrigin = nil
+            inputAuthorship = .typed
         }
         typesCommand = new != own && inputOrigin == nil && SlashLogic.isTyped(typesCommand, text: new)
+        if new != own, MessageAuthorship.isPaste(from: old, to: new) { inputAuthorship = .mixed }
         let pasted = new == own ? nil : PasteOfferLogic.pastedText(from: old, to: new)
         pasteOffered = pasted != nil
         pastedBlock = pasted ?? ""
@@ -655,8 +667,10 @@ final class ChatViewModel {
         presetNeedingChoices = nil
         // The sheet starts with the words in the composer. An edit there does not make them the person's own.
         let origin = inputOrigin
+        let authorship = MessageAuthorship.isPaste(from: input, to: message) ? .mixed : inputAuthorship
         fill(PresetOptionsLogic.composerText(preset, selection: selection, message: message))
         inputOrigin = origin
+        inputAuthorship = authorship
         armSkill(preset.skill)
         return send()
     }
@@ -664,23 +678,29 @@ final class ChatViewModel {
     @discardableResult
     func start(_ request: InboundChat, preset: PromptPreset?) -> Task<Void, Never>? {
         if !request.files.isEmpty { attachFiles(request.files) }
+        let words = InboundChatLogic.composerText(preset: nil, text: request.text)
         if request.asksForText, let preset {
-            fill(InboundChatLogic.composerText(preset: nil, text: request.text))
+            fill(words)
+            if !words.isEmpty { inputAuthorship = .mixed }
             presetNeedingChoices = preset
             return nil
         }
         let text = InboundChatLogic.composerText(preset: preset, text: request.text)
         // Only "open a new chat": what is written there stays.
         if text.isEmpty { focusTick += 1 } else { fill(text) }
+        if !words.isEmpty { inputAuthorship = .mixed }
         armSkill(preset?.skill)
         if request.startsVoice { voiceTick += 1 }
-        return request.sendNow ? send() : nil
+        guard request.sendNow else { return nil }
+        inputAuthorship = .automatic
+        return send()
     }
 
     @discardableResult
     func sendNow(_ preset: PromptPreset) -> Task<Void, Never>? {
         guard phase == .idle else { return nil }
         input = preset.resolvedPrompt
+        inputAuthorship = .typed
         armSkill(preset.skill)
         return send()
     }

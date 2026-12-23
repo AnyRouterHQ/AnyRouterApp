@@ -320,6 +320,7 @@ struct Composer: View {
         case .text, .link:
             guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
             model.input = text
+            model.inputAuthorship = .mixed
         case .image:
             guard let data = UIPasteboard.general.image?.pngData() else { return }
             model.attachImages([(data: data, filename: "Clipboard.png")])

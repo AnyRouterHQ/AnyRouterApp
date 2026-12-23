@@ -24,11 +24,17 @@ extension ChatViewModel {
     func run(_ action: PresetAction, skill: String? = nil, clipboardText: () -> String) -> Task<Void, Never>? {
         switch action {
         case .askClipboard:
-            if let text = UseCaseLogic.clipboardQuestion(clipboardText()) { fill(text) } else { showError("Nothing copied yet.") }
+            if let text = UseCaseLogic.clipboardQuestion(clipboardText()) {
+                fill(text)
+                inputAuthorship = .mixed
+            } else {
+                showError("Nothing copied yet.")
+            }
             return nil
         case .summarizeLink:
             let request = UseCaseLogic.linkRequest(clipboardText())
             fill(request.text)
+            inputAuthorship = .mixed
             armSkill(skill)
             guard request.isReady else { return nil }
             guard supportsTools else {
