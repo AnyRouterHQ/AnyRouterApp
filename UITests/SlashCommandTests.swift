@@ -3,10 +3,12 @@ import XCTest
 /// "/" in the message field lists the commands over the keyboard, and a whole command runs instead of being sent.
 @MainActor
 final class SlashCommandTests: XCTestCase {
+    private let longChat = ["-ARDemoLongThread", "20"]
+
     private func row(_ command: String, in app: XCUIApplication) -> XCUIElement { app.buttons["mention.command/\(command)"] }
 
-    private func openLongChat() -> (app: XCUIApplication, input: XCUIElement) {
-        let app = XCUIApplication.launchedOnDemoData(extra: ["-ARDemoLongThread", "20"])
+    private func typing(in extra: [String]) -> (app: XCUIApplication, input: XCUIElement) {
+        let app = XCUIApplication.launchedOnDemoData(extra: extra)
         let input = app.element(UITestIDs.composerInput)
         XCTAssertTrue(input.waitForExistence(timeout: 20))
         input.tap()
@@ -15,7 +17,7 @@ final class SlashCommandTests: XCTestCase {
     }
 
     func testCompactRunsAndIsNotSent() {
-        let (app, input) = openLongChat()
+        let (app, input) = typing(in: longChat)
         input.typeText("/")
         for command in ["model", "mode", "context", "compact", "voice", "new"] {
             XCTAssertTrue(row(command, in: app).waitForExistence(timeout: 5), "/ lists \(command)")
@@ -28,7 +30,8 @@ final class SlashCommandTests: XCTestCase {
     }
 
     func testModeListsTheModesInTheSameList() {
-        let (app, input) = openLongChat()
+        // The start page: its model takes tools, the one of the long chat does not.
+        let (app, input) = typing(in: [])
         input.typeText("/")
         XCTAssertTrue(row("mode", in: app).waitForExistence(timeout: 5))
         row("mode", in: app).tap()
@@ -40,7 +43,7 @@ final class SlashCommandTests: XCTestCase {
     }
 
     func testContextOpensTheSheetFromItsRow() {
-        let (app, input) = openLongChat()
+        let (app, input) = typing(in: longChat)
         input.typeText("/con")
         XCTAssertTrue(row("context", in: app).waitForExistence(timeout: 5))
         row("context", in: app).tap()

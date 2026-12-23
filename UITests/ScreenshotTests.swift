@@ -325,6 +325,31 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// "/", the Context sheet, and the note that Compact leaves in the chat.
+    func testChatContext() {
+        forEachAppearance(extra: ["-ARDemoLongThread", "20"]) { app, appearance in
+            let input = app.descendants(matching: .any)["composer.input"]
+            XCTAssertTrue(input.waitForExistence(timeout: 15))
+            input.tap()
+            input.typeText("/")
+            let command = app.buttons["mention.command/context"]
+            XCTAssertTrue(command.waitForExistence(timeout: 5))
+            waitUntilHittable(command)
+            capture("slash-commands", appearance)
+            command.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["context.heading"].waitForExistence(timeout: 10))
+            let compact = app.buttons["context.compact"]
+            waitUntilHittable(app.descendants(matching: .any)["context.part.messages"])
+            capture("context-sheet", appearance)
+            if !compact.exists || !compact.isHittable { app.swipeUp() }
+            compact.tap()
+            let card = app.descendants(matching: .any)["compaction.card"]
+            XCTAssertTrue(card.waitForExistence(timeout: 20))
+            waitUntilHittable(card)
+            capture("compaction-card", appearance)
+        }
+    }
+
     /// The @ list: every plugin with its icon and On or Off, then presets and files.
     func testMentionPanel() {
         forEachAppearance { app, appearance in

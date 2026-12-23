@@ -8,6 +8,7 @@ The thread list. iPhone: the Chats tab, a plain list of Pinned and Recents with 
 - `chats-search` `sidebar.search` opens a full-screen search with the keyboard up; typing filters; `Close` returns. View all ends with Archived chats (`search.archived`).
 - `chats-open` tapping a row pushes the chat; `Chats` (the back button) returns to the list.
 - `chats-new` `sidebar.compose` starts a blank chat; the chat is listed after its first send.
+- `chats-context` More (`chat.more`) › Context (`chat.context`) opens the sheet with `context.heading` and a row for each part (`context.part.<part>`). Files and pages has `context.take-out` and `context.put-back`; `context.compact` compacts and closes the sheet (flow `ChatContextFlowTests`).
 - `chats-menu` long-press a row for Pin, Rename, Share, Archive, Delete (`thread.menu.<id>`); Delete asks first.
 
 ## How to get to it (user POV)

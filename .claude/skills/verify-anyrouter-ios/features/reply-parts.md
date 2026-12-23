@@ -7,7 +7,7 @@ What a reply is made of and what you can do with it. A reply is a list of parts:
 - `reply-reasoning` `reasoning.row` ("Thought for 12s") opens `reasoning.text`.
 - `reply-tools` `tool.chain` folds the calls into one line; open it for `tool.row` rows ("Searched the web for ..."); a row opens to its result.
 - `reply-subagent` `subagent.card` ("Subagent · Research · 4 steps") opens to the model and steps.
-- `reply-compaction` `compaction.divider` opens `compaction.summary`.
+- `reply-compaction` `compaction.divider` opens `compaction.summary`. Right after Compact Now the note is an open card instead (`compaction.card`, `compaction.undo`), until the next question.
 - `reply-photo` `attachment.<file>` opens `image-viewer`.
 - `reply-sources` `reply.sources` ("5 sources") opens the Sources sheet.
 - `reply-details` the footer's price or more button (`reply.more`) opens "Reply details" with `reply.details.copy-all`.

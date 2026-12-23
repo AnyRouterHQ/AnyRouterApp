@@ -9,6 +9,7 @@ The input at the bottom of the chat: a + menu, a growing text field, and one rou
 - `composer-dismiss` tapping the message area dismisses the keyboard.
 - `composer-round` the round button goes `Voice input`, then `Send`, then `Stop` (flow `ChromeTests`, needs `-ARDemoStream 1000@20` to see Stop).
 - `composer-queue` messages sent while a reply streams go out in order (flow `QueueTests`).
+- `composer-slash` "/" as the first character lists the commands (`mention.command/<name>`); a whole command and `Send` runs it and sends nothing (flow `SlashCommandTests`). A pasted command is text.
 - `composer-keyboard-on-launch` the setting "Show keyboard on launch" focuses the field at launch (journey `settings`).
 
 ## How to get to it (user POV)
