@@ -112,6 +112,14 @@ struct ToolSourceScreen: View {
                         }
                     }
                 }
+                if AppControlEntry.isShown {
+                    Toggle(isOn: builtInBinding(AppControlTool.change)) {
+                        ListRow("Change app settings", subtitle: "Ask in a chat to change this app. What adds access or costs money asks first.") {
+                            ToolSourceIcon(icon: .symbol("slider.horizontal.3"))
+                        }
+                    }
+                    .accessibilityIdentifier("tools.change-app")
+                }
             } header: {
                 Text("Tools")
             } footer: {

@@ -224,6 +224,11 @@ struct ChatScreen: View {
         model.generatesTitles = true
         model.embedder = OnDeviceEmbedder.shared
         model.subagentsEnabled = { [app] in app.tools.isBuiltInEnabled(SubagentLogic.toolName) }
+        if AppControlEntry.isShown {
+            model.appControl = AppControlAccess(voice: app.voice.settings) { [app] in
+                app.tools.isOn(ToolSourceCatalog.device) && app.tools.isBuiltInEnabled(AppControlTool.change)
+            }
+        }
         model.toolRouter = { [app] question, names in
             guard app.account.state.isSignedIn else { return nil }
             guard let headline = await app.decisions.pickTool(question: question, names: names) else { return nil }

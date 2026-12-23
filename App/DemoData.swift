@@ -11,6 +11,8 @@ import UIKit
 /// `-ARDemoAwaySeconds N` records a trip to the background N seconds before launch.
 /// `-ARDemoApproval YES`: the demo cloud engine asks for one external tool (`send_note`) in its first round and answers with
 /// the tool's result in the second, so a UI test can leave a run waiting for approval and relaunch the app.
+/// `-ARDemoAppControl YES`: the demo cloud engine changes the app when asked: "text" makes the text larger, "model" picks another
+/// model for the chat, "sign out" names the account. Any other question gets the usual reply.
 enum DemoData {
     static var isEnabled: Bool { UserDefaults.standard.bool(forKey: "ARDemoData") }
     private static var signedOut: Bool { UserDefaults.standard.bool(forKey: "ARDemoSignedOut") }
@@ -36,6 +38,8 @@ enum DemoData {
     static var initialThreadID: UUID? { isEnabled && longThreadMessages > 0 ? longThreadID : nil }
     private static var tools: Bool { UserDefaults.standard.bool(forKey: "ARDemoTools") }
     private static var approval: Bool { isEnabled && UserDefaults.standard.bool(forKey: "ARDemoApproval") }
+
+    private static var appControl: Bool { isEnabled && UserDefaults.standard.bool(forKey: "ARDemoAppControl") }
 
     /// With `-ARDemoApproval YES` a chat's tools include `send_note`, a tool that asks every time.
     static func addingApprovalTool(to context: ToolContext) -> ToolContext {
@@ -584,6 +588,8 @@ enum DemoData {
         let cloudEngine = DemoEngine(source: .anyrouter, models: cloud, listDelay: .seconds(cloudDelay))
         if approval {
             registry.register(DemoApprovalEngine(base: cloudEngine))
+        } else if appControl {
+            registry.register(DemoAppControlEngine(base: cloudEngine))
         } else {
             registry.register(cloudEngine)
         }
@@ -679,6 +685,8 @@ enum DemoData {
         cloudDescriptor("meta-llama/llama-4-maverick", "Llama 4 Maverick", input: Decimal(string: "0.15")!,
                         output: Decimal(string: "0.6")!, context: 1_000_000, upstreams: 9),
     ]
+
+    static var lowPriceModelID: String { cloudModels[cloudModels.count - 1].id }
 
     private static let localCatalog: [(id: String, name: String, size: Int64, summary: String, tags: [String], fit: ModelFit, family: String)] = [
         ("gguf/unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf", "Qwen 3.5 0.8B", 532_517_120,
@@ -890,6 +898,51 @@ struct DemoApprovalModel: ChatModel {
             parts = [.text("Result: " + (round.results.last?.text ?? "none")), .finish(reason: "stop")]
         } else {
             parts = [.toolCall(ToolCall(id: "demo-note", name: DemoSendNoteTool.toolName, argumentsJSON: "{}")), .finish(reason: "tool_calls")]
+        }
+        return AsyncThrowingStream { continuation in
+            for part in parts { continuation.yield(part) }
+            continuation.finish()
+        }
+    }
+}
+
+struct DemoAppControlEngine: ModelProvider {
+    let base: DemoEngine
+
+    var source: ModelSource { base.source }
+
+    func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
+
+    func model(for descriptor: ModelDescriptor) -> any ChatModel {
+        DemoAppControlModel(base: DemoModel(descriptor: descriptor))
+    }
+}
+
+struct DemoAppControlModel: ChatModel {
+    let base: DemoModel
+
+    var descriptor: ModelDescriptor { base.descriptor }
+
+    var traits: ModelTraits { ModelTraits(maxToolRounds: 2) }
+
+    private static func arguments(for question: String) -> String? {
+        let words = question.lowercased()
+        if words.contains("text") { return #"{"key":"text_size","value":"large"}"# }
+        if words.contains("model") { return #"{"key":"chat_model","value":"\#(DemoData.lowPriceModelID)"}"# }
+        return words.contains("sign out") ? #"{"key":"account","value":"open"}"# : nil
+    }
+
+    func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
+        guard request.tools.contains(where: { $0.name == AppControlTool.change }), let last = request.prompt.messages.last else {
+            return base.stream(request)
+        }
+        let parts: [ModelPart]
+        if last.toolRounds?.last != nil {
+            parts = [.text("That is all."), .finish(reason: "stop")]
+        } else if let arguments = Self.arguments(for: last.content) {
+            parts = [.toolCall(ToolCall(id: UUID().uuidString, name: AppControlTool.change, argumentsJSON: arguments)), .finish(reason: "tool_calls")]
+        } else {
+            return base.stream(request)
         }
         return AsyncThrowingStream { continuation in
             for part in parts { continuation.yield(part) }
