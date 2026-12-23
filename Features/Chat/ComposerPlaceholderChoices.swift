@@ -71,8 +71,8 @@ struct ComposerFillRow: View {
                 }
             }
         }
-        .contentMargins(.leading, ARTheme.pagePadding, for: .scrollContent)
-        .padding(.leading, -ARTheme.pagePadding)
+        .contentMargins(.horizontal, ARTheme.pagePadding, for: .scrollContent)
+        .padding(.horizontal, -ARTheme.pagePadding)
         .scrollEdgeEffectHidden(true, for: .all)
         .accessibilityIdentifier("composer.suggestions")
     }

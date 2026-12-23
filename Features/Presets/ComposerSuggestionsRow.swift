@@ -15,6 +15,7 @@ struct ComposerSuggestionsRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var chipSymbolSide: CGFloat = 20
     @ScaledMetric(relativeTo: .body) private var listSymbolSide: CGFloat = 28
     @Environment(\.dynamicTypeSize) private var typeSize
+    private static let shadowRoom: CGFloat = 8
 
     var body: some View {
         if suggestions.list { list } else { chipRow }
@@ -46,17 +47,33 @@ struct ComposerSuggestionsRow: View {
         return Array(suggestions.items.prefix(1)) + suggestions.items.filter { $0 == .more }
     }
 
-    private func listLabel(_ title: String, detail: String, symbol: String) -> some View {
+    /// The title over its detail, so each stays on one line of a phone. At accessibility sizes only the title: the symbol
+    /// and the detail took the width and the height that the words of the title need.
+    private func listLabel(_ title: String, detail: String? = nil, symbol: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .frame(width: listSymbolSide, height: listSymbolSide)
-            // Wraps instead of cutting: a truncated row failed the clipped-text audit (verify-ui 47068392875).
-            Text("\(title)  \(Text(detail).foregroundStyle(.secondary))")
-                .fixedSize(horizontal: false, vertical: true)
+            if !typeSize.isAccessibilitySize {
+                Image(systemName: symbol)
+                    .frame(width: listSymbolSide, height: listSymbolSide)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                if let detail, !typeSize.isAccessibilitySize {
+                    Text(detail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        // Your own preset has the first line of its prompt here, which can be long.
+                        .lineLimit(2)
+                }
+            }
+            .multilineTextAlignment(.leading)
         }
         .font(.body)
         .foregroundStyle(.primary)
+        .padding(.vertical, 6)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        // Outside the frame: with little room a frame that has only a minimum gets shorter than its text, and the rows
+        // were drawn over each other (screenshots 51193990784).
+        .fixedSize(horizontal: false, vertical: true)
         .contentShape(.rect)
     }
 
@@ -90,10 +107,14 @@ struct ComposerSuggestionsRow: View {
                         }
                     }
                 }
+                // Room for the shadow of the glass, which the scroll view cut to a band behind the chips.
+                .padding(.vertical, Self.shadowRoom)
             }
         }
-        .contentMargins(.leading, ARTheme.pagePadding, for: .scrollContent)
-        .padding(.leading, -ARTheme.pagePadding)
+        // To both edges of the page, so a chip leaves at the edge and not in front of an empty margin.
+        .contentMargins(.horizontal, ARTheme.pagePadding, for: .scrollContent)
+        .padding(.horizontal, -ARTheme.pagePadding)
+        .padding(.vertical, -Self.shadowRoom)
         // The row's own edge effects drew a grey box the size of the row behind the cards (design review P1,
         // screenshots 46140428971 on iPad). Nothing floats over the row any more, so none is needed.
         .scrollEdgeEffectHidden(true, for: .all)
@@ -182,7 +203,7 @@ struct ComposerSuggestionsRow: View {
             // The last item, in the list's or the chips' own shape: a floating circle over the row hid a card's text and
             // failed the contrast audit (screenshots 46214512144).
             if suggestions.list {
-                listLabel("More", detail: "all presets", symbol: "ellipsis")
+                listLabel("More presets", symbol: "ellipsis")
             } else {
                 chipLabel("More", "ellipsis")
             }

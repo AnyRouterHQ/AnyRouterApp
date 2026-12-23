@@ -31,10 +31,13 @@ struct Composer: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var glassSpace
-    @ScaledMetric(relativeTo: .body) private var fieldRadius: CGFloat = 24
-    @ScaledMetric(relativeTo: .body) private var buttonSize: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var scaledButtonSize: CGFloat = 44
+    /// Grows up to the largest size before the accessibility ones. Past that the two buttons took the width of the field,
+    /// and "Ask anything" was cut to "A…" (screenshots 51193990784).
+    private var buttonSize: CGFloat { min(scaledButtonSize, 60) }
     private let fieldInset: CGFloat = 2
     private var plusSize: CGFloat { buttonSize + 2 * fieldInset }
+    private var fieldRadius: CGFloat { plusSize / 2 }
 
     private var prompt: String {
         if !hasModel { return String(localized: "Choose a model to start") }
@@ -175,6 +178,8 @@ struct Composer: View {
                     // A tap anywhere on the field focuses it; the field is not a Button, so there is no stock control for this.
                     .onTapGesture { focused.wrappedValue = true }
                 }
+                // Like the system's bars, which stop growing: the messages above have the full size.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: suggestions)
