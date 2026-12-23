@@ -30,15 +30,18 @@ private final class RoundScript: ChatModel, @unchecked Sendable {
     private let lock = NSLock()
     private var scripts: [[ModelPart]]
     private var asked: [[AgentRound]] = []
+    private var thought: [Bool] = []
 
     init(_ scripts: [[ModelPart]]) { self.scripts = scripts }
 
     var requests: [[AgentRound]] { lock.withLock { asked } }
+    var thinking: [Bool] { lock.withLock { thought } }
 
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
         let rounds = request.runRounds
         let events = lock.withLock { () -> [ModelPart] in
             asked.append(rounds)
+            thought.append(request.settings.thinking)
             return scripts.isEmpty ? [.finish(reason: "stop")] : scripts.removeFirst()
         }
         return AsyncThrowingStream { continuation in
@@ -51,8 +54,9 @@ private final class RoundScript: ChatModel, @unchecked Sendable {
 private struct LoopEngine: ModelProvider {
     let source = ModelSource.apple
     let script: RoundScript
+    var listed = testModelWithTools()
 
-    func availableModels() async throws -> [ModelDescriptor] { [testModelWithTools()] }
+    func availableModels() async throws -> [ModelDescriptor] { [listed] }
 
     func model(for descriptor: ModelDescriptor) -> any ChatModel { LoopModel(descriptor: descriptor, script: script) }
 }
@@ -209,6 +213,45 @@ struct AgentResumeChatTests {
         #expect(second.requests == [[AgentRound(text: "Sending. ", calls: [call], results: [sent])]], "round 2's request holds the result")
         #expect(reply.content == "Sending. It is sent." && reply.failure == nil)
         #expect(try storedRuns(after.context).isEmpty, "a run that ends is deleted")
+    }
+
+    /// The switch is moved the other way while the run waits: the run keeps what it started with. A run an older version
+    /// saved without it goes on without thinking.
+    @Test(arguments: [(started: Optional(true), thinks: true), (Optional(false), false), (nil, false)])
+    func aWaitingRunKeepsItsThinkingSwitchOverARelaunch(started: Bool?, thinks: Bool) async throws {
+        var model = testModelWithTools()
+        model.cloud = thinkingCloudModel().cloud
+        let url = try storeURL()
+        let alive = Flag()
+        alive.value = true
+        let first = RoundScript([[.text("Sending. "), .toolCall(call), .finish(reason: "tool_calls")]])
+        let firstCenter = ToolApprovalCenter()
+        let before = try await launch(
+            LoopEngine(script: first, listed: model), url: url, thread: nil, runs: RunCount(), approver: firstCenter,
+            save: { if alive.value { try $0.save() } })
+        before.vm.setThinkingEnabled(started == true)
+        before.vm.input = "Send the note"
+        _ = try #require(before.vm.send())
+        #expect(await waitUntil { firstCenter.pending?.request.call.id == "c1" && before.vm.messages.last?.toolSteps.count == 1 })
+        #expect(first.thinking == [started == true])
+        let asked = try #require(before.vm.messages.last)
+        #expect(asked.thinkingWasOn == (started == true))
+        asked.thinkingWasOn = started
+        before.vm.setThinkingEnabled(!thinks)
+        let threadID = try #require(before.vm.thread?.id)
+        alive.value = false
+        LiveReplies.shared.end(asked.id)
+
+        let second = RoundScript([[.text("It is sent."), .finish(reason: "stop")]])
+        let center = ToolApprovalCenter()
+        let after = try await launch(
+            LoopEngine(script: second, listed: model), url: url, thread: threadID, runs: RunCount(), approver: center)
+        #expect(await waitUntil { center.pending?.request.call.id == "c1" })
+        #expect(after.vm.thinkingEnabled == !thinks)
+        center.resolveCurrent(.allowOnce)
+        #expect(await waitUntil { after.vm.phase == .idle })
+        #expect(second.thinking == [thinks])
+        #expect(after.vm.messages.last?.content == "Sending. It is sent.")
     }
 
     @Test func anApprovedWriteWithNoResultIsNotRunAgainAfterARelaunch() async throws {
