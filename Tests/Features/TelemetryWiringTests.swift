@@ -15,6 +15,19 @@ struct TelemetryWiringTests {
         #expect(recorder.events == [.modelSelected(source: .apple)])
     }
 
+    @Test func pickingAModelInAChatReportsOnlyItsSource() async throws {
+        let registry = ModelRegistry()
+        registry.register(ScriptedEngine())
+        let recorder = RecordingTelemetry()
+        let models = ModelStore(registry: registry, defaults: testDefaults(), telemetry: recorder)
+        await models.refresh()
+        let vm = ChatViewModel(
+            thread: nil, context: ModelContext(try ModelContainer.anyRouter(inMemory: true)), registry: registry,
+            settings: AppSettings(defaults: testDefaults()), models: models)
+        vm.choose(models.models[0])
+        #expect(recorder.events == [.modelSelected(source: .apple)])
+    }
+
     @Test func sendingReportsTheSourceAndTheFirstTokenTimeOnce() async throws {
         let registry = ModelRegistry()
         registry.register(ScriptedEngine(chunks: ["Hel", "lo"]))

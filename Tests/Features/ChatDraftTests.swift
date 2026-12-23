@@ -118,6 +118,17 @@ struct ChatDraftTests {
         #expect(!chat.pasteOffered, "nor is one of a chat that was still open")
     }
 
+    @Test func anUnsentNewChatKeepsItsModel() async throws {
+        let rig = try await Rig()
+        defer { rig.cleanup() }
+        let chat = rig.open()
+        rig.type("Buy bread", in: chat)
+        chat.choose(testModel(id: "b"))
+        chat.leave()
+        #expect(rig.open(newChatID: chat.id).preferredModelID == "b")
+        #expect(rig.open().preferredModelID == nil, "another new chat starts with the default")
+    }
+
     @Test func typingIsSavedOnItsOwnAfterAMoment() async throws {
         let rig = try await Rig()
         defer { rig.cleanup() }

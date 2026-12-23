@@ -137,7 +137,8 @@ final class ChatViewModel {
 
     var currentDraft: ChatDraft {
         ChatDraft(text: input, attachments: pending, mentions: mentions.map { QueuedMention($0) },
-                  presetSkill: presetSkill, isNewChat: thread == nil, origin: inputOrigin)
+                  presetSkill: presetSkill, isNewChat: thread == nil, origin: inputOrigin,
+                  modelID: thread == nil ? preferredModelID : nil)
     }
 
     private func restore(_ draft: ChatDraft) {
@@ -148,6 +149,7 @@ final class ChatViewModel {
         mentions = draft.mentions.map(\.item)
         presetSkill = draft.presetSkill
         inputOrigin = draft.origin
+        if ownThread == nil { preferredModelID = draft.modelID }
     }
 
     var supportsThinking: Bool { model?.supportsThinking ?? false }
@@ -212,12 +214,13 @@ final class ChatViewModel {
     /// thread opens with its own model.
     private(set) var modelChoiceCount = 0
 
+    /// Changes the model of this chat only. The one for new chats is chosen in Settings (`ModelStore.select`).
     func choose(_ model: ModelDescriptor) {
         modelChoiceCount += 1
         preferredModelID = model.id
-        models.select(model)
+        models.telemetry.track(.modelSelected(source: model.source))
         refreshContextFraction()
-        guard let thread else { return }
+        guard let thread else { return draftChanged() }
         thread.modelID = model.id
         do {
             try save(context)

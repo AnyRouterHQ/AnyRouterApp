@@ -303,17 +303,18 @@ struct ChatViewModelTests {
         #expect(r.vm.thread?.modelID == "b")
     }
 
-    @Test func aPickBecomesTheDefaultForNewChatsButNotForOtherThreads() async throws {
+    @Test func aPickInOneChatLeavesNewChatsAndOtherChatsAsTheyWere() async throws {
         let r = try await rig(twoModels())
         r.vm.input = "first"
         await r.vm.send()?.value
         let other = ChatViewModel(thread: nil, context: r.context, registry: r.registry,
                                   settings: AppSettings(defaults: testDefaults()), models: r.models)
         other.choose(testModel(id: "b"))
-        #expect(r.models.selected?.id == "b")
+        #expect(other.model?.id == "b")
+        #expect(r.models.selected?.id == "a", "only Settings changes the default")
         let fresh = ChatViewModel(thread: nil, context: r.context, registry: r.registry,
                                   settings: AppSettings(defaults: testDefaults()), models: r.models)
-        #expect(fresh.model?.id == "b")
+        #expect(fresh.model?.id == "a")
         #expect(r.vm.model?.id == "a")
         #expect(r.reopen().model?.id == "a")
     }

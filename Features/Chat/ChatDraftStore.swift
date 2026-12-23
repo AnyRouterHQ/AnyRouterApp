@@ -11,6 +11,8 @@ struct ChatDraft: Codable, Equatable, Sendable {
     var isNewChat = false
     /// `MessageRecord.origin` of the message it becomes.
     var origin: String?
+    /// The model picked for a chat that has no message yet.
+    var modelID: String?
 
     var isEmpty: Bool { text.allSatisfy(\.isWhitespace) && attachments.isEmpty }
 }
