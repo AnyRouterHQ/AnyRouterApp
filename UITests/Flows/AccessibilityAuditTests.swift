@@ -59,7 +59,33 @@ final class AccessibilityAuditTests: XCTestCase {
             reason: "code keeps its lines and scrolls sideways in its block"),
         FalseAlarm(
             screens: ["channel-plan"], kind: "Contrast failed", element: "label=Morning news helped type=48 (behind the navigation bar)",
-            reason: "scrolled out of sight behind the bar, so the audit measures the bar")
+            reason: "scrolled out of sight behind the bar, so the audit measures the bar"),
+        // Pixels of run 51243019792. A frame in `element` is a place the reason depends on: the same text somewhere else fails.
+        FalseAlarm(
+            screens: ["home", "home-clipboard"], appearance: "light", kind: "Contrast failed", element: "label=AnyRouter type=48",
+            reason: "the model name in the bar: black on white, 19.9:1. Its frame is the whole button"),
+        FalseAlarm(
+            screens: ["home", "home-clipboard"], appearance: "light", kind: "Contrast failed", element: "label=More presets type=48",
+            reason: "black on white, 20.6:1. Its frame is the whole row"),
+        FalseAlarm(
+            screens: ["chat"], kind: "Contrast failed",
+            element: "label=Explain Swift actors in a few lines, with a small example. type=48 frame=(78.0, -37.",
+            reason: "scrolled above the screen; in view the bubble is 15:1 or more"),
+        FalseAlarm(
+            screens: ["hub"], kind: "Contrast failed", element: "label=Qwen 3.5 0.8B type=48 frame=(72.0, 745.",
+            reason: "just above the tab bar, in the system's fade: 20.1:1 light, 16.8:1 dark"),
+        FalseAlarm(
+            screens: ["hub"], kind: "Contrast failed", element: "label=GGUF · 532.5 MB type=48 frame=(72.0, 767.",
+            reason: "secondary text, a note elsewhere, in the fade above the tab bar: 3.3:1 light, 4.6:1 dark"),
+        FalseAlarm(
+            screens: ["hub"], kind: "Contrast failed", element: "label=Voice type=48 frame=(34.33333206176758, 850.",
+            reason: "under the tab bar, where the system fades the list out; a person scrolls to it"),
+        FalseAlarm(
+            screens: ["settings"], kind: "Contrast failed", element: "label=Integrations type=48 frame=(29.66666603088379, 734.",
+            reason: "just above the tab bar, in the system's fade: 20.5:1 light, 16.9:1 dark"),
+        FalseAlarm(
+            screens: ["settings"], kind: "Contrast failed", element: "label=App type=48 frame=(16.0, 844.",
+            reason: "under the tab bar, where the system fades the list out; a person scrolls to it")
     ]
 
     /// What the audit says in full about findings it gives no element for. Only for the attachment, never compared.
