@@ -20,12 +20,14 @@ enum QueuedMention: Codable, Equatable, Sendable {
     case preset(presetID: String)
     case bot(id: String, name: String, face: String?)
 
-    init(_ item: MentionItem) {
+    /// Nil for a command, which runs at once and never waits with a message.
+    init?(_ item: MentionItem) {
         switch item.kind {
         case .plugin(let sourceID): self = .plugin(sourceID: sourceID, title: item.title)
         case .file(let attachmentID, let filename): self = .file(attachmentID: attachmentID, filename: filename)
         case .preset(let presetID): self = .preset(presetID: presetID)
         case .bot(let id, let face): self = .bot(id: id, name: item.title, face: face)
+        case .command: return nil
         }
     }
 

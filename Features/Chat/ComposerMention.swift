@@ -7,6 +7,7 @@ struct MentionItem: Identifiable, Hashable, Sendable {
         case preset(presetID: String)
         /// A bot of the channel, with its stored face.
         case bot(id: String, face: String?)
+        case command(SlashCommand)
     }
 
     var kind: Kind
@@ -30,6 +31,7 @@ struct MentionItem: Identifiable, Hashable, Sendable {
         case .file(let attachmentID, _): "file/\(attachmentID.uuidString)"
         case .preset(let presetID): "preset/\(presetID)"
         case .bot(let id, _): "bot/\(id)"
+        case .command(let command): "command/\(command.rawValue)"
         }
     }
 
@@ -37,7 +39,7 @@ struct MentionItem: Identifiable, Hashable, Sendable {
         switch kind {
         case .plugin(let sourceID): sourceID
         case .file: ToolSourceCatalog.device.id
-        case .preset, .bot: nil
+        case .preset, .bot, .command: nil
         }
     }
 

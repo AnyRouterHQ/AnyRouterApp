@@ -1,29 +1,38 @@
 import SwiftUI
 
+/// The list over the field: what "@" can mention, and the "/" commands.
 struct MentionSuggestions: View {
     let items: [MentionItem]
     let glassNamespace: Namespace.ID
-    let prompt: String
-    let emptyText: String
+    /// Nil shows no line above the rows.
+    var prompt: String?
+    var emptyText = ""
+    var visibleRows = 5
+    /// Said by VoiceOver when the list opens and each time these words change: the focus stays in the field.
+    var announcement: String?
     var onClose: (() -> Void)?
     let onPick: (MentionItem) -> Void
 
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 44
-    private let visibleRows = 5
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Tall rows leave room for the chat over the keyboard; the list scrolls.
+    private var rowsOnScreen: Int { min(items.count, typeSize.isAccessibilitySize ? 3 : visibleRows) }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text(prompt).font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
-                if let onClose {
-                    Button(role: .close, action: onClose)
-                        .accessibilityIdentifier("mention.close")
+            if let prompt {
+                HStack {
+                    Text(prompt).font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    if let onClose {
+                        Button(role: .close, action: onClose)
+                            .accessibilityIdentifier("mention.close")
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 4)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
             if items.isEmpty {
                 Text(emptyText)
                     .foregroundStyle(.secondary)
@@ -48,13 +57,22 @@ struct MentionSuggestions: View {
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .environment(\.defaultMinListRowHeight, rowHeight)
-                .frame(height: rowHeight * CGFloat(min(items.count, visibleRows)))
+                .frame(height: rowHeight * CGFloat(rowsOnScreen))
             }
         }
         // A floating panel over the chat, so it takes glass directly, like the composer field.
         .glassEffect(.regular, in: .rect(cornerRadius: ARTheme.radiusXL))
         .glassEffectID("mention", in: glassNamespace)
         .accessibilityIdentifier("mention.panel")
+        .onChange(of: announcement, initial: true) { announce() }
+    }
+
+    /// High, so the echo of the typed character does not cut it off.
+    private func announce() {
+        guard let announcement else { return }
+        var words = AttributedString(announcement)
+        words.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(words).post()
     }
 }
 

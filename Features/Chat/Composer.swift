@@ -69,26 +69,37 @@ struct Composer: View {
         }
     }
 
+    @ViewBuilder private var listOverField: some View {
+        if !commandRows.isEmpty {
+            MentionSuggestions(
+                items: commandRows, glassNamespace: glassSpace, visibleRows: commandRows.count,
+                announcement: SlashLogic.announcement(commandRows)
+            ) { item in
+                if case .command(let command) = item.kind { run(command) }
+            }
+        } else if let query = mentionQuery ?? (showsPluginList ? "" : nil) {
+            let close: (() -> Void)? = mentionQuery == nil ? { showsPluginList = false } : nil
+            MentionSuggestions(
+                items: ComposerMention.filter(mentionRows, query: query), glassNamespace: glassSpace,
+                prompt: mentionPrompt, emptyText: mentionEmptyText, onClose: close
+            ) { item in
+                if case .preset(let id) = item.kind {
+                    if let preset = presets?.preset(id: id) { model.choosePreset(preset) }
+                } else {
+                    model.addMention(item)
+                }
+                showsPluginList = false
+            }
+        }
+    }
+
     /// The field and what sits around it. Split from `body` so the type checker keeps up with the long modifier chain.
     private var fieldStack: some View {
         // Every glass shape of the composer (chips, @ panel, banners, +, field) in one container, so they sample together
         // and morph. Spacing 4 is under the 8 pt gaps, so neighbours stay separate shapes.
         GlassEffectContainer(spacing: 4) {
             VStack(spacing: 8) {
-                if let query = mentionQuery ?? (showsPluginList ? "" : nil) {
-                    let close: (() -> Void)? = mentionQuery == nil ? { showsPluginList = false } : nil
-                    MentionSuggestions(
-                        items: ComposerMention.filter(mentionRows, query: query), glassNamespace: glassSpace,
-                        prompt: mentionPrompt, emptyText: mentionEmptyText, onClose: close
-                    ) { item in
-                        if case .preset(let id) = item.kind {
-                            if let preset = presets?.preset(id: id) { model.choosePreset(preset) }
-                        } else {
-                            model.addMention(item)
-                        }
-                        showsPluginList = false
-                    }
-                }
+                listOverField
                 if let error = model.errorMessage {
                     StatusBanner(text: error) { model.dismissError() }
                 }
@@ -156,7 +167,7 @@ struct Composer: View {
                             .submitLabel(.return)
                             .onKeyPress(.return, phases: .down) { press in
                                 guard !press.modifiers.contains(.shift) else { return .ignored }
-                                if model.canSend { send(.send) } else if model.canQueue { model.enqueue() }
+                                if model.canSend { perform(.send) } else if model.canQueue { perform(.queue) }
                                 return .handled
                             }
                             .padding(.vertical, 11)
@@ -345,7 +356,43 @@ struct Composer: View {
         guard let presets else { return nil }
         return model.suggestions(presets: presets, clipboardKind: app.clipboard.offeredKind, clipboardContent: app.clipboard.contentKind,
                                  isDictating: app.dictation.isActive,
-                                 mentionPanelOpen: mentionQuery != nil || showsPluginList)
+                                 mentionPanelOpen: mentionQuery != nil || showsPluginList || !commandRows.isEmpty)
+    }
+
+    private var commandState: SlashLogic.State {
+        SlashLogic.State(
+            supportsTools: model.supportsTools, toolsEnabled: model.toolsEnabled, supportsThinking: model.supportsThinking,
+            thinkingEnabled: model.thinkingEnabled, hasContext: model.contextUse != nil, canCompact: model.canCompact,
+            isStreaming: model.isStreaming)
+    }
+
+    private var commandRows: [MentionItem] {
+        guard model.typesCommand, !isChannel else { return [] }
+        return SlashLogic.items(for: model.input, state: commandState)
+    }
+
+    /// True when the field holds a whole command that the user typed. It is never sent, also when it cannot run now.
+    private func runsCommand() -> Bool {
+        guard model.typesCommand, !isChannel, let command = SlashLogic.command(in: model.input) else { return false }
+        run(command)
+        return true
+    }
+
+    private func run(_ command: SlashCommand) {
+        guard SlashLogic.unavailableReason(command, state: commandState) == nil else { return }
+        model.input = command == .mode ? SlashLogic.modePrefix : ""
+        // Now, not after the usual wait: New chat takes this chat off the screen, and the command would stay as its draft.
+        model.saveDraft()
+        switch command {
+        case .model: shell.isModelPickerPresented = true
+        case .mode: focused.wrappedValue = true
+        case .context: model.showsContext = true
+        case .compact: model.compactConversation()
+        case .voice: perform(.voice)
+        case .new: shell.newChat(closeSidebar: false)
+        case .chat, .task: model.setToolsEnabled(command == .task)
+        case .thinking: model.setThinkingEnabled(!model.thinkingEnabled)
+        }
     }
 
     private var mentionQuery: String? {
@@ -481,8 +528,8 @@ struct Composer: View {
         case .stop:
             stopCount += 1
             model.stop()
-        case .send: send(.send)
-        case .queue: model.enqueue()
+        case .send: if !runsCommand() { send(.send) }
+        case .queue: if !runsCommand() { model.enqueue() }
         case .voice, .stopDictation:
             app.speaker.stop()
             if action == .voice, let offer = app.voice.voiceModeOffer() {

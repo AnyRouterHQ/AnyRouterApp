@@ -130,13 +130,15 @@ struct QueueLogicTests {
             MentionItem(kind: .preset(presetID: "p"), title: "P", trailing: "Preset", icon: .symbol("star")),
             MentionItem(kind: .bot(id: "b", face: "tag"), title: "Scout", trailing: "", icon: .symbol("at")),
         ]
-        let stored = QueueItem(text: "later", mentions: items.map { QueuedMention($0) }, presetSkill: "read-link")
+        let stored = QueueItem(text: "later", mentions: items.compactMap { QueuedMention($0) }, presetSkill: "read-link")
         let back = try JSONDecoder().decode(QueueItem.self, from: JSONEncoder().encode(stored))
         #expect(back == stored)
         #expect(back.presetSkill == "read-link")
         #expect(back.mentionItems.map(\.kind) == items.map(\.kind))
         #expect(back.mentionItems[0].title == "Exa", "the hint names the plugin")
         #expect(back.mentionItems.last == items.last)
+        let command = MentionItem(kind: .command(.compact), title: "Compact", trailing: "/compact", icon: .symbol("at"))
+        #expect(QueuedMention(command) == nil, "a command runs at once")
     }
 
     @Test func aQueuedMessageStoredByAnOlderBuildStillDecodes() throws {

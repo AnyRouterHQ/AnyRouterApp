@@ -140,7 +140,7 @@ final class ChatViewModel {
     }
 
     var currentDraft: ChatDraft {
-        ChatDraft(text: input, attachments: pending, mentions: mentions.map { QueuedMention($0) },
+        ChatDraft(text: input, attachments: pending, mentions: mentions.compactMap { QueuedMention($0) },
                   presetSkill: presetSkill, isNewChat: thread == nil, origin: inputOrigin,
                   modelID: thread == nil ? preferredModelID : nil)
     }
@@ -520,7 +520,7 @@ final class ChatViewModel {
         if let channel, canQueue { return ask(channel) }
         guard canQueue, let thread, let adopted = adoptPending(into: thread.id) else { return }
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        let item = QueueItem(text: text, attachments: adopted, mentions: mentions.map { QueuedMention($0) },
+        let item = QueueItem(text: text, attachments: adopted, mentions: mentions.compactMap { QueuedMention($0) },
                              presetSkill: presetSkill, origin: inputOrigin)
         storeQueue(QueueLogic.enqueue(thread.queue, item))
         pending = []
@@ -562,6 +562,8 @@ final class ChatViewModel {
 
     private(set) var pasteOffered = false
     private(set) var pastedBlock = ""
+    /// The user types a "/" command. Words from the app, from another app or from a model never run one.
+    private(set) var typesCommand = false
     /// Text the app put in the composer itself (a preset, a Shortcut). The change that brings exactly this text is not a paste.
     @ObservationIgnored private var ownText: String?
     /// `MessageRecord.choiceOrigin` while words that a model wrote are in the composer, also after they were edited. Only an
@@ -614,6 +616,7 @@ final class ChatViewModel {
             presetSkill = nil
             inputOrigin = nil
         }
+        typesCommand = new != own && inputOrigin == nil && SlashLogic.isTyped(typesCommand, text: new)
         let pasted = new == own ? nil : PasteOfferLogic.pastedText(from: old, to: new)
         pasteOffered = pasted != nil
         pastedBlock = pasted ?? ""
