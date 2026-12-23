@@ -118,6 +118,21 @@ final class ScreenshotTests: XCTestCase {
         element.tap()
     }
 
+    /// Scrolls the chat list until the whole row is above what floats at its end: the tab bar, or on iPad the gear and New
+    /// chat. A row under them takes no tap, and the list builds a row further down only when it is scrolled to.
+    private func scrollListTo(_ row: XCUIElement, in app: XCUIApplication) {
+        let floor = app.buttons["Settings"].firstMatch
+        let isClear = { row.exists && row.frame.maxY <= floor.frame.minY }
+        var tries = 0
+        while !isClear() && tries < 8 {
+            let start = floor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -60))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -250)))
+            sleep(1)
+            tries += 1
+        }
+        XCTAssertTrue(isClear(), "the row is above the bar at the end of the list: \(row)")
+    }
+
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
         var tries = 0
         while (!element.exists || !element.isHittable) && tries < 8 {
@@ -435,7 +450,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// A chat with one card of each kind, from its end to its start, and the end once more at the largest text size.
+    /// A chat with one card of each kind, from its end to its start.
     func testReplyCards() {
         forEachAppearance(extra: ["-ARDemoCards", "YES"]) { app, appearance in
             showSidebar(app)
@@ -446,9 +461,14 @@ final class ScreenshotTests: XCTestCase {
                 app.swipeDown()
             }
         }
+    }
+
+    /// The same chat at the largest text size. A test of its own: together the two ran past the time one test may take.
+    func testReplyCardsLargestText() {
         let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         forEachAppearance(extra: ["-ARDemoCards", "YES"] + size) { app, appearance in
             showSidebar(app)
+            scrollListTo(app.staticTexts["Four days in Lisbon"], in: app)
             tapRow(app.staticTexts["Four days in Lisbon"])
             XCTAssertTrue(app.descendants(matching: .any)["reply.card.choice"].waitForExistence(timeout: 10), "the last reply is a card")
             for page in 1...4 {

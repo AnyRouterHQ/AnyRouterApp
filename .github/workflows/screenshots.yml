@@ -155,6 +155,8 @@ jobs:
           XCTESTRUN=$(ls DerivedData/Build/Products/AnyRouterScreenshots_*.xctestrun | head -1)
           echo "using $XCTESTRUN"
           mkdir -p raw
+          # A test runs its screens twice, light and dark. The bots' screens and the cards took just over 180 seconds and were
+          # stopped with all pictures made (run 51193990784), so one test may take 300.
           # The simulator sometimes disappears between boot and test ("Unable to find a device"): retry from a clean boot.
           for attempt in 1 2 3; do
             xcrun simctl bootstatus "$SIM_UDID" -b
@@ -166,8 +168,8 @@ jobs:
               -destination "platform=iOS Simulator,id=$SIM_UDID" \
               "${only[@]}" \
               -test-timeouts-enabled YES \
-              -default-test-execution-time-allowance 180 \
-              -maximum-test-execution-time-allowance 300 \
+              -default-test-execution-time-allowance 300 \
+              -maximum-test-execution-time-allowance 600 \
               -resultBundlePath "TestResults.xcresult" \
               CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || echo "some capture tests failed"
             if grep -q "Unable to find a device" test.log; then
