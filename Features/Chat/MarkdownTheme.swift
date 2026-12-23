@@ -110,10 +110,11 @@ struct CodeBlockView: View {
                 Text((language?.isEmpty == false ? language : nil) ?? "code")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                    // Not selectable: a reply's text is, and that made this one word a 28 × 14 pt tap target.
                     .textSelection(.disabled)
-                    // As tall as Copy beside it.
-                    .frame(minHeight: 44)
+                    // One element of at least 44 points, like a table cell: the audit read the word alone, 28 × 14 pt, as a
+                    // target too small to hit, also when it was not selectable (verify-ui 51243019792).
+                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .combine)
                 Spacer()
                 CopyButton(text: code, showsLabel: true)
             }
