@@ -1,6 +1,7 @@
 # Setting up the app by asking a bot
 
-A design, not built. The user says "make the text bigger", "use a cheaper model here" or "pause the news bot", and the bot does it. It
+The first version is built and hidden, in `Features/AppControl/`; `PLAN.md` lists what is left (AC1 to AC4), and that is still a design.
+The user says "make the text bigger", "use a cheaper model here" or "pause the news bot", and the bot does it. It
 covers the app's settings, bots and the controls of a chat. It builds on `persistent-agents.md`, `agent-design.md` and
 `bot-channels.md`. "Bot" here also means the assistant of a plain chat: both use the same reply loop and get the same tools.
 
@@ -150,8 +151,8 @@ What this cannot catch: a new switch on a page that writes a new SwiftData field
 - App Intents that answer without the app (`HeadlessChat`), and messages an intent or a link sends by itself (`sendNow`),
 - a chat that is not on the screen, and a reply that goes on after a relaunch, except for the card that waits.
 
-When it is there it says `.ownWords` or `.mixed`. **`.mixed` turns Direct into Confirm**, and the card adds "This chat contains text from a web
-page". It is `.mixed` when one of these is in what the model reads now, not only in the newest message:
+When it is there it says `.ownWords` or `.mixed`. **`.mixed` turns Direct into Confirm**, and the card adds "This chat contains text that you
+did not write here". It is `.mixed` when one of these is in what the model reads now, not only in the newest message:
 
 | Source | How code knows | Today |
 |---|---|---|
@@ -246,6 +247,10 @@ Everything is behind `AppControlEntry.isReleased` and the switch, so each step c
 **The first ten rows:** theme, reply text size, reply font, read replies aloud, response details, model of this chat, thinking, tools in this
 chat, compact now, and pause a bot. They are useful every day (Assumed), and all are
 Direct but the switch to an AnyRouter model and turning tools on.
+
+**Built differently.** "Thinking" has no row while no engine reads that switch. "Tools in this chat" is the mode of the chat (Chat or Task),
+since a single tool is on or off for the whole app. "Compact now" starts when the reply ends, and its Undo is on the note that the compaction
+leaves. The third state of `authorship` is `automatic`, for messages that nobody sent by hand. Of the three checks of step 3, only the second is built.
 
 ## Risks
 
