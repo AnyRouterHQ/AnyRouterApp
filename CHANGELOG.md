@@ -1,5 +1,84 @@
 # Changelog
 
+## [0.1.18](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.17...v0.1.18) (2026-12-22)
+
+
+### Features
+
+* **app:** a bot's chat shows the bot, and a tap on it opens its page ([b0e6af7](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b0e6af7d7aef57da94c436e83fed711460f5a8b2))
+* **app:** a card for news, with only pages the reply's search found ([3fee326](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3fee326f3b4780cb0013b9671373e84cc05b99d3))
+* **app:** a chat that waits for your answer says so in the list ([30a92ef](https://github.com/AnyRouterHQ/AnyRouterApp/commit/30a92ef4bd06b5b0e5dcd2ea464234b49e493334))
+* **app:** a quiet row under a reply, one line of steps, and no swipes on chats ([e139825](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e13982566355d7bcb296b6870c80199c838e754b))
+* **app:** a tab for bots, with the number that need you ([49cf9cc](https://github.com/AnyRouterHQ/AnyRouterApp/commit/49cf9cc4f038c9b8da1a88868c95c3debdb0d65b))
+* **app:** ask before a form with unsaved text closes ([d7a82d2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d7a82d2299cf953226a583d11a0fe9a33e81c780))
+* **app:** ask before a notification or a link closes unsaved text ([d9ed929](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d9ed9299991fdcb78e67167dc72b2beb12a96381))
+* **app:** cards for a chart, key figures, a draft and a timeline ([1f5022b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1f5022ba9c29588a9d46488acce2ee82cb5eadae))
+* **app:** cards in replies: a list to tick, a question to tap, a table ([c8fa954](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c8fa954b71e31e8e7538bd07dcfa99a94ea82264))
+* **app:** cloud models know the cards, and a card reads as its words elsewhere ([cfb1935](https://github.com/AnyRouterHQ/AnyRouterApp/commit/cfb1935354a3cb3677d438e855dccc4a666e3254))
+* **app:** keep what you wrote in each chat until you send it ([24dfde3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/24dfde33c574dc719abf86f06664f6f8f22368d1))
+* **app:** let a reply go on when you leave its chat ([02b9963](https://github.com/AnyRouterHQ/AnyRouterApp/commit/02b9963ee99eb2e389a36f04b47920acf91184f7))
+* **app:** long press menus and Undo for memories, presets and skills ([2df1b9e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2df1b9ec7600fdad9e8eab7b3ce87496a9256357))
+* **app:** long press menus for apps, artifacts, servers and form rows ([e2eea18](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e2eea18ac4a67efd27b1ef27574ef38e6abc51ee))
+* **app:** long press menus for models, and one sheet for the picker ([5e52052](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5e520526c1cb17f4a2a7059c2a62d8aa0c25de01))
+* **app:** the chat of a bot is in Bots, not in the list of chats ([4f02888](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4f02888906da2f82a10d44b49cc5d7195e5c6eab))
+* **ui:** bots made from one sentence, and simple screens for them ([33ba070](https://github.com/AnyRouterHQ/AnyRouterApp/commit/33ba0708b0ae4646231112e153fd0450c708d739))
+* **ui:** choose a face for each bot ([cd9abf9](https://github.com/AnyRouterHQ/AnyRouterApp/commit/cd9abf92a49d59ec0aad4408c694600f0f4bda5e))
+* **ui:** faces for bots, drawn by us ([76338d3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/76338d39b746aaf5121b87166881610a6d7fabb0))
+
+
+### Bug Fixes
+
+* **app:** "every night at 12" is midnight ([315e82e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/315e82e569c392009011b293f8f1d50471d9be81))
+* **app:** a card keeps no characters that nobody can see ([6395842](https://github.com/AnyRouterHQ/AnyRouterApp/commit/63958429859976e0f6a3012d4dfe302bb6c0b81b))
+* **app:** a channel task gets no more tools once its money or tokens are used ([c01c46d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c01c46d203251d5ed4267fbf44db4bbe345fddb3))
+* **app:** a chat deleted while its web search or summary runs asks no model ([eab89b2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/eab89b2bad290f153ff7c7bd2ee1356f074493f5))
+* **app:** a left chat does not start to ask, and its text is no paste on return ([13d76db](https://github.com/AnyRouterHQ/AnyRouterApp/commit/13d76db86d6adf4fd3cc557a899c8fcedaf222f5))
+* **app:** a model's words in the composer or the queue give no address ([53ca056](https://github.com/AnyRouterHQ/AnyRouterApp/commit/53ca056fd12fb199a5f048aac42cc67b93171f3d))
+* **app:** a preset around a tapped choice does not make it the person's own words ([66d9660](https://github.com/AnyRouterHQ/AnyRouterApp/commit/66d96603ec9c55167d078d78e80647613d433a86))
+* **app:** a single run whose time has passed cannot be turned on, and says why ([67ab179](https://github.com/AnyRouterHQ/AnyRouterApp/commit/67ab179310da83f0dd3b43815b836864c1d4c4f6))
+* **app:** a voice that reads along says a card's words, not its code ([409697e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/409697e685af0ea3b4d10f337c91bbe7c6175323))
+* **app:** a yes on a channel's card is for one call only ([0029e9a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/0029e9a4656a20d4710acf8450635054b4bc7b1d))
+* **app:** an address in a tapped choice still needs approval ([f1c5536](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f1c553685034e695ed23dc8c7b2b8ded8a22ab72))
+* **app:** copy, read and share a card as its words, and no swipe left to allow ([f4ce500](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f4ce50080fb501ef9c829f33be9b833920a8c148))
+* **app:** copy, share, read aloud and Run Bot give a card's words ([c933804](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c933804f782639da3864f0d21ec80f7006c73f34))
+* **app:** delete all chats while replies are being written ([ce59011](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ce59011369efc8b06c6ba1c88e3141ede4243eac))
+* **app:** deleting a bot's open chat leaves no empty chat in Bots ([f523741](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f5237415076d07fca6c0ce94805f72c416d43e28))
+* **app:** deleting one chat ends its bot's wait for an answer too ([1667485](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1667485d414a856ee0701e2cd846ba39ceefe6f0))
+* **app:** do not double a skill when Undo comes after a sync ([3de46f3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3de46f3edd08bb134ced5fe74083d292b558524e))
+* **app:** do not hold the first launch on the network ([1c87a4e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1c87a4e3a375153bdfd611040937605fd56e660f))
+* **app:** do not write to a reply whose chat was deleted ([8ef98b6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8ef98b6a467a1ad0342628a1703d134c00c01988))
+* **app:** drop the Undo of one memory when all are deleted ([75bc9bb](https://github.com/AnyRouterHQ/AnyRouterApp/commit/75bc9bbec8f8ad4cc06b5d68e26a793322659080))
+* **app:** each bot keeps its files to itself, and a request says which bot asks ([a289e50](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a289e505207cab636545e0bab06b7df215db6215))
+* **app:** end hanging channel tasks and check again who may still work ([24376a7](https://github.com/AnyRouterHQ/AnyRouterApp/commit/24376a768c3f2f8a8b612ace5fc6457dac997166))
+* **app:** give the chats' file tools the folder of their registry ([e4d89ee](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e4d89ee6266aad8323e5301a75263449f3846767))
+* **app:** keep another preset's answers when a removed field comes back ([52c8357](https://github.com/AnyRouterHQ/AnyRouterApp/commit/52c83570959c2f07b1188ee2175ed33d743d22d9))
+* **app:** leave no unreachable line in the draft store ([04a575d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/04a575d9d90bb5649bbb055bc291f9b330d31f8e))
+* **app:** read a channel plan line with the letter in square brackets ([67222c2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/67222c2ffee255b68840b8f094eb0cb866dc2466))
+* **app:** respect Reduce Motion in the chat and jump far without the ride ([b66eb0b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b66eb0b2b0429ff31a57b46b4fbd94bceb39e54d))
+* **app:** say when a deleted model cannot be downloaded again ([812f47d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/812f47d0c50c746015e3448d8cf208a3b1ba210a))
+* **app:** search, titles and summaries use a card's words, and a copied cell is no formula ([5f9fe09](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5f9fe096147d0962719abbcc81c2b5e67e38e7c4))
+* **app:** spell out a type the Swift compiler found ambiguous ([b276d8b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b276d8b3e3d48429c12027a817541ed7f2927414))
+* **app:** stop reading a reply aloud when another chat takes its place ([31e8722](https://github.com/AnyRouterHQ/AnyRouterApp/commit/31e872298454a628d1182ae7274e58d78236a722))
+* **app:** stop what a bot writes when another device deletes or pauses it ([ae5227f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ae5227f1aa55082473b646d7df693df81e96f532))
+* **app:** the summary of a long chat is no longer read as your own words ([b557204](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b557204af8fb5771686b61e62cc86d0270a7ba02))
+* **app:** what a model saved is no longer shown to the next chat as told by you ([f62dd22](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f62dd2278b8252da3b48951392becb28e9c9fb65))
+* **ui:** a bot with the plus shape is never red or orange ([17bb3c1](https://github.com/AnyRouterHQ/AnyRouterApp/commit/17bb3c14ae6c3f231a233102f2b45d0c54dc7d98))
+* **ui:** respect Reduce Motion in rows, previews and the voice banner ([b8898b7](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b8898b79b13937fcbf70340bd9f196bf3853d33a))
+* **ui:** the list of bots is not drawn again with every token ([6598cc6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/6598cc6fc10f271f93c8bb4d704b0aaaabb81fb0))
+
+
+### Performance
+
+* **app:** a reply without a card is not split to look for one ([02daa50](https://github.com/AnyRouterHQ/AnyRouterApp/commit/02daa50e932cb12ee8add622548fbe5cda562dda))
+* **app:** open a long chat with its newest messages first ([f278779](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f278779d30f2e8c7abf3511e9311e8a58d78b02c))
+* **app:** redraw only the reply that is being written ([2c631f7](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2c631f7826394493e43b5a417c52aae73e4c2a19))
+
+
+### Refactoring
+
+* **app:** the work of a channel from message to answer, still hidden ([b48fb94](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b48fb94d2509886b560ca82d33d9cc68de0fb545))
+* **core:** records and rules for channels of a few bots, still hidden ([9f652c2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9f652c28aace67155c2388fc85f7aca24df9b4fa))
+
 ## [0.1.17](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.16...v0.1.17) (2026-12-22)
 
 
