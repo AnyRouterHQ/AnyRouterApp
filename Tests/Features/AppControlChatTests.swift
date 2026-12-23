@@ -238,6 +238,22 @@ struct AppControlChatTests {
         #expect(rig.chat.model?.id == Rig.paid && rig.changes.map(\.state) == [.done])
     }
 
+    @Test func aNoStillHoldsWhenAFullChatIsShortenedAndTriedAgain() async throws {
+        var steps: [Step] = (1...3).map { .text("Answer \($0).") }
+        steps += [
+            change("chat_model", Rig.paid), .fail("Exceeded the context window size."), .text("They talked."), change("theme", "dark", id: "c2"),
+            .text("Fine."),
+        ]
+        let rig = try await Rig(steps, model: "apple/foundation")
+        for number in 1...3 { await rig.ask("question \(number)") }
+        try await rig.askUntilCard("use another model and the dark theme")
+        await rig.answer(.deny)
+        #expect(await waitUntil { rig.reply?.content == "Fine." && rig.chat.phase == .idle })
+        #expect(rig.chat.compactions.count == 1 && rig.theme == .system)
+        #expect(rig.changes.map(\.state) == [.declined])
+        #expect(rig.results.last == "Not changed. The user said no, so change nothing else now.")
+    }
+
     @Test func aChatThatWasLeftAsksForEveryChange() async throws {
         let rig = try await Rig([.hang([])])
         rig.chat.input = "dark mode please"

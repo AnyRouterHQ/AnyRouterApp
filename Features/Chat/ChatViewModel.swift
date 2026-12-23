@@ -1461,6 +1461,7 @@ final class ChatViewModel {
         phase = .compacting
         let failure = failed.failure
         let failedID = failed.id
+        let declined = failed.appControl.changes.filter { $0.state == .declined }
         // The agent's run goes on, so it can still be stopped and no other one may start.
         if thread.agentID != nil { LiveReplies.shared.begin(failedID) { [weak self] in self?.stop() } }
         // Strong on purpose, as in `startStream`: the run has to end also when the chat screen is gone.
@@ -1469,7 +1470,11 @@ final class ChatViewModel {
             LiveReplies.shared.end(failedID)
             self.phase = .idle
             self.task = nil
-            if folded, self.regenerate() != nil { return }
+            if folded, self.regenerate() != nil {
+                // The user did not ask for this second try, so their no still holds in it.
+                self.messages.last?.appControl.changes += declined
+                return
+            }
             self.agents?.replyEnded(failedID, stopped: Task.isCancelled)
             self.queueReplyEnded(failure: failure)
         }
