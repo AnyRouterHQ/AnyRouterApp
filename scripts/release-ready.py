@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Say whether an agent should merge the open 0.1.x release.
 
-Ready means a tester has something new and main's CI is green. A green CI run
-does not upload by itself. Merging the release pull request does.
+Ready means a tester has something new, main's CI is green, and no TestFlight
+upload is waiting or running. A green CI run does not upload by itself. Merging
+the release pull request does.
 """
 
 import json
@@ -38,8 +39,8 @@ def decide(title: str, body: str, ci: str, testflight: str) -> tuple[bool, str]:
         return False, "Nothing in Features or Bug Fixes for a tester to try."
     if ci != "success":
         return False, f"Main CI is {ci or 'missing'}. Wait until it is green."
-    if testflight == "in_progress":
-        return False, "A TestFlight upload is already running."
+    if testflight not in {"", "completed"}:
+        return False, f"A TestFlight upload is {testflight.replace('_', ' ')}. Wait until it finishes."
     noun = "change" if len(items) == 1 else "changes"
     return True, f"{len(items)} {noun} are on main, CI is green, and TestFlight is idle."
 
@@ -67,10 +68,11 @@ def main() -> int:
     if ci_runs:
         ci = "in_progress" if ci_runs[0]["status"] != "completed" else (ci_runs[0]["conclusion"] or "")
     tf_runs = gh_json([
-        "run", "list", "--workflow", "testflight.yml", "--limit", "1",
-        "--json", "status,conclusion",
+        "run", "list", "--workflow", "testflight.yml", "--limit", "20",
+        "--json", "status",
     ])
-    testflight = tf_runs[0]["status"] if tf_runs else ""
+    # Each tag uploads on its own, so an older upload can still wait after a newer one finished.
+    testflight = next((run["status"] for run in tf_runs or [] if run["status"] != "completed"), "")
     ready, reason = decide(release["title"], release["body"], ci, testflight)
     print("READY" if ready else "NOT READY")
     print(f"Pull request {release['number']}: {release['title']}")
