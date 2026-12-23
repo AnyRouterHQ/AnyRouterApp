@@ -16,6 +16,20 @@ enum ARPalette {
     }
 }
 
+extension ContextUse.Part {
+    /// The color of the part in the bar and beside its row. The row has the name, so nothing depends on the color.
+    var color: Color {
+        switch self {
+        case .messages: .primary
+        case .summary: .gray
+        case .files: .blue
+        case .tools: .orange
+        case .memory: .brown
+        case .instructions: .indigo
+        }
+    }
+}
+
 extension SettingsDestination {
     /// The tile color of the row, like iOS Settings: one system color per page, none close to yellow
     /// (a white symbol on yellow fails contrast).

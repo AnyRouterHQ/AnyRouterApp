@@ -48,6 +48,8 @@ final class ChatViewModel {
     @ObservationIgnored let save: (ModelContext) throws -> Void
     @ObservationIgnored private let now: () -> TimeInterval
     @ObservationIgnored private let toolHost: @MainActor (ToolContext) -> (any ToolHost)?
+    /// The tools a request would list, to count them. `toolHost` is only asked for a reply.
+    @ObservationIgnored let toolSpecs: @MainActor (ToolContext) -> [ToolSpec]
     @ObservationIgnored let isOnline: @MainActor () -> Bool
     @ObservationIgnored private let skipsToolsOffline: @MainActor (ToolContext) -> Bool
     @ObservationIgnored private let webSearch: PreSearcher
@@ -92,6 +94,7 @@ final class ChatViewModel {
     init(thread: ThreadRecord?, newChatID: UUID = UUID(), context: ModelContext, registry: ModelRegistry,
          settings: AppSettings, models: ModelStore,
          toolHost: @escaping @MainActor (ToolContext) -> (any ToolHost)? = { _ in nil },
+         toolSpecs: @escaping @MainActor (ToolContext) -> [ToolSpec] = { _ in [] },
          approver: (any ToolApproving)? = nil,
          isOnline: @escaping @MainActor () -> Bool = { true },
          skipsToolsOffline: @escaping @MainActor (ToolContext) -> Bool = { _ in false },
@@ -106,6 +109,7 @@ final class ChatViewModel {
         self.save = save
         self.now = now
         self.toolHost = toolHost
+        self.toolSpecs = toolSpecs
         self.approver = approver.map { base in
             guard let id = thread?.agentID, let agents else { return base }
             return BotApprover(base: base) { agents.agent(id)?.name }
@@ -131,7 +135,7 @@ final class ChatViewModel {
         self.memoryOff = thread?.memoryOff ?? false
         self.chatInstructions = thread?.instructions
         if let draft = drafts?.draft(for: id) { restore(draft) }
-        refreshContextFraction()
+        refreshContext()
         resumeWaitingRun()
     }
 
@@ -161,17 +165,20 @@ final class ChatViewModel {
     func setToolsEnabled(_ on: Bool) {
         toolsDisabled = !on
         saveFlag { $0.toolsDisabled = !on }
+        refreshContext()
     }
 
     func setMemoryOff(_ off: Bool) {
         memoryOff = off
         saveFlag { $0.memoryOff = off }
+        refreshContext()
     }
 
     func setChatInstructions(_ text: String?) {
         let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         chatInstructions = trimmed.isEmpty ? nil : trimmed
         saveFlag { $0.instructions = chatInstructions }
+        refreshContext()
     }
 
     func setThinkingEnabled(_ on: Bool) {
@@ -180,7 +187,7 @@ final class ChatViewModel {
     }
 
     /// The chat's own switches live on the view model for a draft chat too; a saved chat keeps them on its record.
-    private func saveFlag(_ write: (ThreadRecord) -> Void) {
+    func saveFlag(_ write: (ThreadRecord) -> Void) {
         guard let thread else { return }
         write(thread)
         try? context.save()
@@ -219,7 +226,7 @@ final class ChatViewModel {
         modelChoiceCount += 1
         preferredModelID = model.id
         models.telemetry.track(.modelSelected(source: model.source))
-        refreshContextFraction()
+        refreshContext()
         guard let thread else { return draftChanged() }
         thread.modelID = model.id
         do {
@@ -250,22 +257,13 @@ final class ChatViewModel {
 
     var canCompact: Bool { phase == .idle && model != nil && manualPlan() != nil }
 
-    /// How full the model's window is with this chat (0.42 is 42%), for the meter in the chat menu. Nil when the model
-    /// does not say its window. Kept, not computed: it is worked out when a reply or a compaction ends, the chat opens or
-    /// the model changes, never per streamed token.
-    private(set) var contextFraction: Double?
-
-    func refreshContextFraction() {
-        guard let thread, let model else {
-            contextFraction = nil
-            return
-        }
-        let live = CompactionLogic.context(messages: turns(of: thread, for: model), compaction: thread.compactions.last)
-        let prompt = PromptAssembler.assemble(
-            instructions: InstructionsLogic.effective(chat: chatInstructions, global: settings.systemPrompt),
-            profile: memoryProfile(for: thread, model: model), summary: live.summary, turns: live.messages)
-        contextFraction = CompactionLogic.contextFraction(used: prompt.total, window: CompactionLogic.window(for: model))
-    }
+    /// What fills the model's window. Kept, not computed: `refreshContext` works it out when a reply or a compaction ends,
+    /// the chat opens, or the model or a switch of the chat changes, never per streamed token.
+    var contextUse: ContextUse?
+    /// The sheet with it is open (… › Context, or /context).
+    var showsContext = false
+    /// The next answer starts with a compaction (AC-24).
+    var compactsNext = false
 
     @discardableResult
     func compactConversation() -> Task<Void, Never>? {
@@ -278,7 +276,6 @@ final class ChatViewModel {
             let folded = await self.fold(plan, model: model, thread: thread)
             if !folded, !Task.isCancelled { self.errorMessage = String(localized: "Could not shorten the conversation.") }
             self.phase = .idle
-            self.refreshContextFraction()
             self.task = nil
         }
         self.task = task
@@ -289,11 +286,25 @@ final class ChatViewModel {
         isCompacting = true
         defer { isCompacting = false }
         guard let summary = await summarize(plan, model: model), !Self.isGone(thread) else { return false }
-        thread.compactions = thread.compactions + [CompactionLogic.record(
-            summary: summary, plan: plan, readOutside: OutsideText.isRead(by: plan, of: thread), now: Date())]
+        var compaction = CompactionLogic.record(
+            summary: summary, plan: plan, readOutside: OutsideText.isRead(by: plan, of: thread), now: Date())
+        compaction.usedBefore = contextFraction
+        let earlier = thread.compactions
+        thread.compactions = earlier + [compaction]
+        refreshContext()
+        compaction.usedAfter = contextFraction
+        thread.compactions = earlier + [compaction]
         // A failed save is reported by the save that ends the next reply; the summary stays in memory until then.
         try? save(context)
         return true
+    }
+
+    /// Drops the newest summary, so the model reads the messages under it again. They never left the chat.
+    func undoCompaction() {
+        guard phase == .idle, let thread, !thread.compactions.isEmpty else { return }
+        thread.compactions.removeLast()
+        try? save(context)
+        refreshContext()
     }
 
     private func summarize(_ plan: CompactionPlan, model: ModelDescriptor) async -> String? {
@@ -303,7 +314,7 @@ final class ChatViewModel {
     /// The chat's request reached the model's trigger (agent v2 U18): what to fold first, so the reply has room. Nil without
     /// a known window. `placeholder` is the reply being written: it is in the thread already, empty, and is not part of the
     /// chat yet.
-    private func automaticPlan(
+    func automaticPlan(
         thread: ThreadRecord, model: ModelDescriptor, used: Int, maxOutput: Int?, placeholder: UUID
     ) -> CompactionPlan? {
         guard let budget = ContextBudget.of(model, maxOutput: maxOutput), used >= budget.trigger else { return nil }
@@ -789,11 +800,12 @@ final class ChatViewModel {
     }
 
     static func toolContext(for thread: ThreadRecord, modelSource: ModelSource? = nil) -> ToolContext {
-        let all = thread.messages.flatMap { $0.attachments }
+        let leftOut = Set(thread.leftOut)
+        let all = thread.messages.flatMap { $0.attachments }.filter { !leftOut.contains(ContextUseLogic.key(of: $0)) }
         let user = thread.messages.filter { $0.role == .user }
         let own = user.filter { $0.origin != MessageRecord.choiceOrigin }.map(\.content)
         let offered = user.filter { $0.origin == MessageRecord.choiceOrigin }.map(\.content)
-        let files = user.flatMap(\.attachments).compactMap(\.extractedText)
+        let files = user.flatMap(\.attachments).filter { !leftOut.contains(ContextUseLogic.key(of: $0)) }.compactMap(\.extractedText)
         return ToolContext(attachments: all, userTexts: own + files, offeredTexts: offered, modelSource: modelSource,
                            botID: thread.agentID)
     }
@@ -842,9 +854,8 @@ final class ChatViewModel {
         let recallBlock = MemoryRecallLogic.block(recalled)
         // A list of tools that the user chose for the agent is the whole list.
         let hasChosenTools = agent?.toolNames != nil
-        let offersSkills = model.source == .anyrouter && toolsEnabled && model.capabilities.contains(.tools) && !hasChosenTools
-        let offered = offersSkills ? SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills()) : []
-        let skills = RichGuide.adding(to: offersSkills ? SkillLogic.index(offered, budget: PromptBudget.forModel(model).skills) : nil, for: model.source)
+        let offered = offeredSkills(to: model, hasChosenTools: hasChosenTools)
+        let skills = skillsNote(offered, for: model)
         let budget = PromptBudget.forModel(model)
         let presetSteps = SkillPickLogic.preset(presetSkill, budget: model.source == .anyrouter ? budget.skills : budget.skillSteps)
         let deviceSkill = presetSteps == nil && model.source != .anyrouter && toolsEnabled && mentions.isEmpty
@@ -885,20 +896,9 @@ final class ChatViewModel {
             toolContext.onlyForced = !toolsEnabled
             toolContext.listsFileTools = model.source == .anyrouter
             toolContext.isOffline = !isOnline()
-            if model.source == .anyrouter, settings.useMemory, !thread.memoryOff, !isRun {
-                toolContext.memoryTools = ChatMemoryTools(context: context, thread: thread, reply: assistant, settings: settings).tools
-            }
-            if offersSkills {
-                toolContext.memoryTools.append(ReadSkillTool(skills: offered))
-                if !isRun {
-                    toolContext.memoryTools.append(ProposeSkillTool(store: SkillProposalStore(context: context, reply: assistant)))
-                }
-            }
             let notes = model.source == .anyrouter && !hasChosenTools && !isRun ? ChatNotes(context: context, thread: thread) : nil
-            if let notes { toolContext.memoryTools.append(NotesTool(notes: notes)) }
-            if model.source == .anyrouter, !hasChosenTools, !isRun {
-                toolContext.memoryTools += ArtifactStore(context: context, reply: assistant).tools
-            }
+            toolContext.memoryTools = ownTools(
+                for: model, thread: thread, reply: assistant, skills: offered, notes: notes, isRun: isRun, hasChosenTools: hasChosenTools)
             if let agent {
                 toolContext.toolNames = agent.toolNames
                 toolContext.userTexts += agent.userTexts
@@ -1202,7 +1202,9 @@ final class ChatViewModel {
             onSteps: { [weak self] call, steps in self?.noteSubagent(steps, of: call, runID: runID) })
     }
 
-    func turns(of thread: ThreadRecord, for model: ModelDescriptor) -> [ModelMessage] {
+    /// `readsAll` also gives what the user took out of the context, to count it.
+    func turns(of thread: ThreadRecord, for model: ModelDescriptor, readsAll: Bool = false) -> [ModelMessage] {
+        let leftOut = readsAll ? [] : Set(thread.leftOut)
         var steps: [UUID: [ToolStep]] = [:]
         var sent: [UUID: [AgentRound]] = [:]
         var written: [UUID: String] = [:]
@@ -1221,7 +1223,7 @@ final class ChatViewModel {
                 deviceMemoriesInCloud: settings.deviceMemoriesInCloudChats)
         }
         return ToolDigestLogic.turns(thread.orderedMessages, steps: steps, sent: sent).map { message -> ModelMessage in
-            var turn = PromptAssembler.sent(message, context: contexts[message.id])
+            var turn = ContextUseLogic.leaving(leftOut, outOf: PromptAssembler.sent(message, context: contexts[message.id]))
             if turn.parts.allSatisfy(\.isText) { turn.written = written[message.id] }
             return turn
         }
@@ -1360,7 +1362,7 @@ final class ChatViewModel {
         phase = .idle
         task = nil
         loadingModelName = nil
-        refreshContextFraction()
+        refreshContext()
         if gotReply {
             settings.noteSuccessfulChat()
             extractionTask = startExtraction(after: assistant, in: thread)

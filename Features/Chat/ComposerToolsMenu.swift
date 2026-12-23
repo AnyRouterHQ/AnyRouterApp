@@ -6,11 +6,7 @@ struct ComposerToolsMenu: View {
     @Environment(AppState.self) private var app
 
     var body: some View {
-        let registry = app.tools
-        let modelSource = model.model?.source
-        let groups = ToolMenuLogic.groups(sources: registry.menuSources, tools: registry.tools) {
-            registry.isOn($0, modelSource: modelSource)
-        }
+        let groups = app.tools.menuGroups(for: model.model?.source)
         Menu {
             ForEach(groups) { group in
                 Menu {
@@ -48,5 +44,11 @@ struct ComposerToolsMenu: View {
         } header: {
             if titled { Text(entry.source.title) }
         }
+    }
+}
+
+extension ToolRegistry {
+    func menuGroups(for source: ModelSource?) -> [ToolMenuGroup] {
+        ToolMenuLogic.groups(sources: menuSources, tools: tools) { isOn($0, modelSource: source) }
     }
 }

@@ -13,6 +13,7 @@ enum UITestIDs {
     static let hubStorage = "hub.storage"
     static let chatMore = "chat.more"
     static let chatMode = "chat.mode"
+    static let chatContext = "chat.context"
     static let homeGreeting = "home.greeting"
     static let suggestionPresetPrefix = "composer.suggestion.preset."
     static let suggestionMore = "composer.suggestion.more"
@@ -56,6 +57,17 @@ extension XCUIApplication {
             usleep(250_000)
         }
         return starterIDs()
+    }
+
+    /// Opens the Context sheet of the chat (… › Context).
+    func openContext() -> Bool {
+        let more = buttons[UITestIDs.chatMore]
+        guard more.waitForExistence(timeout: 20) else { return false }
+        more.tap()
+        let context = element(UITestIDs.chatContext)
+        guard context.waitForExistence(timeout: 5) else { return false }
+        context.tap()
+        return element("context.heading").waitForExistence(timeout: 10)
     }
 
     /// Opens the Mode menu of the chat (… › Mode).

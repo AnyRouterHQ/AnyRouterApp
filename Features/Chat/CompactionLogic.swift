@@ -11,6 +11,9 @@ struct Compaction: Codable, Equatable, Identifiable, Sendable {
     /// What was folded had text in it that is neither the user's nor the app's (`OutsideText`). Nil in a summary stored
     /// before this was noted.
     var readOutside: Bool?
+    /// How full the window was before and after. Nil when the model does not say its window, and in an older summary.
+    var usedBefore: Double?
+    var usedAfter: Double?
 
     var mayHoldOutsideText: Bool { readOutside ?? true }
 }
@@ -83,7 +86,7 @@ enum CompactionLogic {
     }
 
     static func meter(fraction: Double) -> (text: String, symbol: String) {
-        let percent = Int((fraction * 100).rounded())
+        let used = percent(fraction)
         let needle: String
         if fraction < 0.2 {
             needle = "0percent"
@@ -96,7 +99,7 @@ enum CompactionLogic {
         } else {
             needle = "100percent"
         }
-        return (String(localized: "\(percent)% of context used"), "gauge.with.dots.needle.\(needle)")
+        return (String(localized: "\(used)% of context used"), "gauge.with.dots.needle.\(needle)")
     }
 
     static func plan(messages: [ModelMessage], compaction: Compaction?, window: Int?, keepRecent: Int) -> CompactionPlan? {
@@ -164,6 +167,30 @@ enum CompactionLogic {
             lastMessageID: plan.lastMessageID, summary: summary,
             droppedCount: plan.previousDropped + plan.messages.count, createdAt: now, readOutside: readOutside)
     }
+
+    static func title(droppedCount: Int) -> String {
+        droppedCount == 1
+            ? String(localized: "1 message is now a short note") : String(localized: "\(droppedCount) messages are now a short note")
+    }
+
+    /// Nil when it is not known, and when the note freed too little to show.
+    static func change(_ compaction: Compaction) -> String? {
+        guard let before = compaction.usedBefore.map(percent), let after = compaction.usedAfter.map(percent), after < before else { return nil }
+        return String(localized: "Context: \(before)% before, \(after)% now")
+    }
+
+    /// A compaction is news until the next question is sent.
+    static func isNews(_ compaction: Compaction, lastQuestion: Date?) -> Bool {
+        lastQuestion.map { $0 <= compaction.createdAt } ?? true
+    }
+
+    /// A cloud chat is compacted long before its window is full, so a low number would only confuse.
+    static func notice(fraction: Double?) -> String {
+        guard let fraction, fraction >= 0.6 else { return String(localized: "This chat is long. I will compact it before the next answer.") }
+        return String(localized: "This chat is \(percent(fraction))% full. I will compact it before the next answer.")
+    }
+
+    private static func percent(_ fraction: Double) -> Int { Int((fraction * 100).rounded()) }
 
     static func subtitle(droppedCount: Int) -> String {
         droppedCount == 1

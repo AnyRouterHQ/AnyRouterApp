@@ -66,6 +66,14 @@ struct ChatScreen: View {
                                 .accessibilityIdentifier("chat.choose-model")
                         }
                         if let chat, chat.supportsTools || chat.supportsThinking { ChatModeMenu(chat: chat) }
+                        if let chat, let use = chat.contextUse {
+                            let meter = use.fraction.map(CompactionLogic.meter)
+                            Button { chat.showsContext = true } label: {
+                                Label("Context", systemImage: meter?.symbol ?? "chart.bar")
+                                if let meter { Text(meter.text) }
+                            }
+                            .accessibilityIdentifier("chat.context")
+                        }
                         Button("Rename", systemImage: "pencil") {
                             renameText = chat?.thread?.title ?? ""
                             showsRename = true
@@ -80,15 +88,6 @@ struct ChatScreen: View {
                             }
                             .accessibilityIdentifier("chat.memoryOff")
                         }
-                        if let fraction = chat?.contextFraction {
-                            let meter = CompactionLogic.meter(fraction: fraction)
-                            Button(meter.text, systemImage: meter.symbol) {}
-                                .disabled(true)
-                                .accessibilityIdentifier("chat.context")
-                        }
-                        Button("Compact conversation", systemImage: "rectangle.compress.vertical") { chat?.compactConversation() }
-                            .disabled(!(chat?.canCompact ?? false))
-                            .accessibilityIdentifier("chat.compact")
                     } label: {
                         Image(systemName: "ellipsis")
                     }
@@ -199,6 +198,9 @@ struct ChatScreen: View {
                                   toolHost: { [app] context in
                                       app.tools.makeHost(approver: context.approver ?? app.toolApprovals, context: DemoData.addingApprovalTool(to: context))
                                   },
+                                  toolSpecs: { [app] context in
+                                      app.tools.makeHost(approver: app.toolApprovals, context: DemoData.addingApprovalTool(to: context))?.specs ?? []
+                                  },
                                   approver: app.toolApprovals,
                                   isOnline: { [app] in app.network.isOnline },
                                   skipsToolsOffline: { [app] in app.tools.skipsOffline($0) },
@@ -305,6 +307,7 @@ private struct ChatContent: View {
                 chat.finishChoices(preset, selection: selection, message: message)
             }
         }
+        .sheet(isPresented: $chat.showsContext) { ContextSheet(chat: chat) }
     }
 
     private func followReply() {

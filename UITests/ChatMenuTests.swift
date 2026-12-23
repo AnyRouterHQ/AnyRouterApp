@@ -1,7 +1,7 @@
 import XCTest
 
-/// The chat's "..." menu beyond Rename (ChatTitleTests): the memory switch for this chat flips, Compact conversation is
-/// there, and Mode sets how the chat answers. A 20-message demo chat opens at launch.
+/// The chat's "..." menu beyond Rename (ChatTitleTests): the memory switch for this chat flips, Context is there
+/// (ChatContextFlowTests), and Mode sets how the chat answers. A 20-message demo chat opens at launch.
 @MainActor
 final class ChatMenuTests: XCTestCase {
     func testTheMemorySwitchOfThisChatFlips() {
@@ -11,7 +11,7 @@ final class ChatMenuTests: XCTestCase {
         more.tap()
         let memory = app.element("chat.memoryOff")
         XCTAssertTrue(memory.waitForExistence(timeout: 5), "the menu has the memory switch for this chat")
-        XCTAssertTrue(app.element("chat.compact").exists, "and Compact conversation")
+        XCTAssertTrue(app.element("chat.context").exists, "and Context")
         let before = app.words(of: memory)
         memory.tap()
 

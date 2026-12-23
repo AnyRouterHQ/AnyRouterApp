@@ -44,6 +44,9 @@ final class ThreadRecord {
     /// compaction starts the prompt over, so the next message picks again. Defaults keep old stores working.
     var toolPick: [String] = []
     var toolPickCompactions = 0
+    /// The files and tool results that the user took out of the context: they stay in the chat, and the model does not read
+    /// them (`ContextUseLogic`). A default keeps old stores working.
+    var leftOut: [String] = []
     /// The agent this chat belongs to (`AgentInstanceRecord.id`), nil for a plain chat. Optional so existing stores migrate.
     var agentID: String?
     /// The channel whose messages these are (`ChannelRecord.id`). Optional so existing stores migrate.
