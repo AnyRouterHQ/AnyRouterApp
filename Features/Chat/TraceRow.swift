@@ -22,11 +22,10 @@ struct TraceRow<Icon: View, Title: View>: View {
             if let status { TraceStatusGlyph(status: status) }
             Image(systemName: "chevron.right")
                 .font(.footnote)
-                .foregroundStyle(.tertiary)
                 .rotationEffect(.degrees(isExpanded ? 90 : 0))
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(ARPalette.quiet)
         .frame(minHeight: 44)
         .contentShape(.rect)
     }
@@ -45,7 +44,7 @@ struct TraceStatusGlyph: View {
         Group {
             switch status {
             case .running: ProgressView().controlSize(.small)
-            case .awaitingApproval: Image(systemName: "clock.badge.questionmark").foregroundStyle(.orange)
+            case .awaitingApproval: Image(systemName: "clock.badge.questionmark").foregroundStyle(ARPalette.deep(.orange))
             case .done: Image(systemName: "checkmark.circle")
             case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
             case .denied: Image(systemName: "hand.raised")

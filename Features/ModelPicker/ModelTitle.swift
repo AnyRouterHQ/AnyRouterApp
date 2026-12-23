@@ -66,7 +66,7 @@ struct ModelTitle: View {
             .overlay(alignment: .trailing) {
                 Image(systemName: "chevron.right")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(ARPalette.quiet)
                     .fixedSize()
                     .alignmentGuide(.trailing) { $0[.leading] - 4 }
                     .accessibilityHidden(true)

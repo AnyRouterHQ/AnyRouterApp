@@ -9,6 +9,14 @@ enum ARPalette {
     /// pinning it at the root pinned the blue (the reply-parts thread in screenshots 46014514092).
     static let tint = Color("AccentColor")
 
+    /// Quiet text and symbols that carry meaning, such as a trace row or the chevron that says a row opens. System secondary
+    /// is 3.4:1 on white and tertiary 1.7:1; this is 5.7:1 on white and 7.4:1 on black, still clearly below primary.
+    static let quiet = Color.primary.opacity(0.6)
+
+    /// A light system color one step darker, so a white symbol on it, or the symbol in it on white, passes 3:1. Mixed in
+    /// the system's perceptual space, so the hue stays.
+    static func deep(_ color: Color) -> Color { color.mix(with: .black, by: 0.2) }
+
     /// A fixed color of a drawing of ours, such as a bot's face, written 0xRRGGBB. Never for controls or text.
     static func rgb(_ value: UInt32) -> Color {
         Color(
@@ -32,19 +40,20 @@ extension ContextUse.Part {
 
 extension SettingsDestination {
     /// The tile color of the row, like iOS Settings: one system color per page, none close to yellow
-    /// (a white symbol on yellow fails contrast).
+    /// (a white symbol on yellow fails contrast). The five light ones are a step darker: plain, the white symbol was
+    /// 1.8 to 2.3:1 on them, and is now 3.2 to 4.1:1.
     var tileColor: Color {
         switch self {
-        case .localModels: .green
+        case .localModels: ARPalette.deep(.green)
         case .anyRouterModels: .blue
         case .responseCustomization: .indigo
-        case .presets: .orange
+        case .presets: ARPalette.deep(.orange)
         case .integrations: .purple
-        case .chatBehavior: .teal
+        case .chatBehavior: ARPalette.deep(.teal)
         case .memory: .brown
-        case .skills: .mint
+        case .skills: ARPalette.deep(.mint)
         case .shortcuts: .pink
-        case .theme: .cyan
+        case .theme: ARPalette.deep(.cyan)
         case .privacy: .gray
         case .about: .gray
         case .diagnostics: .red

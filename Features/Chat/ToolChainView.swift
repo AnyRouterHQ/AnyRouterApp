@@ -99,7 +99,7 @@ struct ToolStepRow: View {
                     Text(summary).font(.caption).lineLimit(1).truncationMode(.middle)
                 }
                 if let hint = row.resultHint {
-                    Text(hint).font(.caption).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
+                    Text(hint).font(.caption).lineLimit(1).truncationMode(.middle)
                 }
             }
         }

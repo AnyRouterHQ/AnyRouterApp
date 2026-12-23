@@ -56,10 +56,10 @@ private struct ChannelWorkLine: View {
                 HStack(spacing: 8) {
                     ForEach(card.helpers, id: \.self) { ChannelBotFace(id: $0, size: 22, isStill: true) }
                     Text(summary)
-                    Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
+                    Image(systemName: "chevron.right").accessibilityHidden(true)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(ARPalette.quiet)
                 .frame(minHeight: 44)
                 .contentShape(.rect)
             }
