@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.19](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.18...v0.1.19) (2026-12-23)
+
+
+### Bug Fixes
+
+* **app:** a message to one bot shows its text as written ([ddd1d55](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ddd1d55f91b8180910b76154ba94e09756226a60))
+* **app:** follow-up chips read a card as its words and skip a failed reply ([5731476](https://github.com/AnyRouterHQ/AnyRouterApp/commit/57314763f8b938851253aeec26f98ff763912d41))
+* **app:** the bot whose name was typed exactly answers ([3d7813b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3d7813b151d9b567e370bf936d9969ba7103d291))
+* **app:** the sheets of a channel keep what they were opened for ([d6f8021](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d6f8021200f160db7d2659723fca315e49ea0282))
+* **ui:** name the switch for the device's tools in plain words ([0b12fb6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/0b12fb6aa5b288da6dd1b3abea8b74471423c350))
+* **ui:** preset rows never overlap and the start screen fits the largest text ([e092c9a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e092c9a7c05a697f69e7e684e2ed22196f51e4e0))
+* **ui:** the download banner wraps instead of cutting its title ([423b78c](https://github.com/AnyRouterHQ/AnyRouterApp/commit/423b78c87c21a947f212971587034d9a906fd58f))
+* **ui:** trace rows, the iPad sidebar and the bottom bar hold large text ([eeeddeb](https://github.com/AnyRouterHQ/AnyRouterApp/commit/eeeddebe50a54bd3ee16c427b1d9606a7becbea0))
+
+
+### Refactoring
+
+* **app:** a question from a channel says which channel it is ([ce6916b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ce6916b1bb90a9ecb9e82d1c620f907adc8a1cba))
+* **app:** a shared chat can name who wrote an answer ([e8454b5](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e8454b59f71ffd32fdae669a383c71a0916c7a80))
+* **app:** the screens of channels, still hidden ([bcdf22c](https://github.com/AnyRouterHQ/AnyRouterApp/commit/bcdf22c2e43642f066e9e85fdd2ca2994aadc4db))
+
 ## [0.1.18](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.17...v0.1.18) (2026-12-22)
 
 
