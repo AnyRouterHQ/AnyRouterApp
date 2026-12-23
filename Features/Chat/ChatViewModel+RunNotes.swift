@@ -24,7 +24,9 @@ extension ChatViewModel {
         else { return }
         var kept = rounds
         for index in kept.indices where index == kept.indices.last || reply.thinkingWasOn == true {
-            kept[index].text = ReasoningSplitter.answer(kept[index].text)
+            let answer = ReasoningSplitter.answer(kept[index].text)
+            // A device model can write its call inside its reasoning; such a round stays as sent, or its result answers no call.
+            if index == kept.indices.last || !answer.isEmpty { kept[index].text = answer }
         }
         reply.sentRounds = kept
     }

@@ -137,6 +137,20 @@ struct ThinkingSwitchTests {
         #expect(next.filter { $0.content.contains("think>") }.isEmpty)
     }
 
+    /// The call is part of what the model wrote. Without it the next turn has a result that answers nothing.
+    @Test func aCallWrittenInsideTheReasoningStaysWithItsResultInTheNextTurn() async throws {
+        let call = #"<tool_call>{"name": "read_note", "arguments": {}}</tool_call>"#
+        let r = try await chat(local, replies: ["<think>\nI must read it.\n" + call, "<think>\nMilk it is.\n</think>\n\nMilk.", "Sure."])
+        r.vm.setThinkingEnabled(true)
+        await say(r.vm, "Read the note")
+        #expect(r.vm.messages.last?.toolSteps.count == 1 && r.vm.messages.last?.content == "Milk.")
+        await say(r.vm, "Thanks")
+        let next = try #require(r.script.requests.last?.prompt.messages)
+        let asked = try #require(next.firstIndex { $0.role == .assistant && $0.content.contains(call) })
+        #expect(next[asked + 1].content.contains("milk"), "the result follows its call")
+        #expect(next.filter { $0.content.contains("Milk it is.") }.isEmpty)
+    }
+
     @Test func aReplyWithThinkingOnGoesBackAsItsAnswerAlone() async throws {
         let raw = "<think>\nA color.\n</think>\n\nBlue."
         let r = try await chat(local, replies: [raw, raw])
