@@ -54,6 +54,9 @@ struct MentionSuggestions: View {
                     .disabled(!item.isAvailable)
                     .accessibilityIdentifier("mention.\(item.id)")
                     .listRowBackground(Color.clear)
+                    // The row has its height already. The list's own padding made it 74 pt, so 3 of the 6 commands were on
+                    // screen (verify-ui 51243019792).
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)

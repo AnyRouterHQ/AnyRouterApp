@@ -22,6 +22,8 @@ final class SlashCommandTests: XCTestCase {
         for command in ["model", "mode", "context", "compact", "voice", "new"] {
             XCTAssertTrue(row(command, in: app).waitForExistence(timeout: 5), "/ lists \(command)")
         }
+        XCTAssertLessThanOrEqual(
+            row("new", in: app).frame.maxY, app.element(UITestIDs.mentionPanel).frame.maxY + 1, "the last command is on screen in full")
         input.typeText("compact")
         XCTAssertTrue(row("model", in: app).waitForNonExistence(timeout: 5), "typing narrows the list")
         app.buttons[UITestIDs.composerAction].tap()
