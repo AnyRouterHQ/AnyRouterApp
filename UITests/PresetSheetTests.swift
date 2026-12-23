@@ -57,6 +57,11 @@ final class PresetSheetTests: XCTestCase {
     func testAPlainPresetFillsTheComposer() {
         let app = XCUIApplication.launchedOnDemoData()
         openSheet(app)
+        // It is far down the list, and a list has no element for a row that is off screen.
+        let search = app.searchFields["Search presets"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5), "the sheet is searchable")
+        search.tap()
+        search.typeText("Fix my English")
         let row = sheetRow(app, "Fix my English")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Fix my English is listed")
         row.tap()
