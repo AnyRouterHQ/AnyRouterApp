@@ -4,7 +4,7 @@ struct ReplyFailure: Codable, Equatable, Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case offline, timeout, signedOut, outOfCredits, rateLimited, modelUnavailable, contextTooLong
         case toolFailed, localOutOfMemory, localLoadFailed, localNeedsMemoryCapability, cancelled, unknown
-        case interrupted, declined
+        case interrupted, declined, thoughtTooLong
 
         /// A kind this build does not know (saved by a newer one) reads as unknown instead of failing the whole reply.
         init(from decoder: any Decoder) throws {
@@ -27,6 +27,12 @@ enum ReplyFailureLogic {
         let text = error.localizedDescription
         let missing = missingMemoryCapability(errorText: text, hasMemoryEntitlement: isAddressSpaceFailure(text) ? hasMemoryEntitlement : nil)
         return ReplyFailure(kind: missing ? .localNeedsMemoryCapability : kind(of: error), detail: text)
+    }
+
+    /// With thinking on, a reply can use all its room on reasoning and end before its answer.
+    static func thoughtTooLong(finishReason: String?, lastRound: String) -> ReplyFailure? {
+        guard finishReason == "length", ReasoningSplitter.answer(lastRound).allSatisfy(\.isWhitespace) else { return nil }
+        return ReplyFailure(kind: .thoughtTooLong, detail: String(localized: "The reply reached its length limit before the answer started."))
     }
 
     /// llama.cpp could not map the model file into the address space.
@@ -71,6 +77,8 @@ enum ReplyFailureLogic {
         case .unknown: String(localized: "Something went wrong with this reply.")
         case .interrupted: String(localized: "The reply stopped when the app closed.")
         case .declined: String(localized: "The model declined this message. Reword it, or ask another model.")
+        case .thoughtTooLong:
+            String(localized: "The model ran out of room while it was thinking. Turn off Enable Thinking or raise Max tokens, then try again.")
         }
     }
 
@@ -90,6 +98,7 @@ enum ReplyFailureLogic {
         case .unknown: "exclamationmark.triangle"
         case .interrupted: "arrow.clockwise.circle"
         case .declined: "hand.raised"
+        case .thoughtTooLong: "brain"
         }
     }
 
@@ -117,7 +126,7 @@ enum ReplyFailureLogic {
         case .outOfCredits, .modelUnavailable, .localOutOfMemory: .chooseModel
         case .contextTooLong: .shortenChat
         case .localLoadFailed, .localNeedsMemoryCapability: .openSettings
-        case .offline, .timeout, .rateLimited, .toolFailed, .cancelled, .unknown, .interrupted, .declined: .retry
+        case .offline, .timeout, .rateLimited, .toolFailed, .cancelled, .unknown, .interrupted, .declined, .thoughtTooLong: .retry
         }
         guard canRetry else { return primary == .retry ? [] : [primary] }
         return primary == .retry ? [.retry] : [primary, .retry]

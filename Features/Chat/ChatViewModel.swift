@@ -1010,6 +1010,7 @@ final class ChatViewModel {
             var splitter = ReasoningSplitter()
             // The last round's text as the model generated it, which a local model reads again next turn (agent v2 K3b4).
             var written = ""
+            var finishReason: String?
             var thoughts = ReasoningRecorder()
             var thoughtsShownAt: TimeInterval?
             @MainActor func showThoughts(_ piece: String) {
@@ -1079,7 +1080,8 @@ final class ChatViewModel {
                         tokens = usage
                         run.state.usage = earlier.map { $0 + usage } ?? usage
                     case .metadata(let metadata): reported = metadata
-                    case .finish, .wrote: break
+                    case .finish(let reason): finishReason = reason
+                    case .wrote: break
                     }
                     if let next = AgentRunLogic.checkpoint(after: delta, from: checkpoint) {
                         checkpoint = next
@@ -1112,6 +1114,9 @@ final class ChatViewModel {
                 assistant.metadata = metadata()
                 self.leaveWaiting(replyID)
                 return
+            }
+            if failure == nil, params.thinking, !Task.isCancelled {
+                failure = ReplyFailureLogic.thoughtTooLong(finishReason: finishReason, lastRound: written)
             }
             // A reply with thinking on goes back as its answer alone.
             if [.gguf, .mlx].contains(source), assistant.toolSteps.isEmpty, !params.thinking, !written.isEmpty {

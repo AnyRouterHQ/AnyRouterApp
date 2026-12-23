@@ -36,7 +36,7 @@ enum AgentRunOutcomeLogic {
         case .signedOut: .signedOut
         case .outOfCredits: .noCredit
         case .modelUnavailable, .localOutOfMemory, .localLoadFailed, .localNeedsMemoryCapability: .modelUnavailable
-        case .timeout, .rateLimited, .contextTooLong, .toolFailed, .cancelled, .unknown, .interrupted, .declined: .other
+        case .timeout, .rateLimited, .contextTooLong, .toolFailed, .cancelled, .unknown, .interrupted, .declined, .thoughtTooLong: .other
         }
     }
 

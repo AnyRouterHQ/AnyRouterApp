@@ -27,6 +27,7 @@ private final class ThinkingScript: @unchecked Sendable {
 private struct ThinkingEngine: ModelProvider {
     let descriptor: ModelDescriptor
     let script: ThinkingScript
+    let finish: String
     var source: ModelSource { descriptor.source }
 
     func availableModels() async throws -> [ModelDescriptor] { [descriptor] }
@@ -36,7 +37,7 @@ private struct ThinkingEngine: ModelProvider {
             let text = script.next(request)
             return AsyncThrowingStream { continuation in
                 continuation.yield(.text(text))
-                continuation.yield(.finish(reason: "stop"))
+                continuation.yield(.finish(reason: finish))
                 continuation.finish()
             }
         }
@@ -61,9 +62,9 @@ struct ThinkingSwitchTests {
         id: "gguf/unsloth/Qwen3-4B-GGUF/q4.gguf", source: .gguf, displayName: "Qwen 3 4B", contextLength: nil,
         capabilities: [.chat, .reasoning], sizeBytes: nil, isInstalled: true)
 
-    private func chat(_ model: ModelDescriptor, replies: [String] = []) async throws -> (vm: ChatViewModel, script: ThinkingScript) {
+    private func chat(_ model: ModelDescriptor, replies: [String] = [], finish: String = "stop") async throws -> (vm: ChatViewModel, script: ThinkingScript) {
         let script = ThinkingScript(replies)
-        let engine = ThinkingEngine(descriptor: model, script: script)
+        let engine = ThinkingEngine(descriptor: model, script: script, finish: finish)
         let registry = ModelRegistry()
         registry.register(TextToolsEngine(wrapping: engine, isEnabled: { model.source == .gguf }, makeID: { "c1" }))
         let models = ModelStore(registry: registry, defaults: testDefaults())
@@ -149,6 +150,26 @@ struct ThinkingSwitchTests {
         let asked = try #require(next.firstIndex { $0.role == .assistant && $0.content.contains(call) })
         #expect(next[asked + 1].content.contains("milk"), "the result follows its call")
         #expect(next.filter { $0.content.contains("Milk it is.") }.isEmpty)
+    }
+
+    /// The length limit counts the thinking too, so a reply can end before its answer. With the switch off nothing changes.
+    @Test func aReplyThatUsedItsWholeLengthOnThinkingSaysSo() async throws {
+        let onDevice = try await chat(local, replies: ["<think>\nHm"], finish: "length")
+        onDevice.vm.setThinkingEnabled(true)
+        await say(onDevice.vm, "one")
+        let reply = try #require(onDevice.vm.messages.last)
+        #expect(reply.failure?.kind == .thoughtTooLong)
+        #expect(reply.content.isEmpty && reply.reasoning?.text == "\nHm")
+
+        let hidden = try await chat(thinkingCloudModel(), replies: ["", ""], finish: "length")
+        hidden.vm.setThinkingEnabled(true)
+        await say(hidden.vm, "one")
+        #expect(hidden.vm.messages.map(\.role) == [.user, .assistant], "the reply is not dropped")
+        #expect(hidden.vm.messages.last?.failure?.kind == .thoughtTooLong)
+
+        let off = try await chat(local, replies: ["<think>\nHm"], finish: "length")
+        await say(off.vm, "one")
+        #expect(off.vm.messages.last?.role == .assistant && off.vm.messages.last?.failure == nil)
     }
 
     @Test func aReplyWithThinkingOnGoesBackAsItsAnswerAlone() async throws {

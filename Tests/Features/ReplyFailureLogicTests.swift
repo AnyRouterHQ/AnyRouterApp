@@ -70,6 +70,17 @@ struct ReplyFailureLogicTests {
         #expect(kind(MCPError.unauthorized) == .toolFailed)
     }
 
+    @Test func aReplyThatEndedInItsReasoningIsToldFromOneThatAnswered() {
+        func kind(_ reason: String?, _ text: String) -> ReplyFailure.Kind? {
+            ReplyFailureLogic.thoughtTooLong(finishReason: reason, lastRound: text)?.kind
+        }
+        #expect(kind("length", "<think>\nLet me") == .thoughtTooLong)
+        #expect(kind("length", "<think>a</think>\n") == .thoughtTooLong)
+        #expect(kind("length", "") == .thoughtTooLong, "a cloud model that does not send its reasoning")
+        #expect(kind("length", "<think>a</think>\nIt is") == nil, "a cut answer is still an answer")
+        #expect(kind("stop", "") == nil && kind(nil, "") == nil)
+    }
+
     @Test func theRawTextIsKeptAsTheDetail() {
         let failure = ReplyFailureLogic.classify(AnyRouterError.http(status: 402, message: "Insufficient credits: 0.00 left"))
         #expect(failure == ReplyFailure(kind: .outOfCredits, detail: "Insufficient credits: 0.00 left"))
@@ -119,7 +130,7 @@ struct ReplyFailureLogicTests {
         for kind: ReplyFailure.Kind in [.outOfCredits, .modelUnavailable, .localOutOfMemory] {
             #expect(ReplyFailureLogic.actions(for: kind, canRetry: true) == [.chooseModel, .retry])
         }
-        for kind: ReplyFailure.Kind in [.timeout, .rateLimited, .toolFailed, .cancelled, .unknown, .interrupted] {
+        for kind: ReplyFailure.Kind in [.timeout, .rateLimited, .toolFailed, .cancelled, .unknown, .interrupted, .thoughtTooLong] {
             #expect(ReplyFailureLogic.actions(for: kind, canRetry: true) == [.retry])
         }
         let titles = [ReplyFailure.Action.retry, .signIn, .chooseModel, .shortenChat, .openSettings].map(ReplyFailureLogic.title)
