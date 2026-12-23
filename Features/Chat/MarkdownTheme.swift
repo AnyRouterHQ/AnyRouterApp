@@ -110,7 +110,9 @@ struct CodeBlockView: View {
                 Text((language?.isEmpty == false ? language : nil) ?? "code")
                     .font(.caption.weight(.medium))
                     .foregroundStyle(.secondary)
-                    // As tall as Copy beside it: the audit measured the label alone as a too-small hit area.
+                    // Not selectable: a reply's text is, and that made this one word a 28 × 14 pt tap target.
+                    .textSelection(.disabled)
+                    // As tall as Copy beside it.
                     .frame(minHeight: 44)
                 Spacer()
                 CopyButton(text: code, showsLabel: true)
