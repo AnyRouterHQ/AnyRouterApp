@@ -21,7 +21,8 @@ final class AgentMemoryTools {
         guard !ChatViewModel.isGone(reply) else { throw AgentStoreError.notFound }
         let update: MemoryUpdate
         do {
-            let item = try store.addMemory(text, source: .agent, readOutside: OutsideText.isRead(before: reply), for: agentID)
+            let hasPaste = reply.thread?.messages.contains { $0.authorship == .mixed } == true
+            let item = try store.addMemory(text, source: .agent, readOutside: hasPaste || OutsideText.isRead(before: reply), for: agentID)
             update = MemoryUpdate(text: item.text, outcome: .saved, agentItem: Self.link(item, of: agentID))
         } catch AgentStoreError.memoryDuplicate {
             update = MemoryUpdate(text: text, outcome: .alreadySaved)

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// What the chat screen gives a chat, so the user can change the app by asking there.
 struct AppControlAccess {
@@ -33,7 +34,26 @@ extension ChatViewModel {
 
     /// Whether the model reads anything here that the user did not type. What cannot be told counts.
     static func holdsOutsideText(_ thread: ThreadRecord) -> Bool {
-        thread.messages.contains { $0.role == .user && $0.authorship != .typed } || OutsideText.wasRead(in: thread)
+        holdsForeignWords(thread) || OutsideText.wasRead(in: thread)
+            // The notes stay when the reply that wrote them, and what it had read, is replaced.
+            || !thread.notes.isEmpty
+            || thread.messages.contains { $0.injectedContext.map(SkillLogic.holdsForeignSteps) == true }
+            || remembersForeignWords(thread)
+    }
+
+    private static func holdsForeignWords(_ thread: ThreadRecord) -> Bool {
+        thread.messages.contains { $0.role == .user && $0.authorship != .typed }
+    }
+
+    /// Whether a memory in front of the questions comes from a chat with words that the user did not type, as a paste that
+    /// says "remember that …". A chat that is gone cannot be told.
+    private static func remembersForeignWords(_ thread: ThreadRecord) -> Bool {
+        guard let context = thread.modelContext else { return true }
+        let read = Set(thread.messages.flatMap(\.memoryHits).map(\.memoryID) + (thread.profileSnapshot ?? []).map(\.id))
+        let sources = MemoryStore(context: context).items.filter { read.contains($0.id) && $0.origin != .typedInSettings }.map(\.sourceThreadID)
+        if sources.isEmpty { return false }
+        guard let threads = try? context.fetch(FetchDescriptor<ThreadRecord>()) else { return true }
+        return sources.contains { id in threads.first { $0.id == id }.map(holdsForeignWords) ?? true }
     }
 
     /// A question that waited through a relaunch is asked again, also when it was answered just before: the card then showed

@@ -120,6 +120,15 @@ struct ClipboardQuickSendTests {
         #expect(!followUp.fromClipboard, "only the quick action carries the badge")
     }
 
+    @Test func aCopyThatCouldNotBeSentIsNotTheUsersOwn() throws {
+        let registry = ModelRegistry()
+        let vm = ChatViewModel(
+            thread: nil, context: ModelContext(try ModelContainer.anyRouter(inMemory: true)), registry: registry,
+            settings: AppSettings(defaults: testDefaults()), models: ModelStore(registry: registry, defaults: testDefaults()))
+        #expect(vm.quickSend(try preset("summarize"), text: "A long note about the budget.", deviceLanguage: "en") == nil, "there is no model")
+        #expect(vm.input.hasSuffix("A long note about the budget.") && vm.inputAuthorship == .mixed)
+    }
+
     @Test func aQuickActionThatSendsNothingLeavesNoBadgeForTheNextMessage() async throws {
         let vm = try await chat()
         let task = vm.quickSend(try preset("summarize"), text: "   ", deviceLanguage: "en")

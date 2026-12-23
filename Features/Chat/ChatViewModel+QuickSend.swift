@@ -11,6 +11,8 @@ extension ChatViewModel {
             task = run(.summarizeLink, skill: preset.skill, clipboardText: { text })
         } else if let prompt = ClipboardQuickSend.prompt(preset, text: text, deviceLanguage: deviceLanguage) {
             fill(prompt)
+            // When it cannot be sent, the copy stays in the composer.
+            inputAuthorship = .mixed
             armSkill(preset.skill)
             task = send()
         } else {

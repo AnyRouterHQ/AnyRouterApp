@@ -163,7 +163,9 @@ did not write here". It is `.mixed` when one of these is in what the model reads
 | A tool server the user added, by its descriptions alone | the tools listed for this request | Yes |
 | A summary | `Compaction.readOutside` | Yes |
 | A memory the model saved | `readOutside` on both kinds of memory | Yes; one from another device counts as mixed |
-| A skill from a URL, another bot's text | `SkillRecord`, `authorID` | Yes, with channels |
+| A memory of a pasted text ("remember that …") | the messages of the chat it came from | Yes; a chat that was deleted counts as mixed |
+| The working notes of the chat | `ThreadRecord.notes` | Any note counts: it stays when the reply that wrote it is replaced |
+| A skill from a URL, another bot's text | `SkillRecord`, `authorID`; steps that went with an earlier question | Yes, with channels |
 
 So a message needs an `authorship` (own words, mixed) when it is sent and while it is queued. Old messages have none and count as mixed. The
 app never asks a model whether text is trustworthy, and it never looks for the user's words in a request to lower a level.
@@ -171,7 +173,7 @@ app never asks a model whether text is trustworthy, and it never looks for the u
 **When it cannot tell,** it is mixed: one more tap, not a refusal. In a chat that has read the web, every change has a card. Bots read the web
 often, so in their chats the card is the normal case. That is the price of the rule, and a new chat is the way around it.
 
-A short paste under 24 characters counts as typed. It stands in the field before the user sends it, and it can start only Direct changes.
+A short paste under 24 code points counts as typed (code points, because one letter on the screen can carry a long text). It stands in the field before the user sends it, and it can start only Direct changes.
 
 | Attack | What stops it |
 |---|---|

@@ -48,4 +48,9 @@ enum SkillLogic {
         \(skill.body)
         """
     }
+
+    /// Whether `context`, which went with a question, has steps of a skill that the app did not bring.
+    static func holdsForeignSteps(_ context: String) -> Bool {
+        bundled.reduce(context) { $0.replacingOccurrences(of: guidance($1), with: "") }.contains("Follow it as guidance for this task.")
+    }
 }

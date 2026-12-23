@@ -117,6 +117,25 @@ struct AgentChatTests {
         #expect(rig.store.memory(for: agent.id).count == 1, "undone twice, it is there once")
     }
 
+    @Test func whatTheAgentSavesFromAPasteIsMarked() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent()
+        let thread = try #require(rig.store.thread(try rig.store.openThread(for: agent.id)))
+        let question = MessageRecord(role: .user, content: "Remember this")
+        let reply = MessageRecord(role: .assistant, content: "")
+        for message in [question, reply] {
+            rig.context.insert(message)
+            message.thread = thread
+        }
+        let tools = AgentMemoryTools(store: rig.store, agentID: agent.id, reply: reply)
+        for authorship in [MessageAuthorship.typed, .mixed] {
+            question.authorship = authorship
+            _ = try tools.remember(.object(["text": .string("Note \(authorship.rawValue)")]))
+        }
+        let marks = Dictionary(uniqueKeysWithValues: rig.store.memory(for: agent.id).map { ($0.text, $0.mayHoldOutsideText) })
+        #expect(marks == ["Note typed": false, "Note mixed": true])
+    }
+
     @Test func aSharedMemoryIsAskedForAndComesBackShared() async throws {
         let rig = try await AgentRig()
         let agent = try rig.makeAgent()
