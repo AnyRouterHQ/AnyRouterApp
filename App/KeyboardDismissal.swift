@@ -63,6 +63,25 @@ enum KeyboardDismissal {
         return false
     }
 
+    /// The view inside `view` that has the keyboard.
+    static func editor(in view: UIView) -> UIView? {
+        if view.isFirstResponder { return view }
+        for subview in view.subviews {
+            if let editor = editor(in: subview) { return editor }
+        }
+        return nil
+    }
+
+    /// What a tap in `window` does once the touch has ended: it closes the keyboard of the field that had it at the tap. A
+    /// field that got the keyboard from the tap itself keeps it.
+    static func afterTap(in window: UIView) -> @MainActor () -> Void {
+        let editor = editor(in: window)
+        return {
+            guard let editor, editor.isFirstResponder else { return }
+            editor.resignFirstResponder()
+        }
+    }
+
     static func install() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows where !(window.gestureRecognizers ?? []).contains(where: { $0 is Recognizer }) {
@@ -86,6 +105,7 @@ private extension UIView {
     /// The recognizer fires before the touch ends for the views. Without the keyboard a list scrolls back, and a row that
     /// moved away under the finger lost its tap. So the touch ends first.
     @objc func endEditingFromTap() {
-        DispatchQueue.main.async { self.endEditing(true) }
+        let closeKeyboard = KeyboardDismissal.afterTap(in: self)
+        DispatchQueue.main.async { closeKeyboard() }
     }
 }

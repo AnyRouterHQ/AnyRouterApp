@@ -53,4 +53,51 @@ struct KeyboardZonesTests {
         #expect(!KeyboardDismissal.leavesKeyboard(row))
         #expect(!KeyboardDismissal.leavesKeyboard(nil))
     }
+
+    /// A field whose keyboard a test turns on and off, without a window on screen.
+    @MainActor private final class Field: UIView {
+        var hasKeyboard = false
+        override var isFirstResponder: Bool { hasKeyboard }
+        override func resignFirstResponder() -> Bool {
+            hasKeyboard = false
+            return true
+        }
+    }
+
+    /// Two fields inside a page, as in a form.
+    @MainActor private func page() -> (page: UIView, first: Field, second: Field) {
+        let page = UIView(), form = UIView(), first = Field(), second = Field()
+        page.addSubview(UIView())
+        page.addSubview(form)
+        form.addSubview(first)
+        form.addSubview(second)
+        return (page, first, second)
+    }
+
+    @MainActor @Test func aTapClosesTheKeyboardOnlyAfterTheTouch() {
+        let (page, first, _) = page()
+        first.hasKeyboard = true
+        let closeKeyboard = KeyboardDismissal.afterTap(in: page)
+        #expect(first.hasKeyboard, "a row under the keyboard still has to get this tap")
+        closeKeyboard()
+        #expect(!first.hasKeyboard)
+    }
+
+    @MainActor @Test func aFieldThatGotTheKeyboardFromTheTapKeepsIt() {
+        let (page, first, second) = page()
+        first.hasKeyboard = true
+        let closeKeyboard = KeyboardDismissal.afterTap(in: page)
+        first.hasKeyboard = false
+        second.hasKeyboard = true
+        closeKeyboard()
+        #expect(second.hasKeyboard)
+    }
+
+    @MainActor @Test func aTapWithNoKeyboardUpClosesNone() {
+        let (page, first, _) = page()
+        let closeKeyboard = KeyboardDismissal.afterTap(in: page)
+        first.hasKeyboard = true
+        closeKeyboard()
+        #expect(first.hasKeyboard)
+    }
 }
