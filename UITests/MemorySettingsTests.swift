@@ -27,7 +27,8 @@ final class MemorySettingsTests: XCTestCase {
     }
 
     private func type(_ text: String, in app: XCUIApplication, replacing old: String = "") {
-        let field = app.alerts.textFields["settings.memory.field"]
+        // An alert drops the identifier of its field (verify-ui 51248487529).
+        let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         if !old.isEmpty { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }

@@ -41,7 +41,8 @@ final class SkillsSettingsTests: XCTestCase {
             tries += 1
         }
         importButton.tap()
-        let field = app.alerts.textFields["settings.skills.link"]
+        // An alert drops the identifier of its field (verify-ui 51248487529).
+        let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "Import asks for a link")
         field.tap()
         field.typeText("http://example.com/SKILL.md")
