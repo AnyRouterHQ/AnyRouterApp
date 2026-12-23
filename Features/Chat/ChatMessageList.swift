@@ -77,6 +77,14 @@ struct ChatMessageList: View {
         firstShown = ids[EarlierMessages.pageBefore(start)]
     }
 
+    /// After this update: the card is not laid out yet.
+    private func show(_ compaction: Compaction, _ proxy: ScrollViewProxy) {
+        following = false
+        anchoredQuestion = nil
+        heldRow = nil
+        Task { proxy.scrollTo("compacted-\(compaction.id)", anchor: .center) }
+    }
+
     private func pinFirstShown() {
         guard firstShown == nil else { return }
         let ids = chat.messages.map(\.id)
@@ -143,7 +151,7 @@ struct ChatMessageList: View {
             VStack(spacing: rowSpacing) {
                 if start > 0 { earlierButton }
                 ForEach(shown) { message in
-                    ForEach(events.before[message.id] ?? []) { ChatEventRow(event: $0) }
+                    ForEach(events.before[message.id] ?? []) { ChatEventRow(event: $0, chat: chat) }
                     let row = MessageRow(
                         message: message,
                         // Live in any window: a second iPad window on this chat shows the reply as streaming, not as stopped.
@@ -162,7 +170,12 @@ struct ChatMessageList: View {
                                        heldGap: message.id == heldRow?.id ? heldRow?.gap : nil))
                     // The last turn is at least one view tall, so a new question can settle at the top (decision D27).
                     if message.id == lastID {
-                        row.frame(minHeight: lastMinHeight, alignment: .top)
+                        VStack(spacing: rowSpacing) {
+                            row
+                            // Inside that height: below it, the notice would be a screen away from a short last reply.
+                            CompactionNotice(chat: chat)
+                        }
+                            .frame(minHeight: lastMinHeight, alignment: .top)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
                                 if Self.probesAnchor { probeLastRow = $0 }
                             }
@@ -171,7 +184,7 @@ struct ChatMessageList: View {
                     } else {
                         row
                     }
-                    ForEach(events.after[message.id] ?? []) { ChatEventRow(event: $0) }
+                    ForEach(events.after[message.id] ?? []) { ChatEventRow(event: $0, chat: chat) }
                 }
                 if let note = chat.compactionNote {
                     Text(note)
@@ -264,6 +277,7 @@ struct ChatMessageList: View {
         }
         .background {
             ReplyWatcher(message: messages.last) { if following { proxy.scrollTo("bottom", anchor: .bottom) } }
+            CompactionWatcher(chat: chat) { show($0, proxy) }
         }
         .overlay(alignment: .bottom) {
             jumpButton(proxy)

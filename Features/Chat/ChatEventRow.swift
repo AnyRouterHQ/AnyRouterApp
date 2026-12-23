@@ -2,10 +2,11 @@ import SwiftUI
 
 struct ChatEventRow: View {
     let event: ChatEvent
+    let chat: ChatViewModel
 
     var body: some View {
         if case .compacted(let compaction) = event.kind {
-            CompactionDivider(compaction: compaction)
+            CompactionRow(compaction: compaction, chat: chat)
         } else if let text = event.kind.text {
             HStack(spacing: 12) {
                 Divider()

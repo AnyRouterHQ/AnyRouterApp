@@ -106,6 +106,37 @@ struct CompactionChatTests {
         #expect(request.system?.contains("They talked about actors.") != true, "a compaction leaves the system message as it was")
     }
 
+    @Test func undoDropsTheSummaryAndTheModelReadsTheMessagesAgain() async throws {
+        let r = try await rig(window: 8_192)
+        r.vm.undoCompaction()
+        for _ in 1...4 { await say(r.vm, long) }
+        let before = r.vm.contextFraction
+        await r.vm.compactConversation()?.value
+        let compaction = try #require(r.vm.compactions.first)
+        #expect(compaction.usedBefore == before && compaction.usedAfter == r.vm.contextFraction)
+        #expect(CompactionLogic.change(compaction) != nil, "the card can say what it freed")
+        r.vm.undoCompaction()
+        #expect(r.vm.compactions.isEmpty && r.vm.messages.count == 8)
+        #expect(r.vm.contextFraction == before)
+        #expect(r.vm.canCompact)
+        await say(r.vm, "Question 5")
+        let request = try #require(r.engine.log.calls.last)
+        #expect(request.messages.count == 9)
+        #expect(!request.messages.contains { $0.content.contains("They talked about actors.") })
+    }
+
+    @Test func onlyTheNewestCompactionIsUndone() async throws {
+        let r = try await rig(window: 8_192)
+        for index in 1...4 { await say(r.vm, "Question \(index)") }
+        await r.vm.compactConversation()?.value
+        let first = r.vm.compactions
+        for index in 5...6 { await say(r.vm, "Question \(index)") }
+        await r.vm.compactConversation()?.value
+        #expect(r.vm.compactions.count == 2)
+        r.vm.undoCompaction()
+        #expect(r.vm.compactions == first, "the note before it applies again")
+    }
+
     @Test func aChatTooShortToFoldHasNothingToCompact() async throws {
         let r = try await rig(window: 8_192)
         #expect(r.vm.compactions.isEmpty, "a chat that has no thread yet has no compactions")
@@ -129,6 +160,7 @@ struct CompactionChatTests {
         for _ in 1...4 { await say(r.vm, long) }
         #expect(r.engine.log.calls.allSatisfy { !$0.isSummary })
         #expect(r.vm.compactions.isEmpty)
+        #expect(!r.vm.compactsNext)
     }
 
     @Test func aChatThatFillsTheWindowIsShortenedBeforeTheReplyAndTheReplyStillComes() async throws {
@@ -158,6 +190,7 @@ struct CompactionChatTests {
         #expect(chatCall.messages.count == 9, "nothing was folded")
         #expect(r.vm.compactions.isEmpty)
         #expect(r.vm.compactionNote == "Could not shorten the conversation. It was sent as it is.")
+        #expect(r.vm.compactsNext, "the chat says that the next answer tries again")
         #expect(r.vm.messages.last?.content == "Reply.")
     }
 }

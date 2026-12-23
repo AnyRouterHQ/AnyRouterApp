@@ -176,6 +176,33 @@ struct CompactionLogicTests {
     @Test func theDividerSaysHowManyMessagesItStandsFor() {
         #expect(CompactionLogic.subtitle(droppedCount: 1) == "1 earlier message shortened")
         #expect(CompactionLogic.subtitle(droppedCount: 12) == "12 earlier messages shortened")
+        #expect(CompactionLogic.title(droppedCount: 1) == "1 message is now a short note")
+        #expect(CompactionLogic.title(droppedCount: 24) == "24 messages are now a short note")
+    }
+
+    @Test func theCardSaysWhatItFreedOnlyWhenItIsKnownAndLess() {
+        var made = compaction(endingAt: UUID())
+        #expect(CompactionLogic.change(made) == nil, "a summary stored before this was noted")
+        made.usedBefore = 0.38
+        #expect(CompactionLogic.change(made) == nil)
+        made.usedAfter = 0.09
+        #expect(CompactionLogic.change(made) == "Context: 38% before, 9% now")
+        made.usedAfter = 0.379
+        #expect(CompactionLogic.change(made) == nil, "both are 38%")
+    }
+
+    @Test func aCompactionIsNewsUntilTheNextQuestion() {
+        let made = compaction(endingAt: UUID())
+        #expect(CompactionLogic.isNews(made, lastQuestion: nil))
+        #expect(CompactionLogic.isNews(made, lastQuestion: made.createdAt.addingTimeInterval(-60)))
+        #expect(!CompactionLogic.isNews(made, lastQuestion: made.createdAt.addingTimeInterval(60)))
+    }
+
+    @Test func theNoticeNamesTheShareOnlyWhenItIsHigh() {
+        #expect(CompactionLogic.notice(fraction: 0.9) == "This chat is 90% full. I will compact it before the next answer.")
+        let long = "This chat is long. I will compact it before the next answer."
+        #expect(CompactionLogic.notice(fraction: 0.32) == long, "a cloud chat is compacted long before its window is full")
+        #expect(CompactionLogic.notice(fraction: nil) == long)
     }
 }
 
