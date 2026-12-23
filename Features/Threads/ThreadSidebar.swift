@@ -6,7 +6,9 @@ struct ThreadSidebar: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var rowHeight = ARTheme.controlSize
-    @ScaledMetric(relativeTo: .body) private var controlSize = ARTheme.controlSize
+    @ScaledMetric(relativeTo: .body) private var scaledControlSize = ARTheme.controlSize
+    /// The floating buttons stop growing at 60 pt: at the largest size they covered the last two rows.
+    private var controlSize: CGFloat { min(scaledControlSize, 60) }
     @ScaledMetric(relativeTo: .title3) private var logoSize: CGFloat = 22
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
 
@@ -67,7 +69,9 @@ struct ThreadSidebar: View {
 
     private var titleRow: some View {
         HStack(spacing: 8) {
-            ARLogoMark(size: logoSize).foregroundStyle(.primary).accessibilityHidden(true)
+            if !typeSize.isAccessibilitySize {
+                ARLogoMark(size: logoSize).foregroundStyle(.primary).accessibilityHidden(true)
+            }
             Text("AnyRouter")
                 .font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
@@ -86,6 +90,8 @@ struct ThreadSidebar: View {
         }
         .frame(minHeight: 44)
         .padding(.horizontal, Self.margin)
+        // Like the system's bars, which stop growing: at the largest size the name broke into "Any-Rout-er".
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     /// Section titles are rows, not `Section` headers: a plain list puts about 22 pt above each header that SwiftUI
@@ -93,7 +99,7 @@ struct ThreadSidebar: View {
     private func header<Trailing: View>(
         _ title: LocalizedStringKey, @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) -> some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 0) {
             Text(title)
                 // Bold, not semibold: secondary text at this size "nearly passed" contrast in dark mode (accessibility
                 // audit, drawer, verify-ui 46150715558); bold text of this size counts as large text. Still the
@@ -101,12 +107,14 @@ struct ThreadSidebar: View {
                 .font(.subheadline.bold())
                 .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
-            Spacer()
+            // Both do not fit on one line of the column at accessibility sizes.
+            if typeSize.isAccessibilitySize { trailing().font(.subheadline) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         // An overlay centred on the title, same font, so its text sits on the title's baseline while its 44 pt target
         // reaches into the gaps above and below without making the title row taller. A negative padding kept the row
         // short but shrank the target itself to about 20 pt (accessibility audit: View all hit area).
-        .overlay(alignment: .trailing) { trailing().font(.subheadline) }
+        .overlay(alignment: .trailing) { if !typeSize.isAccessibilitySize { trailing().font(.subheadline) } }
         .listRowInsets(EdgeInsets(top: 20, leading: Self.margin, bottom: 6, trailing: Self.margin))
         .listRowSeparator(.hidden)
         .selectionDisabled()
@@ -133,6 +141,7 @@ struct ThreadSidebar: View {
         }
         .padding(.horizontal, Self.margin)
         .padding(.vertical, 8)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     @ViewBuilder private var newChatLabel: some View {
@@ -159,7 +168,7 @@ struct ThreadSidebar: View {
 
     private var appsRow: some View {
         Button { shell.open(.apps, closeSidebar: false) } label: {
-            Label("Apps", systemImage: "square.grid.2x2")
+            areaLabel("Apps", symbol: "square.grid.2x2")
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: rowHeight)
         }
@@ -170,13 +179,18 @@ struct ThreadSidebar: View {
 
     private var artifactsRow: some View {
         Button { shell.open(.artifacts, closeSidebar: false) } label: {
-            Label("Artifacts", systemImage: "square.stack.3d.up")
+            areaLabel("Artifacts", symbol: "square.stack.3d.up")
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: rowHeight)
         }
         .foregroundStyle(.primary)
         .rowInsets()
         .accessibilityIdentifier("sidebar-artifacts")
+    }
+
+    /// Words only at accessibility sizes: next to its symbol "Artifacts" broke in the middle.
+    @ViewBuilder private func areaLabel(_ title: LocalizedStringKey, symbol: String) -> some View {
+        if typeSize.isAccessibilitySize { Text(title) } else { Label(title, systemImage: symbol) }
     }
 
     private func rows(_ items: [ThreadRecord]) -> some View {

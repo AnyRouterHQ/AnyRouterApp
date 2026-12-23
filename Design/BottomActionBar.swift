@@ -31,7 +31,8 @@ extension View {
             }
             .frame(maxWidth: 560)
             .padding(.horizontal)
-            .padding(.bottom, 8)
+            // The hard edge cuts the rows where the bar begins: without room the accessory touched half a line of text.
+            .padding(.vertical, 8)
         }
     }
 }

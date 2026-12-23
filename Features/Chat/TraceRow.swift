@@ -15,7 +15,8 @@ struct TraceRow<Icon: View, Title: View>: View {
 
     var body: some View {
         HStack(spacing: TraceRowMetrics.spacing) {
-            icon.frame(width: TraceRowMetrics.symbolWidth)
+            // A minimum: at large text the symbol is wider and was drawn over the title.
+            icon.frame(minWidth: TraceRowMetrics.symbolWidth).fixedSize()
             title
             Spacer(minLength: 8)
             if let status { TraceStatusGlyph(status: status) }
