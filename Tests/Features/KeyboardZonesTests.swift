@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
+import UIKit
 @testable import AnyRouter
 
 struct KeyboardZonesTests {
@@ -35,5 +36,21 @@ struct KeyboardZonesTests {
 
     @Test func noZonesKeepsNothing() {
         #expect(!KeyboardZones().contains(.zero))
+    }
+
+    @MainActor @Test func aTapInAnAlertIsLeftToTheAlert() {
+        let alert = UIAlertController(title: "Rename chat", message: nil, preferredStyle: .alert)
+        let button = UIView()
+        alert.view.addSubview(button)
+        #expect(KeyboardDismissal.leavesKeyboard(button))
+    }
+
+    @MainActor @Test func onlyATextInputKeepsItsKeyboardOnAPage() {
+        let page = UIView(), field = UITextField(), text = UITextView(), row = UIView()
+        for view in [field, text, row] as [UIView] { page.addSubview(view) }
+        #expect(KeyboardDismissal.leavesKeyboard(field))
+        #expect(KeyboardDismissal.leavesKeyboard(text))
+        #expect(!KeyboardDismissal.leavesKeyboard(row))
+        #expect(!KeyboardDismissal.leavesKeyboard(nil))
     }
 }

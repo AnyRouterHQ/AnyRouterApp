@@ -34,7 +34,7 @@ private struct KeepsKeyboardOnTap: ViewModifier {
 /// App-wide "tap outside the text input hides the keyboard".
 ///
 /// This is the documented UIKit exception (AGENTS.md): SwiftUI has no global tap-outside API. One
-/// recognizer per window ends editing for any tap that is not on a text input or in a keep-keyboard
+/// recognizer per window ends editing for any tap that is not on a text input, in an alert or in a keep-keyboard
 /// zone. It never cancels or delays the touch, so buttons and links still fire on the same tap.
 @MainActor
 enum KeyboardDismissal {
@@ -42,11 +42,7 @@ enum KeyboardDismissal {
 
     private final class Handler: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            var view = touch.view
-            while let current = view {
-                if current is UITextField || current is UITextView { return false }
-                view = current.superview
-            }
+            if KeyboardDismissal.leavesKeyboard(touch.view) { return false }
             return !MainActor.assumeIsolated { KeyboardZoneStore.shared.zones.contains(touch.location(in: nil)) }
         }
 
@@ -55,6 +51,17 @@ enum KeyboardDismissal {
     }
 
     private static let handler = Handler()
+
+    /// Whether a tap on `view` is not ours: a text input keeps its keyboard, and an alert puts away its own. Ending editing
+    /// there moved the alert down under the finger, so the tap on Save only closed the keyboard (verify-ui 51218726776).
+    static func leavesKeyboard(_ view: UIView?) -> Bool {
+        var view = view
+        while let current = view {
+            if current is UITextField || current is UITextView || current.next is UIAlertController { return true }
+            view = current.superview
+        }
+        return false
+    }
 
     static func install() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
@@ -76,5 +83,9 @@ enum KeyboardDismissal {
 }
 
 private extension UIView {
-    @objc func endEditingFromTap() { endEditing(true) }
+    /// The recognizer fires before the touch ends for the views. Without the keyboard a list scrolls back, and a row that
+    /// moved away under the finger lost its tap. So the touch ends first.
+    @objc func endEditingFromTap() {
+        DispatchQueue.main.async { self.endEditing(true) }
+    }
 }
