@@ -180,6 +180,43 @@ struct ComposerSuggestionTests {
         #expect(FollowUpLogic.questions(after: reply).first == "Say more about 1234567890 1234567890 1234567890 12345678")
     }
 
+    /// A chip said "Say more about card" after a reply that was only a card.
+    @Test func aFollowUpNeverNamesACardsFenceCodeOrAQuestion() {
+        func card(_ json: String) -> String {
+            MessageRecord(role: .assistant, content: "```card\n\(json)\n```").plainContent
+        }
+        #expect(FollowUpLogic.topic(in: card(#"{"kind":"timeline","title":"Four days in Lisbon","entries":[{"title":"Sintra"}]}"#))
+            == "Four days in Lisbon")
+        #expect(FollowUpLogic.topic(in: card(#"{"kind":"choice","question":"Which train?","options":["Early","Late"]}"#)).isEmpty,
+                "a question is not a topic")
+        for reply in ["", " \n", "```swift\nlet a = 1\n```", "~~~\na\n~~~", "| A | B |\n|---|---|", "https://example.com/a"] {
+            #expect(FollowUpLogic.questions(after: reply).first == "Say that more simply", "\(reply)")
+        }
+        #expect(FollowUpLogic.topic(in: "\n  \n1. Pack light: one bag") == "Pack light")
+        #expect(FollowUpLogic.topic(in: "Swift 6.2 is out. Try it.") == "Swift 6.2 is out")
+        #expect(FollowUpLogic.topic(in: String(repeating: "x", count: 43)).isEmpty, "a word is never cut in the middle")
+    }
+
+    @Test func aReplyThatFailedGetsNoQuestionsAboutIt() async throws {
+        var failed = state(messages: true)
+        failed.lastReplyFailed = true
+        #expect(show(failed) == nil)
+        failed.clipboardKind = .text
+        #expect(ids(show(failed)) == ["clipboard"], "the copy is still offered")
+        let vm = try await chat(ScriptedEngine(failure: "no network"))
+        vm.input = "hello"
+        await vm.send()?.value
+        #expect(vm.messages.last?.failure != nil)
+        #expect(suggestions(vm, store()) == nil)
+    }
+
+    @Test func theFollowUpsReadACardAsItsWords() async throws {
+        let vm = try await chat(ScriptedEngine(chunks: ["```card\n" + #"{"kind":"draft","title":"Message for Alex","text":"See you at nine."}"# + "\n```"]))
+        vm.input = "Write to Alex"
+        await vm.send()?.value
+        #expect(ids(suggestions(vm, store())).first == "follow.Say more about See you at nine")
+    }
+
     @Test func aChatWithMessagesOffersFollowUpsInsteadOfPresets() {
         let idle = show(state(messages: true))
         #expect(idle?.list == false)
@@ -224,10 +261,10 @@ struct ComposerSuggestionTests {
         #expect(show(state(empty: false, pasted: true), text: []) == nil)
     }
 
-    private func chat() async throws -> ChatViewModel {
+    private func chat(_ engine: ScriptedEngine = ScriptedEngine(chunks: ["ok"])) async throws -> ChatViewModel {
         let context = ModelContext(try ModelContainer.anyRouter(inMemory: true))
         let registry = ModelRegistry()
-        registry.register(ScriptedEngine(chunks: ["ok"]))
+        registry.register(engine)
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
         return ChatViewModel(thread: nil, context: context, registry: registry, settings: AppSettings(defaults: testDefaults()), models: models)

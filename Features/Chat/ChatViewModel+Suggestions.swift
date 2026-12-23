@@ -5,11 +5,13 @@ extension ChatViewModel {
         presets: PresetStore, clipboardKind: ClipboardKind?, clipboardContent: ClipboardKind?, isDictating: Bool,
         mentionPanelOpen: Bool
     ) -> ComposerSuggestions? {
+        let reply = isStreaming ? nil : messages.last { $0.role == .assistant }
         let state = ComposerSuggestionState(
             chatHasMessages: !messages.isEmpty, inputIsEmpty: input.isEmpty, clipboardKind: clipboardKind,
             clipboardContent: clipboardContent, pasteOffered: pasteOffered,
             // Questions about a reply come when it is done. Reading it earlier would redraw the composer with each word.
-            lastReply: isStreaming ? "" : messages.last { $0.role == .assistant }?.content ?? "",
+            // A card counts as its words: a chip said "Say more about card".
+            lastReply: reply?.plainContent ?? "", lastReplyFailed: reply?.failure != nil,
             isDictating: isDictating, mentionPanelOpen: mentionPanelOpen,
             supportsTools: supportsTools, taskMode: toolsEnabled, supportsVision: model?.supportsVision == true, pastedText: pastedBlock,
             placeholderChoices: placeholderChoices)

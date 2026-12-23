@@ -57,6 +57,8 @@ struct ComposerSuggestionState: Equatable, Sendable {
     var pasteOffered: Bool
     /// The latest assistant reply, used to suggest a follow-up. Empty when there is none.
     var lastReply: String = ""
+    /// The latest reply ended with an error, so there is nothing to ask about it.
+    var lastReplyFailed = false
     var isDictating: Bool
     /// The @ list is open.
     var mentionPanelOpen: Bool
@@ -83,21 +85,22 @@ enum FollowUpLogic {
         return ["Say more about \(topic)", "Give me an example", "What should I do next?"]
     }
 
-    /// The first few words of the reply, so the chip names what it follows without quoting the whole answer.
+    /// The first few words of the reply, so the chip names what it follows without quoting the whole answer. `reply` has
+    /// its cards in words (`MessageRecord.plainContent`). Empty when the reply starts with something that is not the name
+    /// of a topic: code, a question or a web address.
     static func topic(in reply: String) -> String {
-        let line = plain(reply.split(whereSeparator: \.isNewline).first.map(String.init) ?? "")
-        let clause = line.split(separator: ".").first.map(String.init) ?? line
-        let words = clause.split(whereSeparator: \.isWhitespace).prefix(6).joined(separator: " ")
-        if words.count <= 42 { return words }
-        return String(words.prefix(42)).trimmingCharacters(in: .whitespaces)
-    }
-
-    /// The reply's markdown as the words a person reads: a chip showed "An **actor** protects" with its stars.
-    static func plain(_ markdown: String) -> String {
-        markdown
-            .replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
-            .replacingOccurrences(of: #"[*_`#>]+"#, with: "", options: .regularExpression)
-            .trimmingCharacters(in: .whitespaces)
+        guard let first = reply.split(whereSeparator: \.isNewline).first(where: { !$0.allSatisfy(\.isWhitespace) }),
+              !first.contains("```"), !first.contains("~~~"), !first.contains("|") else { return "" }
+        let line = ThreadRowLogic.plainLine(String(first)).replacingOccurrences(of: #"^\d+[.)] "#, with: "", options: .regularExpression)
+        let end = line.range(of: #"[.?:](?=\s|$)"#, options: .regularExpression)
+        if line.contains("://") || end.map({ line[$0] == "?" }) == true { return "" }
+        var topic = ""
+        for word in line[..<(end?.lowerBound ?? line.endIndex)].split(whereSeparator: \.isWhitespace).prefix(6) {
+            let longer = topic.isEmpty ? String(word) : "\(topic) \(word)"
+            if longer.count > 42 { break }
+            topic = longer
+        }
+        return topic
     }
 }
 
@@ -114,7 +117,7 @@ enum ComposerSuggestionLogic {
     /// - a fresh paste in the composer: what the device found in it (JSON, a token ...), if anything, then the text presets, to
     ///   apply to that text. Nothing reads the clipboard: only text already in the composer is looked at;
     /// - nothing while the composer has text;
-    /// - a chat with messages: the waiting copy's chip and its quick actions as chips, else nothing;
+    /// - a chat with messages: the waiting copy's chip, then questions about the last reply, unless it failed;
     /// - an empty chat: a list of what to do with the clipboard (`clipboardPresetIDs`), or the person's own presets and
     ///   the general starters (`starterPresetIDs`, or the presets marked `task` in Task mode on a model with tools) when nothing useful is there. No copy chip: the first row already
     ///   says what it does with the copy, and the list keeps to rows and More.
@@ -132,7 +135,7 @@ enum ComposerSuggestionLogic {
         }
         guard state.inputIsEmpty else { return nil }
         if state.chatHasMessages {
-            let followUps = FollowUpLogic.questions(after: state.lastReply).map { ComposerSuggestion.followUp($0) }
+            let followUps = state.lastReplyFailed ? [] : FollowUpLogic.questions(after: state.lastReply).map { ComposerSuggestion.followUp($0) }
             let leading = state.clipboardKind.map { [ComposerSuggestion.clipboard($0)] } ?? []
             let items = leading + followUps
             return items.isEmpty ? nil : ComposerSuggestions(mode: .starters, items: items, list: false)
