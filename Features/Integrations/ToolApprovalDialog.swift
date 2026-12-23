@@ -4,7 +4,8 @@ enum ToolApprovalPrompt {
     static let maxArgumentCharacters = 300
 
     static func title(for request: ToolApprovalRequest) -> String {
-        "Allow \(request.spec.title ?? request.spec.name)?"
+        if let change = request.change { return AppChangeLogic.card(for: change).title }
+        return "Allow \(request.spec.title ?? request.spec.name)?"
     }
 
     /// Longest address the message shows; an address is never cut short of this, because the user decides on it.
@@ -18,6 +19,7 @@ enum ToolApprovalPrompt {
             lines.append(asker.askedBy.map { "“\(plainName($0))” gave it this task in \(channel)." } ?? "It works in \(channel).")
             if asker.readOutside { lines.append("It has read text that is not yours, such as a web page.") }
         }
+        if let change = request.change { return (lines + [AppChangeLogic.card(for: change).text]).joined(separator: "\n") }
         lines.append(request.serverName)
         if let reason = request.reason { lines.append(reason) }
         if request.urls.isEmpty {

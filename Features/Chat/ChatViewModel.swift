@@ -74,7 +74,7 @@ final class ChatViewModel {
     @ObservationIgnored var extractor: (any MemoryExtracting)?
     @ObservationIgnored private(set) var extractionTask: Task<Void, Never>?
     @ObservationIgnored private var run: AgentRunRecord?
-    @ObservationIgnored private let approver: (any ToolApproving)?
+    @ObservationIgnored let approver: (any ToolApproving)?
     /// The app's agents, so an agent's chat works with its memory, tools and limits, and its run follows the reply.
     @ObservationIgnored let agents: AgentStore?
     /// Set in the chat of a channel: its bots answer there, so this chat has no model and sends nothing to one itself.
@@ -90,6 +90,8 @@ final class ChatViewModel {
     @ObservationIgnored private var toolWait: (replyID: UUID, task: Task<Void, Never>)?
     /// The call the user was asked about last.
     @ObservationIgnored var askedCallID: String?
+    /// Lets the user change the app by asking in this chat. Only the chat screen sets it, so no other chat can.
+    @ObservationIgnored var appControl: AppControlAccess?
 
     init(thread: ThreadRecord?, newChatID: UUID = UUID(), context: ModelContext, registry: ModelRegistry,
          settings: AppSettings, models: ModelStore,
@@ -256,7 +258,9 @@ final class ChatViewModel {
             keepRecent: CompactionLogic.keepRecentManual)
     }
 
-    var canCompact: Bool { phase == .idle && model != nil && manualPlan() != nil }
+    var canCompact: Bool { phase == .idle && hasMessagesToFold }
+
+    var hasMessagesToFold: Bool { model != nil && manualPlan() != nil }
 
     /// What fills the model's window. Kept, not computed: `refreshContext` works it out when a reply or a compaction ends,
     /// the chat opens, or the model or a switch of the chat changes, never per streamed token.
@@ -267,7 +271,7 @@ final class ChatViewModel {
     var compactsNext = false
 
     @discardableResult
-    func compactConversation() -> Task<Void, Never>? {
+    func compactConversation(then goOn: @escaping @MainActor () -> Void = {}) -> Task<Void, Never>? {
         guard phase == .idle, let thread, let model = self.model, let plan = manualPlan() else { return nil }
         if isBlocked(model) { return nil }
         phase = .compacting
@@ -278,6 +282,7 @@ final class ChatViewModel {
             if !folded, !Task.isCancelled { self.errorMessage = String(localized: "Could not shorten the conversation.") }
             self.phase = .idle
             self.task = nil
+            goOn()
         }
         self.task = task
         return task
@@ -752,15 +757,17 @@ final class ChatViewModel {
         guard canRegenerate, let thread, let model = self.model else { return nil }
         if isBlocked(model) { return nil }
         var memory: [MemoryUpdate] = []
+        var made = AppControlTrace()
         var replaced: UUID?
         if let last = messages.last, last.role == .assistant {
             memory = last.memoryUpdates
+            made = AppChangeLogic.kept(last.appControl)
             replaced = last.id
             remove(last)
         }
         guard messages.last?.role == .user else { return nil }
         let skill = SkillPickLogic.presetName(in: messages.last?.injectedContext)
-        let task = startStream(model: model, thread: thread, memory: memory, presetSkill: skill, replacing: replaced)
+        let task = startStream(model: model, thread: thread, memory: memory, presetSkill: skill, replacing: replaced, made: made)
         if let replaced, let run { agents?.replyReplaced(replaced, by: run.messageID) }
         return task
     }
@@ -857,7 +864,7 @@ final class ChatViewModel {
     private func startStream(
         model: ModelDescriptor, thread: ThreadRecord, mentions: [MentionItem] = [], memory: [MemoryUpdate] = [],
         presetSkill: String? = nil, resuming: (reply: MessageRecord, run: AgentRunRecord)? = nil,
-        routedNames: [String]? = nil, replacing: UUID? = nil
+        routedNames: [String]? = nil, replacing: UUID? = nil, made: AppControlTrace = AppControlTrace()
     ) -> Task<Void, Never> {
         phase = .streaming
         replySource = model.source
@@ -910,6 +917,7 @@ final class ChatViewModel {
         self.run = run
         if resuming == nil {
             assistant.memoryUpdates = memory
+            assistant.appControl = made
             assistant.memoryHits = recalled.map { MemoryHit(memoryID: $0.candidate.id, text: $0.candidate.text) }
         }
         assistant.failure = ReplyFailure(kind: .interrupted, detail: String(localized: "The app closed while this reply was being written."))
@@ -921,6 +929,22 @@ final class ChatViewModel {
         let autoPlan = resuming == nil ? automaticPlan(thread: thread, model: model, used: prompt.total, maxOutput: params.maxTokens, placeholder: assistant.id) : nil
         compactionNote = nil
         var host: (any ToolHost)?
+        /// Whether the chat has tools to look something up with. Those that change the app are no such tools.
+        var hasTools = false
+        let control = isRun ? nil : appControl(
+            for: assistant, in: thread, model: model, question: question,
+            skills: offered ?? (deviceSkill == nil ? [] : SkillLibraryLogic.active(try? SkillStore(context: context).enabledSkills())),
+            isResuming: resuming != nil)
+        let runID = run.id
+        func recorded(_ base: any ToolHost, notes: ChatNotes? = nil) -> any ToolHost {
+            let all = control.map { $0.host(over: base, approver: appControlApprover($0, run: run, reply: assistant), isSmall: model.source != .anyrouter) as any ToolHost } ?? base
+            thread.toolSnapshot = ToolSnapshotLogic.extended(thread.toolSnapshot, with: all.specs.map(\.name))
+            return RunRecordingHost(
+                base: all, order: thread.toolSnapshot,
+                round: { [weak self] text, calls in self?.noteRound(text, calls, runID: runID) },
+                recite: { notes?.recitation },
+                ended: { [weak self] rounds in self?.noteSent(rounds, replyID: replyID) })
+        }
         offlineToolNote = nil
         let chatModel = registry.model(for: model).using(CloudCacheMiddleware(sessionID: thread.id))
         if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains(.tools) {
@@ -942,30 +966,26 @@ final class ChatViewModel {
             let picksAgain = thread.toolPick.isEmpty || thread.toolPickCompactions != thread.compactions.count
             toolContext.toolPick = hasChosenTools ? nil : ReplyStreamLogic.toolPick(
                 source: model.source, question: question?.content, picksAgain: picksAgain, routed: routedNames, kept: thread.toolPick)
-            let runID = run.id
             let mayDelegate = subagentsEnabled() && !hasChosenTools && !isRun
             let subagent = model.source == .anyrouter && toolsEnabled && mayDelegate ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
             let offeredHost = toolHost(toolContext)
             let agentHost = agent?.host(
                 over: offeredHost, model: chatModel, reply: assistant, approver: toolContext.approver)
             host = (agentHost ?? offeredHost).map { base -> any ToolHost in
+                hasTools = !base.specs.isEmpty
                 if model.source != .anyrouter, picksAgain, !hasChosenTools, let offeredHost {
                     thread.toolPick = offeredHost.specs.map(\.name)
                     thread.toolPickCompactions = thread.compactions.count
                 }
-                let all = subagent.map { SubagentHost(base: base, runner: $0) as any ToolHost } ?? base
-                thread.toolSnapshot = ToolSnapshotLogic.extended(thread.toolSnapshot, with: all.specs.map(\.name))
-                return RunRecordingHost(
-                    base: all, order: thread.toolSnapshot,
-                    round: { [weak self] text, calls in self?.noteRound(text, calls, runID: runID) },
-                    recite: { notes?.recitation },
-                    ended: { [weak self] rounds in self?.noteSent(rounds, replyID: replyID) })
+                return recorded(subagent.map { SubagentHost(base: base, runner: $0) as any ToolHost } ?? base, notes: notes)
             }
             if skipsToolsOffline(toolContext) { offlineToolNote = OfflineLogic.toolNote }
         }
+        // The user can ask for a change of the app also while the tools of the chat are off.
+        if host == nil, control != nil { host = recorded(AgentToolHost(builtIns: [], search: nil, mcp: nil)) }
         let tools = host?.specs.isEmpty == false ? host : nil
         var grounding: (query: String, context: ToolContext)?
-        if toolsEnabled, resuming == nil, tools == nil, WebGrounding.appliesTo(model.source), webSearch.isOn(model.source),
+        if toolsEnabled, resuming == nil, !hasTools, WebGrounding.appliesTo(model.source), webSearch.isOn(model.source),
             let question = thread.orderedMessages.last(where: { $0.role == .user })?.content,
             WebGrounding.needsFreshInfo(question) {
             var searchContext = Self.toolContext(for: thread, modelSource: model.source)
@@ -1397,12 +1417,14 @@ final class ChatViewModel {
         steps = SubagentLogic.settled(steps)
         if steps != assistant.toolSteps { assistant.toolSteps = steps }
         let gotReply = failure == nil && !assistant.content.isEmpty
+        let compacts = AppChangeLogic.compacts(assistant.appControl)
         let ended = assistant.content.isEmpty ? nil : (id: assistant.id, text: assistant.content)
         if let failure {
             assistant.failure = failure
         } else {
             assistant.failure = nil
-            if assistant.content.isEmpty && steps.isEmpty && assistant.reasoning == nil && assistant.memoryUpdates.isEmpty { remove(assistant) }
+            if assistant.content.isEmpty && steps.isEmpty && assistant.reasoning == nil && assistant.memoryUpdates.isEmpty,
+                assistant.appControl.isEmpty { remove(assistant) }
         }
         thread.updatedAt = Date()
         phase = .idle
@@ -1422,6 +1444,8 @@ final class ChatViewModel {
         if let ended, !isAway { onReplyEnded?(ended.id, ended.text) }
         if failure?.kind == .contextTooLong, retryAfterCompaction(assistant, in: thread) { return }
         agents?.replyEnded(replyID, stopped: Task.isCancelled)
+        // The queue goes on when the chat is shorter.
+        if failure == nil, compacts, !Task.isCancelled, compactConversation(then: { self.queueReplyEnded(failure: nil) }) != nil { return }
         queueReplyEnded(failure: failure)
     }
 

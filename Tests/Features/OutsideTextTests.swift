@@ -32,7 +32,8 @@ struct OutsideTextTests {
     }
 
     @Test func onlyTheAppsOwnToolsBringNoOutsideText() {
-        for name in ["calculator", "current_date_time", "notes", "remember", "forget", "alarm_set", "alarm_cancel"] {
+        for name in ["calculator", "current_date_time", "notes", "remember", "forget", "alarm_set", "alarm_cancel",
+                     "read_app", "change_app", "edit_bot", "open_screen"] {
             #expect(!OutsideText.isRead(by: step(name)), "\(name)")
         }
         #expect(!OutsideText.isRead(by: step("memory", #"{"action":"add","text":"Likes tea"}"#)))

@@ -26,7 +26,7 @@ enum ReplyParts {
     ) -> [ReplyPart] {
         var parts: [ReplyPart] = []
         if let reasoning { parts.append(.reasoning(reasoning, isStreaming: isStreaming && reasoning.durationMs == nil)) }
-        let plain = steps.filter { !SubagentLogic.isSubagent($0) }
+        let plain = steps.filter { !SubagentLogic.isSubagent($0) && !AppControlTool.isOwn($0) }
         if !plain.isEmpty { parts.append(.toolStep(plain)) }
         parts += steps.compactMap(SubagentLogic.make).map { .subagent($0) }
         if !content.isEmpty { parts.append(.text(content)) }

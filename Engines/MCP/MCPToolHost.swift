@@ -16,6 +16,8 @@ struct ToolApprovalRequest: Sendable, Equatable {
     var botName: String?
     /// Set for a bot that works on a task of a channel.
     var asker: ChannelAsker?
+    /// Set when the call changes the app itself. The card then shows this and not the arguments.
+    var change: AppChange?
 }
 
 /// Where a request comes from that the user did not ask for in a chat.
