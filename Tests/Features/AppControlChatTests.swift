@@ -452,6 +452,28 @@ struct AppControlChatTests {
         }
     }
 
+    /// While the app does not offer it (`AppControlEntry`), a chat is as it was: no tool, no other word, nothing kept.
+    @Test func withoutItARequestIsTheOneFromBefore() async throws {
+        for model in [Rig.cloud, Rig.local] {
+            var requests: [[ModelRequest]] = []
+            for hasAppControl in [true, false] {
+                let rig = try await Rig([.call("read_page", id: "p1"), .text("Read."), .text("Dark.")], model: model, hasAppControl: hasAppControl)
+                await rig.ask("sum up the page")
+                await rig.ask("dark theme please")
+                requests.append(rig.app.script.requests)
+                #expect(rig.offered.isEmpty != hasAppControl)
+                #expect(rig.chat.messages.allSatisfy { $0.appControlData == nil })
+                #expect(rig.chat.thread?.toolSnapshot.contains { AppControlTool.names.contains($0) } == hasAppControl)
+            }
+            #expect(requests.map(\.count) == [3, 3])
+            for (with, without) in zip(requests[0], requests[1]) {
+                #expect(with.prompt.system == without.prompt.system)
+                #expect(with.prompt.messages.map(\.parts) == without.prompt.messages.map(\.parts))
+                #expect(with.tools.filter { !AppControlTool.names.contains($0.name) } == without.tools)
+            }
+        }
+    }
+
     @Test func theSwitchInSettingsTurnsItOff() async throws {
         let rig = try await Rig([change("theme", "dark"), .text("No.")])
         try await expectNoTools(rig) {
