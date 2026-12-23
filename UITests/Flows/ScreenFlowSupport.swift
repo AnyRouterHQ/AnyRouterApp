@@ -31,11 +31,15 @@ extension XCUIApplication {
     }
 
     /// Drags the page under `bar` up until `element` can take a tap. A swipe at the app's centre lands beside a form
-    /// sheet on iPad, and a lazy list has no row in the tree until it has scrolled to it.
+    /// sheet on iPad, and a lazy list has no row in the tree until it has scrolled to it. The drag starts above the keyboard:
+    /// on the keyboard it moves nothing.
     func scrollPage(under bar: XCUIElement, until element: XCUIElement) {
         var tries = 0
         while !(element.exists && element.isHittable) && tries < 12 {
-            let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: 450))
+            let keyboard = keyboards.firstMatch
+            // The words above the keys are not part of the keyboard's frame, so this stays 100 points away.
+            let down = keyboard.exists ? min(450, keyboard.frame.minY - 100 - bar.frame.midY) : 450
+            let start = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: down))
             start.press(forDuration: 0.01, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -300)))
             tries += 1
         }
