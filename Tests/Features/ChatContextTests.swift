@@ -14,6 +14,7 @@ struct ChatContextTests {
     private struct Rig {
         let vm: ChatViewModel
         let model: ModelDescriptor
+        let models: ModelStore
         let settings: AppSettings
         let log: ToolLog
         let container: ModelContainer
@@ -23,7 +24,7 @@ struct ChatContextTests {
         id: UUID(), kind: .text, filename: "notes.txt", utType: "public.plain-text", byteCount: 1, relativePath: "notes.txt",
         extractedText: String(repeating: "word ", count: 200))
 
-    private func rig(source: ModelSource = .apple, window: Int? = 8_192, saved: Bool = true) async throws -> Rig {
+    private func rig(source: ModelSource = .apple, window: Int? = 8_192, saved: Bool = true, listed: Bool = true) async throws -> Rig {
         let model = ModelDescriptor(
             id: "m/one", source: source, displayName: "One", contextLength: window, capabilities: [.chat, .tools], sizeBytes: nil,
             isInstalled: true)
@@ -48,7 +49,7 @@ struct ChatContextTests {
         let registry = ModelRegistry()
         registry.register(ScriptedEngine(source: source, models: [model], chunks: ["ok"]))
         let models = ModelStore(registry: registry, defaults: testDefaults())
-        await models.refresh()
+        if listed { await models.refresh() }
         let settings = AppSettings(defaults: testDefaults())
         settings.useMemory = true
         let log = ToolLog()
@@ -62,7 +63,7 @@ struct ChatContextTests {
                 log.counted.append(toolContext.memoryTools.map(\.name))
                 return StubToolHost().specs
             })
-        return Rig(vm: vm, model: model, settings: settings, log: log, container: container)
+        return Rig(vm: vm, model: model, models: models, settings: settings, log: log, container: container)
     }
 
     private func share(_ part: ContextUse.Part, of vm: ChatViewModel) -> ContextUse.Share? {
@@ -77,6 +78,16 @@ struct ChatContextTests {
         #expect(share(.messages, of: r.vm)?.count == 2)
         let fraction = try #require(r.vm.contextFraction)
         #expect(fraction > 0)
+    }
+
+    /// At launch the last chat opens before the device models are listed.
+    @Test func aChatOpenedBeforeItsModelIsListedGetsItsContextLater() async throws {
+        let r = try await rig(listed: false)
+        #expect(r.vm.contextUse == nil)
+        await r.models.refresh()
+        r.vm.refreshContext()
+        #expect(share(.messages, of: r.vm)?.count == 2)
+        #expect(r.vm.contextFraction != nil)
     }
 
     @Test func takingAFileOutKeepsItInTheChatAndOutOfTheRequest() async throws {

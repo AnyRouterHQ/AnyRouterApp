@@ -109,8 +109,12 @@ struct ChatScreen: View {
         }
         // On a window that already shows the fresh chat the task above does not run again.
         .onChange(of: shell.inbound?.id) { applyInbound() }
-        // A chat restored at launch can open before the device models are listed; its waiting run goes on once they are.
-        .onChange(of: models.models.map(\.id)) { chat?.resumeWaitingRun() }
+        // A chat restored at launch can open before the device models are listed: its waiting run goes on once they are, and
+        // Context has a window to measure.
+        .onChange(of: models.models.map(\.id)) {
+            chat?.resumeWaitingRun()
+            chat?.refreshContext()
+        }
         // An agent's run that stopped to ask while its chat is open shows its card at once.
         .onChange(of: app.agents.waitingAgentIDs) { chat?.resumeWaitingRun() }
         .toolApprovalDialog(app.toolApprovals) { callID in
