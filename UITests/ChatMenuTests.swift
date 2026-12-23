@@ -12,13 +12,14 @@ final class ChatMenuTests: XCTestCase {
         let memory = app.element("chat.memoryOff")
         XCTAssertTrue(memory.waitForExistence(timeout: 5), "the menu has the memory switch for this chat")
         XCTAssertTrue(app.element("chat.context").exists, "and Context")
-        let before = app.words(of: memory)
+        // A menu row says on or off with its checkmark, the selected trait. Its label and value stay the same.
+        XCTAssertFalse(memory.isSelected, "the chat uses memory")
         memory.tap()
 
         more.tap()
         let after = app.element("chat.memoryOff")
         XCTAssertTrue(after.waitForExistence(timeout: 5), "the menu opens again")
-        XCTAssertTrue(FlowWait.until(5) { app.words(of: after) != before }, "the switch changed from: \(before)")
+        XCTAssertTrue(FlowWait.until(5) { after.isSelected }, "the switch has its checkmark: \(after.debugDescription)")
     }
 
     func testTheModeMenuSwitchesTheChatBetweenChatAndTask() {
