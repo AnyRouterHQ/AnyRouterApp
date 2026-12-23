@@ -32,7 +32,6 @@ struct VoiceModelsScreen: View {
         } footer: {
             Text(footer)
         }
-        .accessibilityIdentifier("voice.section.\(kind.rawValue)")
     }
 
     private var dictationSection: some View {
