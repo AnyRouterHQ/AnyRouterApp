@@ -92,6 +92,18 @@ then
   echo "::error file=App/AnyRouter-PCC.entitlements::must be App/AnyRouter.entitlements plus com.apple.developer.private-cloud-compute"
   fail=1
 fi
+# scripts/ux-owners.json names real files. A stale row otherwise shows only when ux-score.yml scores the next screenshots.
+if ! python3 -I - <<'PY'
+import json, os
+rows = json.load(open("scripts/ux-owners.json", encoding="utf-8"))["owners"]
+stale = [(row["match"], name) for row in rows for name in row["files"] if not os.path.exists(name)]
+for match, name in stale:
+    print(f"::error file=scripts/ux-owners.json::row {match!r} names a missing file: {name}. Point it at the file that owns the screen now.")
+raise SystemExit(bool(stale))
+PY
+then
+  fail=1
+fi
 # Tests use the in-memory credential store. A test file that reaches the real Keychain says why with "// keychain-ok: <reason>".
 for f in $(git grep -l -E 'SecItem(Add|CopyMatching|Update|Delete)\(|SystemKeychain\(|KeychainStore\(service:' -- 'Tests/*.swift' 'UITests/*.swift'); do
   if ! grep -q 'keychain-ok:' "$f"; then

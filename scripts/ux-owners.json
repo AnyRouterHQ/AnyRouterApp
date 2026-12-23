@@ -53,7 +53,11 @@
     "Features/AgentScreens/AgentScreen.swift",
     "Features/AgentScreens/AgentViews.swift",
     "Features/AgentScreens/AgentFormSheet.swift",
-    "Features/AgentScreens/AgentSchedulesSection.swift",
+    "Features/AgentScreens/AgentOptionsScreen.swift",
+    "Features/AgentScreens/AgentSetupScreen.swift",
+    "Features/AgentScreens/NewBotSheet.swift",
+    "Features/Avatars/BotFacePicker.swift",
+    "Features/AgentScreens/AgentSchedulesScreen.swift",
     "Features/AgentScreens/AgentMemoryScreen.swift",
     "Features/AgentScreens/AgentRunScreen.swift"
    ]
