@@ -165,6 +165,12 @@ struct MessageAuthorshipTests {
         #expect(MessageAuthorship.isPaste(from: "a selection that is replaced", to: "a \(long) replaced"), "also over a selection")
     }
 
+    @Test func aTextThatHidesBehindOneLetterWasNotTyped() {
+        let tags = String(String.UnicodeScalarView((0..<UInt32(MessageAuthorship.pasteLength)).compactMap { Unicode.Scalar(0xE0041 + $0) }))
+        #expect(("ok" + tags).count == 2)
+        #expect(MessageAuthorship.isPaste(from: "", to: "ok" + tags))
+    }
+
     @Test func typingAndDeletingAreTheUsersOwn() {
         #expect(!MessageAuthorship.isPaste(from: "make the text bigger, pleas", to: "make the text bigger, please"))
         #expect(!MessageAuthorship.isPaste(from: "", to: String(long.dropLast())))

@@ -97,9 +97,10 @@ enum MessageAuthorship: String, Codable, Sendable {
 
     static let pasteLength = 24
 
-    /// Whether so much new text came at once that nobody typed it, also when it takes the place of older text.
+    /// Whether so much new text came at once that nobody typed it, also when it takes the place of older text. Code points
+    /// count, not letters: one letter on the screen can carry a long text that nobody sees.
     static func isPaste(from old: String, to new: String) -> Bool {
-        let before = Array(old), after = Array(new)
+        let before = Array(old.unicodeScalars), after = Array(new.unicodeScalars)
         guard after.count >= pasteLength else { return false }
         let shorter = min(before.count, after.count)
         var head = 0
