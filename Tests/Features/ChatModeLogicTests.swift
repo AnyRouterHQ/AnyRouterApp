@@ -2,15 +2,17 @@ import Testing
 @testable import AnyRouter
 
 struct ChatModeLogicTests {
-    @Test func chatModeSaysItAnswersInOneReply() {
-        #expect(ChatModeLogic.caption(isTask: false) == "Answers in one reply")
+    @Test func chatModeSaysItAnswersInOneReplyWithoutTools() {
+        #expect(ChatModeLogic.title(isTask: false) == "Chat")
+        #expect(ChatModeLogic.caption(isTask: false) == "One reply, no tools")
     }
 
-    @Test func taskModeSaysItCanUseToolsInSteps() {
-        #expect(ChatModeLogic.caption(isTask: true) == "Can search, read pages and work in steps")
+    @Test func taskModeSaysItWorksInSteps() {
+        #expect(ChatModeLogic.title(isTask: true) == "Task")
+        #expect(ChatModeLogic.caption(isTask: true) == "Searches, reads, works in steps")
     }
 
-    @Test func theCaptionFollowsTheSelection() {
-        #expect(ChatModeLogic.caption(isTask: true) != ChatModeLogic.caption(isTask: false))
+    @Test func theTwoModesLookDifferent() {
+        #expect(ChatModeLogic.symbol(isTask: true) != ChatModeLogic.symbol(isTask: false))
     }
 }

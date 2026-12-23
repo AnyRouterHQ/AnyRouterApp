@@ -42,8 +42,7 @@ struct ToolMenuLogicTests {
         #expect(groups[2].sources[0].tools.map(\.id) == ["c1/deploy"])
 
         #expect(groups.map(\.onCount) == [1, 3, 1], "a tool that is off, or whose source is off, is not counted")
-        #expect(ToolMenuLogic.summary(chatOn: true, groups: groups) == "5 on")
-        #expect(ToolMenuLogic.summary(chatOn: false, groups: groups) == "Off")
+        #expect(ToolMenuLogic.summary(groups: groups) == "5 on")
         #expect(ToolMenuLogic.countText(0) == "0 on")
     }
 

@@ -96,32 +96,21 @@ final class ChromeTests: XCTestCase {
         XCTAssertFalse(app.buttons["composer.add-camera"].isEnabled, "the Simulator has no camera")
         XCTAssertTrue(app.buttons["composer.add-photos"].exists)
         XCTAssertTrue(app.buttons["composer.add-files"].exists)
-        XCTAssertFalse(app.descendants(matching: .any)["composer.tool-source.device"].exists, "source switches wait under Tools")
-        let tools = app.buttons["composer.tools"]
-        XCTAssertEqual(tools.exists, app.buttons["composer.plugins"].exists, "Tools shows for every model that takes tools")
-        guard tools.exists else { return }
-        tools.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["composer.tools-toggle"].waitForExistence(timeout: 5), "the chat's switch comes first")
-        let device = app.descendants(matching: .any)["composer.tool-group.device"]
-        XCTAssertTrue(device.waitForExistence(timeout: 5), "one submenu per source group")
-        device.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["composer.tool-source.device"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["composer.tools"].exists, "tools are in the Mode menu: + is for the next message")
     }
 
     /// Every row of the Tools submenu and of a source's submenu shows its title. A switch style that leaked into the menu
     /// once split each toggle into a titled row and two blank checkmark rows (screenshots 46075429647).
     func testEveryToolsMenuRowHasATitle() {
         let app = launch()
-        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 15))
-        app.buttons["Add"].tap()
+        XCTAssertTrue(app.openModeMenu(), "the demo model takes tools")
         let tools = app.buttons["composer.tools"]
-        XCTAssertTrue(tools.waitForExistence(timeout: 5), "the demo model takes tools")
+        XCTAssertTrue(tools.waitForExistence(timeout: 5), "a chat in Task mode has Tools in the Mode menu")
         tools.tap()
-        let chatSwitch = app.descendants(matching: .any)["composer.tools-toggle"]
-        XCTAssertTrue(chatSwitch.waitForExistence(timeout: 5))
-        assertMenuRowsHaveTitles(app, from: chatSwitch)
-
-        app.descendants(matching: .any)["composer.tool-group.device"].tap()
+        let device = app.descendants(matching: .any)["composer.tool-group.device"]
+        XCTAssertTrue(device.waitForExistence(timeout: 5), "one submenu per source group")
+        assertMenuRowsHaveTitles(app, from: device)
+        device.tap()
         let source = app.descendants(matching: .any)["composer.tool-source.device"]
         XCTAssertTrue(source.waitForExistence(timeout: 5))
         XCTAssertEqual(source.label, "Use tools on this device", "the source's own switch, not a copy of the submenu title")

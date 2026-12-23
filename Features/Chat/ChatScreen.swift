@@ -65,6 +65,7 @@ struct ChatScreen: View {
                             Button("Choose Model", systemImage: "cpu") { shell.isModelPickerPresented = true }
                                 .accessibilityIdentifier("chat.choose-model")
                         }
+                        if let chat, chat.supportsTools || chat.supportsThinking { ChatModeMenu(chat: chat) }
                         Button("Rename", systemImage: "pencil") {
                             renameText = chat?.thread?.title ?? ""
                             showsRename = true

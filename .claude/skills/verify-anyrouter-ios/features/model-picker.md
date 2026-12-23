@@ -22,7 +22,7 @@ Preconditions:
 
 - Demo launch, signed in. The pill starts on `AnyRouter` (the router picks the model).
 
-- **Open.** Tap `Model`. `app.tabsControl` appears (the segmented control that is not `composer.mode`).
+- **Open.** Tap `Model`. `app.tabsControl` appears.
 - **Tabs.** Tap `Local`: `model-row.apple/foundation` exists. Tap `AnyRouter`: cloud rows `model-row.anyrouter/<provider>/<model>` show.
 - **Filter and select.** Tap `Search models`, type `sonnet`, tap `model-row.anyrouter/anthropic/claude-sonnet-4-6`. The pill value is `Claude Sonnet 4.6`.
 - **Switch mid-conversation.** Send a message, reopen, choose `Gemini 2.5 Pro`, send another. Two `This is a demo reply.` texts exist and `chat.event.model` shows.

@@ -1,7 +1,7 @@
 import XCTest
 
-/// The chat's "..." menu beyond Rename (ChatTitleTests): the memory switch for this chat flips, and Compact conversation is
-/// there. A 20-message demo chat opens at launch.
+/// The chat's "..." menu beyond Rename (ChatTitleTests): the memory switch for this chat flips, Compact conversation is
+/// there, and Mode sets how the chat answers. A 20-message demo chat opens at launch.
 @MainActor
 final class ChatMenuTests: XCTestCase {
     func testTheMemorySwitchOfThisChatFlips() {
@@ -19,5 +19,20 @@ final class ChatMenuTests: XCTestCase {
         let after = app.element("chat.memoryOff")
         XCTAssertTrue(after.waitForExistence(timeout: 5), "the menu opens again")
         XCTAssertTrue(FlowWait.until(5) { app.words(of: after) != before }, "the switch changed from: \(before)")
+    }
+
+    func testTheModeMenuSwitchesTheChatBetweenChatAndTask() {
+        let app = XCUIApplication.launchedOnDemoData()
+        XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 20))
+        XCTAssertFalse(app.segmentedControls.firstMatch.exists, "the start page has no Chat / Task switch")
+        XCTAssertTrue(app.openModeMenu(), "More has Mode")
+        XCTAssertTrue(app.element("composer.tools").exists, "a chat in Task mode has its tools here")
+        app.element("chat.mode.chat").tap()
+
+        XCTAssertTrue(app.openModeMenu(), "the menu opens again")
+        XCTAssertFalse(app.element("composer.tools").exists, "a chat in Chat mode has no tools")
+        app.element("chat.mode.task").tap()
+        XCTAssertTrue(app.openModeMenu())
+        XCTAssertTrue(app.element("composer.tools").exists, "Task brings them back")
     }
 }

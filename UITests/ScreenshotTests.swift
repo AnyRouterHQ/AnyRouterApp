@@ -295,25 +295,33 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The + menu from the top (Camera first), its Tools submenu with this chat's switch, and the "On this device" switches.
+    /// The + menu from the top (Camera first).
     func testPlusMenu() {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
             app.buttons["Add"].tap()
             XCTAssertTrue(app.buttons["composer.add-camera"].waitForExistence(timeout: 5))
             capture("plus-menu", appearance)
+        }
+    }
+
+    /// The Mode menu of a chat (… › Mode), its Tools submenu, and the "On this device" switches.
+    func testModeMenu() {
+        forEachAppearance { app, appearance in
+            XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.openModeMenu(), "the demo model takes tools, so More has Mode")
+            capture("mode-menu", appearance)
             let tools = app.descendants(matching: .any)["composer.tools"]
-            guard tools.exists else { return XCTFail("the demo model takes tools, so Tools is in the menu") }
+            guard tools.exists else { return XCTFail("a chat in Task mode has Tools in the Mode menu") }
             tools.tap()
-            XCTAssertTrue(app.descendants(matching: .any)["composer.tools-toggle"].waitForExistence(timeout: 5))
             waitUntilHittable(app.descendants(matching: .any)["composer.tool-group.device"])
-            capture("plus-menu-tools", appearance)
+            capture("mode-menu-tools", appearance)
             let device = app.descendants(matching: .any)["composer.tool-group.device"]
             XCTAssertTrue(device.waitForExistence(timeout: 5))
             device.tap()
             XCTAssertTrue(app.descendants(matching: .any)["composer.tool-source.device"].waitForExistence(timeout: 5))
             waitUntilHittable(app.descendants(matching: .any)["composer.tool-source.device"])
-            capture("plus-menu-tools-device", appearance)
+            capture("mode-menu-tools-device", appearance)
         }
     }
 
@@ -733,7 +741,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15), "the Model button is in the chat header")
         app.buttons["Model"].tap()
         let tabs = app.tabsControl
-        XCTAssertTrue(tabs.waitForExistence(timeout: 5), "the model picker's segmented control (not \(UITestIDs.composerMode)) is up")
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5), "the model picker's segmented control is up")
         let local = tabs.buttons["Local"]
         for _ in 0..<3 where !local.isSelected {
             local.tap()

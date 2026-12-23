@@ -3,7 +3,7 @@ import XCTest
 /// Issue #83: a tap on a launcher row of an empty chat did nothing on a phone. Every visible row is tapped the way a finger
 /// does (the middle of the row, then near each edge, with the keyboard down and up) and must leave the full prompt in the
 /// field, the field focused, the keyboard up with the field above it, and nothing sent. Demo data, an empty clipboard.
-/// The launcher follows the Chat / Task switch, so every check runs in both modes and takes the rows it finds.
+/// The launcher follows the mode (Chat or Task), so every check runs in both modes and takes the rows it finds.
 @MainActor
 final class LauncherTapTests: XCTestCase {
     private enum Spot {
@@ -21,14 +21,14 @@ final class LauncherTapTests: XCTestCase {
         }
     }
 
-    /// The segment of the Chat / Task switch a run starts in. Demo data launches in Task (the demo model takes tools).
+    /// The mode a run starts in. Demo data launches in Task (the demo model takes tools).
     private enum Mode: String, CaseIterable { case task = "Task", chat = "Chat" }
 
     private func launch(_ mode: Mode) -> XCUIApplication {
         let app = XCUIApplication.launchedOnDemoData()
         XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 15), "the empty chat is up")
         let before = app.waitForStarterIDs()
-        XCTAssertTrue(app.selectMode(mode.rawValue), "the \(mode.rawValue) segment of \(UITestIDs.composerMode) is selected")
+        XCTAssertTrue(app.selectMode(mode.rawValue), "\(mode.rawValue) is chosen in the Mode menu")
         if !before.isEmpty, mode == .chat {
             // The rows change with the mode: wait until the old rows are gone before reading the new ones.
             _ = app.waitForStarterIDs(excluding: before)

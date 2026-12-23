@@ -11,7 +11,8 @@ enum UITestIDs {
     static let mentionChipPrefix = "mention.chip."
     static let sidebarHeader = "sidebar.header"
     static let hubStorage = "hub.storage"
-    static let composerMode = "composer.mode"
+    static let chatMore = "chat.more"
+    static let chatMode = "chat.mode"
     static let homeGreeting = "home.greeting"
     static let suggestionPresetPrefix = "composer.suggestion.preset."
     static let suggestionMore = "composer.suggestion.more"
@@ -45,7 +46,7 @@ extension XCUIApplication {
         return seen
     }
 
-    /// Waits for the launcher to list any starter and returns their ids. The list follows the Chat / Task switch, so no
+    /// Waits for the launcher to list any starter and returns their ids. The list follows the mode (Chat or Task), so no
     /// test names one preset id: which rows show depends on the mode and the model.
     func waitForStarterIDs(timeout: TimeInterval = 10, excluding old: [String] = []) -> [String] {
         let deadline = Date().addingTimeInterval(timeout)
@@ -57,15 +58,23 @@ extension XCUIApplication {
         return starterIDs()
     }
 
-    /// Taps a segment of the Chat / Task switch ("Chat" or "Task") until it is selected.
+    /// Opens the Mode menu of the chat (… › Mode).
+    func openModeMenu() -> Bool {
+        let more = buttons[UITestIDs.chatMore]
+        guard more.waitForExistence(timeout: 10) else { return false }
+        more.tap()
+        let mode = element(UITestIDs.chatMode)
+        guard mode.waitForExistence(timeout: 5) else { return false }
+        mode.tap()
+        return element("\(UITestIDs.chatMode).chat").waitForExistence(timeout: 5)
+    }
+
+    /// Chooses "Chat" or "Task" in the Mode menu, which closes it.
     func selectMode(_ title: String) -> Bool {
-        let segment = element(UITestIDs.composerMode).buttons[title]
-        guard segment.waitForExistence(timeout: 10) else { return false }
-        for _ in 0..<3 where !segment.isSelected {
-            segment.tap()
-            sleep(1)
-        }
-        return segment.isSelected
+        guard openModeMenu() else { return false }
+        let item = element("\(UITestIDs.chatMode).\(title.lowercased())")
+        item.tap()
+        return item.waitForNonExistence(timeout: 5)
     }
 
     func waitForKeyboard(present: Bool, timeout: TimeInterval = 5) -> Bool {

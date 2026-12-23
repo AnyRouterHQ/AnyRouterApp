@@ -63,7 +63,5 @@ enum ToolMenuLogic {
 
     static func countText(_ count: Int) -> String { "\(count) on" }
 
-    static func summary(chatOn: Bool, groups: [ToolMenuGroup]) -> String {
-        chatOn ? countText(groups.reduce(0) { $0 + $1.onCount }) : "Off"
-    }
+    static func summary(groups: [ToolMenuGroup]) -> String { countText(groups.reduce(0) { $0 + $1.onCount }) }
 }

@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The tools a chat in Task mode has, a submenu per group. Chat mode uses none of them.
 struct ComposerToolsMenu: View {
     @Bindable var model: ChatViewModel
     @Environment(AppState.self) private var app
@@ -11,30 +12,18 @@ struct ComposerToolsMenu: View {
             registry.isOn($0, modelSource: modelSource)
         }
         Menu {
-            // The root's GreenSwitchStyle forces a switch, which a menu cannot draw: each toggle came out as a titled row
-            // and two blank checkmark rows. The automatic style is the menu's own checkmark row.
-            Toggle("Use tools in this chat", isOn: Binding(
-                get: { model.toolsEnabled },
-                set: { model.setToolsEnabled($0) }
-            ))
-            .toggleStyle(.automatic)
-            .accessibilityIdentifier("composer.tools-toggle")
-            if model.toolsEnabled {
-                Section {
-                    ForEach(groups) { group in
-                        Menu {
-                            ForEach(group.sources) { entry in sourceSection(entry, titled: group.sources.count > 1) }
-                        } label: {
-                            Label { Text(group.title) } icon: { ToolSourceIcon(icon: group.icon) }
-                            Text(ToolMenuLogic.countText(group.onCount))
-                        }
-                        .accessibilityIdentifier("composer.tool-group.\(group.id)")
-                    }
+            ForEach(groups) { group in
+                Menu {
+                    ForEach(group.sources) { entry in sourceSection(entry, titled: group.sources.count > 1) }
+                } label: {
+                    Label { Text(group.title) } icon: { ToolSourceIcon(icon: group.icon) }
+                    Text(ToolMenuLogic.countText(group.onCount))
                 }
+                .accessibilityIdentifier("composer.tool-group.\(group.id)")
             }
         } label: {
-            Label("Tools", systemImage: "puzzlepiece.extension")
-            Text(ToolMenuLogic.summary(chatOn: model.toolsEnabled, groups: groups))
+            Label("Tools", systemImage: "wrench.and.screwdriver")
+            Text(ToolMenuLogic.summary(groups: groups))
         }
         .accessibilityIdentifier("composer.tools")
     }
@@ -45,6 +34,8 @@ struct ComposerToolsMenu: View {
                                              needsNetwork: entry.source.id != ToolSourceCatalog.device.id,
                                              isOffline: app.network.isOffline)
         return Section {
+            // The root's GreenSwitchStyle forces a switch, which a menu cannot draw: each toggle came out as a titled row
+            // and two blank checkmark rows. The automatic style is the menu's own checkmark row.
             Toggle(title, isOn: Binding(get: { entry.isOn }, set: { registry.setSource(entry.source, on: $0) }))
                 .toggleStyle(.automatic)
                 .accessibilityIdentifier("composer.tool-source.\(entry.id)")

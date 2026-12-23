@@ -1,6 +1,6 @@
 # Home
 
-The empty chat a user sees on a new chat: logo, greeting, a subtitle naming the model, a short list of starter rows and a Chat / Task switch above the composer.
+The empty chat a user sees on a new chat: logo, greeting, a subtitle naming the model, and a short list of starter rows above the composer.
 
 ## Sub-features
 
@@ -8,7 +8,7 @@ The empty chat a user sees on a new chat: logo, greeting, a subtitle naming the 
 - `home-tip` tapping the greeting swaps the subtitle (`home.subtitle`) for a tip.
 - `home-subtitle` names the active model, for example "Using Apple Intelligence · on device".
 - `home-starters` at most three rows (`composer.suggestion.preset.<id>`), then a More row (`composer.suggestion.more`). Tapping a row fills the composer and focuses it.
-- `home-mode` the Chat / Task switch (`composer.mode`) changes which starters show.
+- `home-mode` the mode of the chat (`chat.more`, then `chat.mode`: `chat.mode.chat` or `chat.mode.task`) changes which starters show.
 
 ## How to get to it (user POV)
 
@@ -23,11 +23,11 @@ Preconditions:
 
 - **Greeting.** Wait for `home.greeting`. The composer (`composer.input`) is on screen.
 - **Tip.** Tap `home.greeting`. The label of `home.subtitle` changes.
-- **Starters.** Flow `LauncherTapTests`: every starter row, tapped in the middle and near each edge, leaves the full prompt in the field, the field focused, the keyboard up and nothing sent. It runs in both modes. `selectMode("Task")` or `"Chat"` taps the switch.
+- **Starters.** Flow `LauncherTapTests`: every starter row, tapped in the middle and near each edge, leaves the full prompt in the field, the field focused, the keyboard up and nothing sent. It runs in both modes. `selectMode("Task")` or `"Chat"` chooses it in the Mode menu.
 - **Proof.** Journey `composer`, steps `home` and `home-tip`, then `audit(app, "home")`, in all three passes.
 
 ## Gotchas
 
-- Demo data launches in Task mode, because the demo model takes tools. The starters differ by mode, so assert that rows exist and follow the switch, not which ids appear.
+- Demo data launches in Task mode, because the demo model takes tools. The starters differ by mode, so assert that rows exist and follow the mode, not which ids appear.
 - The tip tap is not announced as a button (hint "Shows a tip"). Only the composer journey covers it.
 - The starters are a plain list, not chips. Chips (`composer.suggestion.*`) appear only inside a chat, above the field.

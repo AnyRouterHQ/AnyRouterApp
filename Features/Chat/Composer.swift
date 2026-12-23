@@ -143,11 +143,6 @@ struct Composer: View {
                 if !model.mentions.isEmpty {
                     MentionChips(mentions: model.mentions) { model.removeMention($0) }
                 }
-                if model.messages.isEmpty, model.supportsTools {
-                    ChatModePicker(isTask: Binding(get: { model.toolsEnabled }, set: { model.setToolsEnabled($0) }))
-                        // System padding above, so the switch does not crowd the suggestions over it (TestFlight feedback #76).
-                        .padding(.top)
-                }
                 HStack(alignment: .bottom, spacing: 8) {
                     // A message to a channel is text only.
                     if !isChannel { plusMenu }
@@ -424,17 +419,6 @@ struct Composer: View {
                     }
                     .accessibilityIdentifier("composer.plugins")
                 }
-            }
-            Section {
-                if model.supportsThinking {
-                    // Automatic: the root's switch style would split this menu row into blank rows.
-                    Toggle("Enable thinking", systemImage: "brain", isOn: Binding(
-                        get: { model.thinkingEnabled },
-                        set: { model.setThinkingEnabled($0) }
-                    ))
-                    .toggleStyle(.automatic)
-                }
-                if model.supportsTools { ComposerToolsMenu(model: model) }
             }
             MemoryMenu()
         } label: {
