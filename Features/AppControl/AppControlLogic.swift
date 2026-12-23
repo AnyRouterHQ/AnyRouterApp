@@ -222,10 +222,8 @@ final class AppControl {
         let change = ChangeAppTool(control: self, keys: keys, details: isSmall ? smallDetails : AppControlTool.fullDetails)
         let tools: [any BuiltInTool] = isSmall
             ? [change] : [ReadAppTool(control: self), change, EditBotTool(control: self), OpenScreenTool(control: self)]
-        // With `knowledge` the guard only looks at what leaves the device, which nothing here does.
-        let own = AgentToolHost(
-            builtIns: tools, search: nil, mcp: nil, approver: approver,
-            exfiltration: ExfiltrationGuard(userTexts: [], knowledge: { AgentKnowledge() }))
+        // Nothing here leaves the device. A question about an address would also have no card, so the reply would wait for ever.
+        let own = AgentToolHost(builtIns: tools, search: nil, mcp: nil, approver: approver, exfiltration: nil)
         return AppControlHost(base: base, own: own, control: self)
     }
 

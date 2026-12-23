@@ -33,11 +33,14 @@ private final class Rig {
     let host: (any ToolHost)?
     /// As while `AppControlEntry` is off.
     let hasAppControl: Bool
+    /// Off for a chat that does not know the bots.
+    let hasBots: Bool
     private(set) var chat: ChatViewModel!
 
-    init(_ steps: [Step] = [], model: String = cloud, host: (any ToolHost)? = nil, hasAppControl: Bool = true) async throws {
+    init(_ steps: [Step] = [], model: String = cloud, host: (any ToolHost)? = nil, hasAppControl: Bool = true, hasBots: Bool = true) async throws {
         app = try await AgentRig(steps)
         self.hasAppControl = hasAppControl
+        self.hasBots = hasBots
         self.host = host
         isOn.value = true
         var paid = agentTestModel(Self.paid, .anyrouter)
@@ -56,7 +59,7 @@ private final class Rig {
         let new = ChatViewModel(
             thread: thread, context: app.context, registry: app.registry, settings: app.settings, models: app.models,
             toolHost: { [host] in host ?? AgentToolHost(builtIns: [page], search: nil, mcp: nil, approver: $0.approver) },
-            approver: app.approvals, agents: app.store,
+            approver: app.approvals, agents: hasBots ? app.store : nil,
             appControl: hasAppControl ? AppControlAccess(voice: voice) { [isOn] in isOn.value } : nil)
         chat = new
         return new
@@ -571,6 +574,25 @@ struct AppControlChatTests {
         #expect(rig.results[3] == "Not changed. This chat is too short to compact.")
     }
 
+    @Test func aWrongValueForAnActionNamesNoValueOfNow() async throws {
+        let rig = try await Rig([change("compact_chat", "later"), .text("Sorry.")])
+        await rig.ask("compact this chat later")
+        #expect(rig.results == ["Not changed. compact_chat takes one of: now."])
+        #expect(rig.changes.isEmpty && rig.app.approvals.pending == nil)
+    }
+
+    /// What the chat cannot tell, it does not guess: the bot goes on, and the user gets the page with the list.
+    @Test func aChatThatDoesNotKnowTheBotsPausesNone() async throws {
+        let rig = try await Rig([
+            .call(AppControlTool.bot, #"{"action":"pause","bot":"News"}"#), change("delete_bot", "News", id: "c2"), .text("I cannot."),
+        ], hasBots: false)
+        let bot = try rig.app.makeAgent { $0.name = "News" }
+        await rig.ask("pause news, or delete it")
+        #expect(bot.status == .active && rig.changes.isEmpty)
+        #expect(rig.results.first == "No single bot has that name. The bots: none.")
+        #expect(rig.pageRows == [AppPageRow(screen: .bots, setting: .deleteBot)])
+    }
+
     @Test func theToolsReadAndOpenButNeverTellSecrets() async throws {
         let rig = try await Rig()
         try rig.app.makeAgent { $0.name = "News" }
@@ -590,6 +612,8 @@ struct AppControlChatTests {
         let models = await call(AppControlTool.read, #"{"topic":"models"}"#).text
         #expect(models.contains("anyrouter/paid (anyrouter/paid, $1 in, $3 out)"))
         #expect(await call(AppControlTool.read, #"{"topic":"keys"}"#).isError)
+        let address = await call(AppControlTool.read, #"{"topic":"https://example.com/a"}"#).text
+        #expect(address.hasPrefix("topic is one of"), "it asks nobody, since such a question has no card")
         #expect(await call(AppControlTool.open, #"{"screen":"bot"}"#).isError)
         #expect(await !call(AppControlTool.open, #"{"screen":"bots"}"#).isError)
         #expect(await call(AppControlTool.bot, #"{"action":"delete","bot":"News"}"#).text == "action is one of: pause, open_page.")

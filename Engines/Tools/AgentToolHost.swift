@@ -19,12 +19,13 @@ struct AgentToolHost: ToolHost {
     private let approver: (any ToolApproving)?
     /// Asks iOS for a tool's device access; without it a tool that needs one is refused.
     private let permissions: DevicePermissionBroker?
-    private let exfiltration: ExfiltrationGuard
+    private let exfiltration: ExfiltrationGuard?
     private let profile: ToolProfile
     /// Every tool the host can run, including those the profile left out of `specs`: a call to one still gets the checks.
     private let allSpecs: [ToolSpec]
 
-    /// `approver` is asked in the cases `ExfiltrationGuard` describes; without one such calls are refused.
+    /// `approver` is asked in the cases `ExfiltrationGuard` describes; without one such calls are refused. Only a host whose
+    /// tools all stay on the device may have no guard.
     init(
         builtIns: [any BuiltInTool],
         search: (match: WebSearchBinding.Match, client: MCPClient)?,
@@ -35,7 +36,7 @@ struct AgentToolHost: ToolHost {
         searchTimeout: Double = 45,
         approver: (any ToolApproving)? = nil,
         permissions: DevicePermissionBroker? = nil,
-        exfiltration: ExfiltrationGuard = ExfiltrationGuard(userTexts: []),
+        exfiltration: ExfiltrationGuard? = ExfiltrationGuard(userTexts: []),
         profile: ToolProfile = .full,
         pick: ToolPick? = nil
     ) {
@@ -102,7 +103,7 @@ struct AgentToolHost: ToolHost {
         }
         guard let spec = allSpecs.first(where: { $0.name == call.name }), spec.isReadOnly,
             let arguments = MCPToolHost.arguments(from: call.argumentsJSON),
-            let concern = await exfiltration.concern(
+            let concern = await exfiltration?.concern(
                 in: arguments, query: ToolSourceCatalog.queryArgument(forTool: call.name).flatMap { arguments[$0]?.string },
                 leavesDevice: builtIns[call.name]?.needsNetwork ?? true)
         else { return nil }
