@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A capsule over the chat while a model downloads. The download is a background `URLSession`, so leaving
+/// A glass button over the chat while a model downloads. The download is a background `URLSession`, so leaving
 /// Local Models does not stop it. Tap opens Local Models again.
 struct DownloadProgressBanner: View {
     @Environment(AppState.self) private var app
@@ -17,25 +17,42 @@ struct DownloadProgressBanner: View {
             Button {
                 shell.open(.hub, closeSidebar: true)
             } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "arrow.down.circle")
-                    Text(banner.title)
-                        .font(.subheadline.weight(.semibold))
-                        .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Text(banner.detail)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                // One line when it fits, else the detail under the title: at large text the title was cut to "Dow…".
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.down.circle")
+                        title(banner)
+                        Spacer(minLength: 8)
+                        detail(banner)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        title(banner)
+                        detail(banner)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
+                .foregroundStyle(.primary)
+                .frame(minHeight: 30)
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.plain)
-            .glassEffect(.regular, in: .capsule)
+            .buttonStyle(.glass)
+            .buttonBorderShape(.roundedRectangle(radius: ARTheme.radiusXL))
+            .frame(minHeight: 44)
+            // It sits in the top bar, so like the system's bars it stops growing; the chat under it keeps its room.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             .padding(.horizontal)
             .padding(.bottom, 4)
             .accessibilityIdentifier("download.banner")
         }
+    }
+
+    private func title(_ banner: DownloadBanner) -> some View {
+        Text(banner.title).font(.subheadline.weight(.semibold))
+    }
+
+    private func detail(_ banner: DownloadBanner) -> some View {
+        Text(banner.detail).font(.subheadline).foregroundStyle(.secondary)
     }
 }
 
