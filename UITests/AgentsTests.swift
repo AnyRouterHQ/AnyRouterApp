@@ -158,6 +158,8 @@ final class AgentsTests: XCTestCase {
         own.tap()
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "an alert asks what to remember")
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "the field has the keyboard without a tap")
         field.typeText("No flights before nine")
         app.alerts.buttons["Save"].tap()
         XCTAssertTrue(app.labelled(containing: "No flights before nine").waitForExistence(timeout: 5), "the memory is listed")
