@@ -124,7 +124,7 @@ final class ChromeTests: XCTestCase {
         app.descendants(matching: .any)["composer.tool-group.device"].tap()
         let source = app.descendants(matching: .any)["composer.tool-source.device"]
         XCTAssertTrue(source.waitForExistence(timeout: 5))
-        XCTAssertEqual(source.label, "Use On this device tools", "the source's own switch, not a copy of the submenu title")
+        XCTAssertEqual(source.label, "Use tools on this device", "the source's own switch, not a copy of the submenu title")
         let toolRows = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "composer.tool.builtin/")).allElementsBoundByIndex
         XCTAssertFalse(toolRows.isEmpty, "the device's tools are listed")

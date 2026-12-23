@@ -56,6 +56,11 @@ enum ToolMenuLogic {
         }
     }
 
+    /// The title of a source's own switch. The device's source is named by a place, which does not fit in front of "tools".
+    static func switchTitle(_ source: ToolSource) -> String {
+        source.id == ToolSourceCatalog.device.id ? "Use tools on this device" : "Use \(source.title) tools"
+    }
+
     static func countText(_ count: Int) -> String { "\(count) on" }
 
     static func summary(chatOn: Bool, groups: [ToolMenuGroup]) -> String {

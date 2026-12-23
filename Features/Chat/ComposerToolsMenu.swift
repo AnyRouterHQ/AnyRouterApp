@@ -41,7 +41,7 @@ struct ComposerToolsMenu: View {
 
     private func sourceSection(_ entry: ToolMenuSource, titled: Bool) -> some View {
         let registry = app.tools
-        let title = OfflineLogic.sourceTitle("Use \(entry.source.title) tools",
+        let title = OfflineLogic.sourceTitle(ToolMenuLogic.switchTitle(entry.source),
                                              needsNetwork: entry.source.id != ToolSourceCatalog.device.id,
                                              isOffline: app.network.isOffline)
         return Section {

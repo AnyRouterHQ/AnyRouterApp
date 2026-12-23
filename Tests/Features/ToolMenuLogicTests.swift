@@ -16,6 +16,11 @@ struct ToolMenuLogicTests {
                               schema: "{}", needsApproval: false, enabled: on)
     }
 
+    @Test func aSwitchNamesItsSource() {
+        #expect(ToolMenuLogic.switchTitle(ToolSourceCatalog.device) == "Use tools on this device")
+        #expect(ToolMenuLogic.switchTitle(ToolSourceCatalog.exa) == "Use Exa tools")
+    }
+
     @Test func sourcesFallIntoDeviceAnyRouterAndCustomSubmenus() {
         let sources = [ToolSourceCatalog.device, ToolSourceCatalog.exa, ToolSourceCatalog.deepWiki,
                        ToolSourceCatalog.anyRouter, ToolSourceCatalog.custom(custom)]
