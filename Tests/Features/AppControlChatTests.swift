@@ -31,10 +31,13 @@ private final class Rig {
     let isOn = Flag()
     let pages = Counter()
     let host: (any ToolHost)?
+    /// As while `AppControlEntry` is off.
+    let hasAppControl: Bool
     private(set) var chat: ChatViewModel!
 
-    init(_ steps: [Step] = [], model: String = cloud, host: (any ToolHost)? = nil) async throws {
+    init(_ steps: [Step] = [], model: String = cloud, host: (any ToolHost)? = nil, hasAppControl: Bool = true) async throws {
         app = try await AgentRig(steps)
+        self.hasAppControl = hasAppControl
         self.host = host
         isOn.value = true
         var paid = agentTestModel(Self.paid, .anyrouter)
@@ -53,8 +56,8 @@ private final class Rig {
         let new = ChatViewModel(
             thread: thread, context: app.context, registry: app.registry, settings: app.settings, models: app.models,
             toolHost: { [host] in host ?? AgentToolHost(builtIns: [page], search: nil, mcp: nil, approver: $0.approver) },
-            approver: app.approvals, agents: app.store)
-        new.appControl = AppControlAccess(voice: voice) { [isOn] in isOn.value }
+            approver: app.approvals, agents: app.store,
+            appControl: hasAppControl ? AppControlAccess(voice: voice) { [isOn] in isOn.value } : nil)
         chat = new
         return new
     }
@@ -219,6 +222,20 @@ struct AppControlChatTests {
         #expect(rig.chat.model?.id == Rig.paid)
         #expect(rig.theme == .system, "only the call that waited may run then")
         #expect(rig.results.last == AppControl.onlyWaitingText)
+    }
+
+    /// A chat that nobody looks at is dropped. Its screen makes a new one, as after a launch.
+    @Test func aQuestionThatWaitedIsAskedAgainInAChatThatIsMadeAnew() async throws {
+        let rig = try await Rig([change("chat_model", Rig.paid), .text("Done.")])
+        try await rig.askUntilCard("use another model")
+        let left = try #require(rig.chat)
+        left.leave()
+        #expect(await waitUntil { left.phase == .idle })
+        rig.open(left.thread)
+        #expect(await waitUntil { rig.asked != nil })
+        #expect(rig.asked?.new.value == Rig.paid)
+        await rig.answer(.allowOnce)
+        #expect(rig.chat.model?.id == Rig.paid && rig.changes.map(\.state) == [.done])
     }
 
     @Test func aChatThatWasLeftAsksForEveryChange() async throws {

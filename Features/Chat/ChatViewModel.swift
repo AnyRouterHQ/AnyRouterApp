@@ -90,8 +90,8 @@ final class ChatViewModel {
     @ObservationIgnored private var toolWait: (replyID: UUID, task: Task<Void, Never>)?
     /// The call the user was asked about last.
     @ObservationIgnored var askedCallID: String?
-    /// Lets the user change the app by asking in this chat. Only the chat screen sets it, so no other chat can.
-    @ObservationIgnored var appControl: AppControlAccess?
+    /// Lets the user change the app by asking in this chat. Only the chat screen gives it, so no other chat can.
+    @ObservationIgnored let appControl: AppControlAccess?
 
     init(thread: ThreadRecord?, newChatID: UUID = UUID(), context: ModelContext, registry: ModelRegistry,
          settings: AppSettings, models: ModelStore,
@@ -106,6 +106,7 @@ final class ChatViewModel {
          drafts: ChatDraftStore? = nil,
          agents: AgentStore? = nil,
          channel: ChannelChat? = nil,
+         appControl: AppControlAccess? = nil,
          save: @escaping (ModelContext) throws -> Void = { try $0.save() },
          now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
         self.save = save
@@ -118,6 +119,7 @@ final class ChatViewModel {
         }
         self.agents = agents
         self.channel = channel
+        self.appControl = appControl
         self.isOnline = isOnline
         self.skipsToolsOffline = skipsToolsOffline
         self.connectTools = connectTools

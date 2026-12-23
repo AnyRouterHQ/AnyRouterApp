@@ -197,6 +197,11 @@ struct ChatScreen: View {
     }
 
     private func makeChat(_ thread: ThreadRecord?, newChatID: UUID) -> ChatViewModel {
+        // Given to the chat at once: a question that waited for the user goes on as soon as the chat is made.
+        let appControl = AppControlEntry.isShown
+            ? AppControlAccess(voice: app.voice.settings) { [app] in
+                app.tools.isOn(ToolSourceCatalog.device) && app.tools.isBuiltInEnabled(AppControlTool.change)
+            } : nil
         let model = ChatViewModel(thread: thread, newChatID: newChatID, context: context, registry: registry,
                                   settings: settings, models: models,
                                   toolHost: { [app] context in
@@ -215,7 +220,8 @@ struct ChatScreen: View {
                                           await app.tools.preSearch(query: query, approver: app.toolApprovals, context: context)
                                       }),
                                   drafts: .shared,
-                                  agents: app.agents)
+                                  agents: app.agents,
+                                  appControl: appControl)
         // "Read replies aloud" reads the end of a reply from here, also when a queued message starts the next one at once.
         model.onReplyEnded = { [app] id, text in
             guard app.voice.settings.readRepliesAloud else { return }
@@ -224,11 +230,6 @@ struct ChatScreen: View {
         model.generatesTitles = true
         model.embedder = OnDeviceEmbedder.shared
         model.subagentsEnabled = { [app] in app.tools.isBuiltInEnabled(SubagentLogic.toolName) }
-        if AppControlEntry.isShown {
-            model.appControl = AppControlAccess(voice: app.voice.settings) { [app] in
-                app.tools.isOn(ToolSourceCatalog.device) && app.tools.isBuiltInEnabled(AppControlTool.change)
-            }
-        }
         model.toolRouter = { [app] question, names in
             guard app.account.state.isSignedIn else { return nil }
             guard let headline = await app.decisions.pickTool(question: question, names: names) else { return nil }
