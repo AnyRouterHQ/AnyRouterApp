@@ -94,6 +94,8 @@ private struct PadShell: View {
 private struct PhoneShell: View {
     @Environment(ShellModel.self) private var shell
     @Environment(AppState.self) private var app
+    /// Nil shows the gear.
+    @State private var accountIcon: UIImage?
 
     var body: some View {
         TabView(selection: Bindable(shell).selectedTab) {
@@ -103,11 +105,30 @@ private struct PhoneShell: View {
                     .badge(app.agents.waitingCountWithChannels)
             }
             Tab(RootTab.apps.title, systemImage: RootTab.apps.systemImage, value: RootTab.apps) { AppsSheet(isTab: true) }
-            Tab(RootTab.settings.title, systemImage: RootTab.settings.systemImage, value: RootTab.settings) {
+            Tab(value: RootTab.settings) {
                 SettingsScreen(showsClose: false)
+            } label: {
+                Label {
+                    Text(RootTab.settings.title)
+                } icon: {
+                    if let accountIcon { Image(uiImage: accountIcon) } else { Image(systemName: RootTab.settings.systemImage) }
+                }
             }
         }
         .onChange(of: shell.sidebarToggleRequest) { shell.toggleChatAndList() }
+        .task(id: app.account.state) {
+            if app.account.state.isSignedIn, app.account.summary == nil { await app.account.refreshSummary() }
+        }
+        .task(id: icon) { await drawAccountIcon() }
+    }
+
+    private var icon: AccountTabIconLogic.Icon { AccountTabIconLogic.icon(app.account.state, app.account.summary) }
+
+    private func drawAccountIcon() async {
+        guard case .person(let initials, let picture) = icon else { return accountIcon = nil }
+        accountIcon = AccountTabIcon.initials(initials)
+        guard let picture, let image = await AccountTabIcon.picture(picture), !Task.isCancelled else { return }
+        accountIcon = image
     }
 }
 
