@@ -1,5 +1,50 @@
 # Changelog
 
+## [0.1.21](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.20...v0.1.21) (2026-12-25)
+
+
+### Features
+
+* **app:** ask before the first message to Apple's cloud model ([0d34a76](https://github.com/AnyRouterHQ/AnyRouterApp/commit/0d34a7658f5994db3e84d2474d3e6fb46d63a97d))
+* **app:** bots answer short and know their schedules ([a9126ef](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a9126efdce4129bae75e034a4eb28078e9731e21))
+* **app:** move Models from the tab bar into Settings ([58fe342](https://github.com/AnyRouterHQ/AnyRouterApp/commit/58fe342f93b234cba12735796f768f47ca68fadf))
+* **app:** say when a bot has finished a run in the background ([fac6a0d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/fac6a0de2badfe91721e9605ae5042ac05416b6d))
+* **app:** show the account on the Settings tab ([29ea0d0](https://github.com/AnyRouterHQ/AnyRouterApp/commit/29ea0d02e89a375bc760efd5e72f975ee7335d18))
+* **ui:** iPad sidebar with the areas, every chat, search and the account ([8ad0c82](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8ad0c82f7e99b517c1fd74f6177390f86632ca4e))
+* **ui:** lists beside the iPad sidebar are a 640 pt column ([7d487b0](https://github.com/AnyRouterHQ/AnyRouterApp/commit/7d487b05fcf54d9174ecd99c7c4f58398a495224))
+* **ui:** one activity line for the thought and the tools of a reply ([d0f11d9](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d0f11d9a98a55c034efa327fe13b82a58bcf457e))
+* **ui:** one sign-in card on the signed-out pages ([f93ad16](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f93ad164293cb252dbf987b52e525d47821b2dfe))
+* **ui:** search the chat list in the list itself ([c486311](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c48631135c1fed218cbba5fecc5e566ca1b7a4cb))
+* **ui:** Settings in three short groups, with an account page and a Haptics switch ([fa45492](https://github.com/AnyRouterHQ/AnyRouterApp/commit/fa45492a3c702929a433387addc74ebfabd84f00))
+* **ui:** the + menu is Photos, Camera, Files, Tools and More ([519691a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/519691afebe022d3dc43b029385e1534d08abfb9))
+* **ui:** the first launch opens straight into a chat ([790fb09](https://github.com/AnyRouterHQ/AnyRouterApp/commit/790fb09479d2b1ae3d5125b1e0385e74f2a9c7b6))
+* **ui:** the model picker has three scopes, Cloud, On-device and Local ([1dba2be](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1dba2be863ea537436cd1017f23d363ca9a4478f))
+* **ui:** the Models tab shows this device, downloads with pause, then Hugging Face ([639a0e5](https://github.com/AnyRouterHQ/AnyRouterApp/commit/639a0e5d0e0bfacb2b6c4ffeffcb046dccf793ac))
+* **ui:** the pointer highlights the rows of a reply that open ([34de85f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/34de85f99301d77574a16fa99b08ffd83dd74b87))
+
+
+### Bug Fixes
+
+* **app:** ask before every first send to a cloud model ([5965f0a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5965f0a6b571a5603f468f77c256b1595772cf18))
+* **app:** ask before the first decision goes to AnyRouter ([a448340](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a448340e3210b8c16d76709b18a5695e54936aa7))
+* **app:** keep the account picture out of the web cache ([37d3583](https://github.com/AnyRouterHQ/AnyRouterApp/commit/37d35833294f5c162060d1b684c7f1a73c28e4ac))
+* **app:** keep the finished-run note passive and clear it when the app opens ([f273b2e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f273b2ed820fea90bbec795a537e9c26b4a89496))
+* **app:** make a warning the button that fixes it ([1520a9d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1520a9dcd4558719f06aa35646c2126a11e8cedb))
+* **auth:** keep no new session beside an old key ([8033156](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8033156348a6dc679d8647fccd19bad3a4b20c40))
+* **auth:** let a sign-out win over a late key ([a922402](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a922402a914b330388324e0ba2fdcd81f5b52ebb))
+* **auth:** let a sign-out win over a silent renewal ([1a53bba](https://github.com/AnyRouterHQ/AnyRouterApp/commit/1a53bbaf9118cbfaa99836aa51c8e3dae45a7600))
+* **ui:** Cmd K over an iPad area, and the keyboard in an upright window ([e083d76](https://github.com/AnyRouterHQ/AnyRouterApp/commit/e083d7640c0c89202fcc6daf83a2cd56011004fb))
+* **ui:** keep an unfinished Extract or Paper on iPad ([a5d343b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a5d343bae6d9beb01d15c68caa1926aa63dd85eb))
+* **ui:** keep the system margin where a list is only just wider ([ec217ec](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ec217ecbd1855fc8c27c165a8fb865b33850a112))
+* **ui:** Private Cloud Compute is a cloud model everywhere ([f5b79e3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/f5b79e303691a328e7a7e5cbaa48bc268f63b93e))
+* **ui:** the start buttons stay at the largest text sizes ([b6878b9](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b6878b9e1ab2162fcd3d16aff8e9cf3d6dec124f))
+* **ui:** the start buttons wait for every model list ([126a62d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/126a62dcb01cfcb71743ae79e4e6eaec2bd89ba0))
+
+
+### Refactoring
+
+* **ui:** the shell no longer tracks a sidebar drawer ([3806895](https://github.com/AnyRouterHQ/AnyRouterApp/commit/38068954ce761073af6bad160f30f4a60b9bcd35))
+
 ## [0.1.20](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.19...v0.1.20) (2026-12-25)
 
 
