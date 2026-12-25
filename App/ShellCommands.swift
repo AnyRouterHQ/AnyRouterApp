@@ -12,8 +12,7 @@ struct ShellCommands: Commands {
             Button("New Chat") { shell?.newChat() }
                 .keyboardShortcut("n")
                 .disabled(shell == nil)
-        }
-        CommandGroup(after: .textEditing) {
+            // Not after `.textEditing`: that group goes away with the system's Find (`AppDelegate`).
             Button("Find Chats") { shell?.presentSearch() }
                 .keyboardShortcut("f")
                 .disabled(shell == nil)
