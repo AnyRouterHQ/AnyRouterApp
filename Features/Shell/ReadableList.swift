@@ -4,9 +4,10 @@ enum ReadableListLogic {
     /// The list of an area is a column of this width in the middle.
     static let listWidth: CGFloat = 640
 
-    /// The margin on each side of a list, nil where the system's own is enough.
+    /// The margin on each side of a list, nil where it would be smaller than the system's own.
     static func listMargin(in width: CGFloat) -> CGFloat? {
-        width > listWidth ? (width - listWidth) / 2 : nil
+        let margin = (width - listWidth) / 2
+        return margin > 20 ? margin : nil
     }
 }
 
