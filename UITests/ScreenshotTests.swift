@@ -861,11 +861,10 @@ final class ScreenshotTests: XCTestCase {
 
     func testHub() {
         forEachAppearance { app, appearance in
-            // The sidebar has no hub entry any more: Settings > Models > Local Models.
-            open(app, footer: "Settings")
-            let manage = button(app, containing: "Local Models")
-            scrollTo(manage, in: app)
-            manage.tap()
+            // Not through Settings: on iPad its sheet leaves the sidebar open, and the account there shows the credit
+            // (an App Store picture shows no prices).
+            showSidebar(app)
+            tapRow(UIDevice.current.userInterfaceIdiom == .phone ? app.tabBars.buttons["Models"] : app.buttons["sidebar-models"])
             XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
             capture("hub", appearance)
         }
