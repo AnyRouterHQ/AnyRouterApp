@@ -47,7 +47,8 @@ final class AccessibilityAuditTests: XCTestCase {
             reason: "the system search field: both words are whole at the largest size"),
         FalseAlarm(
             screens: modelPickerTabs, appearance: "dark", kind: "Contrast failed",
-            element: "label=Search models type=45", reason: "the system search field: its prompt measures 6.4:1"),
+            element: "label=Search models type=45",
+            reason: "the system search field's own placeholder: 3.2:1 on iOS 27. The system sets that colour, not the app"),
         FalseAlarm(
             screens: modelPickerTabs, appearance: "dark", kind: "Contrast failed",
             element: "label=Model type=48", reason: "the system sheet title: white on dark, 17:1"),
@@ -86,7 +87,7 @@ final class AccessibilityAuditTests: XCTestCase {
         FalseAlarm(
             screens: ["hub"], kind: "Contrast failed", element: "label=Voice type=48 frame=(34.33333206176758, 850.",
             reason: "under the tab bar, where the system fades the list out; a person scrolls to it"),
-        // Pictures of run 51800262980: these rows lie wholly under the tab bar.
+        // Pictures of run 51800262980: these rows are partly covered by the tab bar, or lie below it.
         FalseAlarm(
             screens: ["hub"], kind: "Contrast failed", element: "label=Browse all models type=48 frame=(34.33333206176758, 779.",
             reason: "under the tab bar, where the system fades the list out; a person scrolls to it"),

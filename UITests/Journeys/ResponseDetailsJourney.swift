@@ -53,7 +53,7 @@ final class ResponseDetailsJourney: JourneyCase {
         XCTAssertTrue(share.waitForExistence(timeout: 5), "the menu opens")
         let offers = app.buttons["Details"].exists
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
-        XCTAssertTrue(waitGone(share, timeout: 5), "the menu closes")
+        XCTAssertTrue(share.waitForNonExistence(timeout: 10), "the menu closes")
         return offers
     }
 

@@ -106,7 +106,8 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(run.waitForExistence(timeout: 10))
         XCTAssertTrue(wait { run.isEnabled }, "the document is there")
         run.tap()
-        // The result is below the fold of a short window, and a lazy form has no row in the tree until it is scrolled to.
+        XCTAssertTrue(app.buttons["extract-field-Merchant"].waitForExistence(timeout: 10), "the result shows")
+        // Later rows are below the fold of a short window, and a lazy form has no row in the tree until it is scrolled to.
         let total = app.buttons["extract-field-Total"]
         let bar = app.navigationBars["Extract"]
         app.scrollPage(under: bar, until: total)
