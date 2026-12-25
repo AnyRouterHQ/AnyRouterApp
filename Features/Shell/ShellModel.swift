@@ -56,6 +56,7 @@ final class ShellModel {
     private(set) var extractSeed: ExtractSeed?
     private(set) var decisionDraft: String?
     var isModelPickerPresented = false
+    @ObservationIgnored private var choosesModelOnAppear = false
     /// Browse models wants the hub. The hub opens from the picker's dismiss, not in the same turn: a second sheet
     /// started while the picker is still up is dropped, so the tap looks dead.
     var openHubAfterPicker = false
@@ -221,10 +222,26 @@ final class ShellModel {
         }
     }
 
-    /// The keyboard command that chooses a model. The picker hangs on the chat, so the chat comes back first.
+    private var isChatShown: Bool {
+        guard hasSettingsTab else { return padArea == nil }
+        return selectedTab == .bots ? agentPath.last?.isChat == true : selectedTab == .chats && isChatOpen
+    }
+
+    /// The keyboard command that chooses a model. The picker hangs on the chat, so a chat that is not shown comes back
+    /// first and presents the picker when it is on screen. Under a sheet there is nothing to hang it on.
     func chooseModel() {
-        showOpenChat()
-        isModelPickerPresented = true
+        guard routeSheet == nil, !isSettingsPresented else { return }
+        if isChatShown {
+            isModelPickerPresented = true
+        } else {
+            choosesModelOnAppear = true
+            showOpenChat()
+        }
+    }
+
+    func takeChooseModelRequest() -> Bool {
+        defer { choosesModelOnAppear = false }
+        return choosesModelOnAppear
     }
 
     private func showOpenChat() {
@@ -232,7 +249,6 @@ final class ShellModel {
             select(threadID: selectedThreadID)
         } else {
             showChat()
-            routeSheet = nil
         }
     }
 

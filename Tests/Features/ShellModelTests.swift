@@ -303,13 +303,38 @@ struct ShellModelTests {
     /// The picker hangs on the chat, so over an area the command did nothing until the user went back.
     @Test func chooseModelBringsTheChatBackFirst() {
         let shell = ShellModel(), id = UUID()
-        shell.pick(.area(.apps))
         shell.chooseModel()
-        #expect(shell.padArea == nil && shell.isModelPickerPresented)
+        #expect(shell.isModelPickerPresented)
+        shell.isModelPickerPresented = false
         shell.select(threadID: id)
         shell.pick(.area(.apps))
         shell.chooseModel()
         #expect(shell.padArea == nil && shell.selectedThreadID == id)
+        #expect(!shell.isModelPickerPresented, "the chat presents it once it is on screen")
+        let asked = shell.takeChooseModelRequest(), askedAgain = shell.takeChooseModelRequest()
+        #expect(asked && !askedAgain)
+    }
+
+    @Test func chooseModelInTheTabs() {
+        let (shell, chat) = shellWithBot()
+        shell.selectedTab = .models
+        shell.chooseModel()
+        let asked = shell.takeChooseModelRequest()
+        #expect(asked && shell.selectedTab == .chats && shell.isChatOpen)
+        shell.select(threadID: chat)
+        shell.chooseModel()
+        #expect(shell.isModelPickerPresented, "a bot's chat is a chat too")
+    }
+
+    @Test func chooseModelWaitsForNoSheet() {
+        let shell = ShellModel()
+        shell.open(.hub)
+        shell.chooseModel()
+        #expect(!shell.isModelPickerPresented && shell.isHubPresented)
+        shell.open(.chat)
+        shell.presentSettings()
+        shell.chooseModel()
+        #expect(!shell.isModelPickerPresented)
     }
 
     @Test(arguments: [(.bots, .bots), (.apps, .apps), (.artifacts, .apps), (.models, .models)] as [(PadArea, RootTab)])

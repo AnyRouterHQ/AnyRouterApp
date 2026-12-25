@@ -102,7 +102,11 @@ struct ChatScreen: View {
             prepare()
             applyInbound()
         }
-        .onAppear { isShown = true }
+        .onAppear {
+            isShown = true
+            // A popover presented in the turn its chat appears is dropped.
+            if shell.takeChooseModelRequest() { Task { @MainActor in shell.isModelPickerPresented = true } }
+        }
         .onDisappear {
             isShown = false
             OpenChatsStore.shared.close(screen: screenID)

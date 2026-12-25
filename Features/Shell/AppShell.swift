@@ -69,7 +69,12 @@ private struct PadShell: View {
         } detail: {
             Detail()
         }
-        .onGeometryChange(for: Bool.self) { PadLayoutLogic.isNarrow($0.size) } action: { isNarrow = $0 }
+        // With the safe area, or the keyboard would make an upright window look wide.
+        .onGeometryChange(for: Bool.self) {
+            let insets = $0.safeAreaInsets
+            return PadLayoutLogic.isNarrow(CGSize(
+                width: $0.size.width + insets.leading + insets.trailing, height: $0.size.height + insets.top + insets.bottom))
+        } action: { isNarrow = $0 }
         // A toggle made in one shape of window is not carried into the other: turning the iPad gives the default back.
         .onChange(of: isNarrow) { visibility = isNarrow ? .detailOnly : .automatic }
         // In a narrow window the sidebar is over the chat, so a pick closes it.

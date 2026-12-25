@@ -152,6 +152,13 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.typeKey("k", modifierFlags: .command)
         XCTAssertTrue(app.popovers.firstMatch.waitForExistence(timeout: 5), "Cmd K opens the picker")
+
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        XCTAssertTrue(wait { !app.popovers.firstMatch.exists })
+        app.buttons["sidebar-apps"].tap()
+        XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10))
+        app.typeKey("k", modifierFlags: .command)
+        XCTAssertTrue(app.popovers.firstMatch.waitForExistence(timeout: 8), "over an area it brings the chat back first")
     }
 
     func testSettingsIsAFormSheetNotFullWidth() {

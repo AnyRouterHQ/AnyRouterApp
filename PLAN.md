@@ -250,7 +250,7 @@ Ids are stable. Delete a line when the task is done.
 
 **Design Direction A** (iPhone is on tabs; what is left)
 - DA5 Account page: the last-7-days chart. It needs usage per day, which the app does not read from the server. The rest of DA5 is built (no Add Credits, D37).
-- DA7 iPad, what is left: Bots in three columns (PD-03: the list stays beside the chat) and a channel with its plan beside it (PD-07, with Channels).
+- DA7 iPad, what is left: Bots in three columns (PD-03: the list stays beside the chat) and a channel with its plan beside it (PD-07, with Channels). Extract and Paper keep their work in the screen, so on iPad picking a chat, or a tapped notification, drops an unfinished one without asking; the tabs of the iPhone keep it.
 
 **Release and CI**
 - IAP1 Top up AnyRouter credits with an in-app purchase (StoreKit 2 consumables, server-side receipt check on anyrouter.dev, restore not needed for consumables). It becomes the out-of-credits fix in `ModelUnavailableReason` and the reply failure's action (D37).
