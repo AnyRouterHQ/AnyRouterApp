@@ -140,7 +140,8 @@ struct AgentTaskRunnerTests {
         await chat.finishReplying()
         let asked = try #require(rig.script.requests.last?.prompt.messages.last?.content)
         #expect(asked.contains(AgentTaskLogic.noteHeading) && asked.contains("“Find lunch”: Done"))
-        #expect(OutsideText.isRead(in: try #require(chat.thread)), "the words of a task may come from a page")
+        let thread = try #require(chat.thread)
+        #expect(OutsideText.isRead(in: thread), "the words of a task may come from a page")
     }
 
     // MARK: - Asking first
@@ -153,10 +154,12 @@ struct AgentTaskRunnerTests {
         #expect(rig.store.agentsWaitingHere == [agent.id] && rig.store.waitingTask(of: agent.id)?.id == task.id && rig.store.tasksThatNeedTheUser == 1)
         await #expect(throws: AgentStoreError.waitsForAnswer) { _ = try await rig.runner.goOn(withTask: task.id, asking: .typed("Go")) }
 
+        #expect(rig.store.isParked(task.id))
         let page = openPage(rig, task)
         let isAsked = await waitUntil { rig.approvals.pending != nil }
         try #require(isAsked)
         #expect(rig.approvals.pending?.request.botName == "Bot")
+        #expect(rig.store.state(of: task.id) == .needsApproval && !rig.store.isParked(task.id), "the card is up")
         rig.approvals.resolveCurrent(.allowOnce)
         await page.finishReplying()
         #expect(rig.store.state(of: task.id) == .done && rig.sent.next() == 3 && page.messages.last?.content == "It is sent")
@@ -216,7 +219,7 @@ struct AgentTaskRunnerTests {
         let task = try await start(rig, agent)
         try rig.store.deleteAgentTask(task.id)
         try rig.store.deleteAgentTask("none")
-        #expect(rig.store.taskItems.isEmpty && rig.store.state(of: "none") == .stopped)
+        #expect(rig.store.taskItems.isEmpty && rig.store.state(of: "none") == .stopped && !rig.store.isParked("none"))
         #expect(try rig.context.fetchCount(FetchDescriptor<ThreadRecord>()) == 0)
         #expect(rig.store.runs(for: agent.id).count == 1, "the history of the bot stays")
     }

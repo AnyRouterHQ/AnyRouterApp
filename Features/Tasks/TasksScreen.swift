@@ -35,12 +35,8 @@ struct TasksTab: View {
 struct TasksScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
-    @State private var text = ""
-    /// The bot that does the next task. Nil until the user picks one.
-    @State private var chosenBot: String?
     /// Nil shows every bot.
     @State private var filter: String?
-    @State private var isStarting = false
     @State private var failure: String?
 
     var body: some View {
@@ -61,8 +57,8 @@ struct TasksScreen: View {
             }
             .listStyle(.plain)
             .readableList()
+            .accessibilityIdentifier("tasks.list")
         }
-        .accessibilityIdentifier("tasks.list")
         .overlay { if sections.isEmpty { empty(hasBots: !bots.isEmpty) } }
         .navigationTitle("Tasks")
         .toolbar {
@@ -72,7 +68,7 @@ struct TasksScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if let bot = AgentTaskLogic.bot(for: chosenBot, among: bots) { field(bot, bots) }
+            if !bots.isEmpty { TaskAddBar(bots: bots, failure: $failure) }
         }
         .failureAlert($failure)
     }
@@ -130,23 +126,50 @@ struct TasksScreen: View {
         .accessibilityIdentifier("tasks.filter")
     }
 
-    private func field(_ bot: AgentInstanceRecord, _ bots: [AgentInstanceRecord]) -> some View {
-        TaskField(text: $text, prompt: "Add a task", canSend: !isStarting, send: { add(for: bot.id) }) {
-            Menu {
-                Picker("Bot", selection: Binding(get: { bot.id }, set: { chosenBot = $0 })) {
-                    ForEach(bots) { Text($0.name).tag($0.id) }
-                }
-            } label: {
-                HStack(spacing: 4) {
-                    Text(bot.name)
-                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
-                }
-                .font(.subheadline)
-                .frame(minHeight: 44)
+    private func empty(hasBots: Bool) -> some View {
+        ContentUnavailableView {
+            Label("No tasks yet", systemImage: RootTab.tasks.systemImage)
+        } description: {
+            Text(hasBots ? "Add a task below, or ask a bot in its chat." : "A bot does the tasks. Make one first.")
+        } actions: {
+            if !hasBots {
+                Button("Open Bots") { shell.openAgents([]) }.buttonStyle(.bordered).accessibilityIdentifier("tasks.open-bots")
             }
-            .accessibilityLabel("Bot for this task")
-            .accessibilityValue(bot.name)
-            .accessibilityIdentifier("tasks.bot")
+        }
+    }
+}
+
+/// Its own view, so a typed letter does not read the list again.
+private struct TaskAddBar: View {
+    let bots: [AgentInstanceRecord]
+    @Binding var failure: String?
+
+    @Environment(AppState.self) private var app
+    @State private var text = ""
+    /// The bot that does the next task. Nil until the user picks one.
+    @State private var chosenBot: String?
+    @State private var isStarting = false
+
+    var body: some View {
+        if let bot = AgentTaskLogic.bot(for: chosenBot, among: bots) {
+            let (id, name) = (bot.id, bot.name)
+            TaskField(text: $text, prompt: "Add a task", canSend: !isStarting, send: { add(for: id) }) {
+                Menu {
+                    Picker("Bot", selection: Binding(get: { id }, set: { chosenBot = $0 })) {
+                        ForEach(bots) { Text($0.name).tag($0.id) }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(name)
+                        Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    }
+                    .font(.subheadline)
+                    .frame(minHeight: 44)
+                }
+                .accessibilityLabel("Bot for this task")
+                .accessibilityValue(name)
+                .accessibilityIdentifier("tasks.bot")
+            }
         }
     }
 
@@ -163,18 +186,6 @@ struct TasksScreen: View {
                 failure = error.localizedDescription
             }
             isStarting = false
-        }
-    }
-
-    private func empty(hasBots: Bool) -> some View {
-        ContentUnavailableView {
-            Label("No tasks yet", systemImage: RootTab.tasks.systemImage)
-        } description: {
-            Text(hasBots ? "Add a task below, or ask a bot in its chat." : "A bot does the tasks. Make one first.")
-        } actions: {
-            if !hasBots {
-                Button("Open Bots") { shell.openAgents([]) }.buttonStyle(.bordered).accessibilityIdentifier("tasks.open-bots")
-            }
         }
     }
 }

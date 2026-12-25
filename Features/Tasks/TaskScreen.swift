@@ -42,6 +42,14 @@ private struct TaskPage: View {
                         message: message, isStreamingThis: LiveReplies.shared.ids.contains(message.id), showsRegenerate: false,
                         onRegenerate: {}, showsDetails: settings.showResponseDetails, onFailureAction: fix)
                 }
+                if item.state == .needsInput, let question = item.detail {
+                    Label(question, systemImage: "questionmark.bubble")
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .cardSurface()
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("task.question")
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical)
@@ -66,7 +74,8 @@ private struct TaskPage: View {
         .onAppear { chat = OpenChatsStore.shared.open(thread.id, on: screenID) { makeChat() } }
         .onDisappear { OpenChatsStore.shared.close(screen: screenID) }
         // A run that stops to ask while its page is open shows its card at once.
-        .onChange(of: item.state) { if item.state == .needsApproval { chat?.resumeWaitingRun() } }
+        // Not on the state, which says so while the runner still writes the reply.
+        .onChange(of: app.agents.isParked(task.id)) { chat?.resumeWaitingRun() }
         .onChange(of: models.models.map(\.id)) { chat?.resumeWaitingRun() }
         .confirmationDialog("Delete this task?", isPresented: $isDeleting, titleVisibility: .visible) {
             Button("Delete Task", role: .destructive) { delete() }.accessibilityIdentifier("task.delete.confirm")

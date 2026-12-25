@@ -23,6 +23,7 @@ struct AgentTaskLogicTests {
         (AgentTaskFacts(run: .failed, failure: .other, wasInterrupted: true), .appClosed),
         (AgentTaskFacts(run: .failed, failure: .noCredit), .failed),
         (AgentTaskFacts(run: .cancelled), .stopped),
+        (AgentTaskFacts(run: .cancelled, wasInterrupted: true), .stopped),
         (AgentTaskFacts(run: .waitingApproval), .stopped),
         (AgentTaskFacts(), .stopped),
         (AgentTaskFacts(isAnswered: true), .done),

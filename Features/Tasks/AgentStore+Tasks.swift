@@ -136,6 +136,12 @@ extension AgentStore {
         return AgentTaskLogic.state(facts)
     }
 
+    /// A call of the task waits, and nothing shows its card yet.
+    func isParked(_ taskID: String) -> Bool {
+        guard let reply = newestReply(in: chat(ofAgentTask: taskID)) else { return false }
+        return waitingReplies.contains(reply.id) && !LiveReplies.shared.ids.contains(reply.id)
+    }
+
     /// The task that waits for the user when the bot's own chat does not.
     func waitingTask(of agentID: String) -> AgentTaskRecord? {
         waitingAgentIDs.contains(agentID) ? nil : agentTasks(of: agentID).first { state(of: $0.id) == .needsApproval }
@@ -202,8 +208,17 @@ extension AgentStore {
             isElsewhere: state == .needsApproval && run.messageID == nil)
     }
 
-    /// What the badge of Tasks counts.
-    var tasksThatNeedTheUser: Int { taskItems.count(where: { $0.group == .needsYou }) }
+    /// What the badge of Tasks counts: the rows under Needs You, without making them.
+    var tasksThatNeedTheUser: Int {
+        let waiting = waitingReplies, status = AgentInstanceRunStatus.waitingApproval.rawValue
+        let runs = fetch(
+            #Predicate<AgentInstanceRun> { $0.statusRaw == status && $0.agentTaskID == nil && $0.channelRequestID == nil },
+            by: SortDescriptor(\.startedAt))
+        let tasks = agentTasks().filter { task in
+            AgentTaskLogic.group(state(of: task, run: self.runs(ofTask: task.id).first, waiting: waiting)) == .needsYou
+        }
+        return tasks.count + runs.filter { $0.messageID != nil }.count
+    }
 
     /// What the bot is told about its tasks: the open ones, and those that ended in the last day.
     func taskNote(for agentID: String, now: Date = Date()) -> String? {

@@ -85,7 +85,7 @@ enum AgentTaskLogic {
     static func state(_ facts: AgentTaskFacts) -> AgentTaskState {
         if facts.isWaiting { return .needsApproval }
         if facts.isLive { return .working }
-        if facts.run != .done, facts.failure == .outOfTime || facts.wasInterrupted { return .appClosed }
+        if facts.run != .done, facts.run != .cancelled, facts.failure == .outOfTime || facts.wasInterrupted { return .appClosed }
         switch facts.run ?? (facts.isAnswered ? .done : nil) {
         // Its reply is not written any more and does not wait, so it was given up.
         case .cancelled, .waitingApproval, .running, nil: return .stopped
