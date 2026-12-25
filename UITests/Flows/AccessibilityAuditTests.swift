@@ -30,6 +30,9 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    /// The three tabs of the model picker share its title and search field.
+    private static let modelPickerTabs = ["model-picker-on-device", "model-picker-local", "model-picker-anyrouter"]
+
     /// Checked on the pictures and recordings of a full run (iPhone 17 Pro, light and dark). "Pushed": the audit sets every
     /// text size up to the largest. The text grows in full and wraps, and only its row moves below the edge of the list,
     /// where a person scrolls to it.
@@ -40,13 +43,13 @@ final class AccessibilityAuditTests: XCTestCase {
         FalseAlarm(screens: ["chat-list"], kind: "Text clipped", element: "", reason: "pushed: the last chat above the tab bar"),
         FalseAlarm(screens: ["model-picker-local"], kind: "Text clipped", element: "label=Browse models type=", reason: "pushed"),
         FalseAlarm(
-            screens: ["model-picker-local", "model-picker-anyrouter"], kind: "Text clipped", element: "label=Search models type=45",
+            screens: modelPickerTabs, kind: "Text clipped", element: "label=Search models type=45",
             reason: "the system search field: both words are whole at the largest size"),
         FalseAlarm(
-            screens: ["model-picker-local", "model-picker-anyrouter"], appearance: "dark", kind: "Contrast failed",
+            screens: modelPickerTabs, appearance: "dark", kind: "Contrast failed",
             element: "label=Search models type=45", reason: "the system search field: its prompt measures 6.4:1"),
         FalseAlarm(
-            screens: ["model-picker-local", "model-picker-anyrouter"], appearance: "dark", kind: "Contrast failed",
+            screens: modelPickerTabs, appearance: "dark", kind: "Contrast failed",
             element: "label=Model type=48", reason: "the system sheet title: white on dark, 17:1"),
         FalseAlarm(
             screens: ["new-bot"], appearance: "dark", kind: "Contrast failed", element: "label=New Bot type=48",
@@ -54,6 +57,9 @@ final class AccessibilityAuditTests: XCTestCase {
         FalseAlarm(
             screens: ["new-bot"], kind: "Contrast failed", element: "id=new-bot.next label=Next type=9 (disabled)",
             reason: "off until a sentence is typed; an inactive control has no contrast minimum (WCAG 1.4.3)"),
+        FalseAlarm(
+            screens: ["new-bot"], kind: "Contrast failed", element: "id=new-bot.cancel label=Cancel type=9",
+            reason: "the system button in the sheet's bar: 18.6:1 light, 10.7:1 dark"),
         FalseAlarm(
             screens: ["chat"], kind: "Text clipped", element: "label=actor Counter {",
             reason: "code keeps its lines and scrolls sideways in its block"),
@@ -79,6 +85,16 @@ final class AccessibilityAuditTests: XCTestCase {
             reason: "secondary text, a note elsewhere, in the fade above the tab bar: 3.3:1 light, 4.6:1 dark"),
         FalseAlarm(
             screens: ["hub"], kind: "Contrast failed", element: "label=Voice type=48 frame=(34.33333206176758, 850.",
+            reason: "under the tab bar, where the system fades the list out; a person scrolls to it"),
+        // Pictures of run 51800262980: these rows lie wholly under the tab bar.
+        FalseAlarm(
+            screens: ["hub"], kind: "Contrast failed", element: "label=Browse all models type=48 frame=(34.33333206176758, 779.",
+            reason: "under the tab bar, where the system fades the list out; a person scrolls to it"),
+        FalseAlarm(
+            screens: ["settings"], kind: "Contrast failed", element: "label=Privacy type=48 frame=(33.66666793823242, 782.",
+            reason: "under the tab bar, where the system fades the list out; a person scrolls to it"),
+        FalseAlarm(
+            screens: ["settings"], kind: "Contrast failed", element: "label=Diagnostics type=48 frame=(33.66666793823242, 834.",
             reason: "under the tab bar, where the system fades the list out; a person scrolls to it"),
         FalseAlarm(
             screens: ["settings"], kind: "Contrast failed", element: "label=Integrations type=48 frame=(29.66666603088379, 734.",
