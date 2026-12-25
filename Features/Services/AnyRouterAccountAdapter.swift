@@ -42,12 +42,25 @@ final class AnyRouterAccountAdapter: AccountService {
 
     func signIn(mode: AuthMode) async throws {
         await auth.signIn(mode: mode)
-        if let failure = auth.failure {
-            telemetry.track(.signInFail(reason: failure.isBusy ? "busy" : "error"))
-            throw SignInFailed(message: failure.message, isBusy: failure.isBusy)
-        }
+        try throwFailure()
         // No error and no key: the user closed the sign-in sheet.
         if case .signedIn = auth.state { telemetry.track(.signInOK) } else { telemetry.track(.signInFail(reason: "cancelled")) }
+    }
+
+    func signInAgain() async throws {
+        let isNew = await auth.signInAgain()
+        try throwFailure()
+        guard isNew else { return telemetry.track(.signInFail(reason: "cancelled")) }
+        telemetry.track(.signInOK)
+        // It may be another account.
+        forgetSignedInData()
+        await refreshSummary()
+    }
+
+    private func throwFailure() throws {
+        guard let failure = auth.failure else { return }
+        telemetry.track(.signInFail(reason: failure.isBusy ? "busy" : "error"))
+        throw SignInFailed(message: failure.message, isBusy: failure.isBusy)
     }
 
     func signOut() async {

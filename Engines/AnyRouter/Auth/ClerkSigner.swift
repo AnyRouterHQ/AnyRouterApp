@@ -63,6 +63,17 @@ final class ClerkSigner: OAuthSigning {
         return try await mintKey()
     }
 
+    /// A session that is still here is one the server refused: it would skip the sheet and be refused again.
+    func signInAgain() async throws -> IssuedToken {
+        if await clerk.hasSession() { await clerk.signOut() }
+        guard await clerk.presentSignIn(mode: .signIn) else { throw ClerkSignInFailure.cancelled }
+        let old = store.keyHash()
+        let issued = try await mintKey()
+        // Not to leave a key behind: an account may hold only a few. One of another account is refused, and expires.
+        if let old, let bearer = try? await clerk.sessionToken() { try? await keys.revoke(hash: old, bearer: bearer) }
+        return issued
+    }
+
     func renew() async throws -> IssuedToken? {
         guard await clerk.hasSession() else { return nil }
         return try await mintKey()

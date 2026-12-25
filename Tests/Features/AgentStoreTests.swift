@@ -185,7 +185,7 @@ struct AgentStoreTests {
         #expect(store.syncState == .failed("Refused 500") && store.agents.count == 1)
         server.refuse("POST", status: 401)
         await store.sync()
-        #expect(store.syncState == .failed(AgentInstancesClient.sessionNeededText), "it says what to do about it")
+        #expect(store.syncState == .needsSignIn, "its fix is a sign-in, not a second try")
         server.refuse("POST", status: nil)
         await store.sync()
         guard case .idle(let last) = store.syncState else { Issue.record("\(store.syncState)"); return }
@@ -194,6 +194,21 @@ struct AgentStoreTests {
         let sent = server.requests.count
         await store.sync()
         #expect(store.syncState == .signedOut && server.requests.count == sent)
+    }
+
+    @Test func theFixTriesAgainFirstAndAsksForASignInOnlyWhenThatIsWhatIsMissing() async throws {
+        let agent = try store.create(draft())
+        var signIns = 0
+        try await store.repairSync { signIns += 1 }
+        #expect(signIns == 0 && !agent.isDirty, "a second try was enough")
+
+        try store.pause(agent.id)
+        server.refuse("GET", status: 401)
+        try await store.repairSync { signIns += 1 }
+        #expect(signIns == 1 && store.syncState == .needsSignIn, "the user closed the sheet, so the note is still there")
+        #expect(store.agents.map(\.id) == [agent.id] && store.hasUnsentChanges(agent.id), "and the bot is as it was")
+        try await store.repairSync { server.refuse("GET", status: nil) }
+        #expect(store.syncState != .needsSignIn && !store.hasUnsentChanges(agent.id))
     }
 
     @Test func anAutomaticSyncWaitsAndLongerAfterARefusal() async throws {

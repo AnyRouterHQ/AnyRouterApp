@@ -7,7 +7,6 @@ struct SettingsScreen: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(ShellModel.self) private var shell
-    @Environment(ModelStore.self) private var models
     @State private var path: [SettingsDestination] = []
     @State private var showsDefaultModel = false
 
@@ -27,9 +26,8 @@ struct SettingsScreen: View {
                     SettingsDestinationView(destination: destination)
                 }
         }
-        .sheet(isPresented: $showsDefaultModel, onDismiss: browseModelsIfAsked) {
-            ModelPickerSheet(currentID: models.selected?.id) { models.select($0) }
-        }
+        // Browse models in the picker leads to the page here, not to Settings once more.
+        .defaultModelPicker(isPresented: $showsDefaultModel) { path = [.localModels] }
         .onAppear(perform: openRequestedDestination)
         .onChange(of: shell.settingsDestination) { openRequestedDestination() }
     }
@@ -39,13 +37,6 @@ struct SettingsScreen: View {
         guard let destination = shell.settingsDestination else { return }
         shell.settingsDestination = nil
         path = [destination]
-    }
-
-    /// Browse models in the picker leads to the page here, not to the hub sheet over Settings.
-    private func browseModelsIfAsked() {
-        guard shell.openHubAfterPicker else { return }
-        shell.openHubAfterPicker = false
-        path = [.localModels]
     }
 }
 
@@ -60,13 +51,14 @@ private struct SettingsList: View {
             Section { AccountCard() }
             ForEach(SettingsDestination.Group.allCases, id: \.self) { group in
                 Section {
-                    if group == .models { defaultModelRow }
+                    if group == .models {
+                        if let note = models.defaultNote { FixRow(text: note, fix: "Choose a model", action: chooseDefaultModel) }
+                        defaultModelRow
+                    }
                     ForEach(group.destinations, id: \.self) { destination in
                         SettingsRow(destination: destination, subtitle: subtitle(for: destination))
                     }
                     if group == .look { hapticsRow }
-                } footer: {
-                    if group == .models, let note = models.defaultNote { Text(note) }
                 }
             }
         }

@@ -7,6 +7,8 @@ final class DictationController {
     private(set) var level: Float = 0
     private(set) var language: VoiceLanguage?
     private(set) var errorMessage: String?
+    /// iOS keeps the microphone or speech recognition off for the app, which only its page in iOS Settings changes.
+    private(set) var needsPermission = false
     var showsExplanation = false
 
     var isActive: Bool { phase != .idle }
@@ -116,7 +118,13 @@ final class DictationController {
                 handle(event, base: base)
             }
         } catch {
-            if session == generation { errorMessage = error.localizedDescription }
+            if session == generation {
+                errorMessage = error.localizedDescription
+                switch error {
+                case VoiceError.microphoneDenied, VoiceError.speechRecognitionDenied: needsPermission = true
+                default: needsPermission = false
+                }
+            }
         }
         if session == generation { reset() }
     }

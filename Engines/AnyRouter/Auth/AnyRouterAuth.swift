@@ -7,6 +7,8 @@ protocol OAuthSigning {
     func signIn(mode: AuthMode) async throws -> IssuedToken
     /// A new key without any UI, from a session that can still mint one. Nil when only the person can sign in again.
     func renew() async throws -> IssuedToken?
+    /// A sign-in for someone who has a key already, because the session behind it is gone or refused.
+    func signInAgain() async throws -> IssuedToken
     /// Revokes the stored key and ends the session behind it. Signing out always finishes on the device.
     func signOut() async
 }
@@ -14,6 +16,7 @@ protocol OAuthSigning {
 extension OAuthSigning {
     /// The browser flow keeps no session to mint from.
     func renew() async throws -> IssuedToken? { nil }
+    func signInAgain() async throws -> IssuedToken { try await signIn(mode: .signIn) }
     func signOut() async {}
 }
 
@@ -57,6 +60,7 @@ final class AnyRouterAuth {
     @ObservationIgnored var onSignedInChange: (@MainActor (Bool) -> Void)?
     /// The silent key mint in flight, so requests that see a 401 together share one new key.
     @ObservationIgnored private var renewal: Task<Void, Never>?
+    @ObservationIgnored private var isSigningInAgain = false
 
     init(
         store: any AuthTokenStore = KeychainStore(), client: (any OAuthSigning)? = nil,
@@ -133,17 +137,44 @@ final class AnyRouterAuth {
             if !store.save(token: issued.accessToken, expiresAt: issued.expiresAt) {
                 failure = Failure(message: Self.keychainRefusedText)
             }
-        } catch ClerkSignInFailure.cancelled, OAuthClient.Failure.cancelled {
-            failure = nil
         } catch {
-            var isBusy = false
-            switch error {
-            case ClerkSignInFailure.busy, OAuthClient.Failure.busy: isBusy = true
-            default: break
-            }
-            failure = Failure(message: error.localizedDescription, isBusy: isBusy)
+            failure = Self.failure(for: error)
         }
         refresh()
+    }
+
+    /// Signs in once more while the key stays: a key can still answer when the session behind it is gone, and then what needs
+    /// the session (the sync of bots) fails. Nothing changes until it worked, so closing the sheet or an error leaves the
+    /// account, its bots and its replies alone. True when there is a new sign-in.
+    func signInAgain() async -> Bool {
+        guard !isSigningInAgain else { return false }
+        isSigningInAgain = true
+        defer { isSigningInAgain = false }
+        failure = nil
+        do {
+            let issued = try await client.signInAgain()
+            guard store.save(token: issued.accessToken, expiresAt: issued.expiresAt) else {
+                failure = Failure(message: Self.keychainRefusedText)
+                return false
+            }
+            let was = isSignedIn
+            apply(signedIn: true, expiresAt: issued.expiresAt)
+            // It may be another account, so everyone hears of it, as after a sign-out and a sign-in.
+            if was { onSignedInChange?(true) }
+            return true
+        } catch {
+            failure = Self.failure(for: error)
+            return false
+        }
+    }
+
+    /// Nil when the user closed the sheet.
+    private static func failure(for error: any Error) -> Failure? {
+        switch error {
+        case ClerkSignInFailure.cancelled, OAuthClient.Failure.cancelled: nil
+        case ClerkSignInFailure.busy, OAuthClient.Failure.busy: Failure(message: error.localizedDescription, isBusy: true)
+        default: Failure(message: error.localizedDescription)
+        }
     }
 
     /// Revokes the key and ends the session first, so the key's hash and the session token are still there to do it.

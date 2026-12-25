@@ -250,7 +250,9 @@ struct QueueChatTests {
         let r = try await rig(numbered(), withModel: false, thread: ThreadRecord())
         r.vm.storeQueue(MessageQueue(items: [QueueItem(text: "one")]))
         r.vm.resumeQueue()
-        #expect(r.vm.errorMessage == "Choose a model first.")
+        #expect(r.vm.errorMessage == "Choose a model first." && r.vm.errorWantsModel)
+        r.vm.showError("Something else.")
+        #expect(!r.vm.errorWantsModel, "the button belongs to the message it came with")
         #expect(queueTexts(r.vm) == ["one"])
         #expect(r.vm.queue.isPaused)
     }

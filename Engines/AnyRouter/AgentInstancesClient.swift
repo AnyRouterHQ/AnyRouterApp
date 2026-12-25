@@ -35,7 +35,7 @@ struct AgentInstancesClient: Sendable {
     static let pageSize = 100
     /// Stops a cursor that never ends, as `ArtifactsClient.maxPages` does.
     static let maxPages = 10
-    static let sessionNeededText = "Sign out, then sign in again to sync your bots."
+    static let sessionNeededText = "Sign in again to sync your bots."
 
     var collectionURL: URL {
         // Append component by component, as ArtifactsClient does, so the base path `/api/v1` is preserved.

@@ -102,7 +102,21 @@ enum AgentListLogic {
         }
     }
 
-    static func syncNote(_ state: AgentSyncState) -> String? {
-        if case .failed(let message) = state { "Bots could not be synced with AnyRouter. \(message)" } else { nil }
+    /// What stopped the sync, and whether a tap can do something about it.
+    struct SyncNote: Equatable {
+        enum Fix: Equatable { case signIn, retry }
+
+        var text: String
+        var fix: Fix?
+    }
+
+    /// `mayRetry` is false while AnyRouter takes no more changes.
+    static func syncNote(_ state: AgentSyncState, isOnline: Bool, mayRetry: Bool) -> SyncNote? {
+        switch state {
+        case .signedOut, .idle, .syncing: nil
+        case .needsSignIn where !isOnline, .failed where !isOnline: SyncNote(text: "You're offline. Bots sync when you're back online.")
+        case .needsSignIn: SyncNote(text: "Bots stopped syncing, because your sign-in has ended. They stay on this device.", fix: .signIn)
+        case .failed(let message): SyncNote(text: "Bots could not be synced with AnyRouter. \(message)", fix: mayRetry ? .retry : nil)
+        }
     }
 }

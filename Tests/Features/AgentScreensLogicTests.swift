@@ -298,9 +298,15 @@ struct AgentRunTextLogicTests {
         #expect(mood(.failed(.offline), reply: .thinking) == .thinking)
     }
 
-    @Test func onlyAFailedSyncIsMentioned() {
-        #expect(AgentListLogic.syncNote(.failed("No connection."))?.hasSuffix("No connection.") == true)
-        #expect(AgentListLogic.syncNote(.signedOut) == nil)
+    @Test func aSyncThatStoppedSaysWhyAndOffersOnlyAFixThatCanWork() {
+        func note(_ state: AgentSyncState, isOnline: Bool = true, mayRetry: Bool = true) -> AgentListLogic.SyncNote? {
+            AgentListLogic.syncNote(state, isOnline: isOnline, mayRetry: mayRetry)
+        }
+        #expect(note(.signedOut) == nil && note(.syncing) == nil && note(.idle(last: nil)) == nil)
+        #expect(note(.needsSignIn)?.fix == .signIn)
+        #expect(note(.failed("Busy."))?.text.hasSuffix("Busy.") == true && note(.failed("Busy."))?.fix == .retry)
+        #expect(note(.failed("Busy."), mayRetry: false)?.fix == nil, "AnyRouter would not take it yet")
+        #expect(note(.needsSignIn, isOnline: false)?.fix == nil && note(.failed("Busy."), isOnline: false)?.fix == nil)
     }
 }
 

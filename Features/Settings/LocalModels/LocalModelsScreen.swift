@@ -7,6 +7,7 @@ struct LocalModelsScreen: View {
     @State private var prompts = LocalModelPrompts()
     @State private var freeBytes: Int64?
     @State private var detail: LocalModelEntry?
+    @State private var showsDefaultModel = false
     @ScaledMetric(relativeTo: .body) private var logoSize: CGFloat = 22
 
     private var hub: any ModelHubService { app.hub }
@@ -30,10 +31,10 @@ struct LocalModelsScreen: View {
     var body: some View {
         List {
             if let note = models.defaultNote {
-                Section { Label(note, systemImage: "exclamationmark.triangle") }
+                Section { FixRow(text: note, fix: "Choose a model") { showsDefaultModel = true } }
             }
             if let error = hub.lastError {
-                Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
+                Section { FixRow(text: error, fix: "Load the list again") { Task { await hub.refreshCatalog() } } }
             }
             onDeviceSection
             if !downloading.isEmpty {
@@ -62,6 +63,8 @@ struct LocalModelsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $detail) { ModelDetailView(entry: $0) }
         .refreshable { await hub.refreshCatalog() }
+        // Browse models leads to this page.
+        .defaultModelPicker(isPresented: $showsDefaultModel) {}
         .modifier(LocalModelDialogs(prompts: prompts, hub: hub, device: device))
         .onChange(of: installed.map(\.id)) { Task { await models.refresh() } }
         .task {

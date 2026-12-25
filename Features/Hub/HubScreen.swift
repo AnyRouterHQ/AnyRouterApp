@@ -93,7 +93,7 @@ struct HubScreen: View {
     var body: some View {
         List {
             if let error = hub.lastError {
-                Section { ErrorLabel(error) }
+                Section { FixRow(text: error, fix: "Load the list again") { Task { await hub.refreshCatalog() } } }
             }
             Section {
                 LabeledContent("Storage", value: HubListOptions.storageSummary(usedBytes: usedBytes, freeBytes: freeBytes))
@@ -272,7 +272,7 @@ struct RepoSearchSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let errorText { ErrorLabel(errorText) }
+                if let errorText { FixRow(text: errorText, fix: "Try again", isWorking: isLoading) { Task { await search() } } }
                 ForEach(hits) { hit in
                     NavigationLink {
                         RepoFilesView(hit: hit)
@@ -305,7 +305,12 @@ struct RepoSearchSheet: View {
 
     private func search() async {
         isLoading = true
-        do { hits = try await hub.searchRepos(query) } catch { errorText = error.localizedDescription }
+        do {
+            hits = try await hub.searchRepos(query)
+            errorText = nil
+        } catch {
+            errorText = error.localizedDescription
+        }
         isLoading = false
     }
 }
@@ -321,7 +326,7 @@ private struct RepoFilesView: View {
 
     var body: some View {
         List {
-            if let errorText { ErrorLabel(errorText) }
+            if let errorText { FixRow(text: errorText, fix: "Try again", isWorking: isLoading) { Task { await load() } } }
             ForEach(files) { entry in
                 NavigationLink {
                     ModelDetailView(entry: entry)
@@ -338,10 +343,18 @@ private struct RepoFilesView: View {
                 ContentUnavailableView("No usable files", systemImage: "doc", description: Text("This repo has no model files the app can run."))
             }
         }
-        .task {
-            do { files = try await app.hub.entries(for: hit) } catch { errorText = error.localizedDescription }
-            isLoading = false
+        .task { await load() }
+    }
+
+    private func load() async {
+        isLoading = true
+        do {
+            files = try await app.hub.entries(for: hit)
+            errorText = nil
+        } catch {
+            errorText = error.localizedDescription
         }
+        isLoading = false
     }
 }
 

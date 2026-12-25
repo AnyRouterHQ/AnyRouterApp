@@ -7,6 +7,8 @@ enum AgentSyncState: Equatable, Sendable {
     /// `last` is the last exchange that finished, nil before the first one.
     case idle(last: Date?)
     case syncing
+    /// The key still answers, and the session that a sync needs has ended or was refused.
+    case needsSignIn
     case failed(String)
 }
 
@@ -317,7 +319,7 @@ final class AgentStore {
             }
             exchange = .idle(last: now)
         } catch {
-            exchange = .failed(Self.words(for: error))
+            exchange = error is AgentInstancesClient.SessionNeeded ? .needsSignIn : .failed(Self.words(for: error))
             if AgentSyncer.isRefusal(error) { nextAutomaticSync = now.addingTimeInterval(1_800) }
             if let limited = error as? AgentRateLimited, session == sessionCount {
                 // The wait counts from the answer, and a long sync began minutes before it.
@@ -330,6 +332,15 @@ final class AgentStore {
             exchange = .idle(last: nil)
             await sync(now: now)
         }
+    }
+
+    /// The fix behind the note over the list. It first tries again, because a session that could not be read once, such as at
+    /// a launch without a connection, needs no sign-in. `signIn` also returns when the user closed the sheet.
+    func repairSync(signIn: @MainActor () async throws -> Void) async throws {
+        await sync()
+        guard syncState == .needsSignIn else { return }
+        try await signIn()
+        await sync()
     }
 
     /// AnyRouter asked for time. It counts for each user, so a sync and the claim of a slot wait together.

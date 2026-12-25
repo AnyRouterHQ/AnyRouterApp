@@ -28,6 +28,7 @@ struct Composer: View {
     @Environment(ModelStore.self) private var models
     @Environment(ShellModel.self) private var shell
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var glassSpace
     @ScaledMetric(relativeTo: .body) private var scaledButtonSize: CGFloat = 44
@@ -53,6 +54,19 @@ struct Composer: View {
     }
     /// Who the question is about.
     private var receiver: CloudConsentLogic.Receiver { model.model.flatMap(CloudConsentLogic.receiver) ?? .anyRouter }
+
+    private var chooseModel: StatusBanner.Fix {
+        .init(title: "Choose a model") {
+            model.dismissError()
+            shell.chooseModel()
+        }
+    }
+
+    private var openIOSSettings: StatusBanner.Fix {
+        .init(title: "Open Settings") {
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
+    }
 
     private func send(_ pending: HeldSend) {
         if settings.consentNeeded(for: model.model) != nil {
@@ -94,11 +108,11 @@ struct Composer: View {
             VStack(spacing: 8) {
                 listOverField
                 if let error = model.errorMessage {
-                    StatusBanner(text: error) { model.dismissError() }
+                    StatusBanner(text: error, fix: model.errorWantsModel ? chooseModel : nil) { model.dismissError() }
                 }
                 QueuedMessagesView(model: model)
                 if let error = app.dictation.errorMessage {
-                    StatusBanner(text: error) { app.dictation.dismissError() }
+                    StatusBanner(text: error, fix: app.dictation.needsPermission ? openIOSSettings : nil) { app.dictation.dismissError() }
                 }
                 if let notice = app.speaker.notice {
                     StatusBanner(text: notice) { app.speaker.dismissNotice() }

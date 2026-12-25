@@ -162,6 +162,37 @@ struct ClerkSignerTests {
         #expect(auth.state == .signedOut)
     }
 
+    /// The key still answers while the session has ended or the server refuses it: bots do not sync (TestFlight #110).
+    @Test(arguments: [true, false])
+    func signingInAgainAsksEvenWithASessionAndTellsEveryoneOnlyWhenItWorked(hasSession: Bool) async {
+        let clerk = FakeClerk()
+        let keys = FakeKeys()
+        let auth = makeAuth(clerk, keys)
+        await auth.signIn()
+        clerk.session = hasSession
+        var changes: [Bool] = []
+        auth.onSignedInChange = { changes.append($0) }
+
+        clerk.sheetSignsIn = false
+        let cancelled = await auth.signInAgain()
+        #expect(!cancelled && auth.isSignedIn && auth.failure == nil && changes.isEmpty)
+        #expect(store.token() == "sk-ar-v1-1", "closing the sheet leaves the key and the account")
+
+        clerk.sheetSignsIn = true
+        let worked = await auth.signInAgain()
+        #expect(worked && changes == [true] && store.token() == "sk-ar-v1-2")
+        #expect(clerk.sheets.count == 3 && clerk.signOuts == (hasSession ? 1 : 0))
+        #expect(keys.revoked == ["hash-1"], "the key before it is not left behind")
+    }
+
+    @Test func aSignInAgainThatIsRefusedKeepsTheAccountAndSaysWhy() async {
+        let clerk = FakeClerk()
+        store.save(token: "sk-ar-old", expiresAt: nil)
+        let auth = makeAuth(clerk, FakeKeys(failure: .busy))
+        let worked = await auth.signInAgain()
+        #expect(!worked && auth.isSignedIn && auth.failure?.isBusy == true && store.token() == "sk-ar-old")
+    }
+
     @Test func a401WithALiveSessionMintsANewKeyWithoutSigningOut() async {
         let keys = FakeKeys()
         let auth = makeAuth(FakeClerk(), keys)

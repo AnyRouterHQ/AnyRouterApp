@@ -116,6 +116,8 @@ struct AgentsScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var deletingID: String?
     @State private var deletingChannelID: String?
+    /// The note stays, with its progress, while its fix runs.
+    @State private var fixing: AgentListLogic.SyncNote?
     @State private var failure: String?
 
     var body: some View {
@@ -126,8 +128,11 @@ struct AgentsScreen: View {
         let rows = AgentListLogic.sorted(store.agents.map { store.row(for: $0, now: now) } + listed.map { store.row(for: $0) })
         let moving = rows.filter { $0.status == .running || store.isReplying($0.id) }.prefix(Self.movingFaces).map(\.id)
         List {
-            if let note = AgentListLogic.syncNote(store.syncState) {
-                ErrorLabel(note).accessibilityIdentifier("agents.sync-error")
+            if let note = fixing ?? syncNote {
+                FixRow(
+                    text: note.text, fix: note.fix.map { $0 == .signIn ? "Sign in again" : "Try again" }, isWorking: fixing != nil,
+                    action: { fix(note) })
+                    .accessibilityIdentifier("agents.sync-error")
             }
             ForEach(rows) { row in
                 if let agent = agents[row.id] {
@@ -167,6 +172,18 @@ struct AgentsScreen: View {
         }
         .channelDeletion($deletingChannelID, failure: $failure)
         .failureAlert($failure)
+    }
+
+    private var syncNote: AgentListLogic.SyncNote? {
+        AgentListLogic.syncNote(app.agents.syncState, isOnline: app.network.isOnline, mayRetry: app.agents.mayAsk(at: .now))
+    }
+
+    private func fix(_ note: AgentListLogic.SyncNote) {
+        fixing = note
+        Task {
+            do { try await app.agents.repairSync { try await app.account.signInAgain() } } catch { failure = error.localizedDescription }
+            fixing = nil
+        }
     }
 
     private var empty: some View {

@@ -48,6 +48,22 @@ struct AccountSignUpTests {
         #expect(!account.state.isSignedIn)
     }
 
+    @Test func signingInAgainSaysWhatWentWrongAndNothingOnACancel() async throws {
+        let browser = StubBrowser(.success(IssuedToken(accessToken: "sk-ar-1", expiresAt: nil)))
+        let account = AnyRouterAccountAdapter(
+            auth: AnyRouterAuth(store: MemoryTokenStore(), client: browser),
+            loader: AccountSummaryLoader(fetch: { _ in (Data(#"{"name":"Ada"}"#.utf8), 200) }))
+        try await account.signIn()
+        try await account.signInAgain()
+        #expect(account.summary?.displayName == "Ada", "it may be another account, so its summary is read again")
+        #expect(browser.modes == [.signIn, .signIn] && account.state.isSignedIn)
+        browser.result = .failure(OAuthClient.Failure.cancelled)
+        try await account.signInAgain()
+        browser.result = .failure(OAuthClient.Failure.busy)
+        await #expect(throws: AnyRouterAccountAdapter.SignInFailed.self) { try await account.signInAgain() }
+        #expect(account.state.isSignedIn, "the account stays")
+    }
+
     @Test func aBusyServerThrowsAnErrorTheScreenCanRetry() async {
         let account = adapter(StubBrowser(.failure(OAuthClient.Failure.busy)))
         do {

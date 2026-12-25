@@ -9,7 +9,9 @@ final class ChatViewModel {
 
     var input = ""
     private(set) var phase: Phase = .idle
-    private(set) var errorMessage: String?
+    private(set) var errorMessage: String? { didSet { errorWantsModel = false } }
+    /// Another model settles what `errorMessage` says.
+    private(set) var errorWantsModel = false
     private(set) var offlineToolNote: String?
     private(set) var loadingModelName: String?
     private var ownThread: ThreadRecord?
@@ -459,6 +461,7 @@ final class ChatViewModel {
         }
         guard let model = self.model else {
             errorMessage = "Choose a model first."
+            errorWantsModel = true
             return nil
         }
         if isBlocked(model, for: .message) { return nil }
@@ -554,6 +557,7 @@ final class ChatViewModel {
         guard let thread else { return false }
         guard let model else {
             errorMessage = "Choose a model first."
+            errorWantsModel = true
             return false
         }
         if isBlocked(model, for: .queue) { return false }
@@ -790,6 +794,7 @@ final class ChatViewModel {
         }
         if !isOnline(), OfflineLogic.needsNetwork(model) {
             errorMessage = OfflineLogic.modelMessage(for: model, suggestion: OfflineLogic.suggestedModel(in: models.models))
+            errorWantsModel = true
             return true
         }
         // Here and not only in the composer, so a reply again, the queue and a request from outside the app ask too.

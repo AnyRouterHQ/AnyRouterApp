@@ -151,6 +151,7 @@ struct DictationControllerTests {
         await settle { r.controller.errorMessage != nil }
         await settle { r.controller.phase == .idle }
         #expect(r.controller.errorMessage == VoiceError.microphoneDenied.errorDescription)
+        #expect(r.controller.needsPermission, "only iOS Settings can turn it on")
         #expect(r.speech.requests.isEmpty)
         r.controller.dismissError()
         #expect(r.controller.errorMessage == nil)
@@ -162,7 +163,7 @@ struct DictationControllerTests {
         await settle { r.speech.requests.count == 1 }
         r.speech.fail(VoiceError.languageUnavailable(.vietnamese))
         await settle { r.controller.phase == .idle }
-        #expect(r.controller.errorMessage?.contains("Vietnamese") == true)
+        #expect(r.controller.errorMessage?.contains("Vietnamese") == true && !r.controller.needsPermission)
     }
 
     @Test func pickingALanguageWhileListeningRestartsInThatLanguageKeepingTheWords() async {

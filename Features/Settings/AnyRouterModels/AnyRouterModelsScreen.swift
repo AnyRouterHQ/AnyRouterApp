@@ -3,6 +3,7 @@ import SwiftUI
 struct AnyRouterModelsScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models
+    @Environment(ShellModel.self) private var shell
 
     @State private var query = ""
     @State private var sort = PickerSort.topUsage
@@ -10,6 +11,7 @@ struct AnyRouterModelsScreen: View {
     @State private var showsFilters = false
     @State private var detailModel: ModelDescriptor?
     @State private var signInError: String?
+    @State private var showsDefaultModel = false
 
     private var signedIn: Bool { app.account.state.isSignedIn }
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -31,7 +33,7 @@ struct AnyRouterModelsScreen: View {
                 }
             }
             if let note = models.defaultNote {
-                Section { Label(note, systemImage: "exclamationmark.triangle") }
+                Section { FixRow(text: note, fix: "Choose a model") { showsDefaultModel = true } }
             }
             if let failure = models.loadFailures[.anyrouter], !models.isLoading, !list.isEmpty {
                 CloudListStaleNotice(message: failure) { Task { await models.refresh() } }
@@ -59,6 +61,7 @@ struct AnyRouterModelsScreen: View {
         }
         .accessibilityIdentifier("anyrouter.list")
         .overlay { stateOverlay(list) }
+        .defaultModelPicker(isPresented: $showsDefaultModel) { shell.openModels() }
         .searchable(text: $query, prompt: "Search models")
         .toolbar {
             if signedIn {

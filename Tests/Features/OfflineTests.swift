@@ -164,7 +164,7 @@ struct OfflineTests {
         #expect(vm.messages.isEmpty)
         #expect(vm.input == "hello", "the text stays in the composer")
         #expect(vm.errorMessage?.contains("You are offline") == true)
-        #expect(vm.errorMessage?.contains("Switch to Apple Intelligence") == true)
+        #expect(vm.errorMessage?.contains("Switch to Apple Intelligence") == true && vm.errorWantsModel)
     }
 
     @Test func aDeviceModelAnswersWhileOffline() async throws {
