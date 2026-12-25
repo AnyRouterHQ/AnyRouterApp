@@ -435,7 +435,7 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance(extra: ["-ARDemoParts", "YES"]) { app, appearance in
             showSidebar(app)
             tapRow(app.staticTexts["Reply parts"])
-            let reasoning = app.buttons["reasoning.row"].firstMatch
+            let reasoning = app.buttons["reply.activity"].firstMatch
             XCTAssertTrue(reasoning.waitForExistence(timeout: 10), "the reasoning row is there")
             XCTAssertTrue(reasoning.label.contains("Thought for 12s"), "it says how long the model thought: \(reasoning.label)")
             let photo = app.buttons["attachment.diagram.jpg"].firstMatch

@@ -1,36 +1,12 @@
 import SwiftUI
 import UIKit
 
-struct ToolChainView: View {
+/// One row for each call, in the order of `rows`.
+struct ToolStepList: View {
+    let rows: [ToolChain.Row]
     let steps: [ToolStep]
-    /// False inside a subagent's card, which is one line itself until it is opened.
-    var folds = true
-    @State private var isOpen = false
-    @Environment(AppState.self) private var app
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let chain = ToolChain(steps: steps, asking: app.toolApprovals.pending?.request.call.id)
-        if folds {
-            // The same row as reasoning and subagents: a symbol, one line of words, a chevron. A DisclosureGroup would tint it.
-            VStack(alignment: .leading, spacing: 0) {
-                Button { isOpen.toggle() } label: {
-                    TraceRow(symbol: "wrench.and.screwdriver", status: chain.status, isExpanded: isOpen) {
-                        Text(chain.heading).lineLimit(2).multilineTextAlignment(.leading)
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(isOpen ? "Hides the steps" : "Shows the steps")
-                .accessibilityIdentifier("tool.chain")
-                rows(isOpen ? chain.rows : chain.foldedRows).padding(.leading, TraceRowMetrics.contentInset)
-            }
-            .animation(reduceMotion ? nil : .snappy, value: isOpen)
-        } else {
-            rows(chain.rows)
-        }
-    }
-
-    private func rows(_ rows: [ToolChain.Row]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(rows) { row in
                 if let step = steps.first(where: { $0.id == row.id }) { ToolStepRow(row: row, step: step) }

@@ -70,8 +70,8 @@ struct SubagentTests {
         let search = step("s", "web_search", result: done("s", "web_search"))
         let sub = step("d", delegate, args: #"{"title":"Research"}"#, result: done("d", delegate))
         let parts = ReplyParts.make(reasoning: nil, steps: [sub, search], content: "Answer", isStreaming: false)
-        #expect(parts.map(\.id) == ["tools", "subagent-d", "text"])
-        #expect(parts.first == .toolStep([search]), "the tool line counts only the plain calls")
+        #expect(parts.map(\.id) == ["activity", "subagent-d", "text"])
+        #expect(parts.first == .activity(ReplyActivity(steps: [search])), "the tool line counts only the plain calls")
     }
 
     @Test func aReplyOfOnlyASubagentHasNoToolLine() {

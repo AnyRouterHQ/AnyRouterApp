@@ -22,7 +22,7 @@ struct SubagentCard: View {
                     if let model = subagent.modelLabel {
                         Text("Model: \(model)").font(.caption).foregroundStyle(.secondary)
                     }
-                    if !subagent.steps.isEmpty { ToolChainView(steps: subagent.steps, folds: false) }
+                    if !subagent.steps.isEmpty { ToolStepList(rows: ToolChain(steps: subagent.steps).rows, steps: subagent.steps) }
                     if let result = subagent.result {
                         Text(result).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                     }

@@ -16,7 +16,7 @@ final class ToolRowTests: XCTestCase {
         thread.tap()
         // The drawer closes on iPhone but the iPad column stays, so the open chat is what proves the tap worked.
 
-        let chain = app.descendants(matching: .any)["tool.chain"]
+        let chain = app.descendants(matching: .any)["reply.activity"]
         XCTAssertTrue(chain.waitForExistence(timeout: 10), "the calls are folded into one line")
         chain.tap()
 

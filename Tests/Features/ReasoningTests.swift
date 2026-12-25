@@ -146,11 +146,11 @@ struct ReasoningLogicTests {
 struct ReplyPartsTests {
     private let steps = [ToolStep(call: ToolCall(id: "1", name: "web_search", argumentsJSON: "{}"), result: nil)]
 
-    @Test func partsComeInTheOrderThoughtToolsAnswer() {
+    @Test func theThoughtAndTheToolsAreOnePartBeforeTheAnswer() {
         let thought = ReasoningTrace(text: "hm", durationMs: 4_000)
         let parts = ReplyParts.make(reasoning: thought, steps: steps, content: "Answer", isStreaming: false)
-        #expect(parts.map(\.id) == ["reasoning", "tools", "text"])
-        #expect(parts.first == .reasoning(thought, isStreaming: false))
+        #expect(parts.map(\.id) == ["activity", "text"])
+        #expect(parts.first == .activity(ReplyActivity(reasoning: thought, steps: steps)))
     }
 
     @Test func emptyPartsAreLeftOut() {
@@ -161,10 +161,41 @@ struct ReplyPartsTests {
     @Test func theModelIsThinkingWhileTheReplyStreamsAndTheThoughtHasNoEnd() {
         let open = ReasoningTrace(text: "hm", durationMs: nil)
         let closed = ReasoningTrace(text: "hm", durationMs: 1_000)
-        #expect(ReplyParts.make(reasoning: open, steps: [], content: "", isStreaming: true) == [.reasoning(open, isStreaming: true)])
-        #expect(ReplyParts.make(reasoning: closed, steps: [], content: "", isStreaming: true) == [.reasoning(closed, isStreaming: false)])
-        #expect(ReplyParts.make(reasoning: open, steps: [], content: "", isStreaming: false) == [.reasoning(open, isStreaming: false)],
+        #expect(ReplyParts.make(reasoning: open, steps: [], content: "", isStreaming: true) == [.activity(ReplyActivity(reasoning: open, isThinking: true))])
+        #expect(ReplyParts.make(reasoning: closed, steps: [], content: "", isStreaming: true) == [.activity(ReplyActivity(reasoning: closed))])
+        #expect(ReplyParts.make(reasoning: open, steps: [], content: "", isStreaming: false) == [.activity(ReplyActivity(reasoning: open))],
                 "a stopped reply is not still thinking")
+    }
+}
+
+struct ReplyActivityTests {
+    private let running = ToolStep(call: ToolCall(id: "1", name: "web_search", argumentsJSON: "{}"), result: nil)
+    private var done: ToolStep {
+        ToolStep(call: running.call, result: ToolResult(callID: "1", name: "web_search", text: "fine", isError: false))
+    }
+    private let open = ReasoningTrace(text: "first\nsecond", durationMs: nil)
+    private let closed = ReasoningTrace(text: "hm", durationMs: 12_000)
+
+    private func heading(_ activity: ReplyActivity) -> String { activity.heading(ToolChain(steps: activity.steps)) }
+
+    @Test func aFinishedReplySaysWhatItThoughtAndDidInOneLine() {
+        #expect(heading(ReplyActivity(reasoning: closed, steps: [done])) == "Thought for 12s · Searched the web")
+        #expect(heading(ReplyActivity(reasoning: closed)) == "Thought for 12s")
+        #expect(heading(ReplyActivity(steps: [done])) == "Searched the web")
+    }
+
+    @Test func whatHappensNowWinsOverWhatIsOver() {
+        let calling = ReplyActivity(reasoning: open, isThinking: true, steps: [running])
+        #expect(heading(calling) == ToolChain(steps: [running]).heading, "the call that runs, not the thought")
+        #expect(calling.liveThought(ToolChain(steps: [running])) == nil)
+        let thinkingAgain = ReplyActivity(reasoning: open, isThinking: true, steps: [done])
+        #expect(heading(thinkingAgain) == "Thinking…")
+        #expect(thinkingAgain.liveThought(ToolChain(steps: [done])) == "second")
+        #expect(ReplyActivity(reasoning: closed).liveThought(ToolChain(steps: [])) == nil, "a finished thought has no live line")
+    }
+
+    @Test func theSymbolSaysWhetherToolsWereUsed() {
+        #expect(ReplyActivity(reasoning: closed).symbol != ReplyActivity(steps: [done]).symbol)
     }
 }
 

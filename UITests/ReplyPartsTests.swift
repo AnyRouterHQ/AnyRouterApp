@@ -21,7 +21,7 @@ final class ReplyPartsTests: XCTestCase {
 
     func testTheReasoningRowOpensToItsText() {
         let app = openPartsChat()
-        let reasoning = app.buttons["reasoning.row"].firstMatch
+        let reasoning = app.buttons["reply.activity"].firstMatch
         XCTAssertTrue(reasoning.waitForExistence(timeout: 10), "the reasoning row is there")
         XCTAssertTrue(reasoning.label.contains("Thought for 12s"), "it says how long the model thought: \(reasoning.label)")
         bringIntoView(reasoning, in: app)

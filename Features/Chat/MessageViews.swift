@@ -61,7 +61,7 @@ struct MessageRow: View {
                         .textSelection(.enabled)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(Color(.secondarySystemFill), in: .rect(cornerRadius: ARTheme.radiusBubble))
+                        .background(ARPalette.bubble, in: .rect(cornerRadius: ARTheme.radiusBubble))
                 }
             }
         }
@@ -109,14 +109,13 @@ struct MessageRow: View {
             reasoning: message.reasoning, steps: steps, content: message.content, isStreaming: isStreamingThis,
             attachments: message.attachments)
         let answerStarted = !message.content.isEmpty
-        let thinking = parts.contains { if case .reasoning(_, true) = $0 { true } else { false } }
+        let thinking = parts.contains { if case .activity(let activity) = $0 { activity.isThinking } else { false } }
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(message.memoryUpdates) { update in MemoryUpdateRow(update: update, message: message) }
             ForEach(message.skillProposals) { proposal in SkillProposalRow(proposal: proposal, message: message) }
             ForEach(parts) { part in
                 switch part {
-                case .reasoning(let trace, let isStreaming): ReasoningRow(trace: trace, isStreaming: isStreaming)
-                case .toolStep(let calls): ToolChainView(steps: calls)
+                case .activity(let activity): ActivityRow(activity: activity)
                 case .subagent(let subagent): SubagentCard(subagent: subagent)
                 case .text(let text):
                     MarkdownReply(text: text).environment(\.replyMenuActions, replyMenu)

@@ -9,6 +9,9 @@ enum ARPalette {
     /// pinning it at the root pinned the blue (the reply-parts thread in screenshots 46014514092).
     static let tint = Color("AccentColor")
 
+    /// The bubble of what the user wrote: a light wash of the tint, so body text and a selection stay readable on it.
+    static let bubble = tint.opacity(0.12)
+
     /// Quiet text and symbols that carry meaning, such as a trace row or the chevron that says a row opens. System secondary
     /// is 3.4:1 on white and tertiary 1.7:1; this is 5.7:1 on white and 7.4:1 on black, still clearly below primary.
     static let quiet = Color.primary.opacity(0.6)

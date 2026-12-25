@@ -1,29 +1,22 @@
 import SwiftUI
 
-struct ReasoningRow: View {
-    let trace: ReasoningTrace
-    let isStreaming: Bool
-    @State private var expanded = false
+/// Everything the reply did before its answer, as one line: what it thought and the tools it called. Open, the thought comes
+/// first and then a row for each call. Folded, only the calls that wait for the person stay under the line.
+struct ActivityRow: View {
+    let activity: ReplyActivity
+    @State private var isOpen = false
+    @Environment(AppState.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let chain = ToolChain(steps: activity.steps, asking: app.toolApprovals.pending?.request.call.id)
         VStack(alignment: .leading, spacing: 0) {
-            Button { expanded.toggle() } label: {
-                TraceRow(symbol: "clock", isExpanded: expanded) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(ReasoningLogic.title(durationMs: trace.durationMs, isStreaming: isStreaming))
-                            .shimmering(isStreaming)
-                        if isStreaming, !expanded, let line = ReasoningLogic.latestLine(trace.text) {
-                            Text(line).font(.caption).lineLimit(1)
-                        }
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(expanded ? "Hides the reasoning" : "Shows the reasoning")
-            .accessibilityIdentifier("reasoning.row")
-            if expanded {
-                Text(trace.text)
+            Button { isOpen.toggle() } label: { label(chain) }
+                .buttonStyle(.plain)
+                .accessibilityHint(isOpen ? "Hides the steps" : "Shows the steps")
+                .accessibilityIdentifier("reply.activity")
+            if isOpen, let thought = activity.reasoning {
+                Text(thought.text)
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
@@ -33,10 +26,23 @@ struct ReasoningRow: View {
                     .transition(.opacity)
                     .accessibilityIdentifier("reasoning.text")
             }
+            ToolStepList(rows: isOpen ? chain.rows : chain.foldedRows, steps: activity.steps)
+                .padding(.leading, TraceRowMetrics.contentInset)
         }
-        .animation(reduceMotion ? nil : .snappy, value: expanded)
-        .onChange(of: isStreaming) { _, streaming in
-            if !streaming { expanded = false }
+        .animation(reduceMotion ? nil : .snappy, value: isOpen)
+    }
+
+    private func label(_ chain: ToolChain) -> some View {
+        TraceRow(symbol: activity.symbol, status: chain.status, isExpanded: isOpen) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(activity.heading(chain))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .shimmering(activity.isThinking && chain.status == nil)
+                if !isOpen, let line = activity.liveThought(chain) {
+                    Text(line).font(.caption).lineLimit(1)
+                }
+            }
         }
     }
 }
