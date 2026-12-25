@@ -24,7 +24,7 @@ class JourneyCase: XCTestCase {
 
     /// The screen and its element tree at the moment a journey failed: the result bundle can be lost with a stopped run.
     override func tearDown() async throws {
-        guard testRun?.hasSucceeded == false else { return }
+        guard (testRun?.totalFailureCount ?? 0) > 0 else { return }
         step("failed")
         guard let dir = evidenceDir else { return }
         try? XCUIApplication().debugDescription.write(

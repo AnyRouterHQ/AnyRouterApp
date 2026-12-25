@@ -5,7 +5,7 @@ final class HubJourney: JourneyCase {
     /// Only in the Local Models list: the chat behind the iPad sheet has a banner with the downloading model's name, and a
     /// search of the whole app found that covered banner first.
     private func card(_ app: XCUIApplication, _ text: String) -> XCUIElement {
-        app.collectionViews.matching(identifier: "hub.list").firstMatch.staticTexts
+        app.descendants(matching: .any).matching(identifier: "hub.list").firstMatch.staticTexts
             .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
