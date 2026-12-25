@@ -154,8 +154,8 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance(extra: ["-ARDemoLongThread", "8"]) { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["chat.content"].waitForExistence(timeout: 20))
             app.buttons["chat.more"].tap()
-            XCTAssertTrue(app.buttons["chat.rename"].waitForExistence(timeout: 5))
-            app.buttons["chat.rename"].tap()
+            XCTAssertTrue(app.buttons["Rename"].waitForExistence(timeout: 5))
+            app.buttons["Rename"].tap()
             XCTAssertTrue(app.alerts["Rename chat"].waitForExistence(timeout: 5))
             capture("rename-alert", appearance)
             app.alerts["Rename chat"].buttons["Cancel"].tap()
@@ -388,7 +388,7 @@ final class ScreenshotTests: XCTestCase {
             let more = app.buttons["chat.more"]
             XCTAssertTrue(more.waitForExistence(timeout: 15))
             more.tap()
-            app.buttons["chat.instructions"].tap()
+            app.buttons["Instructions for this chat"].tap()
             let editor = app.textViews["chat-instructions.editor"]
             XCTAssertTrue(editor.waitForExistence(timeout: 5))
             editor.tap()

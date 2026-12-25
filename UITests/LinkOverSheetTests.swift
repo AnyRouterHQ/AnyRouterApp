@@ -9,7 +9,8 @@ final class LinkOverSheetTests: XCTestCase {
     func testALinkAsksBeforeItClosesASheetWithTextAndWaitsWhenTheUserKeepsEditing() throws {
         let app = XCUIApplication.launchedOnDemoData()
         app.buttons["chat.more"].firstMatch.tap()
-        app.buttons["chat.instructions"].firstMatch.tap()
+        // By label: iOS 27 does not pass a menu item's identifier on.
+        app.buttons["Instructions for this chat"].firstMatch.tap()
         let editor = app.textViews["chat-instructions.editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()

@@ -9,15 +9,17 @@ final class ChatMenuTests: XCTestCase {
         let more = app.buttons["chat.more"]
         XCTAssertTrue(more.waitForExistence(timeout: 20), "the chat's menu is in the bar")
         more.tap()
-        let memory = app.element("chat.memoryOff")
+        // By label: iOS 27 does not pass a menu item's identifier on.
+        let memory = app.buttons["Don't use memory in this chat"]
         XCTAssertTrue(memory.waitForExistence(timeout: 5), "the menu has the memory switch for this chat")
-        XCTAssertTrue(app.element("chat.context").exists, "and Context")
+        let context = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Context")).firstMatch
+        XCTAssertTrue(context.exists, "and Context")
         // A menu row says on or off with its checkmark, the selected trait. Its label and value stay the same.
         XCTAssertFalse(memory.isSelected, "the chat uses memory")
         memory.tap()
 
         more.tap()
-        let after = app.element("chat.memoryOff")
+        let after = app.buttons["Don't use memory in this chat"]
         XCTAssertTrue(after.waitForExistence(timeout: 5), "the menu opens again")
         XCTAssertTrue(FlowWait.until(5) { after.isSelected }, "the switch has its checkmark: \(after.debugDescription)")
     }

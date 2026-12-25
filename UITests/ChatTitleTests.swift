@@ -14,7 +14,8 @@ final class ChatTitleTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.descendants(matching: .any)["chat.content"].waitForExistence(timeout: 20), "the thread opens at launch")
         app.buttons["chat.more"].tap()
-        let rename = app.buttons["chat.rename"]
+        // By label: iOS 27 does not pass a menu item's identifier on.
+        let rename = app.buttons["Rename"]
         XCTAssertTrue(rename.waitForExistence(timeout: 5), "the menu offers Rename")
         rename.tap()
 

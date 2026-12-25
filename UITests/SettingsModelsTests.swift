@@ -124,7 +124,8 @@ final class SettingsModelsTests: XCTestCase {
         let more = app.buttons["chat.more"]
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
-        app.buttons["chat.instructions"].tap()
+        // By label: iOS 27 does not pass a menu item's identifier on.
+        app.buttons["Instructions for this chat"].tap()
         let editor = app.textViews["chat-instructions.editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 5))
         editor.tap()
