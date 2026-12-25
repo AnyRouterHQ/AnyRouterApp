@@ -8,7 +8,7 @@ struct AgentNote: Equatable, Sendable {
     var body: String
     /// Nil shows it at once.
     var date: Date?
-    /// Without a sound: it only says that something is there to read.
+    /// It makes no sound and does not light the screen: it only says that something is there to read.
     var isQuiet = false
 }
 

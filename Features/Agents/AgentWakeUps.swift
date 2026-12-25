@@ -106,9 +106,14 @@ final class AgentWakeUps {
     /// Until its task is cancelled, starts what comes due while the user has the app open, and goes on with a sync that had
     /// to wait.
     func runWhileOpen() async {
-        let read = Set(store.agents.map { AgentWakeLogic.doneID($0.id) })
-        if !read.isEmpty { notifier.remove(planned: [], shown: read) }
+        var hasCleared = false
         while !Task.isCancelled {
+            // The data store may open a moment after the app.
+            if !hasCleared, store.context != nil {
+                hasCleared = true
+                let read = Set(store.agents.map { AgentWakeLogic.doneID($0.id) })
+                if !read.isEmpty { notifier.remove(planned: [], shown: read) }
+            }
             if models.hasLoaded {
                 await runner.runDue(in: .app)
                 replan()
