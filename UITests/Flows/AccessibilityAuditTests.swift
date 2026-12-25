@@ -41,6 +41,9 @@ final class AccessibilityAuditTests: XCTestCase {
         FalseAlarm(screens: ["agent-page"], kind: "Text clipped", element: "label=Runs type=", reason: "pushed"),
         FalseAlarm(screens: ["agent-page"], kind: "Text clipped", element: "", reason: "pushed: a row below Runs"),
         FalseAlarm(screens: ["chat-list"], kind: "Text clipped", element: "", reason: "pushed: the last chat above the tab bar"),
+        FalseAlarm(
+            screens: ["chat-list"], kind: "Text clipped", element: "label=Search chats type=45",
+            reason: "the system search field: both words are whole at the largest size"),
         FalseAlarm(screens: ["model-picker-local"], kind: "Text clipped", element: "label=Browse models type=", reason: "pushed"),
         FalseAlarm(
             screens: modelPickerTabs, kind: "Text clipped", element: "label=Search models type=45",
