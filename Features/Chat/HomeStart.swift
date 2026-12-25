@@ -25,9 +25,10 @@ struct HomeStart: View {
                 primary("Sign in with AnyRouter", id: "home.start.sign-in", action: signIn).disabled(isSigningIn)
             }
             if let recommended {
-                Button(HomeLogic.downloadTitle(recommended)) { hub.download(recommended) }
+                Button { hub.download(recommended) } label: {
+                    Text(HomeLogic.downloadTitle(recommended)).frame(minHeight: 44).contentShape(Rectangle())
+                }
                     .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
                     .accessibilityIdentifier("home.start.download")
             }
         }

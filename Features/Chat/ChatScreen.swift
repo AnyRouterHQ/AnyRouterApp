@@ -326,9 +326,9 @@ private struct ChatContent: View {
         app.speaker.follow(messageID: last.id, text: last.content, isFinal: false, hub: app.voice)
     }
 
-    private var needsStart: Bool {
-        HomeLogic.needsStart(hasModel: chat.model != nil, hasLoaded: models.hasLoaded, models: models.models)
-    }
+    /// Only once every list is in, so a launch does not flash the start buttons at someone whose cloud list still loads.
+    /// A channel's chat never has a model of its own.
+    private var needsStart: Bool { chat.channel == nil && chat.model == nil && models.hasLoaded }
 
     /// With the keyboard up and the @ list open there is little room above the composer. The greeting then gives way
     /// (first the logo, then all of it) instead of pushing the composer under the keyboard.
