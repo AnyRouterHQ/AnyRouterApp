@@ -13,6 +13,7 @@ struct ActivityRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { isOpen.toggle() } label: { label(chain) }
                 .buttonStyle(.plain)
+                .hoverEffect(.highlight)
                 .accessibilityHint(isOpen ? "Hides the steps" : "Shows the steps")
                 .accessibilityIdentifier("reply.activity")
             if isOpen, let thought = activity.reasoning {

@@ -36,6 +36,7 @@ struct ToolStepRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { isOpen.toggle() } label: { label }
                 .buttonStyle(.plain)
+                .hoverEffect(.highlight)
                 .accessibilityHint(isOpen ? "Hides the result and arguments" : "Shows the result and arguments")
                 .accessibilityIdentifier("tool.row")
             if let approval {

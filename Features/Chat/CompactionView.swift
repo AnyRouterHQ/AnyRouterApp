@@ -61,6 +61,7 @@ struct CompactionDivider: View {
                 }
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
             .accessibilityLabel("Compacted conversation")
             .accessibilityValue(CompactionLogic.subtitle(droppedCount: compaction.droppedCount))
             .accessibilityHint(expanded ? "Hides the summary" : "Shows the summary")

@@ -13,6 +13,7 @@ struct SubagentCard: View {
                 }
             }
             .buttonStyle(.plain)
+            .hoverEffect(.highlight)
             .accessibilityLabel(SubagentLogic.heading(subagent))
             .accessibilityValue(subagent.status.accessibilityText)
             .accessibilityHint(expanded ? "Hides its steps" : "Shows its steps")
