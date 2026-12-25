@@ -247,6 +247,9 @@ targets:
     platform: iOS
     sources:
       - path: UITests/Journeys
+      # The helpers that journeys share with the flows. AnyRouterUITests compiles all of UITests.
+      - path: UITests/Flows/ScreenFlowSupport.swift
+      - path: UITests/SidebarSupport.swift
     dependencies:
       - target: AnyRouter
     settings:
