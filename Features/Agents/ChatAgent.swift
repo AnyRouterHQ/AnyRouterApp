@@ -48,12 +48,13 @@ struct ChatAgent {
     /// The newest memory that fits the model and the schedules, as notes in front of the question. Nil when the model reads
     /// the same notes with an earlier question already. How its tasks go always comes, because the newest state may be one that an
     /// earlier question had too. A run that nobody watches does not get it: it holds results that the run could send out. For
-    /// work in a channel, what the channel says about it follows.
-    func memoryBlock(for model: ModelDescriptor, besides earlier: [String], isRun: Bool) -> String? {
+    /// work in a channel, what the channel says about it follows. A scheduled run is told to report only what matters, each time.
+    func memoryBlock(for model: ModelDescriptor, besides earlier: [String], isRun: Bool, isScheduled: Bool = false) -> String? {
         let block = AgentMemoryLogic.block(memory.map(\.text), budget: PromptBudget.forModel(model).memoryHits)
         func new(_ note: String?) -> String? { note.flatMap { note in earlier.contains { $0.contains(note) } ? nil : note } }
         let tasks = work == nil && taskID == nil && !isRun ? store.taskNote(for: id) : nil
-        return PromptAssembler.injectedContext(new(block), new(schedules), tasks, work?.note(for: model))
+        let scheduled = isScheduled ? AgentPromptLogic.scheduledRunNote : nil
+        return PromptAssembler.injectedContext(new(block), new(schedules), tasks, work?.note(for: model), scheduled)
     }
 
     /// The chat's tools with the agent's memory tools. They stand beside a small model's few slots, not in them, and such a

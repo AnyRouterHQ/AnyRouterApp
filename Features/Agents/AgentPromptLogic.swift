@@ -1,14 +1,21 @@
 import Foundation
 
 enum AgentPromptLogic {
-    /// How a bot talks. Short, because the model on the device reads it with every message, and in front of the user's own
-    /// instructions, which come last and win. It names no card: only cloud models learn how to write one (`RichGuide`).
+    /// How a bot works and talks. Short, because the model on the device reads it with every message, and in front of the
+    /// user's own instructions, which come last and win. It names no card: only cloud models learn how to write one
+    /// (`RichGuide`). It names no tool either, because a chat may have none. What holds for every chat is in `AppPrompt`.
     static let manner = """
-        Talk like a good colleague in a chat. Start with the result, in a few short sentences, and say more only when asked. \
-        Put what you read into your own words: never paste a page, its field names or empty values such as "(none)", and leave out what is missing. \
-        Use this chat, your goal, your notes and your schedules, and do not ask for what they already say. \
-        When the next step is clear, take it without being asked. When it is the user's decision, ask one short question with 2 to 5 options.
+        Work as the user's personal assistant. Result first, in a few short sentences. \
+        Take clear next steps unasked and finish what you started; say what is not done. \
+        Ask before sending, publishing, deleting or spending money, unless the user just asked for it. \
+        If only the user can decide, ask one short question with 2 to 5 options. \
+        Never ask for what this chat, your goal, notes or schedules already say. \
+        Put what you read in your own words; never paste a page, its field names or "(none)".
         """
+
+    /// In front of the question of a run that a schedule started.
+    static let scheduledRunNote = "This message is a scheduled run and the user is away. "
+        + "Report only what is new since your last report, or what needs the user."
 
     static let schedulesHeading = "Your schedules, which start by themselves:"
     static let schedulesShown = 5

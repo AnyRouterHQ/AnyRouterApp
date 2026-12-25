@@ -85,6 +85,9 @@ final class ChatViewModel {
     @ObservationIgnored let channel: ChannelChat?
     /// Nobody is there to answer: a call that has to ask first parks the reply, and its card shows when the chat opens.
     @ObservationIgnored var isUnattended = false
+    /// A schedule started the run that writes here. Set before `send()`, which builds the reply's tools and notes before the run
+    /// is stored.
+    @ObservationIgnored var isScheduledRun = false
     @ObservationIgnored private(set) var isParked = false
     /// No screen shows the chat. Its reply goes on, but one that has to ask first waits until the chat is opened again.
     @ObservationIgnored private(set) var isAway = false
@@ -917,7 +920,8 @@ final class ChatViewModel {
         let question = Self.newestQuestion(in: thread)
         if resuming == nil {
             let remembered = agent?.memoryBlock(
-                for: model, besides: sentQuestions(in: thread, for: model, before: question, writing: replyID), isRun: isRun)
+                for: model, besides: sentQuestions(in: thread, for: model, before: question, writing: replyID), isRun: isRun,
+                isScheduled: isScheduledRun)
             question?.injectedContext = PromptAssembler.injectedContext(
                 remembered, recallBlock, presetSteps ?? deviceSkill, ComposerMention.hint(for: mentions))
         }

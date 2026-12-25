@@ -220,14 +220,15 @@ enum AgentTaskLogic {
     static let startName = "start_task"
     static let updateName = "task_update"
 
-    static let continuePrompt = "Go on with the task. Look at what is done already and do only what is missing."
+    static let continuePrompt = "Go on with the task. Check what is done, do only what is missing, and finish it."
 
     /// Follows the bot's own instructions in the chat of a task.
     static let instructions = """
         This chat is one task that you do on your own while the user does other things. \
-        First call \(updateName) with 2 to 6 short steps. Call it again with all steps each time one is done. \
-        When you cannot go on without an answer, call it with one question and end your reply. \
-        When the user should look at the result, call it with review. End with the result.
+        First call \(updateName) with 2 to 6 short steps, and again with all steps each time one is done. \
+        Take each clear next step until the task is done. \
+        When only the user can decide, call it with one question and end your reply. \
+        When the user should look at the result, call it with review. End with the result and what is not done.
         """
 
     static let noteHeading = "Your tasks, which go on in chats of their own. This is how they are now, so answer from it when the user asks how one is going:"

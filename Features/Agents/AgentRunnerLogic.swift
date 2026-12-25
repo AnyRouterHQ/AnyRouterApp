@@ -75,7 +75,8 @@ enum AgentRunnerLogic {
     }
 
     /// What the agent is asked when the user starts a run without words of their own.
-    static let manualPrompt = "Work on your goal now. Then tell me briefly what you did and what comes next."
+    static let manualPrompt = "Work on your goal now and take the clear next step. "
+        + "Then report the result, what is not done and what needs me."
 
     static func source(of modelID: String) -> ModelSource? { ModelSource(rawValue: String(modelID.prefix { $0 != "/" })) }
 

@@ -618,6 +618,29 @@ struct AgentStoreTests {
         #expect(text.hasSuffix("serve:\nSum up the news\n\nHow to work:\nBe short"), "the user's words come last, so they win")
     }
 
+    /// These are read with every message of a bot, so they change only on purpose.
+    @Test func theWordsThatABotReadsAreTheGoldenTexts() {
+        let manner = "Work as the user's personal assistant. Result first, in a few short sentences. "
+            + "Take clear next steps unasked and finish what you started; say what is not done. "
+            + "Ask before sending, publishing, deleting or spending money, unless the user just asked for it. "
+            + "If only the user can decide, ask one short question with 2 to 5 options. "
+            + "Never ask for what this chat, your goal, notes or schedules already say. "
+            + "Put what you read in your own words; never paste a page, its field names or \"(none)\"."
+        #expect(AgentPromptLogic.manner == manner)
+        #expect(TokenCountLogic.estimate(AgentPromptLogic.manner) <= 165)
+        let task = "This chat is one task that you do on your own while the user does other things. "
+            + "First call task_update with 2 to 6 short steps, and again with all steps each time one is done. "
+            + "Take each clear next step until the task is done. "
+            + "When only the user can decide, call it with one question and end your reply. "
+            + "When the user should look at the result, call it with review. End with the result and what is not done."
+        #expect(AgentTaskLogic.instructions == task)
+        #expect(AgentTaskLogic.continuePrompt == "Go on with the task. Check what is done, do only what is missing, and finish it.")
+        #expect(AgentRunnerLogic.manualPrompt
+            == "Work on your goal now and take the clear next step. Then report the result, what is not done and what needs me.")
+        #expect(AgentPromptLogic.scheduledRunNote
+            == "This message is a scheduled run and the user is away. Report only what is new since your last report, or what needs the user.")
+    }
+
     @Test func aBotKnowsItsSchedulesInAFewShortLines() {
         #expect(AgentPromptLogic.schedules([]) == nil)
         let long = String(repeating: "x", count: 500)

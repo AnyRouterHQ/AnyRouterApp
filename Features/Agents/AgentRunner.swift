@@ -425,6 +425,7 @@ final class AgentRunner {
             thread: thread, context: context, registry: registry, settings: settings, models: models, toolHost: toolHost,
             approver: UnattendedApprover(), isOnline: { online }, skipsToolsOffline: skipsToolsOffline, agents: store)
         chat.isUnattended = true
+        chat.isScheduledRun = run.trigger == .schedule
         chat.isForeground = false
         chat.subagentsEnabled = { false }
         if case .offered(let text) = prompt { chat.fillOffered(text) } else { chat.input = prompt.text }

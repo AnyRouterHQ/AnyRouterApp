@@ -62,6 +62,23 @@ struct AgentRunnerTests {
         #expect(Set(request.tools.map(\.name)) == ["send_note", "remember"], "a small model gets one memory tool")
     }
 
+    @Test func onlyAScheduledRunIsToldToReportWhatIsNew() async throws {
+        let rig = try await AgentRig([.text("One."), .text("Two."), .text("Three.")])
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        try await rig.runner.start(agent.id).task.value
+        let byHand = try #require(rig.script.requests.last?.prompt.messages.last?.content)
+        #expect(!byHand.contains(AgentPromptLogic.scheduledRunNote))
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        let first = try #require(rig.script.requests.last?.prompt.messages.last?.content)
+        #expect(first.contains(AgentPromptLogic.scheduledRunNote) && first.hasSuffix("Look for news"))
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        let second = try #require(rig.script.requests.last?.prompt.messages.last?.content)
+        #expect(second.contains(AgentPromptLogic.scheduledRunNote), "each time, also when the chat has it already")
+    }
+
     @Test func aRunSaysWhyItCannotStart() async throws {
         let rig = try await AgentRig()
         await #expect(throws: AgentStoreError.notFound) { try await rig.runner.start("nobody") }
