@@ -48,7 +48,7 @@ struct AgentChatTests {
         #expect(chosen.toolNames == ["send_note"] && chosen.memoryTools.isEmpty && chosen.toolPick == nil)
         #expect(chosen.userTexts.contains("Sum up the news"))
         let offered = try #require(rig.script.requests.last).tools.map(\.name)
-        #expect(Set(offered) == ["send_note", "remember", "recall", "forget"])
+        #expect(Set(offered) == ["send_note", "remember", "recall", "forget", "plan_follow_up"])
 
         var draft = AgentDraft(agent)
         draft.setup.toolNames = nil
@@ -68,7 +68,7 @@ struct AgentChatTests {
         let model = ScriptedModel(agentTestModel("apple/foundation", .apple)) { [script = rig.script] in script.answer($0) }
         let host = try #require(rig.store.chatAgent(for: thread)).host(
             over: nil, model: model, reply: reply, approver: nil)
-        #expect(host.specs.map(\.name) == ["remember"])
+        #expect(host.specs.map(\.name) == ["remember", "plan_follow_up"])
         #expect(host.sourceID(forTool: "remember") != nil && host.sourceID(forTool: "send_note") == nil)
         let unknown = await host.execute(ToolCall(id: "c1", name: "send_note", argumentsJSON: "{}"))
         #expect(unknown.isError && unknown.text.contains("send_note"))

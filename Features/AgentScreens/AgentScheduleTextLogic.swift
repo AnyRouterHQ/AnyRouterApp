@@ -4,6 +4,7 @@ import Foundation
 enum AgentScheduleTextLogic {
     static let timingNote = "iOS decides when apps can run in the background, so a run can start later than this time. You get a notification when it's due, and tapping it starts the run. For an exact time, use the Run Bot action in Shortcuts."
     static let missedNote = "If several runs were missed, the bot runs once."
+    static let plannedByBot = "Planned by the bot"
 
     /// What the row of a schedule says about its time. Nil is a rule this version cannot read.
     static func text(_ rule: AgentScheduleRule?, timeZoneID: String, calendar: Calendar = .current) -> String {

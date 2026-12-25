@@ -37,6 +37,7 @@ struct AgentSchedulesScreen: View {
         .listStyle(.insetGrouped)
         .formSwitches()
         .accessibilityIdentifier("agent-schedules")
+        .task { do { try app.agents.pruneFollowUps(of: agentID) } catch { failure = error.localizedDescription } }
         .navigationTitle("When It Runs")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editor, onDismiss: turnOnAdded) { editing in
@@ -79,6 +80,11 @@ struct AgentSchedulesScreen: View {
                     Text(AgentScheduleTextLogic.text(schedule.rule, timeZoneID: schedule.timeZoneID))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    if schedule.isPlannedByBot {
+                        Label(AgentScheduleTextLogic.plannedByBot, systemImage: "sparkles")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                     if let held = app.agents.heldText(of: schedule) {
                         Label(held, systemImage: "exclamationmark.triangle").font(.subheadline)
                     }

@@ -44,7 +44,9 @@ extension AgentStore {
         // The copy belongs to whoever makes it.
         draft.setup.sync = original.setup.sync && isSignedIn() && !belongsToAnotherAccount(id)
         let copy = try create(draft, now: now)
-        for var schedule in schedules(for: id).compactMap({ AgentScheduleDraft($0) }) where schedule.rule.isValid(now: now) {
+        // What the bot planned for itself belongs to the chat it was planned in, so the copy does not get it.
+        let chosen = schedules(for: id).filter { !$0.isPlannedByBot }
+        for var schedule in chosen.compactMap({ AgentScheduleDraft($0) }) where schedule.rule.isValid(now: now) {
             schedule.isEnabled = false
             try addSchedule(schedule, for: copy.id, now: now)
         }

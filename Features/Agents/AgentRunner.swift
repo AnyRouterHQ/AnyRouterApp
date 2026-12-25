@@ -327,8 +327,10 @@ final class AgentRunner {
             let kept = store.reserved(for: due)
         else { return nil }
         run = kept
+        // The bot wrote a follow-up, so an address in it is not one the user gave.
+        let question: Question = AgentFollowUpLogic.isFollowUp(due.scheduleID) ? .offered(due.prompt) : .automatic(due.prompt)
         do {
-            return try begin(run, asking: .automatic(due.prompt), model: model, online: online, in: place)
+            return try begin(run, asking: question, model: model, online: online, in: place)
         } catch {
             fail(due, .other)
             return nil

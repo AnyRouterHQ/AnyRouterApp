@@ -40,7 +40,8 @@ struct ChatAgent {
 
     private var schedules: String? {
         guard work == nil, taskID == nil else { return nil }
-        return AgentPromptLogic.schedules(store.schedules(for: id).filter(\.isEnabled).compactMap { schedule in
+        let coming = store.schedules(for: id).filter { $0.isEnabled && !$0.isSpentFollowUp(at: store.clock()) }
+        return AgentPromptLogic.schedules(coming.compactMap { schedule in
             schedule.rule.map { (AgentScheduleTextLogic.text($0, timeZoneID: schedule.timeZoneID), schedule.prompt) }
         })
     }
@@ -73,6 +74,10 @@ struct ChatAgent {
             tools.append(UpdateTaskTool(store: store, taskID: taskID, replyID: reply.id))
         } else if work == nil, startsTasks, store.taskRunner != nil {
             tools.append(StartTaskTool(store: store, agentID: id, replyID: reply.id))
+        }
+        // In the bot's own chat, its tasks and its runs, never for a channel.
+        if work == nil, store.agent(id)?.status == .active {
+            tools.append(PlanFollowUpTool(store: store, agentID: id, replyID: reply.id))
         }
         var base = base
         if work != nil, toolNames == nil, let all = base { base = ReadOnlyToolHost(base: all) }

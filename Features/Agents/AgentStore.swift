@@ -501,15 +501,19 @@ final class AgentStore {
         return schedules(for: id).compactMap { $0.nextDue(at: now) }.min()
     }
 
+    /// `scheduleID` is set only for a follow-up of the bot (`AgentFollowUpLogic`).
     @discardableResult
-    func addSchedule(_ draft: AgentScheduleDraft, for id: String, now: Date = Date()) throws -> AgentScheduleRecord {
+    func addSchedule(
+        _ draft: AgentScheduleDraft, for id: String, id scheduleID: String = UUID().uuidString.lowercased(), now: Date = Date()
+    ) throws -> AgentScheduleRecord {
         _ = try owned(id)
         let prompt = try Self.prompt(of: draft)
         guard draft.rule.isValid(now: now) else { throw AgentStoreError.scheduleInvalid }
+        try pruneFollowUps(of: id, now: now)
         guard schedules(for: id).count < AgentLimits.schedules else { throw AgentStoreError.schedulesFull }
         let added = try change { context in
             let record = AgentScheduleRecord(
-                agentID: id, title: draft.title, prompt: prompt, rule: draft.rule, timeZoneID: draft.timeZoneID,
+                id: scheduleID, agentID: id, title: draft.title, prompt: prompt, rule: draft.rule, timeZoneID: draft.timeZoneID,
                 isEnabled: draft.isEnabled, now: now)
             context.insert(record)
             return record

@@ -8,6 +8,7 @@ enum OutsideText {
     /// Their answers hold only the app's words and what the same reply gave them. A tool that is not here counts as outside.
     private static let ownTools: Set<String> = [
         "current_date_time", "calculator", "alarm_set", "alarm_cancel", "remember", "forget", NotesLogic.name, AgentTaskLogic.startName, AgentTaskLogic.updateName,
+        AgentFollowUpLogic.name,
         AppControlTool.change, AppControlTool.read, AppControlTool.bot, AppControlTool.open,
     ]
 

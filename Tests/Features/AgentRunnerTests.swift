@@ -59,7 +59,7 @@ struct AgentRunnerTests {
         let request = try #require(rig.script.requests.first)
         #expect(request.prompt.system?.contains("Sum up the news") == true)
         #expect(request.prompt.messages.last?.content.contains("- Likes sports") == true)
-        #expect(Set(request.tools.map(\.name)) == ["send_note", "remember"], "a small model gets one memory tool")
+        #expect(Set(request.tools.map(\.name)) == ["send_note", "remember", "plan_follow_up"], "a small model gets one memory tool")
     }
 
     @Test func onlyAScheduledRunIsToldToReportWhatIsNew() async throws {

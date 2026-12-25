@@ -70,6 +70,12 @@ extension AgentStore {
         fetch(#Predicate<AgentInstanceRun> { $0.id == id }, by: SortDescriptor(\.startedAt)).first
     }
 
+    /// The run that wrote the reply or writes it now, nil for a reply that is not of a run.
+    func run(writing messageID: UUID) -> AgentInstanceRun? {
+        let id: UUID? = messageID
+        return fetch(#Predicate<AgentInstanceRun> { $0.messageID == id }, by: SortDescriptor(\.startedAt)).first
+    }
+
     /// What the run wrote in the agent's chat, nil when that is gone.
     func answer(of run: AgentInstanceRun) -> String? { run.messageID.flatMap(message)?.plainContent }
 
@@ -149,6 +155,10 @@ extension AgentStore {
     private func takeBack(_ run: AgentInstanceRun, _ cut: AgentRunCut, _ now: Date) throws {
         guard let messageID = run.messageID else { return }
         if let reply = message(messageID) { revertMemory(of: reply) }
+        // The next try plans it again, under the id of its own reply.
+        if let planned = schedule(AgentFollowUpLogic.id(for: messageID)), planned.deletedAt == nil {
+            try deleteSchedule(planned, now: now)
+        }
         try change { context in
             settle(run, stopped: true, now)
             for saved in stored(AgentRunRecord.self) where saved.messageID == messageID { context.delete(saved) }
@@ -306,9 +316,7 @@ extension AgentStore {
 
     /// The user stopped the run while its reply was being written, and now the reply has ended.
     private func countStopped(_ messageID: UUID, _ now: Date) {
-        let id: UUID? = messageID
-        let stopped = fetch(#Predicate<AgentInstanceRun> { $0.messageID == id }, by: SortDescriptor(\.startedAt)).first
-        guard let stopped, let reply = message(messageID) else { return }
+        guard let stopped = run(writing: messageID), let reply = message(messageID) else { return }
         try? change { _ in
             Self.count(reply, in: stopped)
             Self.mark(stopped, now)
