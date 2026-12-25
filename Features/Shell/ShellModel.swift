@@ -171,6 +171,19 @@ final class ShellModel {
         if route == .agents { openAgents([]) } else { routeSheet = route == .chat ? nil : route }
     }
 
+    /// New Bot was picked from the quick list. Bots takes it when it shows and opens the form.
+    private(set) var wantsNewBot = false
+
+    func requestNewBot() {
+        if hasSettingsTab { openAgents([]) } else { pick(.area(.bots)) }
+        wantsNewBot = true
+    }
+
+    func takeNewBotRequest() -> Bool {
+        defer { wantsNewBot = false }
+        return wantsNewBot
+    }
+
     /// Bots on one of its pages, with Back to the list. The compact root has a tab for it. A regular-width window shows the
     /// page over the chat, or beside the sidebar when Bots is there already.
     func openAgents(_ path: [AgentRoute]) {

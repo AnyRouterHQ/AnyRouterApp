@@ -11,16 +11,27 @@ struct AgentsEntry: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var failure: String?
 
     var body: some View {
         let waiting = app.agents.waitingCountWithChannels
         Button { shell.pick(.area(.bots)) } label: {
             // Words only at accessibility sizes, as the other areas of the sidebar.
-            if typeSize.isAccessibilitySize { Text("Bots") } else { Label("Bots", systemImage: AgentFormLogic.defaultSymbol) }
+            if typeSize.isAccessibilitySize { Text("Bots") } else { Label("Bots", systemImage: RootTab.bots.systemImage) }
         }
         .foregroundStyle(.primary)
         .badge(waiting)
         .accessibilityValue(waiting == 0 ? "" : "\(waiting) waiting for you")
         .accessibilityIdentifier("sidebar-agents")
+        .contextMenu { quickList }
+        .accessibilityActions { quickList }
+        .failureAlert($failure)
+    }
+
+    private var quickList: some View {
+        BotQuickListButtons(
+            entries: app.agents.quickList,
+            open: { shell.openChat(of: $0, in: app, failure: $failure) },
+            create: { shell.requestNewBot() })
     }
 }

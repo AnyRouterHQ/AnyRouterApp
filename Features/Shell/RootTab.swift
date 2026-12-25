@@ -17,7 +17,7 @@ enum RootTab: String, CaseIterable, Hashable, Sendable {
     var systemImage: String {
         switch self {
         case .chats: "bubble.left.and.bubble.right"
-        case .bots: "wand.and.stars"
+        case .bots: "face.smiling"
         case .apps: "square.grid.2x2"
         case .tasks: "checklist"
         case .settings: "gearshape"

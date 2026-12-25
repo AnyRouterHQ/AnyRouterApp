@@ -142,7 +142,7 @@ extension AppScreen {
         if let destination { return destination.systemImage }
         return switch self {
         case .chatModel: "cpu"
-        case .bots, .bot: "wand.and.stars"
+        case .bots, .bot: RootTab.bots.systemImage
         case .iosSettings: "gear"
         default: "person.crop.circle"
         }

@@ -111,7 +111,7 @@ struct ChannelMemberScreen: View {
         if let channel = app.agents.channel(channelID), let bot = app.agents.agent(botID), channel.setup.members[botID] != nil {
             content(channel, bot)
         } else {
-            ContentUnavailableView("Not in This Channel", systemImage: AgentFormLogic.defaultSymbol)
+            ContentUnavailableView("Not in This Channel", systemImage: RootTab.bots.systemImage)
         }
     }
 

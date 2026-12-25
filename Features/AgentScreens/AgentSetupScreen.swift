@@ -34,7 +34,7 @@ struct AgentSetupScreen: View {
             }
             .failureAlert($failure)
         } else {
-            ContentUnavailableView("Bot Deleted", systemImage: AgentFormLogic.defaultSymbol)
+            ContentUnavailableView("Bot Deleted", systemImage: RootTab.bots.systemImage)
         }
     }
 

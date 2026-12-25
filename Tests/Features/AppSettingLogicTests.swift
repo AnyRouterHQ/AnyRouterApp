@@ -74,7 +74,7 @@ struct AppSettingLogicTests {
         }
         let others = AppScreen.allCases.filter { $0.destination == nil }
         #expect(others.map(\.title) == ["Settings", "Choose Model", "Bots", "Bot", "iOS Settings"])
-        #expect(others.map(\.symbol) == ["person.crop.circle", "cpu", "wand.and.stars", "wand.and.stars", "gear"])
+        #expect(others.map(\.symbol) == ["person.crop.circle", "cpu", "face.smiling", "face.smiling", "gear"])
         #expect(!AppScreen.named.contains(.bot) && AppScreen.named.count == AppScreen.allCases.count - 1)
     }
 

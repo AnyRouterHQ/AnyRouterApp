@@ -4,6 +4,21 @@ import Testing
 
 @MainActor
 struct ShellModelTests {
+    @Test func newBotFromTheQuickListOpensBotsAndAsksOnce() {
+        let phone = ShellModel()
+        phone.hasSettingsTab = true
+        phone.requestNewBot()
+        #expect(phone.selectedTab == .bots && phone.agentPath.isEmpty)
+        let first = phone.takeNewBotRequest()
+        let second = phone.takeNewBotRequest()
+        #expect(first && !second, "one form for one request")
+
+        let pad = ShellModel()
+        pad.requestNewBot()
+        #expect(pad.padArea == .bots && !pad.isAgentsPresented, "beside the sidebar, not in a sheet")
+        #expect(pad.wantsNewBot)
+    }
+
     @Test func newChatClearsTheSelection() {
         let shell = ShellModel()
         shell.select(threadID: UUID())

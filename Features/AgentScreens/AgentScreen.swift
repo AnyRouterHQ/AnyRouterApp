@@ -15,7 +15,7 @@ struct AgentScreen: View {
         if let agent = app.agents.agent(id) {
             content(agent)
         } else {
-            ContentUnavailableView("Bot Deleted", systemImage: AgentFormLogic.defaultSymbol)
+            ContentUnavailableView("Bot Deleted", systemImage: RootTab.bots.systemImage)
         }
     }
 

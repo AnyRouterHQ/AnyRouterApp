@@ -23,7 +23,7 @@ struct ChannelChat {
         store.members(of: id).compactMap { store.agent($0.id) }.map { bot in
             MentionItem(
                 kind: .bot(id: bot.id, face: bot.icon), title: bot.name, trailing: bot.id == store.channel(id)?.leadID ? "Leads" : "",
-                icon: .symbol(AgentFormLogic.defaultSymbol), unavailableReason: bot.status == .active ? nil : "Paused")
+                icon: .symbol(RootTab.bots.systemImage), unavailableReason: bot.status == .active ? nil : "Paused")
         }
     }
 }

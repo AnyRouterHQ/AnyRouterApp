@@ -74,6 +74,9 @@ struct AgentsSheet: View {
         }
         .sheet(item: $editingChannel) { ChannelFormSheet(channel: $0).presentationSizing(.form) }
         .failureAlert($failure)
+        .onChange(of: shell.wantsNewBot, initial: true) {
+            if shell.takeNewBotRequest() { isCreating = true }
+        }
     }
 
     @ViewBuilder private func page(_ route: AgentRoute) -> some View {
@@ -164,7 +167,7 @@ struct AgentsScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 if ChannelsEntry.isShown {
                     Menu {
-                        Button("New Bot", systemImage: AgentFormLogic.defaultSymbol, action: onCreate)
+                        Button("New Bot", systemImage: RootTab.bots.systemImage, action: onCreate)
                             .accessibilityIdentifier("agents.new.bot")
                         Button("New Channel", systemImage: ChannelFormLogic.symbol, action: onCreateChannel)
                             .accessibilityIdentifier("agents.new.channel")
@@ -199,7 +202,7 @@ struct AgentsScreen: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("No bots yet", systemImage: AgentFormLogic.defaultSymbol)
+            Label("No bots yet", systemImage: RootTab.bots.systemImage)
         } description: {
             Text("A bot does one thing for you, such as finding the news you care about every morning.")
         } actions: {
