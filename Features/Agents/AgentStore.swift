@@ -40,6 +40,8 @@ final class AgentStore {
     @ObservationIgnored var startRun: (@MainActor (String) async throws -> Void)?
     /// Starts and goes on with tasks. Nil where nothing can run.
     @ObservationIgnored weak var taskRunner: AgentRunner?
+    /// The time that the notes for a bot are written at.
+    @ObservationIgnored var clock: @MainActor () -> Date = { Date() }
     /// Told after every change, so notifications and wake-ups follow the schedules and runs.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
     /// The user made a schedule or switched one on here: the moment to ask for notifications.
@@ -581,7 +583,7 @@ final class AgentStore {
         return result
     }
 
-    private func refresh() {
+    func refresh() {
         revision += 1
         badges = agents.reduce(into: [:]) { $0[$1.id] = AgentBadge(name: $1.name, icon: $1.icon) }
         let waiting = AgentInstanceRunStatus.waitingApproval.rawValue

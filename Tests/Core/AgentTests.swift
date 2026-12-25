@@ -420,6 +420,9 @@ struct AgentStopTests {
         #expect(budget.maxRounds(AgentProgress(round: 1, usage: Usage(input: 60, output: 40))) == 2, "the round that reaches it is the last with tools")
         #expect(StopCondition.repeatedCall.maxRounds(AgentProgress(round: 2)) == nil)
         #expect(StopCondition.repeatedCall.maxRounds(AgentProgress(round: 2, repeatedCall: true)) == 3)
+        let works = StopCondition.steps(2, besides: ["note"])
+        #expect(works.maxRounds(AgentProgress(round: 2, tools: [["note"], ["look"], ["note"]])) == nil)
+        #expect(works.maxRounds(AgentProgress(round: 2, tools: [["note"], ["look"], ["note", "look"]])) == 3, "a round with work in it counts")
     }
 
     @Test func withoutStopsTheModelsOwnLimitHolds() async {

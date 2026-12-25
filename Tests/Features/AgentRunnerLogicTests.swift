@@ -151,6 +151,29 @@ struct AgentRunOutcomeLogicTests {
         #expect(outcome(offline, stopped: true) == AgentRunOutcome(status: .failed, failure: .offline))
     }
 
+    @Test func roundsThatOnlySayHowFarATaskIsAreNotWork() {
+        func round(_ name: String) -> AgentRound {
+            AgentRound(text: "", calls: [ToolCall(id: "c1", name: name, argumentsJSON: "{}")], results: [])
+        }
+        let update = round(AgentTaskLogic.updateName), answer = AgentRound(text: "Done", calls: [], results: [])
+        #expect(outcome(reply("Done", rounds: [update, round("look"), update, answer])) == AgentRunOutcome(status: .done))
+        let limit = AgentRunOutcome(status: .failed, failure: .toolRoundLimit)
+        #expect(outcome(reply("Done", rounds: [update, round("look"), round("look"), answer])) == limit)
+        let endless = Array(repeating: update, count: 2 + AgentTaskLogic.freeUpdates) + [answer]
+        #expect(outcome(reply("Done", rounds: endless)) == limit)
+    }
+
+    @Test func aQuestionForTheUserEndsARunWithoutALastWord() {
+        func asking(_ reply: MessageRecord?, stopped: Bool = false) -> AgentRunOutcome {
+            AgentRunOutcomeLogic.outcome(of: reply, stopped: stopped, maxToolRounds: 2, asksUser: true)
+        }
+        #expect(asking(reply("")) == AgentRunOutcome(status: .done))
+        #expect(asking(reply(""), stopped: true) == AgentRunOutcome(status: .cancelled))
+        let offline = reply("")
+        offline.failure = ReplyFailure(kind: .offline, detail: "No connection")
+        #expect(asking(offline) == AgentRunOutcome(status: .failed, failure: .offline))
+    }
+
     @Test func everyFailureOfAReplyHasACode() {
         let codes = ReplyFailure.Kind.allCases.map(AgentRunOutcomeLogic.runFailure)
         #expect(Set(codes) == [.offline, .signedOut, .noCredit, .modelUnavailable, .other])

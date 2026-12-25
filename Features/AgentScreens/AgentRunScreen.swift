@@ -67,14 +67,21 @@ struct AgentRunScreen: View {
 
     private func actions(_ run: AgentInstanceRun) -> some View {
         Section {
-            Button(run.status == .waitingApproval ? "Answer in Chat" : "Open Chat", systemImage: "bubble.left.and.bubble.right") {
-                shell.openChat(of: agentID, in: app, failure: $failure)
+            switch app.agents.page(of: run) {
+            case .task(let task):
+                Button("Open Task", systemImage: RootTab.tasks.systemImage) { shell.openTask(task) }
+                    .accessibilityIdentifier("agent-run.open-task")
+            case .chat:
+                Button(run.status == .waitingApproval ? "Answer in Chat" : "Open Chat", systemImage: "bubble.left.and.bubble.right") {
+                    shell.openChat(of: agentID, in: app, failure: $failure)
+                }
+                .accessibilityIdentifier("agent-run.open-chat")
+            case nil: EmptyView()
             }
-            .accessibilityIdentifier("agent-run.open-chat")
             if !run.status.isFinal {
                 Button("Stop Run", systemImage: "stop.circle", role: .destructive) { attempt { try app.agents.stopRun(run.id) } }
                     .accessibilityIdentifier("agent-run.stop")
-            } else if run.status != .done {
+            } else if run.status != .done, run.agentTaskID == nil {
                 Button("Run Again", systemImage: "arrow.clockwise") { app.agents.runNow(agentID, failure: $failure) }
                     .disabled(!app.agents.canRunNow || app.agents.agent(agentID)?.status == .paused)
                     .accessibilityIdentifier("agent-run.again")

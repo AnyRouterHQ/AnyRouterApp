@@ -15,7 +15,13 @@ struct ChatAgent {
     var toolNames: [String]? { setup.toolNames }
     /// The user's own words outside the chat: an address in them may be opened without asking.
     var userTexts: [String] { [setup.goal, setup.instructions] + (work?.userTexts ?? []) }
-    var stops: [StopCondition] { [.steps(setup.maxToolRounds), .repeatedCall] + (work?.stops ?? []) }
+    var stops: [StopCondition] {
+        let most = setup.maxToolRounds
+        // Saying how far a task is takes nothing from its work, up to a limit.
+        let steps: [StopCondition] = taskID == nil
+            ? [.steps(most)] : [.steps(most, besides: [AgentTaskLogic.updateName]), .steps(most + AgentTaskLogic.freeUpdates)]
+        return steps + [.repeatedCall] + (work?.stops ?? [])
+    }
 
     /// What it remembers for itself stays out of a channel, unless the user allowed it there.
     private var memory: [AgentMemoryItem] {
@@ -27,9 +33,8 @@ struct ChatAgent {
     /// What the agent knows and could send out in a run that nobody watches. The agent's chat has no other memory in it.
     func knowledge(in thread: ThreadRecord?) -> AgentKnowledge {
         let messages = thread?.messages ?? []
-        var passages = messages.flatMap { $0.toolSteps.compactMap { $0.result?.text } }
-        // What the channel gave it: results of others and earlier messages.
-        if work != nil { passages += messages.compactMap(\.injectedContext) }
+        // In front of the questions stand results of others: of its tasks, or what the channel gave it.
+        let passages = messages.flatMap { $0.toolSteps.compactMap { $0.result?.text } } + messages.compactMap(\.injectedContext)
         return AgentKnowledge(notes: memory.map(\.text), passages: passages)
     }
 
@@ -42,11 +47,12 @@ struct ChatAgent {
 
     /// The newest memory that fits the model and the schedules, as notes in front of the question. Nil when the model reads
     /// the same notes with an earlier question already. How its tasks go always comes, because the newest state may be one that an
-    /// earlier question had too. For work in a channel, what the channel says about it follows.
-    func memoryBlock(for model: ModelDescriptor, besides earlier: [String]) -> String? {
+    /// earlier question had too. A run that nobody watches does not get it: it holds results that the run could send out. For
+    /// work in a channel, what the channel says about it follows.
+    func memoryBlock(for model: ModelDescriptor, besides earlier: [String], isRun: Bool) -> String? {
         let block = AgentMemoryLogic.block(memory.map(\.text), budget: PromptBudget.forModel(model).memoryHits)
         func new(_ note: String?) -> String? { note.flatMap { note in earlier.contains { $0.contains(note) } ? nil : note } }
-        let tasks = work == nil && taskID == nil ? store.taskNote(for: id) : nil
+        let tasks = work == nil && taskID == nil && !isRun ? store.taskNote(for: id) : nil
         return PromptAssembler.injectedContext(new(block), new(schedules), tasks, work?.note(for: model))
     }
 
@@ -75,7 +81,11 @@ struct ChatAgent {
             exfiltration: ExfiltrationGuard(userTexts: [], knowledge: { AgentKnowledge() }))
         // The app's loop counts rounds. A framework that runs its own loop is held to as many calls.
         let limit = model.traits.runsTools ? setup.maxToolRounds : nil
-        return ChatAgentHost(base: base, own: own, limit: limit, calls: CallCount(reply.toolSteps.count(where: { $0.result != nil })))
+        let made = reply.toolSteps.filter { $0.result != nil }
+        let updates = taskID == nil ? 0 : made.count(where: { $0.call.name == AgentTaskLogic.updateName })
+        return ChatAgentHost(
+            base: base, own: own, limit: limit, calls: CallCount(made.count - updates),
+            updates: taskID == nil ? nil : CallCount(updates))
     }
 }
 
@@ -85,18 +95,26 @@ struct ChatAgentHost: ToolHost {
     /// The most calls that run, nil for no limit here.
     let limit: Int?
     let calls: CallCount
+    /// Counts what a task says about itself, which has a limit of its own. Nil outside a task.
+    let updates: CallCount?
 
     private func isOwn(_ name: String) -> Bool { own.specs.contains { $0.name == name } }
 
     var specs: [ToolSpec] { (base?.specs ?? []).filter { !isOwn($0.name) } + own.specs }
 
     func execute(_ call: ToolCall) async -> ToolResult {
-        if let limit, await calls.next() > limit {
+        if await isPastLimit(call) {
             return ToolResult(callID: call.id, name: call.name, text: AgentRunOutcomeLogic.limitText, isError: true)
         }
         if isOwn(call.name) { return await own.execute(call) }
         if let base { return await base.execute(call) }
         return ToolResult(callID: call.id, name: call.name, text: "Unknown tool: \(call.name).", isError: true)
+    }
+
+    private func isPastLimit(_ call: ToolCall) async -> Bool {
+        guard let limit else { return false }
+        if let updates, call.name == AgentTaskLogic.updateName { return await updates.next() > AgentTaskLogic.freeUpdates }
+        return await calls.next() > limit
     }
 
     func sourceID(forTool name: String) -> String? { isOwn(name) ? own.sourceID(forTool: name) : base?.sourceID(forTool: name) }

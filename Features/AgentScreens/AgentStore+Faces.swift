@@ -74,7 +74,7 @@ extension AgentStore {
 
     func row(for agent: AgentInstanceRecord, now: Date) -> AgentListLogic.Row {
         let runs = self.runs(for: agent.id), status = self.status(of: agent)
-        let waiting = runs.first { $0.status == .waitingApproval }
+        let waiting = runs.first { $0.status == .waitingApproval && $0.agentTaskID == nil }
         return AgentListLogic.Row(
             id: agent.id, name: agent.name, status: status,
             line: AgentListLogic.line(

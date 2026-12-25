@@ -24,7 +24,7 @@ struct AgentScreen: View {
         return List {
             header(agent)
             ForEach(runs.filter { $0.status == .waitingApproval }) { waitingSection($0) }
-            actions(agent, running: runs.first { $0.status == .running })
+            actions(agent, running: app.agents.runningInChat(of: id))
             more(agent, runs: runs)
         }
         .listStyle(.insetGrouped)
@@ -73,12 +73,17 @@ struct AgentScreen: View {
         .listRowBackground(Color.clear)
     }
 
-    /// The answer itself is given in the chat, where the bot says why it asks.
+    /// The answer itself is given in the chat or on the page of the task, where the bot says why it asks.
     private func waitingSection(_ run: AgentInstanceRun) -> some View {
         Section("Needs Your OK") {
             if let question = app.agents.question(of: run) { Text(question).accessibilityIdentifier("agent.question") }
-            Button("Answer in Chat", systemImage: "hand.raised") { openChat() }
-                .accessibilityIdentifier("agent.review")
+            if case .task(let task) = app.agents.page(of: run) {
+                Button("Open Task", systemImage: "hand.raised") { shell.openTask(task) }
+                    .accessibilityIdentifier("agent.review-task")
+            } else {
+                Button("Answer in Chat", systemImage: "hand.raised") { openChat() }
+                    .accessibilityIdentifier("agent.review")
+            }
             Button("Stop Run", systemImage: "stop.circle", role: .destructive) { stop(run) }
                 .accessibilityIdentifier("agent.waiting.stop")
         }

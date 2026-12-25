@@ -66,12 +66,12 @@ extension AgentStore {
     }
 
     /// What the bot says about its task while it writes `replyID`.
-    func update(_ taskID: String, with update: AgentTaskLogic.Update, from replyID: UUID, now: Date = Date()) throws {
+    func update(_ taskID: String, with update: AgentTaskLogic.Update, from replyID: UUID) throws {
         guard let task = agentTask(taskID) else { throw AgentStoreError.notFound }
         try change { _ in
             if let steps = update.steps { task.steps = steps }
             if let flag = update.flag { (task.flag, task.question, task.flaggedReplyID) = (flag, update.question, replyID) }
-            task.updatedAt = now
+            task.updatedAt = clock()
         }
     }
 
@@ -145,6 +145,19 @@ extension AgentStore {
     /// The task that waits for the user when the bot's own chat does not.
     func waitingTask(of agentID: String) -> AgentTaskRecord? {
         waitingAgentIDs.contains(agentID) ? nil : agentTasks(of: agentID).first { state(of: $0.id) == .needsApproval }
+    }
+
+    // MARK: - On the pages of a bot
+
+    /// Nil when the task of the run was deleted.
+    func page(of run: AgentInstanceRun) -> AgentTaskItem.Target? {
+        guard let id = run.agentTaskID else { return .chat(agentID: run.agentID) }
+        return agentTask(id).map { .task($0.id) }
+    }
+
+    /// The run that keeps the bot's own chat busy. A task leaves it free, and Run Now with it.
+    func runningInChat(of agentID: String) -> AgentInstanceRun? {
+        runs(for: agentID).first { $0.status == .running && $0.agentTaskID == nil }
     }
 
     // MARK: - Rows
@@ -221,8 +234,8 @@ extension AgentStore {
     }
 
     /// What the bot is told about its tasks: the open ones, and those that ended in the last day.
-    func taskNote(for agentID: String, now: Date = Date()) -> String? {
-        let waiting = waitingReplies
+    func taskNote(for agentID: String) -> String? {
+        let waiting = waitingReplies, now = clock()
         let items = agentTasks(of: agentID).map { item(of: $0, waiting: waiting) }
         return AgentTaskLogic.note(items.filter { $0.group != .done || now.timeIntervalSince($0.date) < 86_400 })
     }

@@ -917,7 +917,7 @@ final class ChatViewModel {
         let question = Self.newestQuestion(in: thread)
         if resuming == nil {
             let remembered = agent?.memoryBlock(
-                for: model, besides: sentQuestions(in: thread, for: model, before: question, writing: replyID))
+                for: model, besides: sentQuestions(in: thread, for: model, before: question, writing: replyID), isRun: isRun)
             question?.injectedContext = PromptAssembler.injectedContext(
                 remembered, recallBlock, presetSteps ?? deviceSkill, ComposerMention.hint(for: mentions))
         }

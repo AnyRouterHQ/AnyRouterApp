@@ -240,7 +240,8 @@ extension AgentStore {
             }
             return !waiting.contains(id) || run.status != .waitingApproval
         }
-        guard !left.isEmpty else { return }
+        // What a view shows may be gone although no run is left over: all chats were deleted.
+        guard !left.isEmpty else { return refresh() }
         try? change { context in
             for run in left {
                 if let id = run.messageID {
@@ -279,7 +280,10 @@ extension AgentStore {
         let reply = run.messageID.flatMap(message)
         let setup = agent(run.agentID)?.setup ?? AgentConfig()
         let rounds = run.channelRequestID == nil ? setup.maxToolRounds : min(setup.maxToolRounds, ChannelLimits.toolRounds)
-        let outcome = AgentRunOutcomeLogic.outcome(of: reply, stopped: stopped, maxToolRounds: rounds)
+        let task = run.agentTaskID.flatMap(agentTask)
+        let outcome = AgentRunOutcomeLogic.outcome(
+            of: reply, stopped: stopped, maxToolRounds: rounds,
+            asksUser: task?.flag != nil && task?.flaggedReplyID == run.messageID)
         run.status = outcome.status
         run.failure = outcome.failure
         run.endedAt = now

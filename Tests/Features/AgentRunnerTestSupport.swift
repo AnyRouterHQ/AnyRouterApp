@@ -193,6 +193,7 @@ final class AgentRig {
         for (source, id) in [(ModelSource.apple, "apple/foundation"), (.anyrouter, "anyrouter/auto"), (.gguf, "gguf/small")] {
             registry.register(AgentStepProvider(source: source, models: [agentTestModel(id, source)], script: script))
         }
+        store.clock = { [app] in app.now }
         models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
         settings.cloudSharingAccepted = true

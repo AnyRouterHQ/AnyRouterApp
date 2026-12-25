@@ -79,6 +79,8 @@ enum AgentTaskLogic {
     /// A bot that starts many tasks with one reply has misread its user, or a page talked it into it.
     static let startsPerReply = 3
     static let shownInNote = 5
+    /// Updates that a run may send beside its tool rounds: one for each step and a few more, so it cannot go on forever.
+    static let freeUpdates = 12
 
     // MARK: - State
 

@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 import SwiftData
 import Testing
 @testable import AnyRouter
@@ -131,6 +132,65 @@ struct AgentTaskRunnerTests {
         }
     }
 
+    @Test(arguments: [(#"{"question":"Which day?"}"#, AgentTaskState.needsInput), (#"{"review":true}"#, .review)])
+    func aQuestionOrAReviewHoldsWithoutAClosingText(_ update: String, _ state: AgentTaskState) async throws {
+        let (rig, agent) = try await makeRig([.call("task_update", update), .parts([.finish(reason: "stop")])])
+        let task = try await start(rig, agent)
+        #expect(rig.store.state(of: task.id) == state && rig.store.tasksThatNeedTheUser == 1)
+        #expect(rig.store.runs(for: agent.id).map(\.status) == [.done])
+    }
+
+    @Test func sayingHowFarItIsTakesNothingFromTheWork() async throws {
+        let rig = try await AgentRig()
+        rig.store.taskRunner = rig.runner
+        let agent = try rig.makeAgent { $0.setup.maxToolRounds = 3 }
+        let update = #"{"steps":[{"title":"Look","done":true}]}"#
+        let calls = [
+            ("task_update", update), ("remember", #"{"text":"Likes tea"}"#), ("task_update", update),
+            ("remember", #"{"text":"Has a cat"}"#), ("task_update", update),
+        ]
+        for (index, call) in calls.enumerated() { rig.script.add(.call(call.0, call.1, id: "c\(index)")) }
+        rig.script.add(.text("Done"))
+        let task = try await start(rig, agent)
+        #expect(rig.store.item(of: task).detail == "Done" && rig.store.state(of: task.id) == .done)
+        #expect(rig.script.requests.count == 6 && rig.store.memory(for: agent.id).count == 2)
+    }
+
+    @Test func aTaskThatOnlySaysHowFarItIsComesToAnEnd() async throws {
+        let rig = try await AgentRig()
+        rig.store.taskRunner = rig.runner
+        let agent = try rig.makeAgent { $0.setup.maxToolRounds = 1 }
+        for index in 0..<40 { rig.script.add(.call("task_update", #"{"steps":[{"title":"Look"}]}"#, id: "c\(index)")) }
+        let task = try await start(rig, agent)
+        #expect(rig.store.state(of: task.id) == .failed)
+        #expect(rig.script.requests.count == 1 + AgentTaskLogic.freeUpdates + 1, "the last one is asked without tools")
+    }
+
+    @Test func aModelThatRunsItsOwnToolsHasUpdatesBesideItsLimit() async throws {
+        let rig = try await AgentRig([.text("Done")])
+        rig.store.taskRunner = rig.runner
+        let agent = try rig.makeAgent { $0.setup.maxToolRounds = 1 }
+        let task = try await start(rig, agent)
+        let thread = try #require(rig.store.chat(ofAgentTask: task.id))
+        let reply = MessageRecord(role: .assistant, content: "")
+        rig.context.insert(reply)
+        reply.thread = thread
+        let model = ScriptedModel(agentTestModel("apple/foundation", .apple)) { [script = rig.script] in script.answer($0) }
+        let host = try #require(rig.store.chatAgent(for: thread)).host(over: nil, model: model, reply: reply, approver: nil)
+        let update = ToolCall(id: "u", name: "task_update", argumentsJSON: #"{"steps":[{"title":"Look"}]}"#)
+        for _ in 0..<AgentTaskLogic.freeUpdates {
+            let shown = await host.execute(update)
+            #expect(shown.text == "Shown.")
+        }
+        let worked = await host.execute(ToolCall(id: "c1", name: "remember", argumentsJSON: #"{"text":"Likes tea"}"#))
+        #expect(!worked.isError, "the updates took nothing from it")
+        let past = [
+            await host.execute(update),
+            await host.execute(ToolCall(id: "c2", name: "remember", argumentsJSON: #"{"text":"Has a cat"}"#)),
+        ]
+        #expect(past.map(\.text) == [AgentRunOutcomeLogic.limitText, AgentRunOutcomeLogic.limitText])
+    }
+
     @Test func theBotKnowsHowItsTasksGo() async throws {
         let (rig, agent) = try await makeRig([.text("Three places."), .text("It is done.")])
         _ = try await start(rig, agent)
@@ -144,7 +204,75 @@ struct AgentTaskRunnerTests {
         #expect(OutsideText.isRead(in: thread), "the words of a task may come from a page")
     }
 
+    @Test func theBotHearsOfFinishedTasksForADay() async throws {
+        let (rig, agent) = try await makeRig([.text("Three places.")])
+        _ = try await start(rig, agent)
+        rig.now += 86_399
+        #expect(rig.store.taskNote(for: agent.id)?.contains("Three places.") == true)
+        rig.now += 1
+        #expect(rig.store.taskNote(for: agent.id) == nil)
+    }
+
+    @Test func aRunGetsNoResultsOfTasksAndSendsNoneOutUnasked() async throws {
+        let rig = try await AgentRig()
+        rig.store.taskRunner = rig.runner
+        rig.store.isSignedIn = { true }
+        try rig.useTools([AgentPageTool(sent: rig.sent, name: "look_up")])
+        let agent = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
+        let result = "The quarterly numbers of the company are not public yet and must stay inside this room until May"
+        rig.script.add(.text(result))
+        _ = try await start(rig, agent)
+        try await rig.runner.start(agent.id).task.value
+        let alone = try #require(rig.script.requests.last).prompt.messages.map(\.content)
+        #expect(!alone.contains { $0.contains(AgentTaskLogic.noteHeading) }, "nobody watches it")
+
+        let chat = try rig.openChat(of: agent)
+        chat.input = "How is it going?"
+        #expect(chat.send() != nil)
+        await chat.finishReplying()
+        let thread = try #require(chat.thread)
+        #expect(ChatViewModel.newestQuestion(in: thread)?.injectedContext?.contains(result) == true)
+
+        rig.script.add(.call("look_up", #"{"query":"\#(result)"}"#))
+        try await rig.runner.start(agent.id).task.value
+        #expect(rig.store.waitingAgentIDs == [agent.id], "the answer to the user before it holds the result")
+        #expect(rig.sent.next() == 1, "nothing went out")
+    }
+
     // MARK: - Asking first
+
+    @Test func aTaskAsksBeforeItMakesAnArtifact() async throws {
+        let rig = try await AgentRig()
+        rig.store.taskRunner = rig.runner
+        rig.store.isSignedIn = { true }
+        let agent = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
+        let page = #"{"title":"Chart","entry_path":"index.html","files":{"index.html":"<h1>Hi</h1>"}}"#
+        rig.script.add(.call(ArtifactToolLogic.createName, page))
+        let task = try await start(rig, agent)
+        #expect(rig.store.state(of: task.id) == .needsApproval && rig.store.item(of: task).made.isEmpty)
+        #expect(try rig.context.fetchCount(FetchDescriptor<ArtifactRecord>()) == 0)
+    }
+
+    @Test func aTaskThatWaitsOpensItsPageAndLeavesRunNowAlone() async throws {
+        let (rig, agent) = try await makeRig([.call("send_note"), .hang([.text("Looking")])])
+        let task = try await start(rig, agent)
+        let waiting = try #require(rig.store.runs(for: agent.id).first)
+        #expect(waiting.status == .waitingApproval && rig.store.page(of: waiting) == .task(task.id))
+
+        let second = try await rig.runner.startTask(AgentTaskOrder(agentID: agent.id, text: "Find dinner"))
+        #expect(rig.store.state(of: second.task.id) == .working && rig.store.runningInChat(of: agent.id) == nil)
+        try rig.store.stopAgentTask(second.task.id)
+        await second.work.task.value
+
+        rig.script.add(.hang([.text("News")]))
+        let work = try await rig.runner.start(agent.id)
+        let own = try #require(rig.store.runningInChat(of: agent.id))
+        #expect(own.id == work.runID && rig.store.page(of: own) == .chat(agentID: agent.id))
+        try rig.store.stopRun(own.id)
+        await work.task.value
+        try rig.store.deleteAgentTask(task.id)
+        #expect(rig.store.page(of: waiting) == nil, "there is no page left to open")
+    }
 
     @Test func aTaskThatHasToAskWaitsAndGoesOnFromItsPage() async throws {
         let (rig, agent) = try await makeRig([.call("send_note"), .text("It is sent")])
@@ -180,6 +308,9 @@ struct AgentTaskRunnerTests {
         rig.now += 60
         try await rig.runner.goOn(withTask: started.task.id, asking: .automatic(AgentTaskLogic.continuePrompt)).task.value
         #expect(rig.store.item(of: started.task).detail == "Found it.")
+        let read = try #require(rig.script.requests.last).prompt.messages.map(\.content)
+        #expect(read.contains { $0.contains("Find lunch") }, "the model still has what it was asked first")
+        #expect(read.last?.contains(AgentTaskLogic.continuePrompt) == true)
     }
 
     @Test func aTaskThatWasBeingWrittenWhenTheAppDiedSaysSo() async throws {
@@ -222,6 +353,22 @@ struct AgentTaskRunnerTests {
         #expect(rig.store.taskItems.isEmpty && rig.store.state(of: "none") == .stopped && !rig.store.isParked("none"))
         #expect(try rig.context.fetchCount(FetchDescriptor<ThreadRecord>()) == 0)
         #expect(rig.store.runs(for: agent.id).count == 1, "the history of the bot stays")
+    }
+
+    @Test func whatShowsATaskHearsThatAllChatsAreGone() async throws {
+        let (rig, agent) = try await makeRig([.text("Done")])
+        let task = try await start(rig, agent)
+        let id = task.id, changes = Counter()
+        withObservationTracking {
+            _ = rig.store.agentTask(id)
+        } onChange: {
+            _ = changes.next()
+        }
+        for thread in try rig.context.fetch(FetchDescriptor<ThreadRecord>()) { rig.context.delete(thread) }
+        rig.context.delete(task)
+        rig.store.settleRuns(now: rig.now)
+        #expect(changes.next() == 2, "no run was left open, and the page still has to look again")
+        #expect(rig.store.agentTask(id) == nil && rig.store.taskItems.isEmpty)
     }
 
     @Test func theChatOfATaskStaysWhenItsBotIsDeleted() async throws {

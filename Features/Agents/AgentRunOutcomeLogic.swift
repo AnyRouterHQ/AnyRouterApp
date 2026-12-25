@@ -12,16 +12,20 @@ enum AgentRunOutcomeLogic {
     static let summaryLength = 1_000
 
     /// `stopped` means that the user, or the deletion of the chat, ended the reply. Nil without a reply to read.
+    /// `asksUser` means that the reply left a question or a result for the user to look at. The bot is told to end there, so
+    /// that is how the run ended, also without a last word.
     @MainActor
-    static func outcome(of reply: MessageRecord?, stopped: Bool, maxToolRounds: Int) -> AgentRunOutcome {
+    static func outcome(of reply: MessageRecord?, stopped: Bool, maxToolRounds: Int, asksUser: Bool = false) -> AgentRunOutcome {
         if let failure = reply?.failure { return AgentRunOutcome(status: .failed, failure: runFailure(failure.kind)) }
         if stopped { return AgentRunOutcome(status: .cancelled) }
+        if asksUser { return AgentRunOutcome(status: .done) }
         guard let reply, !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return AgentRunOutcome(status: .failed, failure: .other)
         }
         // The last round is the answer.
         let rounds = reply.sentRounds.dropLast()
-        let usedAllRounds = !rounds.isEmpty && rounds.count >= maxToolRounds
+        let worked = rounds.count(where: { $0.calls.contains { $0.name != AgentTaskLogic.updateName } })
+        let usedAllRounds = !rounds.isEmpty && (worked >= maxToolRounds || rounds.count >= maxToolRounds + AgentTaskLogic.freeUpdates)
         let usedAllCalls = reply.toolSteps.contains { $0.result?.text == limitText }
         if usedAllRounds || usedAllCalls { return AgentRunOutcome(status: .failed, failure: .toolRoundLimit) }
         if rounds.contains(where: { $0.results.contains { $0.text == Agent.thirdCallText } }) {

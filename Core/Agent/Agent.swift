@@ -53,6 +53,8 @@ struct AgentProgress: Sendable {
     var round: Int
     var usage: Usage? = nil
     var repeatedCall = false
+    /// The names of the tools that each finished round called. Only given after a round.
+    var tools: [[String]] = []
 }
 
 /// When a run stops calling tools (agent v2 K2a). Each condition gives the most tool rounds the run may take, or nil; the
@@ -61,6 +63,14 @@ struct StopCondition: Sendable {
     let maxRounds: @Sendable (AgentProgress) -> Int?
 
     static func steps(_ n: Int) -> StopCondition { StopCondition { _ in n } }
+
+    /// Like `steps`, without the rounds that call only tools in `free`. Give it together with a plain `steps`, because free
+    /// rounds alone never end a run.
+    static func steps(_ n: Int, besides free: Set<String>) -> StopCondition {
+        StopCondition { progress in
+            progress.tools.count(where: { !free.isSuperset(of: $0) }) >= n ? progress.round + 1 : nil
+        }
+    }
 
     /// The round whose usage reaches `tokens` is the last with tools: its calls still run, and the next round answers.
     static func tokenBudget(_ tokens: Int) -> StopCondition {
@@ -269,7 +279,8 @@ struct Agent: Sendable {
                 }
                 await runBatch()
                 try Task.checkCancellation()
-                limit(AgentProgress(round: rounds.count, usage: usage, repeatedCall: repeated))
+                let tools = (rounds + [round]).map { $0.calls.map(\.name) }
+                limit(AgentProgress(round: rounds.count, usage: usage, repeatedCall: repeated, tools: tools))
                 rounds.append(preparer.finished(round, sent: sent))
                 node = .assemble
             default:
