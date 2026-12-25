@@ -29,7 +29,7 @@ enum AgentRoute: Hashable {
     var isChat: Bool { if case .chat = self { true } else { false } }
 }
 
-/// The Bots tab on iPhone, and the sheet that the sidebar row opens on iPad. The forms are presented from here and not
+/// The Bots tab on iPhone. On iPad, Bots beside the sidebar, or the sheet with a bot's page over its chat. The forms are presented from here and not
 /// from a page, so a page that goes away, such as for a tapped notification, does not take unsaved changes with it.
 struct AgentsSheet: View {
     var isTab = false

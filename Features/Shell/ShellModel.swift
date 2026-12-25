@@ -17,8 +17,8 @@ final class ShellModel {
     var isChatOpen = true
     /// Archived chats stand on the chat list. A chat opened from there goes back to them.
     var isArchiveOpen = false
-    /// The pages of the Bots tab. In a regular-width window, of Bots beside the sidebar or of the sheet over a chat. A bot's chat is one of them, only in the
-    /// tab. The chat screen shows `selectedThreadID`, so it is open in the Chats tab or here, never in both.
+    /// The pages of the Bots tab. In a regular-width window, of Bots beside the sidebar or of the sheet over a chat.
+    /// A bot's chat is one of them, only in the tab. The chat screen shows `selectedThreadID`, so it is open in the Chats tab or here, never in both.
     var agentPath: [AgentRoute] = []
     /// The bot a chat belongs to, nil for a plain chat. The window sets it, because it has the store.
     @ObservationIgnored var agentOfChat: @MainActor (UUID) -> String? = { _ in nil }
