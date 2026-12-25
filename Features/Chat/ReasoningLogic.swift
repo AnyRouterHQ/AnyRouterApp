@@ -140,6 +140,7 @@ enum ReasoningLogic {
         if seconds < 60 { return "\(seconds)s" }
         let rest = seconds % 60
         return rest == 0 ? "\(seconds / 60)m" : "\(seconds / 60)m \(rest)s"
+    }
 
     /// What goes between the words of two rounds, so they do not run into each other.
     static func gap(after text: String) -> String {
