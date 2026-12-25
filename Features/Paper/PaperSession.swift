@@ -14,6 +14,8 @@ final class PaperSession {
     var markdown = ""
     /// A read gave a page. Kept apart from `markdown`, so the page stays on screen while its text is edited to nothing.
     private(set) var hasPage = false
+    /// The page text that was last saved as an artifact: the row says so until the page changes.
+    var savedText: String?
     private(set) var sourceName: String?
     private(set) var previews: [UIImage] = []
     private(set) var phase = Phase.idle
@@ -39,6 +41,11 @@ final class PaperSession {
     }
 
     var isReading: Bool { phase != .idle }
+
+    var isSaved: Bool { savedText == markdown }
+
+    /// Closing the screen would lose something. A sheet with it does not close by a swipe, and a notification asks first.
+    var hasWork: Bool { isReading || hasPage && !isSaved }
 
     var canReadAgain: Bool { source != nil && !isReading }
 

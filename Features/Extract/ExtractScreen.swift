@@ -19,7 +19,7 @@ struct ExtractScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
     @Environment(AppSettings.self) private var settings
-    @State private var session = ExtractSession()
+    @State private var session: ExtractSession
     @State private var showsPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showsFiles = false
@@ -31,6 +31,10 @@ struct ExtractScreen: View {
     /// Set while the app asks whether the text may leave the device.
     @State private var asking: CloudConsentLogic.Receiver?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(session: ExtractSession = ExtractSession()) {
+        _session = State(initialValue: session)
+    }
 
     private var isSignedIn: Bool {
         if case .signedIn = app.account.state { return true }
@@ -68,6 +72,7 @@ struct ExtractScreen: View {
             }
         }
         .navigationTitle("Extract")
+        .interactiveDismissDisabled(session.hasWork)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { modelPill }

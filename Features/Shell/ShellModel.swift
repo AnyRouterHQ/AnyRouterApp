@@ -8,6 +8,8 @@ final class ShellModel {
     var selectedThreadID: UUID?
     /// The area beside the sidebar of a regular-width window. Nil shows the chat, and a compact window keeps it nil.
     private(set) var padArea: PadArea?
+    /// What is open in the Apps tab or area. It outlives the screen, which goes when the iPad shows a chat in its place.
+    let openApps = OpenApps()
     /// Goes up with each pick, also of what is open already, so a sidebar that floats over the window can close.
     private(set) var pickCount = 0
     /// The compact root's selected tab. Choosing a chat, a new chat or a share brings the Chats tab back.

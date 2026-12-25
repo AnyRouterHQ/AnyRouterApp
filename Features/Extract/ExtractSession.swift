@@ -42,6 +42,9 @@ final class ExtractSession {
 
     var lines: [DocumentLine] { ExtractLogic.lines(of: text) }
 
+    /// Closing the screen would lose something. A sheet with it does not close by a swipe, and a notification asks first.
+    var hasWork: Bool { phase != .idle || !text.isEmpty || !customFields.isEmpty }
+
     var canExtract: Bool { phase == .idle && ExtractLogic.canExtract(text: text, fields: activeFields) }
 
     var resolvedModel: ModelDescriptor? {

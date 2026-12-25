@@ -85,6 +85,17 @@ struct PaperSessionTests {
         #expect(session.previews.count == 1)
     }
 
+    @Test func aPageIsWorkUntilItIsSavedAndAgainOnceItChanges() async {
+        let (session, _, _) = await make(replies: ["one"])
+        #expect(!session.hasWork)
+        await session.load(.images([photo()], name: "Scan"))
+        #expect(session.hasWork && !session.isSaved)
+        session.savedText = session.markdown
+        #expect(!session.hasWork && session.isSaved)
+        session.markdown += "\nmore"
+        #expect(session.hasWork)
+    }
+
     @Test func severalPagesAreReadInOrderAndAPageWithoutTextIsLeftOut() async {
         let (session, calls, _) = await make(replies: ["one", "NO_TEXT", "three"])
         await session.load(.images([photo(), photo(), photo()], name: "3 photos"))

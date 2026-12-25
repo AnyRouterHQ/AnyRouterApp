@@ -30,23 +30,26 @@ struct PaperSheet: View {
 }
 
 struct PaperScreen: View {
-    var readsOnDevice = false
+    let readsOnDevice: Bool
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(ShellModel.self) private var shell
     @Environment(\.modelContext) private var context
-    @State private var session = PaperSession()
+    @State private var session: PaperSession
     @State private var mode = PaperViewMode.page
     @State private var showsPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showsFiles = false
     @State private var showsScanner = false
     @State private var showsCamera = false
-    /// The page text that was last saved as an artifact: the row says so until the page changes.
-    @State private var savedText: String?
     @State private var showsModelPicker = false
     @State private var waiting: PaperSource?
     @State private var isReady = false
+
+    init(session: PaperSession = PaperSession(), readsOnDevice: Bool = false) {
+        _session = State(initialValue: session)
+        self.readsOnDevice = readsOnDevice
+    }
 
     var body: some View {
         @Bindable var model = session
@@ -62,6 +65,7 @@ struct PaperScreen: View {
             }
         }
         .navigationTitle("Paper")
+        .interactiveDismissDisabled(session.hasWork)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if session.reader == .model {
@@ -212,10 +216,10 @@ struct PaperScreen: View {
         Section {
             Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = session.markdown }
                 .accessibilityIdentifier("paper.copy")
-            Button(isSaved ? "Saved to Artifacts" : "Save as Artifact", systemImage: isSaved ? "checkmark" : "square.and.arrow.down") {
+            Button(session.isSaved ? "Saved to Artifacts" : "Save as Artifact", systemImage: session.isSaved ? "checkmark" : "square.and.arrow.down") {
                 saveArtifact()
             }
-            .disabled(isSaved)
+            .disabled(session.isSaved)
             .accessibilityIdentifier("paper.save")
             ShareLink(item: PaperPDF(markdown: session.markdown, title: pageTitle), preview: SharePreview(pageTitle)) {
                 Label("Export PDF", systemImage: "doc.richtext")
@@ -257,8 +261,6 @@ struct PaperScreen: View {
         PaperLogic.title(markdown: session.markdown, sourceName: session.sourceName)
     }
 
-    private var isSaved: Bool { savedText == session.markdown }
-
     private func scan() {
         // The Simulator has no camera, so a demo run scans the sample page.
         if DemoData.isEnabled {
@@ -271,7 +273,7 @@ struct PaperScreen: View {
     private func saveArtifact() {
         do {
             try ArtifactStore(context: context).save(title: pageTitle, entryPath: PaperLogic.artifactPath, text: session.markdown)
-            savedText = session.markdown
+            session.savedText = session.markdown
         } catch {
             session.errorMessage = error.localizedDescription
         }
