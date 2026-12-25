@@ -326,12 +326,18 @@ private struct ChatContent: View {
         app.speaker.follow(messageID: last.id, text: last.content, isFinal: false, hub: app.voice)
     }
 
+    private var needsStart: Bool {
+        HomeLogic.needsStart(hasModel: chat.model != nil, hasLoaded: models.hasLoaded, models: models.models)
+    }
+
     /// With the keyboard up and the @ list open there is little room above the composer. The greeting then gives way
     /// (first the logo, then all of it) instead of pushing the composer under the keyboard.
     private var emptyState: some View {
         ViewThatFits(in: .vertical) {
             homeGreeting(showsLogo: true)
             homeGreeting(showsLogo: false)
+            // At the largest text sizes the greeting goes before the only way to get a model does.
+            if needsStart { HomeStart { chat.showError($0) } }
             VStack {
                 Spacer()
                 Text(HomeLogic.greeting)
@@ -373,9 +379,7 @@ private struct ChatContent: View {
                 .contentTransition(.opacity)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: tip)
                 .accessibilityIdentifier("home.subtitle")
-            if HomeLogic.needsStart(hasModel: chat.model != nil, hasLoaded: models.hasLoaded, models: models.models) {
-                HomeStart { chat.showError($0) }
-            }
+            if needsStart { HomeStart { chat.showError($0) } }
             Spacer()
         }
     }
