@@ -25,6 +25,11 @@ struct AnyRouterModelsScreen: View {
     var body: some View {
         let list = list
         List {
+            if !signedIn {
+                Section {
+                    SignInCard(error: signInError, isWorking: app.account.state == .signingIn, signIn: signIn)
+                }
+            }
             if let note = models.defaultNote {
                 Section { Label(note, systemImage: "exclamationmark.triangle") }
             }
@@ -87,34 +92,20 @@ struct AnyRouterModelsScreen: View {
 
     @ViewBuilder
     private func stateOverlay(_ list: CloudList) -> some View {
-        switch app.account.state {
-        case .signedOut:
-            ContentUnavailableView {
-                Label("Sign in to use cloud models", systemImage: "cloud")
-            } description: {
-                Text("AnyRouter picks the best model for each message.")
-                if let signInError { SignInFailureNotice(raw: signInError) }
-            } actions: {
-                Button { signIn() } label: { Text("Sign in with AnyRouter").prominentLabel() }.buttonStyle(.borderedProminent)
-            }
-        case .signingIn:
-            ProgressView("Signing in…")
-        case .signedIn:
-            if list.isEmpty {
-                if isSearching || filter.isActive {
-                    ContentUnavailableView {
-                        Label(isSearching ? "No results for “\(query)”" : "No matching models", systemImage: "magnifyingglass")
-                    } description: {
-                        Text(filter.isActive ? "Try a different search or clear the filters." : "Check the spelling or try a new search.")
-                    } actions: {
-                        if filter.isActive { Button("Clear filters") { filter = ModelFilter() }.buttonStyle(.bordered) }
-                    }
-                } else {
-                    CloudListEmptyState(
-                        reason: CloudEmptyReason.reason(
-                            models: models.models, failure: models.loadFailures[.anyrouter], isLoading: models.isLoading),
-                        retry: { Task { await models.refresh() } })
+        if signedIn, list.isEmpty {
+            if isSearching || filter.isActive {
+                ContentUnavailableView {
+                    Label(isSearching ? "No results for “\(query)”" : "No matching models", systemImage: "magnifyingglass")
+                } description: {
+                    Text(filter.isActive ? "Try a different search or clear the filters." : "Check the spelling or try a new search.")
+                } actions: {
+                    if filter.isActive { Button("Clear filters") { filter = ModelFilter() }.buttonStyle(.bordered) }
                 }
+            } else {
+                CloudListEmptyState(
+                    reason: CloudEmptyReason.reason(
+                        models: models.models, failure: models.loadFailures[.anyrouter], isLoading: models.isLoading),
+                    retry: { Task { await models.refresh() } })
             }
         }
     }
@@ -133,11 +124,11 @@ struct AnyRouterModelsScreen: View {
         .rowActions { CloudModelActions(models: models).menu(model, showDetails: { detailModel = model }) }
     }
 
-    private func signIn() {
+    private func signIn(_ mode: AuthMode) {
         signInError = nil
         Task {
             do {
-                try await app.account.signIn()
+                try await app.account.signIn(mode: mode)
                 await models.refresh()
             } catch {
                 signInError = error.localizedDescription

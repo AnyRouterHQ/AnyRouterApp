@@ -24,7 +24,7 @@ final class ModelPickerPagesTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5), "GPT-5 is listed as not available")
         XCTAssertTrue(row.label.contains("Sign in to use"), "with the reason: \(row.label)")
         row.tap()
-        XCTAssertTrue(app.buttons["cloud-signin.sign-in"].waitForExistence(timeout: 5), "tapping offers to sign in")
+        XCTAssertTrue(app.buttons["signin.sign-in"].waitForExistence(timeout: 5), "tapping offers to sign in")
         app.buttons["cloud-signin.not-now"].tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5), "Not now goes back to the list it came from")
     }

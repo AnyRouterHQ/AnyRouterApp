@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Account rows at the top of Settings: the row that opens the account page, or the sign-in prompt.
+/// The account at the top of Settings: the row that opens the account page, or the sign-in card.
 /// Standard list rows; the caller puts them in a `Section`.
 struct AccountCard: View {
     @Environment(AppState.self) private var app
@@ -14,9 +14,8 @@ struct AccountCard: View {
     var body: some View {
         Group {
             switch app.account.state {
-            case .signedOut: signedOut
-            case .signingIn:
-                HStack(spacing: 12) { ProgressView(); Text("Signing in…").foregroundStyle(.secondary) }
+            case .signedOut, .signingIn:
+                SignInCard(error: signInError, isWorking: app.account.state == .signingIn, signIn: signIn)
             case .signedIn: signedIn
             }
         }
@@ -24,35 +23,6 @@ struct AccountCard: View {
         // Coming back from the browser after verifying: clear the note without a restart.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await app.account.refreshSummary() } }
-        }
-    }
-
-    @ViewBuilder
-    private var signedOut: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("AnyRouter").font(.headline)
-                Text("Sign in to use cloud models.").font(.subheadline).foregroundStyle(.secondary)
-            }
-        } icon: {
-            ARLogoMark(size: 32).foregroundStyle(.primary)
-        }
-        // Buttons that look like buttons: with a mono tint, plain list buttons read as static text.
-        Button { signIn(.signIn) } label: {
-            Text("Sign in with AnyRouter").frame(maxWidth: .infinity).prominentLabel()
-        }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .listRowSeparator(.visible, edges: .top)
-        Button { signIn(.signUp) } label: {
-            Text("Create account").frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .controlSize(.large)
-        .listRowSeparator(.visible, edges: .top)
-        if let signInError {
-            SignInFailureNotice(raw: signInError, tint: .secondary)
-            if !SignInFailureText.isRefusal(signInError) { Button("Try again") { signIn(.signIn) } }
         }
     }
 
