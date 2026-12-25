@@ -128,7 +128,7 @@ extension AgentStore {
             (thread.agentID, thread.taskID, thread.memoryOff) = (owner.id, task.id, true)
             thread.toolsDisabled = joinsResults
             thread.instructions = RunBudgetLogic.clip(
-                AgentPromptLogic.instructions(name: owner.name, setup: owner.setup), tokens: ChannelRoom.forModel(model).instructions)
+                AgentPromptLogic.instructions(name: owner.name, setup: owner.setup, talks: false), tokens: ChannelRoom.forModel(model).instructions)
             context.insert(thread)
             task.usesOwnMemory = channel.setup.members[task.ownerID]?.usesOwnMemory == true
             return thread

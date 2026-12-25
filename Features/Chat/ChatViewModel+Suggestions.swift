@@ -12,6 +12,7 @@ extension ChatViewModel {
             // Questions about a reply come when it is done. Reading it earlier would redraw the composer with each word.
             // A card counts as its words: a chip said "Say more about card".
             lastReply: reply?.plainContent ?? "", lastReplyFailed: reply?.failure != nil,
+            offersFollowUps: !isStreaming && thread?.agentID == nil,
             isDictating: isDictating, mentionPanelOpen: mentionPanelOpen,
             supportsTools: supportsTools, taskMode: toolsEnabled, supportsVision: model?.supportsVision == true, pastedText: pastedBlock,
             placeholderChoices: placeholderChoices)

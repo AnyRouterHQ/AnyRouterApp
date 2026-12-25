@@ -59,6 +59,8 @@ struct ComposerSuggestionState: Equatable, Sendable {
     var lastReply: String = ""
     /// The latest reply ended with an error, so there is nothing to ask about it.
     var lastReplyFailed = false
+    /// A finished reply of a plain chat. While one is being written there is nothing to ask about yet, and a bot asks itself.
+    var offersFollowUps = true
     var isDictating: Bool
     /// The @ list is open.
     var mentionPanelOpen: Bool
@@ -117,7 +119,8 @@ enum ComposerSuggestionLogic {
     /// - a fresh paste in the composer: what the device found in it (JSON, a token ...), if anything, then the text presets, to
     ///   apply to that text. Nothing reads the clipboard: only text already in the composer is looked at;
     /// - nothing while the composer has text;
-    /// - a chat with messages: the waiting copy's chip, then questions about the last reply, unless it failed;
+    /// - a chat with messages: the waiting copy's chip, then questions about the last reply, unless it failed, is still being
+    ///   written or is a bot's;
     /// - an empty chat: a list of what to do with the clipboard (`clipboardPresetIDs`), or the person's own presets and
     ///   the general starters (`starterPresetIDs`, or the presets marked `task` in Task mode on a model with tools) when nothing useful is there. No copy chip: the first row already
     ///   says what it does with the copy, and the list keeps to rows and More.
@@ -135,7 +138,7 @@ enum ComposerSuggestionLogic {
         }
         guard state.inputIsEmpty else { return nil }
         if state.chatHasMessages {
-            let followUps = state.lastReplyFailed ? [] : FollowUpLogic.questions(after: state.lastReply).map { ComposerSuggestion.followUp($0) }
+            let followUps = state.lastReplyFailed || !state.offersFollowUps ? [] : FollowUpLogic.questions(after: state.lastReply).map { ComposerSuggestion.followUp($0) }
             let leading = state.clipboardKind.map { [ComposerSuggestion.clipboard($0)] } ?? []
             let items = leading + followUps
             return items.isEmpty ? nil : ComposerSuggestions(mode: .starters, items: items, list: false)

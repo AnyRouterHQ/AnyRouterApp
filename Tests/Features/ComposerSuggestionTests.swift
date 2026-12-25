@@ -180,6 +180,16 @@ struct ComposerSuggestionTests {
         #expect(FollowUpLogic.questions(after: reply).first == "Say more about 1234567890 1234567890 1234567890 12345678")
     }
 
+    /// TestFlight #108: "Say that more simply" stood over a bot that was still working.
+    @Test func noQuestionsWhileAReplyIsWrittenOrInABotsChatAndTheCopyKeepsItsChip() {
+        var running = state(messages: true)
+        running.offersFollowUps = false
+        #expect(show(running) == nil)
+        var copied = state(messages: true, clipboard: .text)
+        copied.offersFollowUps = false
+        #expect(show(copied)?.items == [.clipboard(.text)])
+    }
+
     /// A chip said "Say more about card" after a reply that was only a card.
     @Test func aFollowUpNeverNamesACardsFenceCodeOrAQuestion() {
         func card(_ json: String) -> String {

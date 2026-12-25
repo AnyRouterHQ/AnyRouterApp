@@ -609,11 +609,22 @@ struct AgentStoreTests {
 
     @Test func theInstructionsNameTheAgentItsGoalAndItsWay() {
         var setup = AgentConfig()
-        #expect(AgentPromptLogic.instructions(name: "Bot", setup: setup)
-            == "You are Bot, a bot that works for the user over many conversations.")
+        let who = "You are Bot, a bot that works for the user over many conversations."
+        #expect(AgentPromptLogic.instructions(name: "Bot", setup: setup) == who + "\n\n" + AgentPromptLogic.manner)
+        #expect(AgentPromptLogic.instructions(name: "Bot", setup: setup, talks: false) == who)
         setup.goal = " Sum up the news "
         setup.instructions = "Be short"
         let text = AgentPromptLogic.instructions(name: "Bot", setup: setup)
-        #expect(text.hasSuffix("serve:\nSum up the news\n\nHow to work:\nBe short"))
+        #expect(text.hasSuffix("serve:\nSum up the news\n\nHow to work:\nBe short"), "the user's words come last, so they win")
+    }
+
+    @Test func aBotKnowsItsSchedulesInAFewShortLines() {
+        #expect(AgentPromptLogic.schedules([]) == nil)
+        let long = String(repeating: "x", count: 500)
+        let many: [(String, String)] = [("Every day", "Look for\nnews")] + Array(repeating: ("Every hour", long), count: 9)
+        let text = AgentPromptLogic.schedules(many)
+        let lines = text?.split(separator: "\n") ?? []
+        #expect(lines.first.map(String.init) == AgentPromptLogic.schedulesHeading && lines.dropFirst().first == "- Every day: Look for news")
+        #expect(lines.count == 1 + AgentPromptLogic.schedulesShown && lines.allSatisfy { $0.count < 150 })
     }
 }

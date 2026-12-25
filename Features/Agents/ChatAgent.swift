@@ -31,12 +31,19 @@ struct ChatAgent {
         return AgentKnowledge(notes: memory.map(\.text), passages: passages)
     }
 
-    /// The newest memory that fits the model, as notes in front of the question. Nil when the model reads the same notes
-    /// with an earlier question already. For a task, what the channel says about it follows.
+    private var schedules: String? {
+        guard work == nil else { return nil }
+        return AgentPromptLogic.schedules(store.schedules(for: id).filter(\.isEnabled).compactMap { schedule in
+            schedule.rule.map { (AgentScheduleTextLogic.text($0, timeZoneID: schedule.timeZoneID), schedule.prompt) }
+        })
+    }
+
+    /// The newest memory that fits the model and the schedules, as notes in front of the question. Nil when the model reads
+    /// the same notes with an earlier question already. For a task, what the channel says about it follows.
     func memoryBlock(for model: ModelDescriptor, besides earlier: [String]) -> String? {
         let block = AgentMemoryLogic.block(memory.map(\.text), budget: PromptBudget.forModel(model).memoryHits)
-        let isKnown = block.map { block in earlier.contains { $0.contains(block) } } ?? false
-        return PromptAssembler.injectedContext(isKnown ? nil : block, work?.note(for: model))
+        func new(_ note: String?) -> String? { note.flatMap { note in earlier.contains { $0.contains(note) } ? nil : note } }
+        return PromptAssembler.injectedContext(new(block), new(schedules), work?.note(for: model))
     }
 
     /// The chat's tools with the agent's memory tools. They stand beside a small model's few slots, not in them, and such a
