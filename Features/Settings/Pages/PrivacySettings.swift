@@ -70,6 +70,7 @@ struct PrivacySettings: View {
                 ThreadActions.deleteAll(in: context)
                 // A bot whose question was in one of the chats does not wait for an answer any more.
                 app.agents.settleRuns()
+                shell.taskPath = []
                 if let id = shell.selectedThreadID { shell.threadDeleted(id) }
             }
         } message: {

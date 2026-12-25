@@ -211,6 +211,7 @@ struct AgentTaskRunnerTests {
         #expect(rig.store.taskNote(for: agent.id)?.contains("Three places.") == true)
         rig.now += 1
         #expect(rig.store.taskNote(for: agent.id) == nil)
+        #expect(AgentStore(context: rig.context).taskNote(for: "none") == nil, "with the clock of the device")
     }
 
     @Test func aRunGetsNoResultsOfTasksAndSendsNoneOutUnasked() async throws {

@@ -9,14 +9,14 @@ struct TaskScreen: View {
     var body: some View {
         let task = app.agents.agentTask(id), thread = app.agents.chat(ofAgentTask: id)
         let isGone = task == nil || thread == nil
-        Group {
+        ZStack {
             if let task, let thread {
                 TaskPage(task: task, thread: thread)
             } else {
                 ContentUnavailableView("Task Deleted", systemImage: RootTab.tasks.systemImage)
             }
         }
-        // All conversations were deleted while the page was open.
+        // Something else deleted it while the page was open, such as the end of its bot.
         .onChange(of: isGone) { if isGone { shell.taskDeleted(id) } }
     }
 }
