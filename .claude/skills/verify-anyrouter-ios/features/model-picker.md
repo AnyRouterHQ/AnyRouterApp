@@ -1,11 +1,11 @@
 # Model picker
 
-The sheet (iPhone) or popover (iPad) opened from the model pill: search, a Local and an AnyRouter tab, a Free section, a checkmark on the selected model, fit badges for local models, a "Not available" list with reasons, and a sign-in row when signed out.
+The sheet (iPhone) or popover (iPad) opened from the model pill: search, three scopes (Cloud, On-device, Local), a Free section, a checkmark on the selected model, fit badges for local models, a "Not available" list with reasons, and a sign-in row when signed out.
 
 ## Sub-features
 
 - `picker-open` opens from the pill (`Model`).
-- `picker-tabs` a segmented control with `Local` and `AnyRouter`. Local lists `model-row.apple/foundation` and the installed models and `model-picker.browse`.
+- `picker-tabs` a segmented control with `Cloud`, `On-device` and `Local`. On-device lists `model-row.apple/foundation` and has no filter button. Local lists the downloaded models and `model-picker.browse`.
 - `picker-search` `Search models` filters by name.
 - `picker-select` choosing a row closes the picker and updates the pill.
 - `picker-switch-mid-chat` the next message uses the new model and the chat shows a `chat.event.model` line.
@@ -23,10 +23,10 @@ Preconditions:
 - Demo launch, signed in. The pill starts on `AnyRouter` (the router picks the model).
 
 - **Open.** Tap `Model`. `app.tabsControl` appears.
-- **Tabs.** Tap `Local`: `model-row.apple/foundation` exists. Tap `AnyRouter`: cloud rows `model-row.anyrouter/<provider>/<model>` show.
+- **Tabs.** Tap `On-device`: `model-row.apple/foundation` exists. Tap `Local`: `model-picker.browse` exists. Tap `Cloud`: cloud rows `model-row.anyrouter/<provider>/<model>` show.
 - **Filter and select.** Tap `Search models`, type `sonnet`, tap `model-row.anyrouter/anthropic/claude-sonnet-4-6`. The pill value is `Claude Sonnet 4.6`.
 - **Switch mid-conversation.** Send a message, reopen, choose `Gemini 2.5 Pro`, send another. Two `This is a demo reply.` texts exist and `chat.event.model` shows.
-- **Proof.** Screenshots `picker-local-tab`, `picker-anyrouter-tab`, `picker-anyrouter-filtered-*`, `chose-claude`, `first-reply`, `second-reply-after-switch`. Journey `model-picker`.
+- **Proof.** Screenshots `picker-on-device-tab`, `picker-local-tab`, `picker-anyrouter-tab`, `picker-anyrouter-filtered-*`, `chose-claude`, `first-reply`, `second-reply-after-switch`. Journey `model-picker`.
 
 ## Gotchas
 

@@ -714,7 +714,7 @@ enum DemoData {
          "Strong reasoning, needs a lot of memory."),
     ]
 
-    /// `-ARDemoPCC available` (or `notEntitled`): the picker's Local tab also has Apple Intelligence on Private Cloud
+    /// `-ARDemoPCC available` (or `notEntitled`): the picker's On-device scope also has Apple Intelligence on Private Cloud
     /// Compute, ready with a 32K context or under Not available with the entitlement reason, for screenshots.
     private static var demoPCC: [ModelDescriptor] {
         switch UserDefaults.standard.string(forKey: "ARDemoPCC") {

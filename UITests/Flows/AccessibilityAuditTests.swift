@@ -224,10 +224,13 @@ final class AccessibilityAuditTests: XCTestCase {
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            tabs.buttons["Local"].tap()
+            tabs.buttons["On-device"].tap()
             XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForExistence(timeout: 5))
+            audit(app, "model-picker-on-device", appearance)
+            tabs.buttons["Local"].tap()
+            XCTAssertTrue(app.buttons["model-picker.browse"].waitForExistence(timeout: 5))
             audit(app, "model-picker-local", appearance)
-            tabs.buttons["AnyRouter"].tap()
+            tabs.buttons["Cloud"].tap()
             XCTAssertTrue(app.buttons["model-row.anyrouter/anthropic/claude-sonnet-4-6"].waitForExistence(timeout: 5))
             audit(app, "model-picker-anyrouter", appearance)
         }

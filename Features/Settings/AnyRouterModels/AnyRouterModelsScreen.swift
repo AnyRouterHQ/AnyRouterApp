@@ -80,7 +80,7 @@ struct AnyRouterModelsScreen: View {
         }
         .navigationDestination(isPresented: $showsFilters) {
             ModelFilterForm(
-                tab: .anyrouter, cloud: $filter, local: .constant(LocalFilter()),
+                tab: .cloud, cloud: $filter, local: .constant(LocalFilter()),
                 providers: ModelFilter.providers(in: models.models))
         }
     }

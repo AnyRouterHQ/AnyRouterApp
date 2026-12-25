@@ -72,7 +72,7 @@ struct ModelFilter: Equatable, Codable, Sendable {
 
 struct LocalFilter: Equatable, Codable, Sendable {
     enum Engine: String, Codable, CaseIterable, Identifiable, Sendable {
-        case any, gguf, mlx, apple
+        case any, gguf, mlx
 
         var id: String { rawValue }
         var title: String {
@@ -80,7 +80,6 @@ struct LocalFilter: Equatable, Codable, Sendable {
             case .any: "Any"
             case .gguf: "GGUF"
             case .mlx: "MLX"
-            case .apple: "Apple Intelligence"
             }
         }
     }
@@ -97,7 +96,6 @@ struct LocalFilter: Equatable, Codable, Sendable {
         case .any: break
         case .gguf: if model.source != .gguf { return false }
         case .mlx: if model.source != .mlx { return false }
-        case .apple: if model.source != .apple { return false }
         }
         if fitsOnly, let fit, fit != .fits, fit != .unknown { return false }
         if hideUnavailable && !model.isInstalled { return false }

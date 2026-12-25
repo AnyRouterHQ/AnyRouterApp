@@ -98,8 +98,6 @@ struct ModelFilterTests {
         #expect(LocalFilter(engine: .gguf).matches(gguf, fit: nil))
         #expect(!LocalFilter(engine: .gguf).matches(mlx, fit: nil))
         #expect(LocalFilter(engine: .mlx).matches(mlx, fit: nil))
-        #expect(LocalFilter(engine: .apple).matches(apple, fit: nil))
-        #expect(!LocalFilter(engine: .apple).matches(gguf, fit: nil))
         #expect(LocalFilter(engine: .any).matches(gguf, fit: nil))
     }
 

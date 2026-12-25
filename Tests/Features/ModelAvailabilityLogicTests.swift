@@ -112,7 +112,7 @@ struct ModelAvailabilityLogicTests {
         #expect(result.unavailable.map(\.reason) == [.unsupportedHere(nil)])
     }
 
-    /// "Download first" is not a reason: Browse models is the way to a download, so the Local tab never lists catalog
+    /// "Download first" is not a reason: Browse models is the way to a download, so the Local scope never lists catalog
     /// models that are not on the device (operator, 2026-11-28). A local model that is listed but not installed has no fix.
     @Test func aLocalModelNotOnTheDeviceHasNoFix() {
         let reason = ModelAvailabilityLogic.reason(for: localModel("gguf/later", installed: false), signedIn: true)

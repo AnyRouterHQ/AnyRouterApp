@@ -27,7 +27,7 @@ final class ProdE2ETests: XCTestCase {
         app.buttons["Model"].tap()
         let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 10))
-        tabs.buttons["AnyRouter"].tap()
+        tabs.buttons["Cloud"].tap()
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "model-row.anyrouter/"))
         let auto = app.buttons["model-row.anyrouter/anyrouter/auto"]
         XCTAssertTrue(auto.waitForExistence(timeout: 30), "the AnyRouter model list loaded")

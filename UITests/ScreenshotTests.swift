@@ -595,7 +595,7 @@ final class ScreenshotTests: XCTestCase {
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            tabs.buttons["AnyRouter"].tap()
+            tabs.buttons["Cloud"].tap()
             XCTAssertTrue(app.buttons["model-filter"].waitForExistence(timeout: 5))
             app.buttons["model-filter"].tap()
             XCTAssertTrue(app.switches["filter-free-only"].waitForExistence(timeout: 5))
@@ -685,7 +685,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The picker at its medium height, both tabs: the last Local row must not sit under anything (operator's device).
+    /// The picker at its medium height, Local and Cloud: the last Local row must not sit under anything (operator's device).
     func testModelPickerMedium() {
         forEachAppearance(extra: ["-ARDemoPickerMedium", "YES"]) { app, appearance in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
@@ -697,9 +697,9 @@ final class ScreenshotTests: XCTestCase {
                 local.tap()
                 sleep(1)
             }
-            XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["model-picker.browse"].waitForExistence(timeout: 5))
             capture("model-picker-local-medium", appearance)
-            tabs.buttons["AnyRouter"].tap()
+            tabs.buttons["Cloud"].tap()
             sleep(1)
             capture("model-picker-medium", appearance)
         }
@@ -711,7 +711,7 @@ final class ScreenshotTests: XCTestCase {
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            // The sheet opens on the tab of the current model (AnyRouter in demo data), so switch before the capture.
+            // The sheet opens on the tab of the current model (Cloud in demo data), so switch before the capture.
             // Both tabs' rows can sit in the tree, so wait for the segment itself to be selected, not for a row.
             let local = tabs.buttons["Local"]
             for _ in 0..<3 where !local.isSelected {
@@ -719,15 +719,15 @@ final class ScreenshotTests: XCTestCase {
                 sleep(1)
             }
             XCTAssertTrue(local.isSelected, "the Local segment is selected before the capture")
-            XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["model-picker.browse"].waitForExistence(timeout: 5))
             capture("model-picker-local", appearance)
-            tabs.buttons["AnyRouter"].tap()
+            tabs.buttons["Cloud"].tap()
             XCTAssertTrue(app.buttons["model-row.anyrouter/anthropic/claude-sonnet-4-6"].waitForExistence(timeout: 5))
             capture("model-picker", appearance)
         }
     }
 
-    /// Both tabs with the Not available list open, signed in and signed out, light and dark.
+    /// Every scope with the Not available list open, signed in and signed out, light and dark.
     private func availabilityShots(signedOut: Bool) {
         let name = signedOut ? "signed-out" : "signed-in"
         forEachAppearance(extra: signedOut ? ["-ARDemoSignedOut", "YES"] : []) { app, appearance in
@@ -735,19 +735,19 @@ final class ScreenshotTests: XCTestCase {
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            for tab in ["Local", "AnyRouter"] {
+            for tab in ["On-device", "Local", "Cloud"] {
                 let segment = tabs.buttons[tab]
                 for _ in 0..<3 where !segment.isSelected {
                     segment.tap()
                     sleep(1)
                 }
                 let row = app.buttons["model-picker.not-available"]
-                // The Local tab lists only real blockers (PCC not entitled, MLX in the Simulator), often none.
+                // The models on the device list only real blockers (PCC not entitled, MLX in the Simulator), often none.
                 guard row.waitForExistence(timeout: 10) else {
-                    XCTAssertEqual(tab, "Local", "\(tab) has a Not available row")
+                    XCTAssertNotEqual(tab, "Cloud", "\(tab) has a Not available row")
                     continue
                 }
-                // Under the AnyRouter tab's list it sits below the fold (screenshots 46180471127).
+                // Under the Cloud list it sits below the fold (screenshots 46180471127).
                 scrollTo(row, in: app)
                 row.tap()
                 XCTAssertTrue(app.otherElements["model-picker.not-available-list"].waitForExistence(timeout: 5)
@@ -762,18 +762,18 @@ final class ScreenshotTests: XCTestCase {
 
     func testModelPickerAvailabilitySignedOut() { availabilityShots(signedOut: true) }
 
-    /// Opens the picker on its Local tab.
-    private func openPickerOnLocal(_ app: XCUIApplication) {
+    /// Opens the picker on one of its scopes.
+    private func openPicker(_ app: XCUIApplication, on scope: String) {
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15), "the Model button is in the chat header")
         app.buttons["Model"].tap()
         let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5), "the model picker's segmented control is up")
-        let local = tabs.buttons["Local"]
-        for _ in 0..<3 where !local.isSelected {
-            local.tap()
+        let segment = tabs.buttons[scope]
+        for _ in 0..<3 where !segment.isSelected {
+            segment.tap()
             sleep(1)
         }
-        XCTAssertTrue(local.isSelected, "the Local segment is selected before the capture")
+        XCTAssertTrue(segment.isSelected, "the \(scope) segment is selected before the capture")
     }
 
     /// The largest accessibility text size: does the home greeting, the chat header's model name and the picker's section
@@ -784,7 +784,7 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 15),
                           "the home greeting is on screen at the largest text size, with the launcher and the Chat / Task switch")
             capture("largest-text-home", appearance)
-            openPickerOnLocal(app)
+            openPicker(app, on: "Local")
             capture("largest-text-picker", appearance)
         }
     }
@@ -793,7 +793,7 @@ final class ScreenshotTests: XCTestCase {
     /// showed "I… >" left of centre).
     func testEmptyChatLongModelName() {
         forEachAppearance(extra: ["-ARDemoTooBigInstalled", "YES"]) { app, appearance in
-            openPickerOnLocal(app)
+            openPicker(app, on: "Local")
             let row = app.buttons["model-row.gguf/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"]
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             row.tap()
@@ -805,10 +805,10 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// Apple Intelligence on Private Cloud Compute, ready: a row of the Local tab with its 32K context.
+    /// Apple Intelligence on Private Cloud Compute, ready: a row of the On-device scope with its 32K context.
     func testModelPickerPCC() {
         forEachAppearance(extra: ["-ARDemoPCC", "available"]) { app, appearance in
-            openPickerOnLocal(app)
+            openPicker(app, on: "On-device")
             XCTAssertTrue(app.buttons["model-row.apple/pcc"].waitForExistence(timeout: 5))
             capture("model-picker-pcc", appearance)
         }
@@ -817,9 +817,9 @@ final class ScreenshotTests: XCTestCase {
     /// A build without the entitlement: Private Cloud Compute is under Not available with its reason.
     func testModelPickerPCCNotEntitled() {
         forEachAppearance(extra: ["-ARDemoPCC", "notEntitled"]) { app, appearance in
-            openPickerOnLocal(app)
+            openPicker(app, on: "On-device")
             let row = app.buttons["model-picker.not-available"]
-            XCTAssertTrue(row.waitForExistence(timeout: 10), "the Local tab has a Not available row")
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "On-device has a Not available row")
             row.tap()
             XCTAssertTrue(app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS %@", "not yet allowed")).firstMatch.waitForExistence(timeout: 5),
@@ -831,7 +831,7 @@ final class ScreenshotTests: XCTestCase {
     /// An installed model the estimate doubts: listed with the downloaded ones, with its quiet line.
     func testModelPickerTooBigInstalled() {
         forEachAppearance(extra: ["-ARDemoTooBigInstalled", "YES"]) { app, appearance in
-            openPickerOnLocal(app)
+            openPicker(app, on: "Local")
             let row = app.buttons["model-row.gguf/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"]
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             capture("model-picker-too-big-installed", appearance)

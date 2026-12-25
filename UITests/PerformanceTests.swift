@@ -105,7 +105,7 @@ final class PerformanceTests: XCTestCase {
         app.terminate()
     }
 
-    /// M4. Time from the tap until the AnyRouter tab shows its first row, then picking that row, which closes the
+    /// M4. Time from the tap until the Cloud scope shows its first row, then picking that row, which closes the
     /// sheet. The block includes XCUITest reading the screen, which grows with the number of rows, so the
     /// 6-model control below tells how much of the 500-model number is the list itself.
     func testPickerOpenWith500Models() {
@@ -128,7 +128,7 @@ final class PerformanceTests: XCTestCase {
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 30))
-            tabs.buttons["AnyRouter"].tap()
+            tabs.buttons["Cloud"].tap()
             XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30))
             rows.firstMatch.tap()
             XCTAssertTrue(tabs.waitForNonExistence(timeout: 10), "picker did not close")

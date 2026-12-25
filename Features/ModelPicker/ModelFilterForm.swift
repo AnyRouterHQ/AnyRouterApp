@@ -13,15 +13,15 @@ struct ModelFilterForm: View {
     var body: some View {
         Form {
             switch tab {
-            case .anyrouter: cloudSections
-            case .local: localSections
+            case .cloud: cloudSections
+            case .onDevice, .local: localSections
             }
             Section {
                 Button("Clear filters", role: .destructive) {
                     cloud = ModelFilter()
                     local = LocalFilter()
                 }
-                .disabled(!(tab == .local ? local.isActive : cloud.isActive))
+                .disabled(!(tab == .cloud ? cloud.isActive : local.isActive))
                 .accessibilityIdentifier("filters-clear")
             }
         }

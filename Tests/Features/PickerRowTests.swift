@@ -84,7 +84,7 @@ struct PickerRowTests {
         #expect(ModelUsage(id: "a", rank: 9, tokens: 1, requests: 1).summary == "1 token")
     }
 
-    /// The fit warning gets a line of its own, so a long detail line never cuts it; the Local tab already says on device.
+    /// The fit warning gets a line of its own, so a long detail line never cuts it; the scope already says on device.
     @Test func localRowShowsSizeFormatAndFitOnItsOwnLine() {
         let row = PickerRow.make(
             localModel("gguf/unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_K_M.gguf", name: "Gemma 3 1B", size: 1_050_000_000),
@@ -105,7 +105,7 @@ struct PickerRowTests {
 
     @Test func appleRowExplainsWhenUnavailable() {
         let ready = PickerRow.make(testModel(id: "apple/foundation", source: .apple))
-        #expect(ready.details.isEmpty, "the Local tab already says on device and free")
+        #expect(ready.details.isEmpty, "the scope already says on device and free")
         var off = testModel(id: "apple/foundation", source: .apple, installed: false)
         off.summary = "Turn on Apple Intelligence in Settings."
         let row = PickerRow.make(off)

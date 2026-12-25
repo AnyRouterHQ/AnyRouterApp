@@ -14,7 +14,7 @@ final class ModelPickerPagesTests: XCTestCase {
     func testSignedOutEveryCloudModelIsUnderNotAvailableWithASignInReason() {
         let app = XCUIApplication.launchedOnDemoData(extra: ["-ARDemoSignedOut", "YES"])
         let tabs = openPicker(app)
-        tabs.buttons["AnyRouter"].tap()
+        tabs.buttons["Cloud"].tap()
         XCTAssertTrue(app.buttons["model-picker.sign-in"].waitForExistence(timeout: 10), "the tab offers sign in")
         XCTAssertFalse(app.buttons["model-row.anyrouter/openai/gpt-5"].exists, "nothing is usable signed out")
         let notAvailable = app.buttons["model-picker.not-available"]
@@ -32,7 +32,7 @@ final class ModelPickerPagesTests: XCTestCase {
     func testARouterDetailOpensTheModelsItRoutesTo() {
         let app = XCUIApplication.launchedOnDemoData()
         let tabs = openPicker(app)
-        tabs.buttons["AnyRouter"].tap()
+        tabs.buttons["Cloud"].tap()
         let row = app.buttons["model-row.anyrouter/anyrouter/auto"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "AnyRouter Auto is listed")
         app.choose("Details", fromMenuOf: row)

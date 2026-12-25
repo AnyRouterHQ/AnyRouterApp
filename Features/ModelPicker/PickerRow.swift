@@ -77,7 +77,7 @@ enum PickerRow {
                 brand: ModelBrand.resolve(model), isDimmed: !model.isInstalled, needsKey: false,
                 capabilities: RowCapability.of(model))
         case .gguf, .mlx:
-            // "Q4_0 QAT · 3.35 GB": the variant first, the name already says the family and size. The Local tab already
+            // "Q4_0 QAT · 3.35 GB": the variant first, the name already says the family and size. The scope already
             // says on device and free; the fit warning gets its own line.
             var details: [String] = []
             if let variant = ModelShortLabel.variant(of: model) { details.append(variant) }

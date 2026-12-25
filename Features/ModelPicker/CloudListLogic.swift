@@ -1,10 +1,33 @@
 import Foundation
 
+/// The scopes of the picker: AnyRouter, the models of the system, and the downloaded ones.
 enum PickerTab: String, CaseIterable, Identifiable {
-    case local, anyrouter
+    case cloud, onDevice, local
 
     var id: String { rawValue }
-    var title: String { self == .local ? "Local" : "AnyRouter" }
+
+    var title: String {
+        switch self {
+        case .cloud: "Cloud"
+        case .onDevice: "On-device"
+        case .local: "Local"
+        }
+    }
+
+    static func of(_ source: ModelSource) -> PickerTab {
+        switch source {
+        case .anyrouter: .cloud
+        case .apple: .onDevice
+        case .gguf, .mlx: .local
+        }
+    }
+
+    /// The scope that holds the model in use. With none, the models of the system: they need no account and no download.
+    static func opening(currentID: String?, allowsLocal: Bool) -> PickerTab {
+        guard allowsLocal else { return .cloud }
+        let source = currentID.flatMap { $0.split(separator: "/").first }.flatMap { ModelSource(rawValue: String($0)) }
+        return source.map(of) ?? .onDevice
+    }
 }
 
 enum PickerSort: String, CaseIterable, Identifiable {

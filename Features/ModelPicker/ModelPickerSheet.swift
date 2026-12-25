@@ -43,7 +43,7 @@ struct ModelPickerSheet: View {
         filterStore = store
         _cloudFilter = State(initialValue: store.cloud())
         _localFilter = State(initialValue: store.local())
-        _tab = State(initialValue: !requirement.allowsLocal || currentID?.hasPrefix("anyrouter/") == true ? .anyrouter : .local)
+        _tab = State(initialValue: .opening(currentID: currentID, allowsLocal: requirement.allowsLocal))
         _kind = State(initialValue: requirement.kinds[0])
         _detent = State(initialValue: DemoData.opensPickerAtMedium ? .medium : .large)
     }
@@ -61,10 +61,10 @@ struct ModelPickerSheet: View {
 
     private var shown: Shown {
         switch tab {
-        case .local:
+        case .onDevice, .local:
             let split = localAvailability
             return Shown(local: localModels(split.available), unavailable: localUnavailable(split.unavailable))
-        case .anyrouter:
+        case .cloud:
             let split = cloudAvailability
             return Shown(cloud: cloudList(split.available), unavailable: cloudUnavailable(split.unavailable))
         }
@@ -76,8 +76,8 @@ struct ModelPickerSheet: View {
             List {
                 if app.network.isOffline { offlineSection }
                 switch tab {
-                case .local: localRows(shown.local, unavailable: shown.unavailable)
-                case .anyrouter: cloudRows(shown.cloud, unavailable: shown.unavailable)
+                case .onDevice, .local: localRows(shown.local, unavailable: shown.unavailable)
+                case .cloud: cloudRows(shown.cloud, unavailable: shown.unavailable)
                 }
             }
             .navigationDestination(for: Page.self) { page in
@@ -131,17 +131,11 @@ struct ModelPickerSheet: View {
                 if showsClose {
                     ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    // The plain glyph: the toolbar's glass is already the circle, and the circled symbol read larger than the
-                    // close x beside it (operator: icons of one size). The badge counts the active filters.
-                    Button { path.append(.filters) } label: {
-                        Label("Filter", systemImage: "line.3.horizontal.decrease")
-                    }
-                    .badge(activeFilterCount)
-                    .accessibilityValue(filterActive ? "\(activeFilterCount) active" : "none")
-                    .accessibilityIdentifier("model-filter")
+                // One or two system models need no filter.
+                if tab != .onDevice {
+                    ToolbarItem(placement: .primaryAction) { filterButton }
                 }
-                if tab == .anyrouter {
+                if tab == .cloud {
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Picker("Sort", selection: $sort) {
@@ -157,8 +151,8 @@ struct ModelPickerSheet: View {
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .onChange(of: cloudFilter) { filterStore.save(cloud: cloudFilter) }
-        // Only chat models run on the device, so another kind is on the AnyRouter tab.
-        .onChange(of: kind) { if kind != .chat { tab = .anyrouter } }
+        // Only chat models run on the device, so another kind is in the Cloud scope.
+        .onChange(of: kind) { if kind != .chat { tab = .cloud } }
         .onChange(of: localFilter) { filterStore.save(local: localFilter) }
         .alert("Needs your provider key", isPresented: Binding(
             get: { keyExplainer != nil }, set: { if !$0 { keyExplainer = nil } }
@@ -168,6 +162,17 @@ struct ModelPickerSheet: View {
         } message: {
             Text("\(keyExplainer?.shortName ?? "This model") runs on your own provider account. Add the key in your AnyRouter dashboard, then pick it here.")
         }
+    }
+
+    /// The plain glyph: the toolbar's glass is already the circle, and the circled symbol read larger than the close x
+    /// beside it (operator: icons of one size). The badge counts the active filters.
+    private var filterButton: some View {
+        Button { path.append(.filters) } label: {
+            Label("Filter", systemImage: "line.3.horizontal.decrease")
+        }
+        .badge(activeFilterCount)
+        .accessibilityValue(activeFilterCount > 0 ? "\(activeFilterCount) active" : "none")
+        .accessibilityIdentifier("model-filter")
     }
 
     private var offlineSection: some View {
@@ -190,13 +195,16 @@ struct ModelPickerSheet: View {
         kind == .chat ? models.loadFailures[.anyrouter] : models.kindLoadFailure
     }
 
-    /// Apple and downloaded models split by what this device can use now. A catalog model that is not downloaded is not
-    /// listed: Browse models is the way to it.
+    /// The filters belong to the downloaded models; the system ones always show.
+    private var deviceFilter: LocalFilter { tab == .local ? localFilter : LocalFilter() }
+
+    /// The system's or the downloaded models, split by what this device can use now. A catalog model that is not
+    /// downloaded is not listed: Browse models is the way to it.
     private var localAvailability: ModelAvailability {
         let catalog = requirement.allowsLocal ? app.hub.catalog : []
         let entries = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ModelAvailabilityLogic.partition(
-            listed.filter { $0.source != .anyrouter },
+            listed.filter { PickerTab.of($0.source) == tab },
             signedIn: signedIn, summary: app.account.summary, engineNote: { entries[$0.id]?.unavailableReason })
     }
 
@@ -204,7 +212,7 @@ struct ModelPickerSheet: View {
         let needle = debouncedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         return items.filter { item in
             (needle.isEmpty || ModelPickerLogic.matches(item.model, needle))
-                && localFilter.matches(item.model, fit: fitVerdict(for: item.model))
+                && deviceFilter.matches(item.model, fit: fitVerdict(for: item.model))
         }
     }
 
@@ -212,16 +220,19 @@ struct ModelPickerSheet: View {
         let needle = debouncedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         let local = usable
         let searched = needle.isEmpty ? local : local.filter { ModelPickerLogic.matches($0, needle) }
-        let matched = searched.filter { localFilter.matches($0, fit: fitVerdict(for: $0)) }
-        return matched.sorted { lhs, rhs in
-            if (lhs.source == .apple) != (rhs.source == .apple) { return lhs.source == .apple }
-            return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
-        }
+        let matched = searched.filter { deviceFilter.matches($0, fit: fitVerdict(for: $0)) }
+        return matched.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
     }
 
     @ViewBuilder
     private func localRows(_ list: [ModelDescriptor], unavailable: [PickerUnavailableModel]) -> some View {
-        if requirement.allowsLocal { downloadedSection(list) }
+        if !requirement.allowsLocal {
+            EmptyView()
+        } else if tab == .local {
+            downloadedSection(list)
+        } else if !list.isEmpty {
+            Section { ForEach(list) { modelButton($0) } }
+        }
         notAvailableRow(unavailable)
     }
 
@@ -270,8 +281,7 @@ struct ModelPickerSheet: View {
         return app.hub.catalog.first(where: { $0.id == model.id })?.fitDetail?.verdict
     }
 
-    private var filterActive: Bool { tab == .local ? localFilter.isActive : cloudFilter.isActive }
-    private var activeFilterCount: Int { tab == .local ? localFilter.activeCount : cloudFilter.activeCount }
+    private var activeFilterCount: Int { tab == .cloud ? cloudFilter.activeCount : deviceFilter.activeCount }
 
     private func fitBadge(for model: ModelDescriptor) -> String? {
         guard model.source == .gguf || model.source == .mlx else { return nil }
@@ -353,7 +363,7 @@ struct ModelPickerSheet: View {
 
     @ViewBuilder
     private func stateOverlay(_ shown: Shown) -> some View {
-        if tab == .anyrouter {
+        if tab == .cloud {
             // The list is public, so it shows signed out too. Only an empty list needs saying why.
             if shown.cloud.isEmpty && shown.unavailable.isEmpty {
                 if debouncedQuery.isEmpty && !cloudFilter.isActive {
@@ -369,8 +379,8 @@ struct ModelPickerSheet: View {
             ContentUnavailableView(
                 "No local models", systemImage: "iphone.slash",
                 description: Text("Decisions run on AnyRouter decision models. None run on this device."))
-        } else if shown.local.isEmpty, shown.unavailable.isEmpty, !debouncedQuery.isEmpty || localFilter.isActive {
-            noMatches(clear: { localFilter = LocalFilter() }, isFiltered: localFilter.isActive)
+        } else if shown.local.isEmpty, shown.unavailable.isEmpty, !debouncedQuery.isEmpty || deviceFilter.isActive {
+            noMatches(clear: { localFilter = LocalFilter() }, isFiltered: deviceFilter.isActive)
         }
     }
 

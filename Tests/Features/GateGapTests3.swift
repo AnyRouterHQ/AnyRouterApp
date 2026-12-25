@@ -135,10 +135,20 @@ struct PickerOrderGapTests {
     }
 
     @Test func tabsAndSortsHaveIDsAndTitles() {
-        #expect(PickerTab.allCases.map(\.id) == ["local", "anyrouter"])
-        #expect(PickerTab.allCases.map(\.title) == ["Local", "AnyRouter"])
+        #expect(PickerTab.allCases.map(\.id) == ["cloud", "onDevice", "local"])
+        #expect(PickerTab.allCases.map(\.title) == ["Cloud", "On-device", "Local"])
         #expect(PickerSort.allCases.map(\.id) == ["topUsage", "newest", "cheapest", "free", "name"])
         #expect(PickerSort.allCases.map(\.title) == ["Top this week", "Newest", "Cheapest", "Free", "Name"])
+    }
+
+    @Test func thePickerOpensOnTheScopeOfTheModelInUse() {
+        func opening(_ id: String?, allowsLocal: Bool = true) -> PickerTab { .opening(currentID: id, allowsLocal: allowsLocal) }
+        #expect(opening("anyrouter/openai/gpt-5") == .cloud)
+        #expect(opening("apple/foundation") == .onDevice)
+        #expect(opening("gguf/org/repo/file.gguf") == .local && opening("mlx/org/repo") == .local)
+        #expect(opening(nil) == .onDevice, "no model yet: the scope that needs no account and no download")
+        #expect(opening("unknown/model") == .onDevice)
+        #expect(opening("apple/foundation", allowsLocal: false) == .cloud, "a kind that runs only in the cloud")
     }
 
     @Test func presetsSortByNameWithTheOtherModels() {

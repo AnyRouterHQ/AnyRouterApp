@@ -16,7 +16,7 @@ The list of local models behind Settings, Local Models, Browse all models: insta
 
 - Settings tab, `Local Models`, then `Browse all models` (`local.browse`).
 - The `Models` tab opens Local Models directly.
-- The model picker's Local tab also has `model-picker.browse`.
+- The model picker's Local scope also has `model-picker.browse`.
 
 ## Driving it with the journeys harness
 
