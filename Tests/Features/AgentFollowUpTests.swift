@@ -59,7 +59,7 @@ struct AgentFollowUpTests {
 
     @Test func theNearestAndTheFurthestTimeAreTaken() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        for minutes in [15.0, 30 * 24 * 60] {
+        for minutes in [15, 30 * 24 * 60] as [Double] {
             let arguments = JSONValue.object(["what": .string("Look"), "in_minutes": .number(minutes)])
             #expect(try AgentFollowUpLogic.order(from: arguments, now: now, timeZone: utc).date == now.addingTimeInterval(minutes * 60))
         }
