@@ -8,7 +8,7 @@ struct AgentRunsScreen: View {
     var body: some View {
         let runs = app.agents.runs(for: agentID)
         List(runs) { run in
-            NavigationLink(value: AgentRoute.run(agentID: agentID, runID: run.id)) { AgentRunRow(run: run) }
+            NavigationLink(value: DetailRoute.bots(.run(agentID: agentID, runID: run.id))) { AgentRunRow(run: run) }
                 .accessibilityIdentifier("agent.run.row")
         }
         .listStyle(.insetGrouped)

@@ -52,7 +52,7 @@ private struct ChannelWorkLine: View {
             Text(note).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("channel.note")
         }
         if let summary = card.summary {
-            NavigationLink(value: AgentRoute.channelRequest(requestID)) {
+            NavigationLink(value: DetailRoute.bots(.channelRequest(requestID))) {
                 HStack(spacing: 8) {
                     ForEach(card.helpers, id: \.self) { ChannelBotFace(id: $0, size: 22, isStill: true) }
                     Text(summary)
@@ -131,7 +131,7 @@ struct ChannelPlanRow: View {
 
     var body: some View {
         if let taskID = row.taskID {
-            NavigationLink(value: AgentRoute.channelWork(taskID)) { label }
+            NavigationLink(value: DetailRoute.bots(.channelWork(taskID))) { label }
                 .buttonStyle(.plain)
                 .accessibilityHint("Shows what the bot did")
                 .accessibilityIdentifier("channel.step")

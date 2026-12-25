@@ -66,7 +66,7 @@ struct ChannelPage: View {
         let members = app.agents.members(of: id)
         return Section("Bots") {
             ForEach(members, id: \.id) { bot in
-                NavigationLink(value: AgentRoute.channelMember(channelID: id, botID: bot.id)) {
+                NavigationLink(value: DetailRoute.bots(.channelMember(channelID: id, botID: bot.id))) {
                     ListRow(bot.name, subtitle: note(bot.id, in: channel)) { ChannelBotFace(id: bot.id, size: 40, isStill: true) }
                 }
                 .accessibilityIdentifier("channel.member.\(bot.id)")
@@ -80,7 +80,7 @@ struct ChannelPage: View {
 
     private func limits(_ channel: ChannelRecord) -> some View {
         Section {
-            NavigationLink(value: AgentRoute.channelLimits(id)) {
+            NavigationLink(value: DetailRoute.bots(.channelLimits(id))) {
                 LabeledContent("Limits", value: "\(ChannelFormLogic.money(channel.setup.moneyLimitUSD)) a request")
             }
             .accessibilityIdentifier("channel.limits")
@@ -139,7 +139,7 @@ struct ChannelMemberScreen: View {
                 Text("It reads what is new here. It does not see what other bots remember, and it cannot use their tools.")
             }
             Section {
-                NavigationLink("Open \(bot.name)", value: AgentRoute.agent(botID)).accessibilityIdentifier("channel.member.open")
+                NavigationLink("Open \(bot.name)", value: DetailRoute.bots(.agent(botID))).accessibilityIdentifier("channel.member.open")
                 if !isLead {
                     Button("Make It the Lead") { edit { $0.leadID = botID } }.accessibilityIdentifier("channel.member.lead")
                 }

@@ -126,7 +126,7 @@ struct AgentScreen: View {
     }
 
     private func row(_ title: String, _ symbol: String, _ route: AgentRoute, value: String) -> some View {
-        NavigationLink(value: route) {
+        NavigationLink(value: DetailRoute.bots(route)) {
             LabeledContent { Text(value) } label: { Label(title, systemImage: symbol) }
         }
     }

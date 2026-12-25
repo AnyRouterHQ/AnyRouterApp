@@ -47,8 +47,12 @@ struct AgentsSheet: View {
     @State private var editingChannel: ChannelRecord?
     @State private var failure: String?
 
+    private var path: Binding<[DetailRoute]> {
+        Binding(get: { shell.agentPath.map(DetailRoute.bots) }, set: { shell.agentPath = $0.compactMap(\.agentRoute) })
+    }
+
     var body: some View {
-        NavigationStack(path: Bindable(shell).agentPath) {
+        NavigationStack(path: path) {
             AgentsScreen(
                 onCreate: { isCreating = true }, onEdit: { editing = $0 }, onCreateChannel: { isCreatingChannel = true },
                 onEditChannel: { editingChannel = $0 })
@@ -57,22 +61,8 @@ struct AgentsSheet: View {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                     }
                 }
-                .navigationDestination(for: AgentRoute.self) { route in
-                    switch route {
-                    case .chat: ChatDestination().toolbar(.hidden, for: .tabBar)
-                    case .agent(let id): AgentScreen(id: id) { editing = $0 }
-                    case .schedules(let id): AgentSchedulesScreen(agentID: id)
-                    case .memory(let id): AgentMemoryScreen(agentID: id)
-                    case .runs(let id): AgentRunsScreen(agentID: id)
-                    case .run(let agentID, let runID): AgentRunScreen(agentID: agentID, runID: runID)
-                    case .setup(let id): AgentSetupScreen(id: id) { editing = $0 }
-                    case .channel(let id): ChannelScreen(id: id).id(id).toolbar(.hidden, for: .tabBar)
-                    case .channelPage(let id): ChannelPage(id: id) { editingChannel = $0 }
-                    case .channelMember(let channelID, let botID): ChannelMemberScreen(channelID: channelID, botID: botID)
-                    case .channelLimits(let id): ChannelLimitsScreen(id: id)
-                    case .channelRequest(let id): ChannelRequestScreen(id: id)
-                    case .channelWork(let taskID): ChannelWorkScreen(taskID: taskID)
-                    }
+                .navigationDestination(for: DetailRoute.self) { destination in
+                    if let route = destination.agentRoute { page(route) }
                 }
         }
         .sheet(isPresented: $isCreating, onDismiss: openCreated) {
@@ -84,6 +74,24 @@ struct AgentsSheet: View {
         }
         .sheet(item: $editingChannel) { ChannelFormSheet(channel: $0).presentationSizing(.form) }
         .failureAlert($failure)
+    }
+
+    @ViewBuilder private func page(_ route: AgentRoute) -> some View {
+        switch route {
+        case .chat: ChatDestination().toolbar(.hidden, for: .tabBar)
+        case .agent(let id): AgentScreen(id: id) { editing = $0 }
+        case .schedules(let id): AgentSchedulesScreen(agentID: id)
+        case .memory(let id): AgentMemoryScreen(agentID: id)
+        case .runs(let id): AgentRunsScreen(agentID: id)
+        case .run(let agentID, let runID): AgentRunScreen(agentID: agentID, runID: runID)
+        case .setup(let id): AgentSetupScreen(id: id) { editing = $0 }
+        case .channel(let id): ChannelScreen(id: id).id(id).toolbar(.hidden, for: .tabBar)
+        case .channelPage(let id): ChannelPage(id: id) { editingChannel = $0 }
+        case .channelMember(let channelID, let botID): ChannelMemberScreen(channelID: channelID, botID: botID)
+        case .channelLimits(let id): ChannelLimitsScreen(id: id)
+        case .channelRequest(let id): ChannelRequestScreen(id: id)
+        case .channelWork(let taskID): ChannelWorkScreen(taskID: taskID)
+        }
     }
 
     /// The schedules turn on here and not in the form, because that is when iOS asks about notifications.

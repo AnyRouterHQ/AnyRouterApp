@@ -5,7 +5,7 @@ struct AppRow: View {
     let route: AppsRoute
 
     var body: some View {
-        NavigationLink(value: route) {
+        NavigationLink(value: DetailRoute.apps(route)) {
             Label {
                 VStack(alignment: .leading) {
                     Text(model.title).font(.headline)

@@ -6,9 +6,10 @@ struct ArtifactsSheet: View {
     var showsClose = true
 
     @Environment(\.dismiss) private var dismiss
+    @State private var path: [DetailRoute] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ArtifactsScreen()
                 .toolbar {
                     if showsClose {
@@ -59,8 +60,10 @@ struct ArtifactsScreen: View {
         .task(id: ArtifactListLogic.prefetchIDs(items)) {
             for id in ArtifactListLogic.prefetchIDs(items) { _ = try? await app.loadArtifactPreview(id) }
         }
-        .navigationDestination(for: ArtifactListItem.self) { item in
-            ArtifactViewer(item: item, record: records.first { $0.localID == item.localID })
+        .navigationDestination(for: DetailRoute.self) { destination in
+            if let item = destination.artifactItem {
+                ArtifactViewer(item: item, record: records.first { $0.localID == item.localID })
+            }
         }
         .confirmationDialog(
             "Delete “\(deleting?.title ?? "artifact")”?",
@@ -74,7 +77,7 @@ struct ArtifactsScreen: View {
     }
 
     private func row(_ item: ArtifactListItem) -> some View {
-        NavigationLink(value: item) {
+        NavigationLink(value: DetailRoute.artifact(item)) {
             Label {
                 VStack(alignment: .leading) {
                     Text(item.title).font(.headline)

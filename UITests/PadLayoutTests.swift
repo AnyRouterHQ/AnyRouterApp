@@ -78,6 +78,18 @@ final class PadLayoutTests: XCTestCase {
             XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), "\(title) opens")
             XCTAssertTrue(sidebarIsVisible(app), "beside the sidebar")
         }
+        // A page left open in one area, then another area or a chat. The app once stopped on this.
+        app.buttons["sidebar-agents"].tap()
+        app.showAgent("demo-agent-news", "Morning news")
+        app.buttons["sidebar-tasks"].tap()
+        let task = app.buttons["tasks.row.demo-task-lunch"]
+        XCTAssertTrue(task.waitForExistence(timeout: 10), "Tasks opens over the page of a bot")
+        task.tap()
+        XCTAssertTrue(element(app, "task.status").waitForExistence(timeout: 10), "the page of the task opens")
+        app.buttons["sidebar-apps"].tap()
+        XCTAssertTrue(app.buttons["apps-extract"].waitForExistence(timeout: 10), "Apps opens over the page of a task")
+        app.buttons["apps-extract"].tap()
+        XCTAssertTrue(app.buttons["extract-run"].waitForExistence(timeout: 10))
         app.staticTexts["Explain Swift actors"].firstMatch.tap()
         XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10), "a chat takes the place of the area")
     }

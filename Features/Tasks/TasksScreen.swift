@@ -23,10 +23,16 @@ struct TasksEntry: View {
 struct TasksTab: View {
     @Environment(ShellModel.self) private var shell
 
+    private var path: Binding<[DetailRoute]> {
+        Binding(get: { shell.taskPath.map(DetailRoute.task) }, set: { shell.taskPath = $0.compactMap(\.taskID) })
+    }
+
     var body: some View {
-        NavigationStack(path: Bindable(shell).taskPath) {
+        NavigationStack(path: path) {
             TasksScreen()
-                .navigationDestination(for: String.self) { TaskScreen(id: $0).id($0).toolbar(.hidden, for: .tabBar) }
+                .navigationDestination(for: DetailRoute.self) { destination in
+                    if let id = destination.taskID { TaskScreen(id: id).id(id).toolbar(.hidden, for: .tabBar) }
+                }
         }
     }
 }

@@ -17,21 +17,26 @@ struct AppsSheet: View {
 
     private var apps: OpenApps { isTab ? shell.openApps : sheetApps }
 
+    private var path: Binding<[DetailRoute]> {
+        let apps = self.apps
+        return Binding(
+            get: { apps.path.map(DetailRoute.apps) },
+            set: {
+                let routes = $0.compactMap(\.appsRoute)
+                if isTab { shell.setAppsPath(routes) } else { apps.path = routes }
+            })
+    }
+
     var body: some View {
-        @Bindable var apps = self.apps
-        NavigationStack(path: $apps.path) {
+        NavigationStack(path: path) {
             AppsScreen(showsRecent: $showsRecent, listsArtifacts: isTab && listsArtifacts) { apps.path.append($0) }
                 .toolbar {
                     if !isTab {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                     }
                 }
-                .navigationDestination(for: AppsRoute.self) { route in
-                    switch route {
-                    case .extract: ExtractScreen(session: apps.extract)
-                    case .paper: PaperScreen(session: apps.paper)
-                    case .decision, .saved, .custom, .inProgress: AppRunnerEntry(route: route, apps: apps, showsRecent: $showsRecent)
-                    }
+                .navigationDestination(for: DetailRoute.self) { destination in
+                    if let route = destination.appsRoute { page(route) }
                 }
         }
         .sheet(isPresented: $showsRecent) {
@@ -47,6 +52,14 @@ struct AppsSheet: View {
                 self.apps.path = [.inProgress]
             }
             await store.loadModels()
+        }
+    }
+
+    @ViewBuilder private func page(_ route: AppsRoute) -> some View {
+        switch route {
+        case .extract: ExtractScreen(session: apps.extract)
+        case .paper: PaperScreen(session: apps.paper)
+        case .decision, .saved, .custom, .inProgress: AppRunnerEntry(route: route, apps: apps, showsRecent: $showsRecent)
         }
     }
 }

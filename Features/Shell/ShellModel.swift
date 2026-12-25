@@ -10,6 +10,12 @@ final class ShellModel {
     private(set) var padArea: PadArea?
     /// What is open in the Apps tab or area. It outlives the screen, which goes when the iPad shows a chat in its place.
     let openApps = OpenApps()
+    /// The stack of Apps writes its path through here. One that is leaving the window, for a chat or another area, must
+    /// not write it away: what is open in Apps stays open.
+    func setAppsPath(_ path: [AppsRoute]) {
+        guard hasSettingsTab || padArea == .apps else { return }
+        openApps.path = path
+    }
     /// Goes up with each pick, also of what is open already, so a sidebar that floats over the window can close.
     private(set) var pickCount = 0
     /// The compact root's selected tab. Choosing a chat, a new chat or a share brings the Chats tab back.

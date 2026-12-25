@@ -18,6 +18,24 @@ struct OpenAppsTests {
         #expect(work.hasWork && work.text == ExtractSession.demoText)
     }
 
+    @Test func aStackThatLeavesTheWindowDoesNotCloseWhatIsOpen() {
+        let shell = ShellModel()
+        shell.pick(.area(.apps))
+        shell.setAppsPath([.extract])
+        let work = shell.openApps.extract
+        shell.pick(.chat(UUID()))
+        shell.setAppsPath([])
+        #expect(shell.openApps.path == [.extract] && shell.openApps.extract === work)
+
+        shell.pick(.area(.apps))
+        shell.setAppsPath([])
+        #expect(shell.openApps.path.isEmpty, "Back in the area closes it")
+
+        shell.layoutChanged(isRegular: false)
+        shell.setAppsPath([.paper])
+        #expect(shell.openApps.path == [.paper], "the Apps tab of a compact window always writes")
+    }
+
     @Test func eachOpeningStartsNewAndLeavesTheOtherAppAlone() {
         let apps = OpenApps()
         let old = apps.extract, paper = apps.paper
