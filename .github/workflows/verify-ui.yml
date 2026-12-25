@@ -147,7 +147,11 @@ jobs:
             all)
               only+=("-only-testing:AnyRouterUITests")
               # Screenshots have their own workflow, performance has perf.yml.
-              skip+=("-skip-testing:AnyRouterUITests/ScreenshotTests" "-skip-testing:AnyRouterUITests/PerformanceTests") ;;
+              skip+=("-skip-testing:AnyRouterUITests/ScreenshotTests" "-skip-testing:AnyRouterUITests/PerformanceTests")
+              # AnyRouterUITests compiles UITests/Journeys too, so without this every journey ran a second time.
+              for f in UITests/Journeys/*Journey.swift; do
+                skip+=("-skip-testing:AnyRouterUITests/$(basename "$f" .swift)")
+              done ;;
             *)
               for c in $(echo "$FLOWS" | tr ',' ' '); do only+=("-only-testing:AnyRouterUITests/$c"); done ;;
           esac
