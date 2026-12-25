@@ -52,7 +52,7 @@ final class PaperTests: XCTestCase {
         try app.performAccessibilityAudit(for: auditTypes) { issue in
             let id = issue.element?.identifier ?? ""
             let label = (issue.element?.label ?? "").replacingOccurrences(of: "\n", with: " ")
-            // The chat under the sheet and the closed drawer are audited by AccessibilityAuditTests.
+            // The chat under the sheet and the chat list are audited by AccessibilityAuditTests.
             if id.hasPrefix("sidebar") || id.hasPrefix("composer") || id.hasPrefix("chat") { return true }
             let place = issue.element.map { " type=\($0.elementType.rawValue) frame=\($0.frame)" } ?? ""
             let line = "\(issue.auditType.rawValue) | \(issue.compactDescription) | id=\(id) label=\(label)\(place)"

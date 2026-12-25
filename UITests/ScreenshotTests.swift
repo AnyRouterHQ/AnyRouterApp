@@ -64,7 +64,7 @@ final class ScreenshotTests: XCTestCase {
         logFrames(app)
     }
 
-    /// Frames of the gear, the chat panel, its + button and the scrim with the sidebar open, written to frames.txt.
+    /// Frames of the gear, the chat panel, and its + button with the chat list open, written to frames.txt.
     private func logFrames(_ app: XCUIApplication) {
         func frame(_ element: XCUIElement) -> String {
             element.exists ? NSCoder.string(for: element.frame) + (element.isHittable ? " hittable" : " not-hittable") : "missing"
@@ -73,27 +73,16 @@ final class ScreenshotTests: XCTestCase {
             "window=" + NSCoder.string(for: app.windows.firstMatch.frame),
             "gear=" + frame(app.buttons["Settings"].firstMatch),
             "compose=" + frame(app.buttons["sidebar.compose"]),
-            "scrim=" + frame(app.buttons["Close sidebar"]),
             "chatPlus=" + frame(app.buttons["Add"]),
             "chat=" + frame(app.descendants(matching: .any)["chat.detail"]),
         ].joined(separator: "\n")
-        // With the drawer open the gear must be hittable; when it is not, keep the element tree to see what sits on top.
-        if app.buttons["Settings"].firstMatch.exists, !app.buttons["Settings"].firstMatch.isHittable {
-            let tree = XCTAttachment(string: app.debugDescription)
-            tree.name = "tree-\(name)"
-            tree.lifetime = .keepAlways
-            add(tree)
-            if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty {
-                try? app.debugDescription.write(to: URL(fileURLWithPath: dir).appendingPathComponent("drawer-tree.txt"), atomically: true, encoding: .utf8)
-            }
-        }
         let attachment = XCTAttachment(string: text)
         attachment.name = "frames-\(name)"
         attachment.lifetime = .keepAlways
         add(attachment)
         guard let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !dir.isEmpty else { return }
         let short = name.split(separator: " ").last.map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: "]")) } ?? "test"
-        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("drawer-open-\(short).png"))
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("list-open-\(short).png"))
         let url = URL(fileURLWithPath: dir).appendingPathComponent("frames.txt")
         let entry = "[\(name)]\n\(text)\n\n"
         if let handle = try? FileHandle(forWritingTo: url) {
@@ -110,11 +99,10 @@ final class ScreenshotTests: XCTestCase {
         tapRow(button(app, containing: title))
     }
 
-    /// Taps a drawer row through the accessibility tree. The rows must be hittable there: the chat's accessibility
-    /// container is hidden while the drawer is open, so Switch Control and VoiceOver reach them too.
+    /// Taps a row through the accessibility tree. It must be hittable there, so Switch Control and VoiceOver reach it too.
     private func tapRow(_ element: XCUIElement) {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "row \(element)")
-        XCTAssertTrue(element.isHittable, "drawer row is reachable through the accessibility tree: \(element)")
+        XCTAssertTrue(element.isHittable, "row is reachable through the accessibility tree: \(element)")
         element.tap()
     }
 
@@ -150,21 +138,7 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// What a finger does: a tap at the gear's centre with the drawer open, independent of XCUITest's hittability.
-    /// If Settings opens, the drawer works and a "not hittable" report is an accessibility-tree problem.
-    func testDrawerGearOpensSettingsByCoordinate() {
-        forEachAppearance { app, appearance in
-            showSidebar(app)
-            let gear = app.buttons["Settings"].firstMatch
-            XCTAssertTrue(gear.exists, "gear is in the tree")
-            XCTAssertTrue(gear.isHittable, "gear is hittable with the drawer open")
-            gear.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "a tap at the gear's centre opens Settings")
-            capture("drawer-gear-coordinate-tap", appearance)
-        }
-    }
-
-    /// The drawer with no pinned chat: the Pinned section goes away and Recents follows Apps.
+    /// The chat list with no pinned chat: the Pinned section goes away.
     func testSidebarWithoutPins() {
         forEachAppearance(extra: ["-ARDemoLongThread", "8", "-ARDemoNoPins", "YES"]) { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["chat.content"].waitForExistence(timeout: 20))

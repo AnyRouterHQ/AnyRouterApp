@@ -80,7 +80,7 @@ class JourneyCase: XCTestCase {
     }
 
     func audit(_ app: XCUIApplication, _ name: String) {
-        // Let drawers, sheets and tab switches finish animating first; a mid-animation audit reports false clipping.
+        // Let pages, sheets and tab switches finish animating first; a mid-animation audit reports false clipping.
         sleep(1)
         var issues: [String] = []
         do {
@@ -119,7 +119,7 @@ class JourneyCase: XCTestCase {
         return XCTWaiter().wait(for: [done], timeout: timeout) == .completed
     }
 
-    /// On screen by frame. `isHittable` is not usable here: a closed drawer's views sit off screen in the tree and
+    /// On screen by frame. `isHittable` is not usable here: the views of a closed iPad column sit off screen in the tree and
     /// Xcode reports "Activation point invalid" for them, and glass bars can make an open one report not hittable.
     func isOnScreen(_ app: XCUIApplication, _ element: XCUIElement) -> Bool {
         guard element.exists else { return false }
@@ -159,9 +159,9 @@ class JourneyCase: XCTestCase {
             logSidebarFrames(app, "did-not-open")
             fail(app, "sidebar-did-not-open", "sidebar did not open")
         }
-        // The drawer springs in; a tap while it moves lands on the old position.
+        // The list slides in; a tap while it moves lands on the old position.
         sleep(1)
-        logSidebarFrames(app, "drawer-open")
+        logSidebarFrames(app, "list-open")
     }
 
     func logSidebarFrames(_ app: XCUIApplication, _ context: String) {
@@ -173,9 +173,7 @@ class JourneyCase: XCTestCase {
             "gear=" + frame(app.buttons["Settings"].firstMatch),
             "compose=" + frame(app.buttons["sidebar.compose"]),
             "search=" + frame(app.buttons["sidebar.search"]),
-            "scrim=" + frame(app.buttons["Close sidebar"]),
             "chatPlus=" + frame(app.buttons["Add"]),
-            "menu=" + frame(app.buttons["Menu"]),
             "chat=" + frame(app.descendants(matching: .any)["chat.detail"]),
         ]
         let line = "\(journey)\t\(currentPass.rawValue)\t\(context)\t" + parts.joined(separator: "\t")
@@ -186,7 +184,7 @@ class JourneyCase: XCTestCase {
         add(attachment)
     }
 
-    /// A button that is on screen. Closed-drawer buttons stay in the tree, so plain label lookups can pick them.
+    /// A button that is on screen. The buttons of a closed iPad column stay in the tree, so plain label lookups can pick them.
     func visibleButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
         let matches = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
         return matches.first(where: { $0.identifier != "sidebar.compose" && isOnScreen(app, $0) }) ?? app.buttons[label].firstMatch

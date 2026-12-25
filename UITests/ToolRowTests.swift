@@ -7,14 +7,14 @@ final class ToolRowTests: XCTestCase {
         app.launchArguments = ["-ARDemoData", "YES", "-ARDemoTools", "YES"]
         app.launch()
 
-        // iPhone: the thread list is a drawer behind the menu button. iPad: a column, open in landscape only.
+        // iPhone: the chat list is behind Back. iPad: a column, open in landscape only.
         let thread = app.staticTexts["Latest Swift news"]
         app.revealSidebar(whenVisible: thread)
-        // The drawer and the iPad column animate in; tap only once the row can take the tap.
+        // The list and the iPad column animate in; tap only once the row can take the tap.
         let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isHittable == true"), object: thread)
         XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the thread row never became tappable")
         thread.tap()
-        // The drawer closes on iPhone but the iPad column stays, so the open chat is what proves the tap worked.
+        // The list goes away on iPhone but the iPad column stays, so the open chat is what proves the tap worked.
 
         let chain = app.descendants(matching: .any)["reply.activity"]
         XCTAssertTrue(chain.waitForExistence(timeout: 10), "the calls are folded into one line")

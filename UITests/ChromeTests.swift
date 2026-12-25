@@ -24,8 +24,7 @@ final class ChromeTests: XCTestCase {
     private func openSeededConversation(_ app: XCUIApplication) {
         let title = "Explain Swift actors"
         app.revealSidebar(whenVisible: app.staticTexts[title])
-        // The row is a button. A tap on the middle of the static text hits the drawer's close layer and
-        // leaves the start screen up, so New chat never appears.
+        // On iPhone the row is a button, so wait for the button and not for its title.
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         let tappable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isHittable == true"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [tappable], timeout: 10), .completed, "the seeded thread never became tappable")

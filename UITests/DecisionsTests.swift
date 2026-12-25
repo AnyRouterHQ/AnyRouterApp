@@ -4,7 +4,7 @@ import XCTest
 @MainActor
 final class DecisionsTests: XCTestCase {
     private func openApps(_ app: XCUIApplication) {
-        // iPhone: the sidebar is a drawer behind the menu button. iPad: a column, open in landscape only.
+        // iPhone: the Apps tab. iPad: a row of the sidebar, open in landscape only.
         let row = app.appsEntry
         app.revealSidebar(whenVisible: row)
         row.tap()

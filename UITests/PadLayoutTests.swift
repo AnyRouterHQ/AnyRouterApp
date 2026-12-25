@@ -44,7 +44,7 @@ final class PadLayoutTests: XCTestCase {
         let app = launch(orientation: .landscapeLeft)
         XCTAssertTrue(element(app, "composer.input").waitForExistence(timeout: 15))
         XCTAssertTrue(wait { sidebarIsVisible(app) }, "landscape shows the sidebar by default")
-        XCTAssertFalse(app.buttons["Menu"].exists, "the drawer button is the iPhone path")
+        XCTAssertFalse(app.tabBars.firstMatch.exists, "the tab bar is the iPhone path")
 
         XCTAssertTrue(app.sidebarToggle.waitForExistence(timeout: 5))
         app.sidebarToggle.tap()
