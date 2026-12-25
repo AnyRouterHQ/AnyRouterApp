@@ -4,15 +4,11 @@ import Testing
 
 @MainActor
 struct ShellModelTests {
-    @Test func newChatClearsSelectionAndClosesSidebarOnlyWhenAsked() {
+    @Test func newChatClearsTheSelection() {
         let shell = ShellModel()
-        shell.select(threadID: UUID(), closeSidebar: false)
-        shell.isSidebarOpen = true
-        shell.newChat(closeSidebar: false)
+        shell.select(threadID: UUID())
+        shell.newChat()
         #expect(shell.selectedThreadID == nil)
-        #expect(shell.isSidebarOpen)
-        shell.newChat(closeSidebar: true)
-        #expect(!shell.isSidebarOpen)
     }
 
     @Test func browseModelsWaitsUntilThePickerHasDismissed() {
@@ -35,39 +31,38 @@ struct ShellModelTests {
 
     @Test func hubIsASheetAndPickingAThreadDismissesIt() {
         let shell = ShellModel()
-        shell.open(.hub, closeSidebar: false)
+        shell.open(.hub)
         #expect(shell.isHubPresented)
         let id = UUID()
-        shell.select(threadID: id, closeSidebar: true)
+        shell.select(threadID: id)
         #expect(!shell.isHubPresented)
         #expect(shell.selectedThreadID == id)
     }
 
     @Test func appsIsASheetThatReplacesTheHubAndIsDismissedByPickingAThread() {
         let shell = ShellModel()
-        shell.isSidebarOpen = true
-        shell.open(.apps, closeSidebar: true)
-        #expect(shell.isAppsPresented && !shell.isHubPresented && !shell.isSidebarOpen)
-        shell.open(.hub, closeSidebar: false)
+        shell.open(.apps)
+        #expect(shell.isAppsPresented && !shell.isHubPresented)
+        shell.open(.hub)
         #expect(shell.isHubPresented && !shell.isAppsPresented)
-        shell.open(.apps, closeSidebar: false)
-        shell.select(threadID: UUID(), closeSidebar: false)
+        shell.open(.apps)
+        shell.select(threadID: UUID())
         #expect(!shell.isAppsPresented)
-        shell.open(.apps, closeSidebar: false)
-        shell.newChat(closeSidebar: false)
+        shell.open(.apps)
+        shell.newChat()
         #expect(!shell.isAppsPresented)
     }
 
     @Test func agentsIsASheetAndOpeningAnAgentsChatDismissesIt() {
         let shell = ShellModel()
-        shell.open(.agents, closeSidebar: false)
+        shell.open(.agents)
         #expect(shell.isAgentsPresented)
         let chat = UUID()
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         #expect(!shell.isAgentsPresented)
         #expect(shell.selectedThreadID == chat)
-        shell.open(.agents, closeSidebar: false)
-        shell.open(.apps, closeSidebar: false)
+        shell.open(.agents)
+        shell.open(.apps)
         #expect(!shell.isAgentsPresented && shell.isAppsPresented)
         shell.isAgentsPresented = true
         shell.isAgentsPresented = false
@@ -76,35 +71,33 @@ struct ShellModelTests {
 
     @Test func artifactsIsASheetThatReplacesAppsAndIsDismissedByPickingAThread() {
         let shell = ShellModel()
-        shell.isSidebarOpen = true
-        shell.open(.apps, closeSidebar: false)
-        shell.open(.artifacts, closeSidebar: true)
-        #expect(shell.isArtifactsPresented && !shell.isAppsPresented && !shell.isSidebarOpen)
-        shell.select(threadID: UUID(), closeSidebar: false)
+        shell.open(.apps)
+        shell.open(.artifacts)
+        #expect(shell.isArtifactsPresented && !shell.isAppsPresented)
+        shell.select(threadID: UUID())
         #expect(!shell.isArtifactsPresented)
-        shell.open(.artifacts, closeSidebar: false)
-        shell.newChat(closeSidebar: false)
+        shell.open(.artifacts)
+        shell.newChat()
         #expect(!shell.isArtifactsPresented)
-        shell.open(.artifacts, closeSidebar: false)
+        shell.open(.artifacts)
         shell.useTheApp()
         #expect(!shell.isArtifactsPresented)
     }
 
     @Test func readTextOpensPaperWithItsPhotosOnceAndEveryOtherPlaceClosesIt() {
         let shell = ShellModel()
-        shell.isSidebarOpen = true
         shell.presentPaper(images: [Data([1]), Data([2])])
-        #expect(shell.isPaperPresented && !shell.isSidebarOpen && !shell.isAppsPresented)
+        #expect(shell.isPaperPresented && !shell.isAppsPresented)
         #expect(shell.takePaperSeed() == [Data([1]), Data([2])])
         #expect(shell.takePaperSeed().isEmpty)
 
-        shell.open(.apps, closeSidebar: false)
+        shell.open(.apps)
         #expect(!shell.isPaperPresented && shell.isAppsPresented)
         shell.presentPaper(images: [])
-        shell.newChat(closeSidebar: false)
+        shell.newChat()
         #expect(!shell.isPaperPresented)
         shell.presentPaper(images: [])
-        shell.select(threadID: UUID(), closeSidebar: false)
+        shell.select(threadID: UUID())
         #expect(!shell.isPaperPresented)
         shell.presentPaper(images: [])
         shell.useTheApp()
@@ -122,13 +115,12 @@ struct ShellModelTests {
         #expect(shell.takeDecisionDraft() == nil)
     }
 
-    @Test func toggleSidebarCommandBumpsTheRequestWithoutTouchingTheDrawerState() {
+    @Test func toggleSidebarCommandBumpsTheRequest() {
         let shell = ShellModel()
         let before = shell.sidebarToggleRequest
         shell.requestSidebarToggle()
         shell.requestSidebarToggle()
         #expect(shell.sidebarToggleRequest == before + 2)
-        #expect(!shell.isSidebarOpen)
     }
 
     @Test func findCommandPresentsTheSearchScreen() {
@@ -156,19 +148,17 @@ struct ShellModelTests {
         shell.isArchiveOpen = true
         shell.openFromSearch(threadID: UUID())
         #expect(shell.isChatOpen && shell.isArchiveOpen)
-        shell.newChat(closeSidebar: false)
+        shell.newChat()
         #expect(shell.isChatOpen && !shell.isArchiveOpen)
     }
 
-    @Test func openingAThreadFromSearchClosesTheSearchAndTheDrawer() {
+    @Test func openingAThreadFromSearchClosesTheSearch() {
         let shell = ShellModel()
         let id = UUID()
-        shell.isSidebarOpen = true
         shell.presentSearch()
         shell.openFromSearch(threadID: id)
         #expect(shell.selectedThreadID == id)
         #expect(!shell.isSearchPresented)
-        #expect(!shell.isSidebarOpen)
     }
 
     @Test func eachRouteSheetFlagReadsAndWritesTheOneSheetThatIsUp() {
@@ -184,24 +174,22 @@ struct ShellModelTests {
         #expect(shell.isPaperPresented && !shell.isExtractPresented && !shell.isArtifactsPresented && !shell.isAppsPresented)
         shell.isPaperPresented = false
         #expect(shell.routeSheet == nil)
-        shell.open(.hub, closeSidebar: false)
-        shell.open(.chat, closeSidebar: false)
+        shell.open(.hub)
+        shell.open(.chat)
         #expect(shell.routeSheet == nil)
     }
 
     @Test func settingsIsASheetNotARoute() {
         let shell = ShellModel()
-        shell.isSidebarOpen = true
-        shell.presentSettings(closeSidebar: true)
+        shell.presentSettings()
         #expect(shell.isSettingsPresented)
-        #expect(!shell.isSidebarOpen)
         #expect(!shell.isHubPresented)
     }
 
     @Test func withASettingsTabSettingsOpensTheTabNotASheet() {
         let shell = ShellModel()
         shell.hasSettingsTab = true
-        shell.presentSettings(closeSidebar: false, destination: .presets)
+        shell.presentSettings(destination: .presets)
         #expect(shell.selectedTab == .settings)
         #expect(!shell.isSettingsPresented, "a sheet over the Settings tab would show Settings twice")
         #expect(shell.settingsDestination == .presets)
@@ -220,16 +208,16 @@ struct ShellModelTests {
 
     @Test func settingsCanOpenOnAPageAndAnotherOpenForgetsIt() {
         let shell = ShellModel()
-        shell.presentSettings(closeSidebar: false, destination: .presets)
+        shell.presentSettings(destination: .presets)
         #expect(shell.settingsDestination == .presets)
-        shell.presentSettings(closeSidebar: false)
+        shell.presentSettings()
         #expect(shell.settingsDestination == nil, "Settings opened from the sidebar starts on its list")
     }
 
     @Test func deletingSelectedThreadResetsSelection() {
         let shell = ShellModel()
         let id = UUID()
-        shell.select(threadID: id, closeSidebar: false)
+        shell.select(threadID: id)
         shell.threadDeleted(UUID())
         #expect(shell.selectedThreadID == id)
         shell.threadDeleted(id)
@@ -246,18 +234,18 @@ struct ShellModelTests {
         let shell = ShellModel()
         shell.selectedTab = .settings
         shell.isChatOpen = false
-        shell.select(threadID: UUID(), closeSidebar: false)
+        shell.select(threadID: UUID())
         #expect(shell.selectedTab == .chats && shell.isChatOpen)
         shell.selectedTab = .models
         shell.isChatOpen = false
-        shell.newChat(closeSidebar: false)
+        shell.newChat()
         #expect(shell.selectedTab == .chats && shell.isChatOpen)
     }
 
     @Test func archivingTheOpenChatFromTheListLeavesTheListShown() {
         let shell = ShellModel()
         let id = UUID()
-        shell.select(threadID: id, closeSidebar: false)
+        shell.select(threadID: id)
         shell.isChatOpen = false
         shell.threadArchived(id)
         #expect(shell.selectedThreadID == nil)
@@ -276,18 +264,18 @@ struct ShellModelTests {
 
     @Test func botsIsATabWhereThereAreTabs() {
         let (shell, _) = shellWithBot()
-        shell.open(.apps, closeSidebar: false)
-        shell.open(.agents, closeSidebar: false)
+        shell.open(.apps)
+        shell.open(.agents)
         #expect(shell.selectedTab == .bots && shell.routeSheet == nil, "no sheet over the tab")
     }
 
     /// Whatever opens it: the list, a notification, a search. Only one tab may hold the chat screen.
     @Test func aBotsChatOpensInTheBotsTabWithBackToTheList() {
         let (shell, chat) = shellWithBot()
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         #expect(shell.selectedTab == .bots && shell.agentPath == [.chat("a")])
         #expect(shell.selectedThreadID == chat && !shell.isChatOpen)
-        shell.select(threadID: UUID(), closeSidebar: true)
+        shell.select(threadID: UUID())
         #expect(shell.selectedTab == .chats && shell.isChatOpen && shell.agentPath.isEmpty, "a plain chat takes the chat screen back")
         shell.launched(restoring: nil, backgroundedAt: nil, now: Date(), delay: .never)
         shell.selectedThreadID = nil
@@ -298,13 +286,13 @@ struct ShellModelTests {
     @Test func aChatOpenedFromABotsPageGoesBackToThatPage() {
         let (shell, chat) = shellWithBot()
         shell.openAgents([.agent("a")])
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         #expect(shell.agentPath == [.agent("a"), .chat("a")])
         shell.agentPath.append(.agent("a"))
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         #expect(shell.agentPath == [.agent("a"), .chat("a")], "the chat that is open already is not opened twice")
         shell.openAgents([.agent("b"), .memory("b"), .runs("b"), .run(agentID: "b", runID: "r")])
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         #expect(shell.agentPath == [.chat("a")], "the pages of another bot are not behind it")
     }
 
@@ -314,20 +302,20 @@ struct ShellModelTests {
             .channel("c"), .channelPage("c"), .channelMember(channelID: "c", botID: "a"), .channelLimits("c"), .channelRequest("r"),
             .channelWork("t"), .agent("a"),
         ])
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         #expect(shell.agentPath == [.agent("a"), .chat("a")])
     }
 
     @Test func theHeaderOfABotsChatOpensItsPageWithBackToTheChat() {
         let (shell, chat) = shellWithBot()
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         shell.openBotPage("a")
         #expect(shell.agentPath == [.chat("a"), .agent("a")])
         shell.openAgents([.agent("a")])
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         shell.openBotPage("a")
         #expect(shell.agentPath == [.agent("a")], "a chat opened from the page goes back to it, not to a second one")
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         shell.layoutChanged(isRegular: true)
         shell.openBotPage("a")
         #expect(shell.isAgentsPresented && shell.agentPath == [.agent("a")], "a wide window shows the page over the chat")
@@ -336,10 +324,10 @@ struct ShellModelTests {
     @Test func aWideWindowShowsBotsAsASheetAndTheirChatsBesideTheSidebar() {
         let (shell, chat) = shellWithBot()
         shell.openAgents([.agent("a")])
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         shell.layoutChanged(isRegular: true)
         #expect(shell.agentPath == [.agent("a")], "the wide window has the chat in its detail")
-        shell.select(threadID: chat, closeSidebar: true)
+        shell.select(threadID: chat)
         #expect(shell.isChatOpen && shell.agentPath == [.agent("a")])
         shell.openAgents([])
         #expect(shell.isAgentsPresented)
@@ -351,7 +339,7 @@ struct ShellModelTests {
     @Test func deletingTheOpenChatOfABotGoesBackToItsPage() {
         let (shell, chat) = shellWithBot()
         shell.openAgents([.agent("a")])
-        shell.select(threadID: chat, closeSidebar: false)
+        shell.select(threadID: chat)
         shell.threadDeleted(UUID())
         #expect(shell.agentPath == [.agent("a"), .chat("a")])
         shell.threadDeleted(chat)
@@ -364,7 +352,7 @@ struct ShellModelTests {
         #expect(!shell.isChatOpen)
         shell.toggleChatAndList()
         #expect(shell.isChatOpen)
-        shell.select(threadID: chat, closeSidebar: false)
+        shell.select(threadID: chat)
         shell.toggleChatAndList()
         #expect(shell.selectedTab == .bots && shell.agentPath.isEmpty)
         shell.toggleChatAndList()

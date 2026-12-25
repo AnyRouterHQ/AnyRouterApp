@@ -148,7 +148,7 @@ struct Composer: View {
                         onFollowUp: { model.fillOffered($0) },
                         onDetected: { showsPasteDetails = true },
                         onSend: { send(.preset($0)) },
-                        onEditPresets: { shell.presentSettings(closeSidebar: false, destination: .presets) })
+                        onEditPresets: { shell.presentSettings(destination: .presets) })
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
                 }
                 if !model.mentions.isEmpty {
@@ -394,7 +394,7 @@ struct Composer: View {
         case .context: model.showsContext = true
         case .compact: model.compactConversation()
         case .voice: perform(.voice)
-        case .new: shell.newChat(closeSidebar: false)
+        case .new: shell.newChat()
         case .chat, .task: model.setToolsEnabled(command == .task)
         case .thinking: model.setThinkingEnabled(!model.thinkingEnabled)
         }

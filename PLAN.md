@@ -251,7 +251,6 @@ Ids are stable. Delete a line when the task is done.
 **Design Direction A** (iPhone is on tabs; what is left)
 - DA5 Account page: the last-7-days chart. It needs usage per day, which the app does not read from the server. The rest of DA5 is built (no Add Credits, D37).
 - DA7 iPad: regular width keeps `NavigationSplitView`; A asks for `TabView` with `.sidebarAdaptable` and a Tab per recent chat. Not built.
-- DA10 Remove `ShellModel.isSidebarOpen` and the `closeSidebar:` parameters (the iPad column does not use them).
 
 **Release and CI**
 - IAP1 Top up AnyRouter credits with an in-app purchase (StoreKit 2 consumables, server-side receipt check on anyrouter.dev, restore not needed for consumables). It becomes the out-of-credits fix in `ModelUnavailableReason` and the reply failure's action (D37).

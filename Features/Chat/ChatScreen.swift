@@ -50,7 +50,7 @@ struct ChatScreen: View {
             // accessibility frame reached the download capsule, so the hit center was covered (verify-ui 46599393298).
             if showsNewChat {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { shell.newChat(closeSidebar: false) } label: { Image(systemName: "square.and.pencil") }
+                    Button { shell.newChat() } label: { Image(systemName: "square.and.pencil") }
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                         .foregroundStyle(.primary)
@@ -387,7 +387,7 @@ private struct ChatContent: View {
         case .shortenChat: chat.compactConversation()
         case .askCloudModel: showsCloudNotice = true
         // The only reason to open Settings from a reply is a model on this device that did not load.
-        case .openSettings: shell.presentSettings(closeSidebar: true, destination: .localModels)
+        case .openSettings: shell.presentSettings(destination: .localModels)
         case .signIn:
             Task {
                 do { try await app.account.signIn(mode: .signIn) } catch { chat.showError(error.localizedDescription) }

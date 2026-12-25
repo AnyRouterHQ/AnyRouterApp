@@ -38,7 +38,7 @@ struct AppControlCards: View {
         case .bots: shell?.openAgents([])
         case .bot: if let bot = row.bot { shell?.openBotPage(bot.value) }
         case .iosSettings: if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-        default: shell?.presentSettings(closeSidebar: true, destination: row.screen.destination)
+        default: shell?.presentSettings(destination: row.screen.destination)
         }
     }
 }

@@ -15,7 +15,7 @@ struct DownloadProgressBanner: View {
     var body: some View {
         if let banner {
             Button {
-                shell.open(.hub, closeSidebar: true)
+                shell.open(.hub)
             } label: {
                 // One line when it fits, else the detail under the title: at large text the title was cut to "Dow…".
                 ViewThatFits(in: .horizontal) {

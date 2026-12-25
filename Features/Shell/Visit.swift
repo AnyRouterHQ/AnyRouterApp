@@ -49,7 +49,7 @@ struct VisitOpener {
         shell.heldVisit = nil
         shell.useTheApp()
         switch visit {
-        case .chat(let id, _): shell.select(threadID: id, closeSidebar: true)
+        case .chat(let id, _): shell.select(threadID: id)
         case .request(let request): shell.start(request)
         }
     }

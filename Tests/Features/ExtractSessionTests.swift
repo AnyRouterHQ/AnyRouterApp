@@ -327,20 +327,19 @@ struct ExtractShellTests {
 
     @Test func theComposerOpensExtractWithItsFileOnceAndEveryOtherPlaceClosesIt() {
         let shell = ShellModel()
-        shell.isSidebarOpen = true
         shell.presentExtract(seed: seed)
-        #expect(shell.isExtractPresented && !shell.isSidebarOpen && !shell.isAppsPresented)
+        #expect(shell.isExtractPresented && !shell.isAppsPresented)
         #expect(shell.takeExtractSeed() == seed)
         #expect(shell.takeExtractSeed() == nil)
 
-        shell.open(.apps, closeSidebar: false)
+        shell.open(.apps)
         #expect(!shell.isExtractPresented && shell.isAppsPresented)
-        shell.open(.extract, closeSidebar: false)
+        shell.open(.extract)
         #expect(shell.isExtractPresented && !shell.isAppsPresented)
-        shell.newChat(closeSidebar: false)
+        shell.newChat()
         #expect(!shell.isExtractPresented)
         shell.presentExtract(seed: nil)
-        shell.select(threadID: UUID(), closeSidebar: false)
+        shell.select(threadID: UUID())
         #expect(!shell.isExtractPresented)
     }
 }

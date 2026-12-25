@@ -46,7 +46,7 @@ extension ShellModel {
     /// The bot's own chat, made on first use. The shell knows whose it is and opens it in Bots.
     func openChat(of agentID: String, in app: AppState, failure: Binding<String?>) {
         do {
-            try select(threadID: app.agents.openThread(for: agentID), closeSidebar: true)
+            try select(threadID: app.agents.openThread(for: agentID))
         } catch {
             failure.wrappedValue = error.localizedDescription
         }

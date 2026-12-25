@@ -14,7 +14,7 @@ struct AgentsEntry: View {
 
     var body: some View {
         let waiting = app.agents.waitingCountWithChannels
-        Button { shell.open(.agents, closeSidebar: false) } label: {
+        Button { shell.open(.agents) } label: {
             Label("Bots", systemImage: AgentFormLogic.defaultSymbol)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: minHeight)

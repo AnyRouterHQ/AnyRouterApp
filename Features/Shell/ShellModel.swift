@@ -18,7 +18,6 @@ final class ShellModel {
     var agentPath: [AgentRoute] = []
     /// The bot a chat belongs to, nil for a plain chat. The window sets it, because it has the store.
     @ObservationIgnored var agentOfChat: @MainActor (UUID) -> String? = { _ in nil }
-    var isSidebarOpen = false
     var isSettingsPresented = false
     /// The compact root has a Settings tab, so Settings opens there. Only the regular-width iPad window shows it as a sheet.
     var hasSettingsTab = false
@@ -66,10 +65,9 @@ final class ShellModel {
 
     var settingsDestination: SettingsDestination?
 
-    func presentSettings(closeSidebar: Bool, destination: SettingsDestination? = nil) {
+    func presentSettings(destination: SettingsDestination? = nil) {
         settingsDestination = destination
         if hasSettingsTab { selectedTab = .settings } else { isSettingsPresented = true }
-        if closeSidebar { isSidebarOpen = false }
     }
 
     init(selectedThreadID: UUID? = nil) {
@@ -84,15 +82,13 @@ final class ShellModel {
         }
     }
 
-    func toggleSidebar() { isSidebarOpen.toggle() }
-
     func requestSidebarToggle() { sidebarToggleRequest += 1 }
 
     @discardableResult
     func returned(backgroundedAt: Date?, now: Date, delay: NewChatDelay) -> Bool {
         let decision = ResumeLogic.decide(backgroundedAt: backgroundedAt, now: now, delay: delay, isStreaming: isReplyStreaming)
         guard decision == .fresh else { return false }
-        newChat(closeSidebar: true)
+        newChat()
         return true
     }
 
@@ -102,19 +98,17 @@ final class ShellModel {
         if let id = selectedThreadID, let agentID = agentOfChat(id) { showBotChat(agentID) }
     }
 
-    func newChat(closeSidebar: Bool) {
+    func newChat() {
         selectedThreadID = nil
         isArchiveOpen = false
         showChat()
         routeSheet = nil
-        if closeSidebar { isSidebarOpen = false }
     }
 
-    func select(threadID: UUID, closeSidebar: Bool) {
+    func select(threadID: UUID) {
         selectedThreadID = threadID
         if let agentID = agentOfChat(threadID) { showBotChat(agentID) } else { showChat() }
         routeSheet = nil
-        if closeSidebar { isSidebarOpen = false }
     }
 
     func useTheApp() {
@@ -134,12 +128,11 @@ final class ShellModel {
     func openHubAfterPickerDismissed() {
         guard openHubAfterPicker else { return }
         openHubAfterPicker = false
-        open(.hub, closeSidebar: true)
+        open(.hub)
     }
 
-    func open(_ route: Route, closeSidebar: Bool) {
+    func open(_ route: Route) {
         if route == .agents { openAgents([]) } else { routeSheet = route == .chat ? nil : route }
-        if closeSidebar { isSidebarOpen = false }
     }
 
     /// Bots on one of its pages, with Back to the list. The compact root has a tab for it.
@@ -182,7 +175,7 @@ final class ShellModel {
         } else if selectedTab == .bots, agentPath.contains(where: \.isChat) {
             leaveBotChat()
         } else if let selectedThreadID {
-            select(threadID: selectedThreadID, closeSidebar: false)
+            select(threadID: selectedThreadID)
         } else {
             showChat()
         }
@@ -190,7 +183,7 @@ final class ShellModel {
 
     func decide(about text: String) {
         decisionDraft = text
-        open(.apps, closeSidebar: false)
+        open(.apps)
     }
 
     func takeDecisionDraft() -> String? {
@@ -211,7 +204,7 @@ final class ShellModel {
 
     func presentExtract(seed: ExtractSeed?) {
         extractSeed = seed
-        open(.extract, closeSidebar: true)
+        open(.extract)
     }
 
     func takeExtractSeed() -> ExtractSeed? {
@@ -221,7 +214,7 @@ final class ShellModel {
 
     func presentPaper(images: [Data]) {
         paperSeed = images
-        open(.paper, closeSidebar: true)
+        open(.paper)
     }
 
     func takePaperSeed() -> [Data] {
@@ -230,7 +223,7 @@ final class ShellModel {
     }
 
     func start(_ request: InboundChat) {
-        newChat(closeSidebar: true)
+        newChat()
         isSettingsPresented = false
         isSearchPresented = false
         isModelPickerPresented = false
@@ -243,7 +236,7 @@ final class ShellModel {
     }
 
     func openFromSearch(threadID: UUID) {
-        select(threadID: threadID, closeSidebar: true)
+        select(threadID: threadID)
         isSearchPresented = false
     }
 
@@ -251,7 +244,7 @@ final class ShellModel {
     func threadArchived(_ id: UUID) {
         guard selectedThreadID == id else { return }
         let wasOpen = isChatOpen
-        newChat(closeSidebar: false)
+        newChat()
         isChatOpen = wasOpen
     }
 

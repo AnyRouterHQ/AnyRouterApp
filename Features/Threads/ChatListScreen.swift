@@ -43,7 +43,7 @@ struct ChatListScreen: View {
             placement: .navigationBarDrawer(displayMode: .always), prompt: "Search chats")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { shell.newChat(closeSidebar: false) } label: { Label("New chat", systemImage: "square.and.pencil") }
+                Button { shell.newChat() } label: { Label("New chat", systemImage: "square.and.pencil") }
                     .accessibilityIdentifier("sidebar.compose")
             }
         }
@@ -70,7 +70,7 @@ struct ChatListScreen: View {
         } description: {
             Text("Your chats show up here.")
         } actions: {
-            Button { shell.newChat(closeSidebar: false) } label: { Text("New chat").prominentLabel() }
+            Button { shell.newChat() } label: { Text("New chat").prominentLabel() }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .accessibilityIdentifier("chats.empty.new")

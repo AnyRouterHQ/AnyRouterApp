@@ -58,7 +58,7 @@ struct ThreadArchiveTests {
     @Test func archivingTheOpenChatStartsANewOneAndOthersStay() {
         let shell = ShellModel()
         let id = UUID()
-        shell.select(threadID: id, closeSidebar: false)
+        shell.select(threadID: id)
         shell.threadArchived(UUID())
         #expect(shell.selectedThreadID == id)
         shell.threadArchived(id)

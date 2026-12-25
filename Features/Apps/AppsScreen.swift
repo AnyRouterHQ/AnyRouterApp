@@ -97,7 +97,7 @@ struct AppsScreen: View {
             }
             if listsArtifacts {
                 Section {
-                    Button { shell.open(.artifacts, closeSidebar: false) } label: {
+                    Button { shell.open(.artifacts) } label: {
                         Label("Artifacts", systemImage: "square.stack.3d.up").frame(minHeight: 44)
                     }
                     .foregroundStyle(.primary)

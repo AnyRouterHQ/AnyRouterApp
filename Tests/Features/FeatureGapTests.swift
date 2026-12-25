@@ -143,21 +143,12 @@ struct ModelStoreGapTests {
 
 @MainActor
 struct ShellGapTests {
-    @Test func togglingTheSidebarFlipsIt() {
+    @Test func openingChatDismissesTheHub() {
         let shell = ShellModel()
-        shell.toggleSidebar()
-        #expect(shell.isSidebarOpen)
-        shell.toggleSidebar()
-        #expect(!shell.isSidebarOpen)
-    }
-
-    @Test func openingChatDismissesTheHubAndClosesTheSidebarOnlyWhenAsked() {
-        let shell = ShellModel()
-        shell.isSidebarOpen = true
-        shell.open(.hub, closeSidebar: false)
-        #expect(shell.isHubPresented && shell.isSidebarOpen)
-        shell.open(.chat, closeSidebar: true)
-        #expect(!shell.isHubPresented && !shell.isSidebarOpen)
+        shell.open(.hub)
+        #expect(shell.isHubPresented)
+        shell.open(.chat)
+        #expect(!shell.isHubPresented)
     }
 }
 

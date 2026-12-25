@@ -9,7 +9,7 @@ struct ShellCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Chat") { shell?.newChat(closeSidebar: true) }
+            Button("New Chat") { shell?.newChat() }
                 .keyboardShortcut("n")
                 .disabled(shell == nil)
         }
@@ -29,7 +29,7 @@ struct ShellCommands: Commands {
                 .disabled(shell == nil)
         }
         CommandGroup(replacing: .appSettings) {
-            Button("Settings…") { shell?.presentSettings(closeSidebar: false) }
+            Button("Settings…") { shell?.presentSettings() }
                 .keyboardShortcut(",")
                 .disabled(shell == nil)
         }

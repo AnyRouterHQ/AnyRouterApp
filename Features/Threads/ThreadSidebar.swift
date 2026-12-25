@@ -22,7 +22,7 @@ struct ThreadSidebar: View {
     private var selection: Binding<UUID?> {
         Binding(
             get: { shell.selectedThreadID },
-            set: { if let id = $0 { shell.select(threadID: id, closeSidebar: false) } }
+            set: { if let id = $0 { shell.select(threadID: id) } }
         )
     }
 
@@ -123,7 +123,7 @@ struct ThreadSidebar: View {
     private var bottomBar: some View {
         GlassEffectContainer(spacing: 8) {
             HStack {
-                Button { shell.presentSettings(closeSidebar: false) } label: {
+                Button { shell.presentSettings() } label: {
                     Image(systemName: "gearshape")
                         .font(.body.weight(.medium))
                         .frame(width: controlSize, height: controlSize)
@@ -133,7 +133,7 @@ struct ThreadSidebar: View {
                 .accessibilityLabel("Settings")
                 .accessibilityIdentifier("sidebar.settings")
                 Spacer()
-                Button { shell.newChat(closeSidebar: false) } label: { newChatLabel }
+                Button { shell.newChat() } label: { newChatLabel }
                 .accessibilityIdentifier("sidebar.compose")
             }
             .buttonStyle(.plain)
@@ -167,7 +167,7 @@ struct ThreadSidebar: View {
     }
 
     private var appsRow: some View {
-        Button { shell.open(.apps, closeSidebar: false) } label: {
+        Button { shell.open(.apps) } label: {
             areaLabel("Apps", symbol: "square.grid.2x2")
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: rowHeight)
@@ -178,7 +178,7 @@ struct ThreadSidebar: View {
     }
 
     private var artifactsRow: some View {
-        Button { shell.open(.artifacts, closeSidebar: false) } label: {
+        Button { shell.open(.artifacts) } label: {
             areaLabel("Artifacts", symbol: "square.stack.3d.up")
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(minHeight: rowHeight)

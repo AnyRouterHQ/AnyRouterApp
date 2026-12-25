@@ -59,10 +59,8 @@ struct ReturnToAppTests {
     @Test func aLongBreakOpensAnEmptyChatAndClosesPanels() {
         let id = UUID()
         let shell = ShellModel(selectedThreadID: id)
-        shell.isSidebarOpen = true
         #expect(shell.returned(backgroundedAt: t0, now: t0.addingTimeInterval(120), delay: .oneMinute))
         #expect(shell.selectedThreadID == nil, "no thread is created, the first send does that")
-        #expect(!shell.isSidebarOpen)
     }
 
     @Test func withTheDefaultAnyBreakKeepsTheConversation() {

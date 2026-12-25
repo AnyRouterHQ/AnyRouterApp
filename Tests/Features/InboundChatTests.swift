@@ -41,7 +41,6 @@ struct InboundChatTests {
 
     @Test func aRequestOpensAFreshChatOverEverything() {
         let shell = ShellModel(selectedThreadID: UUID())
-        shell.isSidebarOpen = true
         shell.isSettingsPresented = true
         shell.isSearchPresented = true
         shell.isModelPickerPresented = true
@@ -49,7 +48,7 @@ struct InboundChatTests {
 
         shell.start(request)
         #expect(shell.selectedThreadID == nil)
-        #expect(!shell.isSidebarOpen && !shell.isSettingsPresented && !shell.isSearchPresented && !shell.isModelPickerPresented)
+        #expect(!shell.isSettingsPresented && !shell.isSearchPresented && !shell.isModelPickerPresented)
         #expect(shell.inbound == request)
         #expect(shell.takeInbound() == request)
         #expect(shell.inbound == nil)
