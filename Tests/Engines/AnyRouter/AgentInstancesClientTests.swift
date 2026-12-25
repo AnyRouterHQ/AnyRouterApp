@@ -375,6 +375,10 @@ struct AgentInstancesClientTests {
     @Test func constantsAreStable() {
         #expect(AgentInstancesClient.pageSize == 100)
         #expect(AgentInstancesClient.maxPages == 10)
+    }
+
+    @Test func aMissingSessionTellsThePersonWhatToDo() {
         #expect(!AgentInstancesClient.sessionNeededText.isEmpty)
+        #expect(AgentInstancesClient.SessionNeeded().localizedDescription == AgentInstancesClient.sessionNeededText)
     }
 }
