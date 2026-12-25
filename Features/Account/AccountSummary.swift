@@ -58,9 +58,35 @@ struct AccountSummary: Equatable, Codable, Sendable {
         return nil
     }
 
+    struct Fact: Equatable, Identifiable, Sendable {
+        var title: String
+        var value: String
+        var id: String { title }
+    }
+
+    /// The rows of the account page: only what the server said.
+    var facts: [Fact] {
+        var rows: [Fact] = []
+        if let credits {
+            rows.append(Fact(title: "Credits", value: Self.money(credits.balance)))
+            if let used = credits.used { rows.append(Fact(title: "Credits Used", value: Self.money(used))) }
+        }
+        if let freeRequests {
+            rows.append(Fact(title: "Free Requests Left", value: "\(freeRequests.remaining) of \(freeRequests.limit)"))
+        }
+        if let key = keyUsage, let remaining = key.limitRemaining, let limit = key.limit {
+            rows.append(Fact(title: "Key Limit Left", value: "\(Self.money(remaining)) of \(Self.money(limit))"))
+        }
+        if let plan { rows.append(Fact(title: "Plan", value: plan)) }
+        return rows
+    }
+
+    /// Nil when the email is already the title.
+    var emailLine: String? { email == title ? nil : email }
+
     var subtitle: String? {
-        let facts = [usageLine, plan.map { "\($0) plan" }].compactMap { $0 }.joined(separator: " · ")
-        let lines = [email == title ? nil : email, facts.isEmpty ? nil : facts].compactMap { $0 }
+        let line = [usageLine, plan.map { "\($0) plan" }].compactMap { $0 }.joined(separator: " · ")
+        let lines = [emailLine, line.isEmpty ? nil : line].compactMap { $0 }
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 

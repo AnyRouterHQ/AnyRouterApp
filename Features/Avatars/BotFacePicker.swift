@@ -44,7 +44,7 @@ struct BotFacePicker: View {
                 }
             }
         }
-        .sensoryFeedback(.selection, trigger: avatar)
+        .haptic(.selection, trigger: avatar)
         .navigationTitle("Face")
         .navigationBarTitleDisplayMode(.inline)
     }

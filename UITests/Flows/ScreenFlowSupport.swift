@@ -50,10 +50,24 @@ extension XCUIApplication {
         buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
     }
 
+    /// The pages one level down, in Settings > Chat.
+    private static let chatSettingsPages: Set = ["Responses", "Presets", "Memory", "Skills", "Chat Behavior", "Shortcuts & Controls"]
+
+    /// From the Settings root to its Chat page.
+    func openChatSettings() {
+        let row = buttons["settings.chat"]
+        scrollPage(under: navigationBars["Settings"], until: row)
+        XCTAssertTrue(row.isHittable, "the Chat row is reachable in Settings")
+        row.tap()
+        XCTAssertTrue(navigationBars["Chat"].waitForExistence(timeout: 10), "the Chat page of Settings opened")
+    }
+
     func showSettingsPage(_ title: String) {
         showSettings()
+        let isInChat = Self.chatSettingsPages.contains(title)
+        if isInChat { openChatSettings() }
         let row = listRow(title)
-        scrollPage(under: navigationBars["Settings"], until: row)
+        scrollPage(under: navigationBars[isInChat ? "Chat" : "Settings"], until: row)
         XCTAssertTrue(row.isHittable, "the \(title) row is reachable in Settings")
         row.tap()
         XCTAssertTrue(navigationBars[title].waitForExistence(timeout: 10), "the \(title) page opened")

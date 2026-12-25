@@ -119,7 +119,7 @@ struct AppChangeLogicTests {
         let asked = AppPageRow(screen: .privacy, setting: .cloudMessages)
         #expect(AppChangeLogic.pageTitle(asked) == "Send messages to cloud models" && AppChangeLogic.pageSubtitle(asked) == "Privacy")
         let page = AppPageRow(screen: .theme)
-        #expect(AppChangeLogic.pageTitle(page) == "Theme" && AppChangeLogic.pageSubtitle(page) == nil)
+        #expect(AppChangeLogic.pageTitle(page) == "Appearance" && AppChangeLogic.pageSubtitle(page) == nil)
         let own = AppPageRow(screen: .bot, setting: .deleteBot, bot: bot)
         #expect(AppChangeLogic.pageTitle(own) == "Delete a bot" && AppChangeLogic.pageSubtitle(own) == "News")
         #expect(AppChangeLogic.pageTitle(AppPageRow(screen: .bot, bot: bot)) == "News")

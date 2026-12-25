@@ -1,13 +1,13 @@
 # Settings
 
-The Settings tab on iPhone (a sheet from the sidebar gear on iPad): an account card, then grouped pages. Models: Local Models, AnyRouter Models. Chat: Responses, Presets, Memory, Skills, Integrations, Chat Behavior. App: Shortcuts & Controls, Theme, Privacy, About. Diagnostics, Terms and Licenses sit under About.
+The Settings tab on iPhone (a sheet from the sidebar gear on iPad): the account row, then three groups without headers: Default Model (`settings.default-model`, opens the model picker), Local Models, AnyRouter Models, Tools, Chat; Appearance and the Haptics switch (`settings.haptics`); Privacy, Diagnostics, About. Chat holds Responses, Presets, Memory, Skills, Chat Behavior, Shortcuts & Controls. About holds Terms and Licenses. A row has the id `settings.<case>`, for example `settings.chat`.
 
 ## Sub-features
 
 - `settings-drill` a row opens its page; the navigation bar title matches the row; Back (`BackButton`) returns.
-- `settings-keyboard-toggle` Chat Behavior, "Show keyboard on launch" (`settings-show-keyboard`) persists and focuses the composer at launch.
-- `settings-theme` Theme page: Light, Dark, System apply live and persist after a relaunch.
-- `settings-response-details` Responses, "Show response details" (`settings-show-response-details`) shows or hides the line (`response-details`) under each reply; it survives a relaunch.
+- `settings-keyboard-toggle` Chat, Chat Behavior, "Show keyboard on launch" (`settings-show-keyboard`) persists and focuses the composer at launch.
+- `settings-theme` Appearance page: Light, Dark, System apply live and persist after a relaunch.
+- `settings-response-details` Chat, Responses, "Show response details" (`settings-show-response-details`) shows or hides the line (`response-details`) under each reply; it survives a relaunch.
 - `settings-account` the account card for signed-in and signed-out states (see account.md).
 - `settings-privacy` Privacy holds Delete All Conversations (`privacy.deleteAll`, flow `PrivacyTests`).
 
@@ -24,7 +24,7 @@ Preconditions:
 - **Open.** `openSettings(app)`. The navigation bar `Settings` shows.
 - **Drill down.** Tap a row (`Chat Behavior`, `Privacy`). The navigation bar title matches. Tap `BackButton`; `Settings` shows again.
 - **Toggle.** Reveal `settings-show-keyboard` and flip it; its value becomes `1`. Terminate and relaunch with keep-settings: `app.keyboards` is non-empty at launch. Turn it off and relaunch: no keyboard.
-- **Theme.** Settings, `Theme`, tap `Dark`. Mean screen brightness drops below 0.35 while Settings is open. Relaunch with keep-settings: still dark. Repeat with `Light` (above 0.6).
+- **Theme.** Settings, `Appearance`, tap `Dark`. Mean screen brightness drops below 0.35 while Settings is open. Relaunch with keep-settings: still dark. Repeat with `Light` (above 0.6).
 - **Proof.** Journeys `settings` (light and dark passes; a large-text pass of the root), `theme` (one pass), `response-details` (three passes). Look at `page-*`, `keyboard-toggle-*`, `relaunch-*`, `picked-*`, `toggle-*`.
 
 ## Gotchas

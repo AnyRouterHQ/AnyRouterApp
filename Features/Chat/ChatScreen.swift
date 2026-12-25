@@ -343,7 +343,7 @@ private struct ChatContent: View {
             Color.clear
         }
         .readableWidth()
-        .sensoryFeedback(.selection, trigger: tip)
+        .haptic(.selection, trigger: tip)
     }
 
     private func homeGreeting(showsLogo: Bool) -> some View {

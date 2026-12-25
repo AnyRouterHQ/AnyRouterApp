@@ -208,7 +208,7 @@ struct CopyButton: View {
         }
         .buttonStyle(.borderless)
         .foregroundStyle(tint)
-        .sensoryFeedback(.impact(weight: .light), trigger: copied) { _, now in now }
+        .haptic(.impact(weight: .light), trigger: copied) { _, now in now }
         .accessibilityLabel("Copy")
     }
 }

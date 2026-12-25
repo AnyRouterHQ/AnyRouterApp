@@ -46,9 +46,8 @@ enum SettingsLogic {
         return "\(installedCount) installed · \(FitFormat.gigabytes(usedBytes))"
     }
 
-    static func anyRouterModelsSubtitle(defaultName: String?, starredCount: Int) -> String? {
-        if let defaultName { return "Default: \(defaultName)" }
-        return starredCount > 0 ? "\(starredCount) starred" : nil
+    static func anyRouterModelsSubtitle(starredCount: Int) -> String? {
+        starredCount > 0 ? "\(starredCount) starred" : nil
     }
 
     static func responseDetailsPreviewLabel(_ shown: Bool) -> String {

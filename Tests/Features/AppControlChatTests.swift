@@ -527,7 +527,7 @@ struct AppControlChatTests {
         #expect(try control.open("privacy") == "Say where it is: Privacy.")
         #expect(reply.appControl.pages.map(\.screen) == [.theme, .memory, .about])
         rig.app.context.delete(reply)
-        #expect(try control.open("theme") == "Say where it is: Theme.")
+        #expect(try control.open("theme") == "Say where it is: Appearance.")
         #expect(throws: BuiltInToolError(AppControl.onlyWaitingText)) {
             try control.run(AppControl.Request(arguments: .object([:]), key: "theme", value: "dark"))
         }

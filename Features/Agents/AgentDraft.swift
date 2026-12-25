@@ -115,7 +115,7 @@ enum AgentStoreError: Error, Equatable, LocalizedError {
         case .dailyLimit(let limit): "This bot reached its limit of \(limit) runs in 24 hours. You can raise the limit in Edit."
         case .model(let block): block.message
         case .toolsMissing(let names):
-            "The bot cannot use \(names.formatted()) now. Check your connection and Settings, Integrations, or change its tools in Edit."
+            "The bot cannot use \(names.formatted()) now. Check your connection and Settings, Tools, or change its tools in Edit."
         case .couldNotStart(let reason): "The run could not start: \(reason)"
         }
     }

@@ -541,6 +541,7 @@ final class ScreenshotTests: XCTestCase {
     func testReplyTextSettings() {
         forEachAppearance { app, appearance in
             open(app, footer: "Settings")
+            app.openChatSettings()
             let row = button(app, containing: "Responses")
             scrollTo(row, in: app)
             row.tap()
@@ -1062,19 +1063,23 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The pages that moved off the root list: Chat Behavior, Shortcuts & Controls and About.
+    /// The pages of Settings > Chat, and About.
     func testSettingsPages() {
         forEachAppearance { app, appearance in
             open(app, footer: "Settings")
             XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
-            for (row, shot) in [("Chat Behavior", "settings-chat-behavior"), ("Shortcuts & Controls", "settings-shortcuts"), ("About", "settings-about")] {
+            for (row, shot) in [("About", "settings-about"), ("Chat Behavior", "settings-chat-behavior"), ("Shortcuts & Controls", "settings-shortcuts")] {
+                let parent = row == "About" ? "Settings" : "Chat"
+                if row == "Chat Behavior" {
+                    app.openChatSettings()
+                    capture("settings-chat", appearance)
+                }
                 let element = button(app, containing: row)
                 scrollTo(element, in: app)
                 element.tap()
                 XCTAssertTrue(app.navigationBars[row].waitForExistence(timeout: 5), "\(row) page")
                 capture(shot, appearance)
-                app.buttons["BackButton"].tap()
-                XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+                app.goBack(from: row, to: parent)
             }
         }
     }
@@ -1084,6 +1089,7 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance(extra: ["-ARDemoMemories", "YES"]) { app, appearance in
             open(app, footer: "Settings")
             XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+            app.openChatSettings()
             let element = button(app, containing: "Memory")
             scrollTo(element, in: app)
             element.tap()
@@ -1091,6 +1097,17 @@ final class ScreenshotTests: XCTestCase {
             capture("settings-memory", appearance)
             app.swipeUp()
             capture("settings-memory-more", appearance)
+        }
+    }
+
+    func testSettingsAccount() {
+        forEachAppearance { app, appearance in
+            open(app, footer: "Settings")
+            let row = app.buttons["account.row"]
+            XCTAssertTrue(row.waitForExistence(timeout: 10))
+            row.tap()
+            XCTAssertTrue(app.navigationBars["Account"].waitForExistence(timeout: 5))
+            capture("settings-account-page", appearance)
         }
     }
 

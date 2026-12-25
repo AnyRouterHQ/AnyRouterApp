@@ -55,10 +55,10 @@ final class ProdE2ETests: XCTestCase {
         let app = launch(key: try key())
         app.revealSidebar(whenVisible: button(app, containing: "Settings"))
         button(app, containing: "Settings").tap()
-        let menu = app.element("account-menu")
-        XCTAssertTrue(menu.waitForExistence(timeout: 30), "signed in with the injected key")
-        menu.tap()
-        let signOut = button(app, containing: "Sign out")
+        let row = app.buttons["account.row"]
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "signed in with the injected key")
+        row.tap()
+        let signOut = app.buttons["account.sign-out"]
         XCTAssertTrue(signOut.waitForExistence(timeout: 5))
         signOut.tap()
         XCTAssertTrue(app.buttons["Sign in with AnyRouter"].waitForExistence(timeout: 15), "signing out shows the signed-out state")

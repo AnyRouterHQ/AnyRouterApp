@@ -47,8 +47,10 @@ extension SettingsDestination {
     /// 1.8 to 2.3:1 on them, and is now 3.2 to 4.1:1.
     var tileColor: Color {
         switch self {
+        case .account: .gray
         case .localModels: ARPalette.deep(.green)
         case .anyRouterModels: .blue
+        case .chat: ARPalette.deep(.orange)
         case .responseCustomization: .indigo
         case .presets: ARPalette.deep(.orange)
         case .integrations: .purple

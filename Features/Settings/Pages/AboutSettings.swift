@@ -19,11 +19,7 @@ struct AboutSettings: View {
                 Text("Report a reply from its long-press menu. Reports are reviewed within 24 hours.")
             }
             Section {
-                ForEach(SettingsDestination.aboutPages, id: \.self) { destination in
-                    NavigationLink(value: destination) {
-                        ListRow(destination.title) { SettingsIcon(glyph: destination.glyph, color: destination.tileColor) }
-                    }
-                }
+                ForEach(SettingsDestination.aboutPages, id: \.self) { SettingsRow(destination: $0) }
             }
         }
     }
@@ -48,7 +44,7 @@ struct AboutSettings: View {
             }
         }
         .foregroundStyle(.primary)
-        .sensoryFeedback(.success, trigger: copiedDiagnostics)
+        .haptic(.success, trigger: copiedDiagnostics)
         .overlay(alignment: .bottomTrailing) {
             if copiedDiagnostics {
                 Text("Diagnostics copied").font(.caption2).foregroundStyle(.secondary)

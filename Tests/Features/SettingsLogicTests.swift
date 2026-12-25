@@ -25,10 +25,9 @@ struct SettingsLogicTests {
         #expect(SettingsLogic.localModelsSubtitle(installedCount: 0, usedBytes: 0) == nil)
     }
 
-    @Test func anyRouterModelsSubtitleLeadsWithTheDefaultThenTheStarredCount() {
-        #expect(SettingsLogic.anyRouterModelsSubtitle(defaultName: "AnyRouter", starredCount: 4) == "Default: AnyRouter")
-        #expect(SettingsLogic.anyRouterModelsSubtitle(defaultName: nil, starredCount: 4) == "4 starred")
-        #expect(SettingsLogic.anyRouterModelsSubtitle(defaultName: nil, starredCount: 0) == nil)
+    @Test func anyRouterModelsSubtitleIsTheStarredCount() {
+        #expect(SettingsLogic.anyRouterModelsSubtitle(starredCount: 4) == "4 starred")
+        #expect(SettingsLogic.anyRouterModelsSubtitle(starredCount: 0) == nil)
     }
 
     @Test func deleteAllConversationsSaysHowManyAndThatItCannotBeUndone() {

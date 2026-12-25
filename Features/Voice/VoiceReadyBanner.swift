@@ -35,7 +35,7 @@ struct VoiceReadyBanner: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.default, value: isReady)
-        .sensoryFeedback(.success, trigger: isReady) { _, ready in ready }
+        .haptic(.success, trigger: isReady) { _, ready in ready }
         .task(id: isReady && scenePhase == .active) {
             guard isReady, scenePhase == .active else { return }
             try? await Task.sleep(for: .seconds(10))

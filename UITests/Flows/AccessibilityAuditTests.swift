@@ -208,10 +208,10 @@ final class AccessibilityAuditTests: XCTestCase {
             button(app, containing: "Settings").tap()
             XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
             audit(app, "settings", appearance)
-            let theme = app.buttons["Theme"]
+            let theme = app.buttons["settings.theme"]
             var swipes = 0
             while !theme.isHittable && swipes < 8 { app.swipeUp(); swipes += 1 }
-            XCTAssertTrue(theme.isHittable, "Theme is reachable in Settings")
+            XCTAssertTrue(theme.isHittable, "Appearance is reachable in Settings")
             theme.tap()
             XCTAssertTrue(app.buttons["Dark"].waitForExistence(timeout: 5))
             audit(app, "settings-theme", appearance)

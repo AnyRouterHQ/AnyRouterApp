@@ -10,7 +10,7 @@ The Settings page for tools: a switch per tool source (on-device, web sources su
 
 ## How to get to it (user POV)
 
-- Settings, `Integrations`.
+- Settings, `Tools`.
 
 ## Driving it with the journeys harness
 
@@ -18,7 +18,7 @@ Preconditions:
 
 - Demo launch. No journey drives this page. Flow `IntegrationsSettingsTests` does.
 
-- **Source.** Open Integrations. `tools.source.deepwiki` and `tools.source.device` exist. Tap `tools.detail.deepwiki`: the navigation bar `DeepWiki` shows and a label containing "Ask about a repository" exists. Go back and flip `tools.source.deepwiki`: its value changes.
+- **Source.** Open Tools. `tools.source.deepwiki` and `tools.source.device` exist. Tap `tools.detail.deepwiki`: the navigation bar `DeepWiki` shows and a label containing "Ask about a repository" exists. Go back and flip `tools.source.deepwiki`: its value changes.
 - **Add server.** Scroll to `Add MCP server` and tap it. `Add` is disabled. Type `https://example.com/mcp` in `mcp.add.url`: `Add` is enabled. `Cancel` closes the sheet.
 - **Proof.** Flow result lines only. The flow saves no screenshots.
 

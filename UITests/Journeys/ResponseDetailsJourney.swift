@@ -12,6 +12,7 @@ final class ResponseDetailsJourney: JourneyCase {
 
     private func setToggle(_ on: Bool, in chat: String, _ app: XCUIApplication) {
         openSettings(app)
+        app.openChatSettings()
         let row = button(app, containing: "Responses")
         reveal(row, in: app)
         row.tap()
@@ -24,10 +25,10 @@ final class ResponseDetailsJourney: JourneyCase {
         XCTAssertEqual(XCTWaiter().wait(for: [expected], timeout: 5), .completed, "toggle did not change")
         step("toggle-\(on ? "on" : "off")")
         audit(app, "response-customization")
-        // This page is pushed on top of the Settings root, so go back first. The iPad sheet has Close. The iPhone Settings
+        // This page stands on Settings > Chat, so go back twice first. The iPad sheet has Close. The iPhone Settings
         // tab does not, and openSettings left the chat to reach the tab bar, so the chat is opened again from the list.
-        let back = app.buttons["BackButton"]
-        if back.exists { back.tap() }
+        app.goBack(from: "Responses", to: "Chat")
+        app.goBack(from: "Chat", to: "Settings")
         let close = app.buttons["Close"]
         if close.waitForExistence(timeout: 3) {
             close.tap()

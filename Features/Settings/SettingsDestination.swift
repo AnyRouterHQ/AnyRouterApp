@@ -1,47 +1,44 @@
 import Foundation
 
 /// Local Models owns its own sub-pages (Not available, Catalog Sources, Voice): they push from there, not from this list.
-/// About owns Diagnostics, Terms and Licenses (`aboutPages`): they push from the About page, not from the root.
+/// Chat owns `chatPages` and About owns `aboutPages`: they push from those pages, not from the root. The account row at the
+/// top of the root opens `account`.
 enum SettingsDestination: Hashable, CaseIterable, Sendable {
-    case localModels, anyRouterModels
+    case account
+    case localModels, anyRouterModels, chat
     case responseCustomization, presets, integrations, chatBehavior, memory, skills
     case shortcuts, theme, privacy, about
     case diagnostics, terms, licenses
 
     enum Group: Hashable, CaseIterable, Sendable {
-        case models, chat, app
-
-        var title: String {
-            switch self {
-            case .models: "Models"
-            case .chat: "Chat"
-            case .app: "App"
-            }
-        }
+        case models, look, app
 
         var destinations: [SettingsDestination] {
             switch self {
-            case .models: [.localModels, .anyRouterModels]
-            case .chat: [.responseCustomization, .presets, .memory, .skills, .integrations, .chatBehavior]
-            case .app: [.shortcuts, .theme, .privacy, .about]
+            case .models: [.localModels, .anyRouterModels, .integrations, .chat]
+            case .look: [.theme]
+            case .app: [.privacy, .diagnostics, .about]
             }
         }
     }
 
-    static let aboutPages: [SettingsDestination] = [.diagnostics, .terms, .licenses]
+    static let chatPages: [SettingsDestination] = [.responseCustomization, .presets, .memory, .skills, .chatBehavior, .shortcuts]
+    static let aboutPages: [SettingsDestination] = [.terms, .licenses]
 
     var title: String {
         switch self {
+        case .account: "Account"
         case .localModels: "Local Models"
         case .anyRouterModels: "AnyRouter Models"
+        case .chat: "Chat"
         case .responseCustomization: "Responses"
         case .presets: "Presets"
-        case .integrations: "Integrations"
+        case .integrations: "Tools"
         case .chatBehavior: "Chat Behavior"
         case .memory: "Memory"
         case .skills: "Skills"
         case .shortcuts: "Shortcuts & Controls"
-        case .theme: "Theme"
+        case .theme: "Appearance"
         case .privacy: "Privacy"
         case .about: "About"
         case .diagnostics: "Diagnostics"
@@ -52,8 +49,10 @@ enum SettingsDestination: Hashable, CaseIterable, Sendable {
 
     var systemImage: String {
         switch self {
+        case .account: "person.crop.circle"
         case .localModels: "cube"
         case .anyRouterModels: "cloud"
+        case .chat: "bubble.left"
         case .responseCustomization: "slider.horizontal.3"
         case .presets: "text.badge.star"
         case .integrations: "puzzlepiece.extension"

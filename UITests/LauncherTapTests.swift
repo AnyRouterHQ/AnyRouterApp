@@ -44,13 +44,10 @@ final class LauncherTapTests: XCTestCase {
         return ids
     }
 
-    /// What Settings > About > Diagnostics lists as main-thread stalls, read only when a check has failed (the app's own
+    /// What Settings > Diagnostics lists as main-thread stalls, read only when a check has failed (the app's own
     /// watchdog keeps them), so a failure says whether the app hung on the tap.
     private func stallReport(_ app: XCUIApplication) -> String {
-        app.showSettingsPage("About")
-        let link = app.listRow("Diagnostics")
-        guard link.waitForExistence(timeout: 20) else { return "no Diagnostics row" }
-        link.tap()
+        app.showSettingsPage("Diagnostics")
         let list = app.element("diagnostics.list")
         guard list.waitForExistence(timeout: 20) else { return "no Diagnostics list" }
         let labels = list.staticTexts.allElementsBoundByIndex.map(\.label)

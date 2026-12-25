@@ -36,7 +36,7 @@ private struct ThreadRowMenu: ViewModifier {
                 ThreadMenuPreview(thread: thread)
             }
             .accessibilityActions { actions }
-            .sensoryFeedback(.impact(weight: .light), trigger: thread.isPinned)
+            .haptic(.impact(weight: .light), trigger: thread.isPinned)
     }
 
     /// No swipes: they hide what a row can do and get in the way of the swipe back. The long press menu

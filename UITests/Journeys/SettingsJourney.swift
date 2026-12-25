@@ -4,6 +4,7 @@ import XCTest
 final class SettingsJourney: JourneyCase {
     private func setKeyboardToggle(_ on: Bool, _ app: XCUIApplication) {
         openSettings(app)
+        app.openChatSettings()
         let row = button(app, containing: "Chat Behavior")
         reveal(row, in: app)
         row.tap()
@@ -44,7 +45,7 @@ final class SettingsJourney: JourneyCase {
             step("settings-root")
             audit(app, "settings-root")
 
-            for page in ["Chat Behavior", "Privacy"] {
+            for page in ["Appearance", "Privacy"] {
                 let row = button(app, containing: page)
                 reveal(row, in: app)
                 row.tap()

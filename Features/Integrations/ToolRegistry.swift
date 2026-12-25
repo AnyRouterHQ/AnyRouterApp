@@ -68,7 +68,7 @@ final class ToolRegistry {
         defaults.set(disabledBuiltIns.sorted(), forKey: Self.disabledKey)
     }
 
-    /// Turns one listed tool on or off: the same switch Settings › Integrations shows for it.
+    /// Turns one listed tool on or off: the same switch Settings › Tools shows for it.
     func setTool(_ id: String, on: Bool) {
         guard let tool = tools.first(where: { $0.id == id }) else { return }
         switch tool.source {

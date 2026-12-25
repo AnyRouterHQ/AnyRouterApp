@@ -3,37 +3,34 @@ import UIKit
 @testable import AnyRouter
 
 struct SettingsDestinationTests {
-    @Test func everyDestinationIsListedOnceInTheRootOrAbout() {
-        let listed = SettingsDestination.Group.allCases.flatMap(\.destinations) + SettingsDestination.aboutPages
+    @Test func everyDestinationIsListedOnce() {
+        let listed: [SettingsDestination] = [.account] + SettingsDestination.Group.allCases.flatMap(\.destinations)
+            + SettingsDestination.chatPages + SettingsDestination.aboutPages
         #expect(Set(listed) == Set(SettingsDestination.allCases))
         #expect(listed.count == SettingsDestination.allCases.count)
     }
 
     @Test func rootRowsAndTheirOrderFitOneScreen() {
-        let rows = SettingsDestination.Group.allCases.map { group in (group.title, group.destinations.map(\.title)) }
-        #expect(rows.map(\.0) == ["Models", "Chat", "App"])
-        #expect(rows[0].1 == ["Local Models", "AnyRouter Models"])
-        #expect(rows[1].1 == ["Responses", "Presets", "Memory", "Skills", "Integrations", "Chat Behavior"])
-        #expect(rows[2].1 == ["Shortcuts & Controls", "Theme", "Privacy", "About"])
-        #expect(rows.flatMap(\.1).count <= 12, "the root list stays short enough for one iPhone screen")
+        let rows = SettingsDestination.Group.allCases.map { group in group.destinations.map(\.title) }
+        #expect(rows == [
+            ["Local Models", "AnyRouter Models", "Tools", "Chat"], ["Appearance"], ["Privacy", "Diagnostics", "About"],
+        ])
+        #expect(SettingsDestination.account.title == "Account" && SettingsDestination.account.group == nil)
     }
 
-    @Test func aboutHoldsDiagnosticsTermsAndLicenses() {
-        #expect(SettingsDestination.aboutPages == [.diagnostics, .terms, .licenses])
-        for page in SettingsDestination.aboutPages { #expect(page.group == nil) }
+    @Test func chatAndAboutHoldTheirPages() {
+        #expect(SettingsDestination.chatPages.map(\.title)
+            == ["Responses", "Presets", "Memory", "Skills", "Chat Behavior", "Shortcuts & Controls"])
+        #expect(SettingsDestination.aboutPages == [.terms, .licenses])
+        for page in SettingsDestination.chatPages + SettingsDestination.aboutPages { #expect(page.group == nil) }
         #expect(SettingsDestination.about.group == .app)
-        #expect(SettingsDestination.chatBehavior.group == .chat)
+        #expect(SettingsDestination.chat.group == .models)
     }
 
     @Test func modelsComeFirstAsLocalThenAnyRouter() {
         #expect(SettingsDestination.localModels.title == "Local Models")
         #expect(SettingsDestination.anyRouterModels.title == "AnyRouter Models")
-        #expect(SettingsDestination.responseCustomization.title == "Responses")
         #expect(SettingsDestination.localModels.group == .models)
-        #expect(SettingsDestination.presets.group == .chat)
-        #expect(SettingsDestination.memory.group == .chat)
-        #expect(SettingsDestination.memory.title == "Memory")
-        #expect(SettingsDestination.skills.group == .chat && SettingsDestination.skills.title == "Skills")
     }
 
     @Test func shortcutsPageNamesEveryEntryPointWithHowToAddIt() {

@@ -51,5 +51,5 @@ Status is what the last run on record showed. Dec 9 is nightly run 48293145387 o
 ## Differences from the operator brief
 
 - The hub is one list with Sort and Filter menus. Hugging Face repo search needs the network, so it is not driven.
-- Theme is a Settings page (Settings, Theme, Light, Dark, System), not a toggle.
+- The theme is a Settings page (Settings, Appearance, Light, Dark, System), not a toggle.
 - There is no drawer on iPhone any more. The journey `drawer` and `openSidebar` keep their names and now mean the Chats list.

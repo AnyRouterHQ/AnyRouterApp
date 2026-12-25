@@ -24,6 +24,7 @@ final class AppSettings {
         static let maxTokens = "settings.maxTokens"
         static let systemPrompt = "settings.systemPrompt"
         static let appearance = "settings.appearance"
+        static let haptics = "settings.haptics"
         static let onboarded = "settings.onboarded"
         static let showKeyboard = "settings.showKeyboardOnLaunch"
         static let shareDiagnostics = "settings.shareDiagnostics"
@@ -97,6 +98,11 @@ final class AppSettings {
             return defaults.string(forKey: Key.appearance).flatMap(Appearance.init(rawValue:)) ?? .system
         }
         set { withMutation(keyPath: \.appearance) { defaults.set(newValue.rawValue, forKey: Key.appearance) } }
+    }
+
+    var haptics: Bool {
+        get { access(keyPath: \.haptics); return defaults.object(forKey: Key.haptics) as? Bool ?? true }
+        set { withMutation(keyPath: \.haptics) { defaults.set(newValue, forKey: Key.haptics) } }
     }
 
     var hasOnboarded: Bool {

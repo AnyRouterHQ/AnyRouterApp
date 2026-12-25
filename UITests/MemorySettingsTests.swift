@@ -13,6 +13,7 @@ final class MemorySettingsTests: XCTestCase {
         app.revealSidebar(whenVisible: button(app, "Settings"))
         button(app, "Settings").tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Settings opened")
+        app.openChatSettings()
         // A row below the fold is not in the tree until the list scrolls to it (verify-ui 46091124302 waited for it in place).
         let row = button(app, "Memory")
         var tries = 0

@@ -23,6 +23,14 @@ struct AppSettingsTests {
         #expect(InstructionsLogic.effective(chat: nil, global: s.systemPrompt) == nil)
     }
 
+    @Test func hapticsAreOnUntilTurnedOff() {
+        let defaults = testDefaults()
+        let s = AppSettings(defaults: defaults)
+        #expect(s.haptics)
+        s.haptics = false
+        #expect(!AppSettings(defaults: defaults).haptics)
+    }
+
     @Test func appearanceMapsToWindowInterfaceStyle() {
         #expect(AppSettings.Appearance.system.userInterfaceStyle == .unspecified)
         #expect(AppSettings.Appearance.light.userInterfaceStyle == .light)

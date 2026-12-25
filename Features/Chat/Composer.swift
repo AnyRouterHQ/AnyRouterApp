@@ -566,9 +566,9 @@ private struct ComposerHaptics: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sensoryFeedback(.impact(weight: .light), trigger: isStreaming) { _, streaming in streaming }
-            .sensoryFeedback(.impact(weight: .medium), trigger: stopCount)
-            .sensoryFeedback(.selection, trigger: modelChoiceCount)
-            .sensoryFeedback(.error, trigger: errorMessage) { old, new in old == nil && new != nil }
+            .haptic(.impact(weight: .light), trigger: isStreaming) { _, streaming in streaming }
+            .haptic(.impact(weight: .medium), trigger: stopCount)
+            .haptic(.selection, trigger: modelChoiceCount)
+            .haptic(.error, trigger: errorMessage) { old, new in old == nil && new != nil }
     }
 }

@@ -4,7 +4,7 @@ import XCTest
 final class ThemeJourney: JourneyCase {
     private func choose(_ theme: String, _ app: XCUIApplication) {
         openSettings(app)
-        let row = button(app, containing: "Theme")
+        let row = button(app, containing: "Appearance")
         reveal(row, in: app)
         row.tap()
         let option = app.buttons[theme]

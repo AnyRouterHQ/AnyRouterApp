@@ -4,7 +4,7 @@ import XCTest
 final class IntegrationsSettingsTests: XCTestCase {
     func testASourcePageOpensAndItsSwitchFlips() {
         let app = XCUIApplication.launchedOnDemoData()
-        app.showSettingsPage("Integrations")
+        app.showSettingsPage("Tools")
         let source = app.switches["tools.source.deepwiki"]
         XCTAssertTrue(source.waitForExistence(timeout: 10), "DeepWiki is listed as a web source")
         XCTAssertTrue(app.switches["tools.source.device"].exists, "the on-device source is listed")
@@ -12,16 +12,16 @@ final class IntegrationsSettingsTests: XCTestCase {
         app.buttons["tools.detail.deepwiki"].tap()
         XCTAssertTrue(app.navigationBars["DeepWiki"].waitForExistence(timeout: 10), "the source's page opened")
         XCTAssertTrue(app.labelled(containing: "Ask about a repository").waitForExistence(timeout: 10), "the page lists the source's tools")
-        app.goBack(from: "DeepWiki", to: "Integrations")
+        app.goBack(from: "DeepWiki", to: "Tools")
 
         XCTAssertTrue(app.flipSwitch(app.switches["tools.source.deepwiki"]), "the source's switch changed")
     }
 
     func testAddMCPServerNeedsAnAddressAndCancelClosesIt() {
         let app = XCUIApplication.launchedOnDemoData()
-        app.showSettingsPage("Integrations")
+        app.showSettingsPage("Tools")
         let add = app.buttons["Add MCP server"]
-        app.scrollPage(under: app.navigationBars["Integrations"], until: add)
+        app.scrollPage(under: app.navigationBars["Tools"], until: add)
         XCTAssertTrue(add.isHittable, "Add MCP server is reachable")
         add.tap()
 
@@ -39,6 +39,6 @@ final class IntegrationsSettingsTests: XCTestCase {
         XCTAssertTrue(discard.waitForExistence(timeout: 5), "a typed address is not thrown away without asking")
         discard.tap()
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "Cancel closes the sheet")
-        XCTAssertTrue(app.navigationBars["Integrations"].exists, "back on the Integrations page")
+        XCTAssertTrue(app.navigationBars["Tools"].exists, "back on the Tools page")
     }
 }

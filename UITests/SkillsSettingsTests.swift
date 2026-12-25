@@ -13,6 +13,7 @@ final class SkillsSettingsTests: XCTestCase {
         app.revealSidebar(whenVisible: button(app, "Settings"))
         button(app, "Settings").tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Settings opened")
+        app.openChatSettings()
         let row = button(app, "Skills")
         var tries = 0
         while (!row.exists || !row.isHittable) && tries < 8 {

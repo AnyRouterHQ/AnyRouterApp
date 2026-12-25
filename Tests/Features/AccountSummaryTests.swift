@@ -20,6 +20,21 @@ struct AccountSummaryTests {
         #expect(summary.subtitle == "ada@example.com\nCredits: \(AccountSummary.money(12.5)) · Pro plan", "the email on a line of its own")
     }
 
+    @Test func theAccountPageListsOnlyWhatTheServerSaid() {
+        #expect(AccountSummary().facts.isEmpty)
+        var summary = AccountSummary(plan: "Pro", credits: .init(balance: 12.5, used: nil))
+        #expect(summary.facts.map(\.title) == ["Credits", "Plan"])
+        summary.credits?.used = 3.25
+        summary.freeRequests = .init(remaining: 4, limit: 5)
+        summary.keyUsage = .init(label: nil, limit: 10, limitRemaining: 2, usage: 8)
+        #expect(summary.facts.map(\.title) == ["Credits", "Credits Used", "Free Requests Left", "Key Limit Left", "Plan"])
+        #expect(summary.facts.map(\.value) == [
+            AccountSummary.money(12.5), AccountSummary.money(3.25), "4 of 5",
+            "\(AccountSummary.money(2)) of \(AccountSummary.money(10))", "Pro",
+        ])
+        #expect(Set(summary.facts.map(\.id)).count == 5)
+    }
+
     @Test func theSubtitleSkipsTheEmailWhenItIsAlreadyTheTitle() {
         let onlyEmail = AccountSummary(email: "ada@example.com")
         #expect(onlyEmail.title == "ada@example.com")

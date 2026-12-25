@@ -1,18 +1,13 @@
 import SwiftUI
 
-/// Account rows at the top of Settings: signed-in profile and spend, or the sign-in prompt.
+/// Account rows at the top of Settings: the row that opens the account page, or the sign-in prompt.
 /// Standard list rows; the caller puts them in a `Section`.
 struct AccountCard: View {
     @Environment(AppState.self) private var app
     @Environment(ModelStore.self) private var models
     @Environment(\.scenePhase) private var scenePhase
     @State private var signInError: String?
-    @State private var confirmsDelete = false
-    @Environment(\.allowsPurchaseLinks) private var allowsPurchaseLinks
-    @State private var deleting = false
-    @State private var deleteError: String?
 
-    private static let manageURL = URL(string: "https://anyrouter.dev/dashboard")!
     /// Where the verification link is sent and resent from. The API has no resend call.
     private static let emailSettingsURL = URL(string: "https://anyrouter.dev/dashboard/settings")!
 
@@ -64,53 +59,10 @@ struct AccountCard: View {
     @ViewBuilder
     private var signedIn: some View {
         let summary = app.account.summary
-        HStack(spacing: 12) {
-            Avatar(url: summary?.avatarURL, initials: summary?.initials ?? "A")
-            VStack(alignment: .leading, spacing: 2) {
-                // No line limit: at large text sizes two lines still cut the name and the email (accessibility audit, Settings).
-                Text(summary?.title ?? "AnyRouter account").font(.headline)
-                if let subtitle = summary?.subtitle {
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
-                }
-            }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
-            Menu {
-                // The dashboard sells credits, so outside the US storefront it is not linked (App Review 3.1.1).
-                if allowsPurchaseLinks {
-                    Link(destination: Self.manageURL) {
-                        Label("AnyRouter Dashboard", systemImage: "arrow.up.forward.app")
-                    }
-                }
-                Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                    Task { await app.account.signOut(); await models.refresh() }
-                }
-                // App Review 5.1.1(v) needs deletion findable in the app, not on the main screen (operator, 2026-12-04).
-                Section {
-                    Button("Delete Account", systemImage: "person.crop.circle.badge.xmark", role: .destructive) { confirmsDelete = true }
-                        .accessibilityIdentifier("account.delete")
-                }
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .imageScale(.large)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .accessibilityLabel("Account options")
-            .accessibilityIdentifier("account-menu")
+        NavigationLink(value: SettingsDestination.account) {
+            AccountHeader(summary: summary, subtitle: summary?.subtitle)
         }
-        .confirmationDialog("Delete your AnyRouter account?", isPresented: $confirmsDelete, titleVisibility: .visible) {
-            Button("Delete Account", role: .destructive) { deleteAccount() }
-                .accessibilityIdentifier("account.delete.confirm")
-        } message: {
-            Text("Your account, keys and credits are deleted and you are signed out. This cannot be undone. Chats and models on this device stay until you delete them in Settings > Privacy.")
-        }
-        .alert("Couldn't Delete Account", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(deleteError ?? "")
-        }
-        .disabled(deleting)
+        .accessibilityIdentifier("account.row")
         if summary?.needsEmailVerification == true {
             VStack(alignment: .leading, spacing: 4) {
                 Label("Verify your email", systemImage: "envelope.badge")
@@ -126,20 +78,6 @@ struct AccountCard: View {
         }
     }
 
-    private func deleteAccount() {
-        deleting = true
-        Task {
-            do {
-                try await app.deleteAccount()
-                await app.account.signOut()
-                await models.refresh()
-            } catch {
-                deleteError = AccountClient.failureText(error, action: "delete your account")
-            }
-            deleting = false
-        }
-    }
-
     private func signIn(_ mode: AuthMode) {
         signInError = nil
         Task {
@@ -151,28 +89,5 @@ struct AccountCard: View {
                 signInError = error.localizedDescription
             }
         }
-    }
-}
-
-private struct Avatar: View {
-    let url: URL?
-    let initials: String
-    /// Grows with the name beside it (the audit flagged a fixed 48 pt as Dynamic Type unsupported).
-    @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 48
-
-    var body: some View {
-        AsyncImage(url: url) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
-            } else {
-                // The accent is white in dark mode, so the initials take the background color to stay readable on it.
-                Text(initials).font(.headline).foregroundStyle(Color(.systemBackground))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(ARPalette.tint)
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .accessibilityHidden(true)
     }
 }

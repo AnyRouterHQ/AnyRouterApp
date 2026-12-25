@@ -111,7 +111,7 @@ struct ToolChainTests {
         #expect(!ToolRowLogic.exceedsPreview("1\n2\n3\n4\n5\n6"))
     }
 
-    /// Same icon as Settings > Integrations and the @ list: the source's logo for a tool it lists.
+    /// Same icon as Settings > Tools and the @ list: the source's logo for a tool it lists.
     @Test func aListedToolShowsItsSourcesLogoAndTitle() {
         let row = ToolChain(steps: [makeStep("1", "web_search_exa", args: #"{"query":"actors"}"#)]).rows[0]
         #expect(row.icon == ToolSourceCatalog.exa.icon)

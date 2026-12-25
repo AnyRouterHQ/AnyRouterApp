@@ -17,7 +17,7 @@ struct RootView: View {
             // The one tint, pinned here: left to the default, SwiftUI resolved it from UIKit's tint, and in a chat
             // with a photo or file card (quickLookPreview, fullScreenCover) the composer button turned system blue.
             .tint(ARPalette.tint)
-            .sensoryFeedback(.success, trigger: appState.hub.finishedDownloads)
+            .haptic(.success, trigger: appState.hub.finishedDownloads)
             .overlay { VoiceReadyBanner() }
             .overlay { HeldVisitBanner() }
             // The banner opens the hub, so it has to be inside the shell. An overlay
