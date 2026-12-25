@@ -187,6 +187,8 @@ agent's thread, saving the same resumable run state the chat saves.
   1. `BGAppRefreshTask` / `BGProcessingTask` run what is due when iOS allows.
   2. A local notification at the due time says the agent is ready; tapping it opens the chat and runs it. It is removed when the
      run already happened. Permission is asked when the user turns a schedule on, never at launch.
+     After a run that nobody watched, one silent notification for each bot says that there is something to read. The next one
+     takes its place, and it goes when the app opens.
   3. The open app runs what is due, also while it stays open. A missed slot runs once, not once for each slot.
   4. A "Run Bot" App Intent, so a Shortcuts automation can run it at an exact time. Its answer may hold what the agent remembers,
      so it needs an unlocked device. All of it, getting ready included, has 25 seconds: a run that began goes on, one that did not

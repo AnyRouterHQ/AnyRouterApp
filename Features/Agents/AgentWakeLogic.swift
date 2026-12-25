@@ -8,6 +8,8 @@ struct AgentNote: Equatable, Sendable {
     var body: String
     /// Nil shows it at once.
     var date: Date?
+    /// Without a sound: it only says that something is there to read.
+    var isQuiet = false
 }
 
 /// What the app leaves with iOS for the time it does not run.
@@ -49,6 +51,13 @@ enum AgentWakeLogic {
 
     static func readyID(_ scheduleID: String) -> String { "agent-ready-" + scheduleID }
     static func waitingID(_ agentID: String) -> String { waitingPrefix + agentID }
+    static func doneID(_ agentID: String) -> String { "agent-done-" + agentID }
+
+    /// After a run that nobody watched. One for each bot, and the newer one takes the place of the older one.
+    static func doneNote(_ agentID: String, name: String) -> AgentNote {
+        AgentNote(id: doneID(agentID), agentID: agentID, title: name, body: "Finished a scheduled run. Tap to read it.", isQuiet: true)
+    }
+
     static func isWaitingNote(_ id: String) -> Bool { id.hasPrefix(waitingPrefix) }
 
     /// The words stand on a locked screen, so they hold the agent's name and nothing that it was told to do.

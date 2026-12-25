@@ -180,7 +180,7 @@ struct AgentWakeUpsTests {
         #expect(notifier.shown.count == 1)
         let isDone = await wakeUps.run(in: .refresh)
         #expect(isDone && rig.store.runs(for: agent.id).map(\.summary) == ["One."])
-        #expect(notifier.shown.isEmpty, "the run happened, so nothing is left to tap")
+        #expect(notifier.shown == [AgentWakeLogic.doneID(agent.id)], "nothing is left to start, and one note says that there is something to read")
         #expect(notifier.planned.values.map(\.date) == [rig.now + hour] && scheduler.next == rig.now + hour)
     }
 
@@ -217,11 +217,12 @@ struct AgentWakeUpsTests {
         let agent = try rig.makeAgent()
         try rig.addHourlySchedule(to: agent)
         rig.now += hour
+        notifier.show(AgentWakeLogic.doneNote(agent.id, name: agent.name))
         let open = Task { await wakeUps.runWhileOpen() }
         let isDone = await waitUntil { rig.store.runs(for: agent.id).first?.status == .done }
         open.cancel()
         await open.value
-        #expect(isDone)
+        #expect(isDone && notifier.shown.isEmpty, "who has the app open needs no note, old or new")
     }
 
     @Test func whileTheAppIsOpenAStoppedSyncGoesOn() async throws {

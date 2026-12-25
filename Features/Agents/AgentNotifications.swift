@@ -16,7 +16,7 @@ final class SystemAgentNotifier: AgentNotifying {
         let content = UNMutableNotificationContent()
         content.title = note.title
         content.body = note.body
-        content.sound = .default
+        content.sound = note.isQuiet ? nil : .default
         content.threadIdentifier = note.agentID
         content.userInfo = [Self.agentKey: note.agentID]
         let trigger = note.date.map {

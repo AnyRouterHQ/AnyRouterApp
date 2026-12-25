@@ -106,6 +106,8 @@ final class AgentWakeUps {
     /// Until its task is cancelled, starts what comes due while the user has the app open, and goes on with a sync that had
     /// to wait.
     func runWhileOpen() async {
+        let read = Set(store.agents.map { AgentWakeLogic.doneID($0.id) })
+        if !read.isEmpty { notifier.remove(planned: [], shown: read) }
         while !Task.isCancelled {
             if models.hasLoaded {
                 await runner.runDue(in: .app)
@@ -121,7 +123,12 @@ final class AgentWakeUps {
         replan()
         // The request that woke the app is used up, so the next one goes out before anything can end this one.
         if let plan { scheduler.wake(at: AgentWakeLogic.wakeAt(plan, now: now()), needsNetwork: plan.needsNetwork) }
+        let start = now()
         let hadWork = await runner.runDue(in: place)
+        // Before the sync, which may bring runs of another device.
+        for agent in store.agents where store.runs(for: agent.id).contains(where: { $0.status == .done && $0.startedAt >= start }) {
+            notifier.show(AgentWakeLogic.doneNote(agent.id, name: agent.name))
+        }
         if hadWork, !runner.isExpired { await store.sync() }
         replan()
         return !runner.isExpired
