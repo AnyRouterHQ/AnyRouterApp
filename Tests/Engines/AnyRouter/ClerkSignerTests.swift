@@ -247,6 +247,17 @@ struct ClerkSignerTests {
         #expect(keys.revoked == ["hash-2"] && !clerk.session, "only the key that nobody uses is revoked")
     }
 
+    @Test func aSignOutDuringASilentRenewalWins() async {
+        let clerk = FakeClerk(), keys = FakeKeys()
+        let auth = makeAuth(clerk, keys)
+        await auth.signIn()
+        keys.duringNextMint { await auth.signOut() }
+        let api = StubbedAPI { _ in StubRegistry.Reply(status: 401, body: Data("{}".utf8)) }
+        _ = try? await auth.makeEngine(config: api.config, session: api.session).availableModels()
+        #expect(!auth.isSignedIn && store.token() == nil && store.keyHash() == nil)
+        #expect(keys.mints == 2 && keys.revoked == ["hash-1", "hash-2"], "the late key is given back")
+    }
+
     @Test func a401WithALiveSessionMintsANewKeyWithoutSigningOut() async {
         let keys = FakeKeys()
         let auth = makeAuth(FakeClerk(), keys)

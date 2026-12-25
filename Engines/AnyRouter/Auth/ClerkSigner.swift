@@ -127,8 +127,14 @@ final class ClerkSigner: OAuthSigning {
     }
 
     private func mintKey() async throws -> IssuedToken {
+        let signOutsBefore = signOuts
         let bearer = try await clerk.sessionToken()
         let minted = try await keys.mint(bearer: bearer)
+        guard signOuts == signOutsBefore else {
+            // The user signed out while the key was on its way, so it must not sign them in again.
+            try? await keys.revoke(hash: minted.hash, bearer: bearer)
+            throw ClerkSignInFailure.cancelled
+        }
         store.saveKeyHash(minted.hash)
         return IssuedToken(accessToken: minted.key, expiresAt: minted.expiresAt)
     }
