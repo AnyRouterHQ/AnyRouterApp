@@ -291,6 +291,61 @@ class SubmitTests(unittest.TestCase):
         self.assertIn("BLOCKED: state error", out[0])
         self.assertIn('The version is not ready: "icon" is missing.', out[0])
 
+class WithdrawTests(unittest.TestCase):
+    def routes(self, old_state="WAITING_FOR_REVIEW", more=None):
+        held = {"relationships": {"appStoreVersion": {"data": {"id": "v0"}}}}
+        return ready_routes({
+            ("GET", "/v1/apps/app1/appStoreVersions"): ok([version_row("v0", old_state, "0.1.6")]),
+            ("GET", "/v1/reviewSubmissions?"): ok([{"id": "s0", "attributes": {"state": "WAITING_FOR_REVIEW"}}]),
+            ("GET", "/v1/reviewSubmissions/s0/items"): ok([held]),
+            ("PATCH", "/v1/reviewSubmissions/s0"): ok({"id": "s0"}), **(more or {})})
+
+    def run_withdraw(self, routes, apply=True, old="0.1.6", after="DEVELOPER_REJECTED"):
+        shop, client = make_store(routes, apply)
+        waits = []
+
+        def wait(seconds):
+            waits.append(seconds)
+            routes[("GET", "/v1/apps/app1/appStoreVersions")] = ok([version_row("v0", after, "0.1.6")])
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            stopped = store.withdraw(shop, old, "0.1.7", wait)
+        return stopped, client, waits
+
+    def test_the_named_waiting_version_is_cancelled_and_waited_for(self):
+        stopped, client, waits = self.run_withdraw(self.routes())
+        self.assertEqual(stopped, "")
+        self.assertEqual([(m, p) for m, p, _ in client.writes], [("PATCH", "/v1/reviewSubmissions/s0")])
+        self.assertEqual(client.writes[0][2]["data"]["attributes"], {"canceled": True})
+        self.assertEqual(waits, [10])
+
+    def test_a_dry_run_cancels_nothing(self):
+        stopped, client, _ = self.run_withdraw(self.routes(), apply=False)
+        self.assertEqual((stopped, client.writes), ("", []))
+
+    def test_a_review_that_has_begun_is_left_alone(self):
+        stopped, client, _ = self.run_withdraw(self.routes("IN_REVIEW"))
+        self.assertIn("IN_REVIEW", stopped)
+        self.assertEqual(client.writes, [])
+
+    def test_the_old_version_keeps_its_place_until_the_new_build_can_go(self):
+        for builds in ([], [build_row(encryption=None)]):
+            stopped, client, _ = self.run_withdraw(self.routes(more={("GET", "/v1/builds?"): ok(builds)}))
+            self.assertIn("keeps its place", stopped)
+            self.assertEqual(client.writes, [])
+
+    def test_a_submission_with_other_items_is_left_alone(self):
+        other = {"relationships": {"appStoreVersion": {"data": {"id": "v9"}}}}
+        stopped, client, _ = self.run_withdraw(self.routes(more={("GET", "/v1/reviewSubmissions/s0/items"): ok([other])}))
+        self.assertIn("does not hold only", stopped)
+        self.assertEqual(client.writes, [])
+
+    def test_a_version_that_does_not_wait_needs_nothing(self):
+        for old in ("0.1.5", "0.1.7"):
+            stopped, client, _ = self.run_withdraw(self.routes(), old=old)
+            self.assertEqual((stopped, client.writes), ("", []))
+
+
 class AvailabilityTests(unittest.TestCase):
     """The owner keeps the app out of some territories (China); every run must hold that, not reopen it."""
 

@@ -4,7 +4,8 @@
 It submits for review only when SUBMIT=1 (the workflow's `submit` input), after the fill and a preflight. Dry run
 unless APPLY=1: it reads every field first and prints what it would change; SUBMIT=1 without APPLY=1 only runs the checks.
 It never answers a declaration, agreement, export compliance, age rating or trader question, never changes the price and
-never cancels a submission: whatever blocks a submission prints a BLOCKED line and exits 1.
+cancels a waiting submission only for the version named in WITHDRAW: whatever blocks a submission prints a BLOCKED line
+and exits 1.
 Secrets (the API key, the review contact phone, the demo account) come from the environment and are never printed.
 """
 
@@ -15,6 +16,7 @@ import os
 import re
 import struct
 import sys
+import time
 import urllib.request
 from pathlib import Path
 
@@ -463,6 +465,47 @@ def in_flight(store: Store, version: str, rows: list = None) -> tuple:
     return "clear", ""
 
 
+def state_of(row: dict) -> str:
+    attrs = row["attributes"]
+    return attrs.get("appStoreState") or attrs.get("appVersionState") or ""
+
+
+def withdraw(store: Store, old: str, version: str, wait=time.sleep) -> str:
+    """Take version `old` out of the review queue so `version` can go in. Returns what stops it, or "".
+
+    It loses the place in the queue for good, so it acts only on the version named by the caller, only while Apple has not
+    begun the review, and only when the new version has a build that can be submitted. Running it twice does no harm."""
+    path = f"/v1/apps/{store.app}/appStoreVersions?filter[platform]=IOS&limit=20"
+    row = next((r for r in store.get(path) or [] if r["attributes"].get("versionString") == old), None)
+    if old == version or row is None or state_of(row) not in IN_FLIGHT:
+        print(f"withdraw: version {old} is not waiting for review; nothing to withdraw")
+        return ""
+    if state_of(row) != "WAITING_FOR_REVIEW":
+        return f"version {old} is {state_of(row)}; only a version that still waits is withdrawn"
+    build = newest_valid_build(store, version)
+    if not build or build["attributes"].get("usesNonExemptEncryption") is None:
+        return f"version {version} has no build that can be submitted yet; {old} keeps its place in the queue"
+    waiting = store.get(f"/v1/reviewSubmissions?filter[app]={store.app}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW&limit=5") or []
+    if len(waiting) != 1:
+        return f"{len(waiting)} review submissions wait, expected 1"
+    items = store.get(f"/v1/reviewSubmissions/{waiting[0]['id']}/items?include=appStoreVersion&limit=20") or []
+    held = [(((i.get("relationships") or {}).get("appStoreVersion") or {}).get("data") or {}).get("id") for i in items]
+    if held != [row["id"]]:
+        return f"the waiting submission does not hold only version {old}"
+    sent = store.send("PATCH", f"/v1/reviewSubmissions/{waiting[0]['id']}", {"data": {"type": "reviewSubmissions",
+        "id": waiting[0]["id"], "attributes": {"canceled": True}}}, f"withdraw version {old} from review")
+    if sent is None:
+        return f"App Store Connect refused to withdraw version {old}"
+    if not store.apply:
+        return ""
+    for _ in range(30):
+        now = next((r for r in store.get(path) or [] if r["id"] == row["id"]), None)
+        if now and state_of(now) in EDITABLE:
+            return ""
+        wait(10)
+    return f"version {old} is withdrawn but not editable yet; run this again in a few minutes"
+
+
 def preflight(store: Store, version_row, version: str) -> list:
     """What stops a submission, from reads only. App Privacy and the DSA trader status have no read API: those, and any
     agreement, come back as errors from the submit calls, and are named there."""
@@ -531,6 +574,11 @@ def main() -> int:
     store = Store(client, auth, apply)
     print(f"{'Applying' if apply else 'Dry run'} for version {version}")
     if submitting:
+        old = os.environ.get("WITHDRAW", "").strip()
+        if old:
+            stopped = withdraw(store, old, version)
+            if stopped:
+                return blocked(stopped)
         status, line = in_flight(store, version)
         if status == "done":
             print(line)
