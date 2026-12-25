@@ -10,7 +10,7 @@ What the AnyRouter app collects, where it goes, and how to turn it off.
 
 ## Cloud models
 
-Apple Intelligence (Cloud), where a build and the device have it, sends messages to Apple's Private Cloud Compute. The picker lists it under Cloud. The question and the switch below are about AnyRouter models only.
+Apple Intelligence (Cloud), where a build and the device have it, sends messages to Apple's Private Cloud Compute. The picker lists it under Cloud. Before the first one the app asks once, naming Apple. Turn it off in **Settings, Privacy, Send messages to Apple Intelligence (Cloud)**, and the app asks again before the next one. A Shortcut cannot ask, so it uses this model only after you allowed it in the app.
 
 Before the first message to an AnyRouter cloud model, the app asks once: messages and attachments sent to a cloud model go to AnyRouter and to the company that runs the model, so it can answer. Turn it off in **Settings, Privacy, Send messages to cloud models**, and the app asks again before the next one. Web search without an account goes to Exa; with an account it goes through AnyRouter.
 

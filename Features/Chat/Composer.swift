@@ -20,7 +20,6 @@ struct Composer: View {
     @State private var voiceGate: VoiceModel?
     @State private var listensAfterGate = false
     @State private var deviceNote: String?
-    @State private var pendingCloudSend: PendingSend?
     @State private var stopCount = 0
     /// Owned by the chat screen so a tap outside the card can dismiss the keyboard.
     var focused: FocusState<Bool>.Binding
@@ -50,22 +49,16 @@ struct Composer: View {
         Binding(get: { offerDownload != nil }, set: { if !$0 { offerDownload = nil } })
     }
     private var cloudConsentShown: Binding<Bool> {
-        Binding(get: { pendingCloudSend != nil }, set: { if !$0 { pendingCloudSend = nil } })
+        Binding(get: { model.heldSend != nil }, set: { if !$0 { model.heldSend = nil } })
     }
+    /// Who the question is about.
+    private var receiver: CloudConsentLogic.Receiver { model.model.flatMap(CloudConsentLogic.receiver) ?? .anyRouter }
 
-    private enum PendingSend {
-        case send
-        case preset(PromptPreset)
-    }
-
-    private func send(_ pending: PendingSend) {
-        if CloudConsentLogic.needsConsent(source: model.model?.source, accepted: settings.cloudSharingAccepted) {
-            pendingCloudSend = pending
-            return
-        }
-        switch pending {
-        case .send: _ = model.send()
-        case .preset(let preset): _ = model.sendNow(preset)
+    private func send(_ pending: HeldSend) {
+        if settings.consentNeeded(for: model.model) != nil {
+            model.heldSend = pending
+        } else {
+            model.sendHeld(pending)
         }
     }
 
@@ -259,15 +252,15 @@ struct Composer: View {
         } message: { entry in
             Text(OfflineLogic.downloadMessage(entry))
         }
-        .alert(CloudConsentLogic.title, isPresented: cloudConsentShown, presenting: pendingCloudSend) { pending in
+        .alert(receiver.title, isPresented: cloudConsentShown, presenting: model.heldSend) { pending in
             Button(CloudConsentLogic.allowTitle) {
-                settings.cloudSharingAccepted = true
+                settings.allow(receiver)
                 send(pending)
             }
             .accessibilityIdentifier("cloudConsent.allow")
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text(CloudConsentLogic.message)
+            Text(receiver.message)
         }
         .sheet(isPresented: $showsPresets) {
             if let presets {
@@ -544,7 +537,7 @@ struct Composer: View {
         case .stop:
             stopCount += 1
             model.stop()
-        case .send: if !runsCommand() { send(.send) }
+        case .send: if !runsCommand() { send(.message) }
         case .queue: if !runsCommand() { model.enqueue() }
         case .voice, .stopDictation:
             app.speaker.stop()

@@ -6,7 +6,7 @@ extension ChatViewModel {
     /// stay words that a model wrote.
     func answer(_ text: String, to messageID: UUID) -> Bool {
         guard phase == .idle, messages.last?.id == messageID else { return false }
-        if CloudConsentLogic.needsConsent(source: model?.source, accepted: settings.cloudSharingAccepted) {
+        if settings.consentNeeded(for: model) != nil {
             fillOffered(input.isEmpty ? text : "\(input)\n\(text)")
             return false
         }

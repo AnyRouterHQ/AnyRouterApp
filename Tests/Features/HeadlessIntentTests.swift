@@ -78,6 +78,22 @@ struct HeadlessIntentTests {
         #expect(calls.all.first?.system == "Answer in French.")
     }
 
+    /// A run without a screen cannot ask.
+    @Test func applesCloudAnswersOnlyAfterThePersonAllowedItInTheApp() async throws {
+        let calls = Calls()
+        let registry = ModelRegistry()
+        registry.register(engine(.apple, [testModel(id: ApplePCCLogic.modelID)], calls: calls))
+        let models = ModelStore(registry: registry, defaults: testDefaults())
+        await models.refresh()
+        let presets = PresetStore(
+            fileURL: FileManager.default.temporaryDirectory.appending(path: "presets-\(UUID().uuidString).json"), builtIns: [])
+        let refused = HeadlessChat(registry: registry, models: models, presets: presets)
+        await #expect(throws: HeadlessError.appleNotAllowed) { try await refused.ask("Hello", modelID: ApplePCCLogic.modelID) }
+        #expect(calls.all.isEmpty)
+        let allowed = HeadlessChat(registry: registry, models: models, presets: presets, isAppleCloudAllowed: { true })
+        #expect(try await allowed.ask("Hello", modelID: ApplePCCLogic.modelID) == "Answer.")
+    }
+
     @Test func runPresetReturnsTheAnswerAndSendsThePresetWithTheText() async throws {
         let calls = Calls()
         try await install([engine(.apple, [apple], calls: calls, reply: ["Me and him go", " there."])], selected: apple.id)

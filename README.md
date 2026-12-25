@@ -71,7 +71,7 @@ Put your Team ID in `Config/Local.xcconfig` (copy `Config/Local.xcconfig.example
 
 ## Privacy
 
-Chats with local models and Apple's on-device model stay on your device. Apple Intelligence (Cloud), where a build has it, sends messages to Apple's Private Cloud Compute. AnyRouter cloud models send your messages to anyrouter.dev, which forwards them to the model provider, only when you pick one. The app asks before your first cloud chat, and you can turn cloud sharing off in Settings > Privacy. Details: [docs/privacy.md](./docs/privacy.md).
+Chats with local models and Apple's on-device model stay on your device. Apple Intelligence (Cloud), where a build has it, sends messages to Apple's Private Cloud Compute. AnyRouter cloud models send your messages to anyrouter.dev, which forwards them to the model provider, only when you pick one. The app asks before your first cloud chat, once for AnyRouter and once for Apple, and you can turn cloud sharing off in Settings > Privacy. Details: [docs/privacy.md](./docs/privacy.md).
 
 ## Roadmap
 

@@ -22,6 +22,8 @@ final class ChatViewModel {
     private(set) var placeholder: Range<String.Index>?
     private(set) var placeholderPresetID: String?
     private(set) var voiceTick = 0
+    /// The composer asks while this is set.
+    var heldSend: HeldSend?
     private(set) var thinkingEnabled = false
     private(set) var toolsDisabled = false
     private(set) var memoryOff = false
@@ -275,7 +277,7 @@ final class ChatViewModel {
     @discardableResult
     func compactConversation(then goOn: @escaping @MainActor () -> Void = {}) -> Task<Void, Never>? {
         guard phase == .idle, let thread, let model = self.model, let plan = manualPlan() else { return nil }
-        if isBlocked(model) { return nil }
+        if isBlocked(model, for: .shorten) { return nil }
         phase = .compacting
         errorMessage = nil
         let task = Task { [weak self] in
@@ -459,7 +461,7 @@ final class ChatViewModel {
             errorMessage = "Choose a model first."
             return nil
         }
-        if isBlocked(model) { return nil }
+        if isBlocked(model, for: .message) { return nil }
         // Files move first: if one cannot, nothing is sent and every file stays under the field.
         let threadID = thread?.id ?? draftThreadID
         guard let adopted = adoptPending(into: threadID) else { return nil }
@@ -554,7 +556,7 @@ final class ChatViewModel {
             errorMessage = "Choose a model first."
             return false
         }
-        if isBlocked(model) { return false }
+        if isBlocked(model, for: .queue) { return false }
         models.telemetry.track(.messageSent(source: model.source))
         let user = MessageRecord(role: .user, content: item.text)
         context.insert(user)
@@ -757,7 +759,7 @@ final class ChatViewModel {
     @discardableResult
     func regenerate() -> Task<Void, Never>? {
         guard canRegenerate, let thread, let model = self.model else { return nil }
-        if isBlocked(model) { return nil }
+        if isBlocked(model, for: .regenerate) { return nil }
         var memory: [MemoryUpdate] = []
         var made = AppControlTrace()
         var replaced: UUID?
@@ -776,7 +778,8 @@ final class ChatViewModel {
 
     /// Says why no reply can start now. An agent's chat has one writer at a time, so its run and the user's messages do
     /// not mix.
-    private func isBlocked(_ model: ModelDescriptor) -> Bool {
+    /// `held` is what waits when the person has to be asked first.
+    private func isBlocked(_ model: ModelDescriptor, for held: HeldSend) -> Bool {
         if let accountBlock {
             errorMessage = accountBlock.localizedDescription
             return true
@@ -785,8 +788,14 @@ final class ChatViewModel {
             errorMessage = String(localized: "The bot is working in this chat. Wait until it is done, or stop its run.")
             return true
         }
-        guard !isOnline(), OfflineLogic.needsNetwork(model) else { return false }
-        errorMessage = OfflineLogic.modelMessage(for: model, suggestion: OfflineLogic.suggestedModel(in: models.models))
+        if !isOnline(), OfflineLogic.needsNetwork(model) {
+            errorMessage = OfflineLogic.modelMessage(for: model, suggestion: OfflineLogic.suggestedModel(in: models.models))
+            return true
+        }
+        // The composer asks about AnyRouter. Apple is asked about here, so a reply again, the queue and a request from
+        // outside the app ask too.
+        guard settings.consentNeeded(for: model) == .apple else { return false }
+        heldSend = held
         return true
     }
 

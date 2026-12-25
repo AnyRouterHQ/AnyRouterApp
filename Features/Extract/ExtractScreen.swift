@@ -18,6 +18,7 @@ struct ExtractSheet: View {
 struct ExtractScreen: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
+    @Environment(AppSettings.self) private var settings
     @State private var session = ExtractSession()
     @State private var showsPhotos = false
     @State private var photoItems: [PhotosPickerItem] = []
@@ -27,11 +28,25 @@ struct ExtractScreen: View {
     @State private var newFieldName = ""
     @State private var showsModelPicker = false
     @State private var undo: UndoNotice?
+    /// Set while the app asks whether the text may leave the device.
+    @State private var asking: CloudConsentLogic.Receiver?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var isSignedIn: Bool {
         if case .signedIn = app.account.state { return true }
         return false
+    }
+
+    private var isAsking: Binding<Bool> {
+        Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })
+    }
+
+    private func extract() {
+        if let receiver = settings.consentNeeded(for: session.resolvedModel) {
+            asking = receiver
+        } else {
+            Task { await session.extract() }
+        }
     }
 
     var body: some View {
@@ -62,7 +77,7 @@ struct ExtractScreen: View {
         }
         .undoBar($undo)
         .bottomActionBar(id: "extract-run", isEnabled: session.canExtract) {
-            Task { await session.extract() }
+            extract()
         } label: {
             if session.phase == .extracting {
                 ProgressView()
@@ -88,6 +103,16 @@ struct ExtractScreen: View {
                 onScan: { pages in Task { await session.load(images: pages, name: "Scan") } },
                 onFailure: { session.errorMessage = $0 })
                 .ignoresSafeArea()
+        }
+        .alert(asking?.title ?? "", isPresented: isAsking, presenting: asking) { receiver in
+            Button(CloudConsentLogic.allowTitle) {
+                settings.allow(receiver)
+                extract()
+            }
+            .accessibilityIdentifier("extract.consent.allow")
+            Button("Cancel", role: .cancel) {}
+        } message: { receiver in
+            Text(receiver.message)
         }
         .alert("Add field", isPresented: $showsAddField) {
             TextField("Name", text: $newFieldName)

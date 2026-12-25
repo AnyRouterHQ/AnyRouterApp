@@ -36,6 +36,8 @@ struct AgentRunnerLogicTests {
         #expect(pick("anyrouter/auto", AgentRunConditions(isCloudAllowed: false)) == .failure(.notAllowed))
         let cloud = agentTestModel(ApplePCCLogic.modelID, .apple)
         #expect(pick(cloud.id, from: [cloud], AgentRunConditions(isOnline: false)) == .failure(.offline))
+        #expect(pick(cloud.id, from: [cloud], AgentRunConditions(isCloudAllowed: false)) == .success(cloud.id), "Apple is asked about apart")
+        #expect(pick(cloud.id, from: [cloud], AgentRunConditions(isAppleCloudAllowed: false)) == .failure(.appleNotAllowed))
     }
 
     @Test func aDownloadedModelNeedsTheAppOrAFallback() {
@@ -55,8 +57,8 @@ struct AgentRunnerLogicTests {
     }
 
     @Test func whatPassesByItselfWaitsAndTheRestIsRecorded() {
-        let blocks: [AgentModelBlock] = [.offline, .signedOut, .unavailable, .notAllowed, .needsApp]
-        #expect(blocks.map { $0.dueRun(inBackground: false) } == [.waits, .isHeld, .isHeld, .isHeld, .waits])
+        let blocks: [AgentModelBlock] = [.offline, .signedOut, .unavailable, .notAllowed, .appleNotAllowed, .needsApp]
+        #expect(blocks.map { $0.dueRun(inBackground: false) } == [.waits, .isHeld, .isHeld, .isHeld, .isHeld, .waits])
         #expect(blocks.allSatisfy { $0.dueRun(inBackground: true) == .waits }, "the app can say it better")
         #expect(Set(blocks.map(\.message)).count == blocks.count)
     }

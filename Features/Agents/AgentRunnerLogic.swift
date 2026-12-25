@@ -5,6 +5,8 @@ enum AgentModelBlock: Error, Equatable, Sendable {
     case offline, signedOut, unavailable
     /// The user has not agreed yet to send messages to cloud models.
     case notAllowed
+    /// The same for Apple Intelligence (Cloud).
+    case appleNotAllowed
     /// A downloaded model does not run in the background.
     case needsApp
 
@@ -14,6 +16,7 @@ enum AgentModelBlock: Error, Equatable, Sendable {
         case .signedOut: "The bot uses an AnyRouter model. Sign in, or choose a model on this device."
         case .unavailable: "The bot's model is not available. Choose another one in Edit."
         case .notAllowed: "The bot uses a cloud model. Turn on \"Send messages to cloud models\" in Settings, Privacy first."
+        case .appleNotAllowed: "The bot uses Apple Intelligence (Cloud). Turn on \"\(CloudConsentLogic.appleSwitchTitle)\" in Settings, Privacy first."
         case .needsApp: "The bot's model runs only while AnyRouter is open. Open the app, or choose a fallback model."
         }
     }
@@ -23,7 +26,7 @@ enum AgentModelBlock: Error, Equatable, Sendable {
         switch self {
         case _ where inBackground: .waits
         case .offline, .needsApp: .waits
-        case .unavailable, .notAllowed, .signedOut: .isHeld
+        case .unavailable, .notAllowed, .appleNotAllowed, .signedOut: .isHeld
         }
     }
 }
@@ -40,6 +43,7 @@ struct AgentRunConditions: Equatable, Sendable {
     var isOnline = true
     var isSignedIn = true
     var isCloudAllowed = true
+    var isAppleCloudAllowed = true
     var isInBackground = false
 }
 
@@ -110,7 +114,10 @@ enum AgentRunnerLogic {
             return .failure(isUnknown ? .offline : .unavailable)
         }
         if OfflineLogic.needsNetwork(model), !conditions.isOnline { return .failure(.offline) }
-        if CloudConsentLogic.needsConsent(source: model.source, accepted: conditions.isCloudAllowed) { return .failure(.notAllowed) }
-        return .success(model)
+        switch CloudConsentLogic.receiver(of: model) {
+        case .anyRouter where !conditions.isCloudAllowed: return .failure(.notAllowed)
+        case .apple where !conditions.isAppleCloudAllowed: return .failure(.appleNotAllowed)
+        default: return .success(model)
+        }
     }
 }

@@ -28,6 +28,7 @@ final class AppSettings {
         static let showKeyboard = "settings.showKeyboardOnLaunch"
         static let shareDiagnostics = "settings.shareDiagnostics"
         static let cloudSharingAccepted = "settings.cloudSharingAccepted"
+        static let appleCloudAccepted = "settings.appleCloudAccepted"
         static let diagnosticsAsked = "settings.diagnosticsAsked"
         static let showResponseDetails = "settings.showResponseDetails"
         static let replyTextStep = "settings.replyTextStep"
@@ -137,6 +138,12 @@ final class AppSettings {
     var cloudSharingAccepted: Bool {
         get { access(keyPath: \.cloudSharingAccepted); return defaults.bool(forKey: Key.cloudSharingAccepted) }
         set { withMutation(keyPath: \.cloudSharingAccepted) { defaults.set(newValue, forKey: Key.cloudSharingAccepted) } }
+    }
+
+    /// The same answer for Apple Intelligence (Cloud), whose messages go to Apple.
+    var appleCloudAccepted: Bool {
+        get { access(keyPath: \.appleCloudAccepted); return defaults.bool(forKey: Key.appleCloudAccepted) }
+        set { withMutation(keyPath: \.appleCloudAccepted) { defaults.set(newValue, forKey: Key.appleCloudAccepted) } }
     }
 
     var showKeyboardOnLaunch: Bool {

@@ -13,6 +13,11 @@ struct PrivacySettings: View {
     /// The chats that bots work in for a channel are part of its conversation.
     private var conversations: Int { threads.count(where: { $0.taskID == nil }) }
 
+    /// Only where Apple's cloud model can answer, or an earlier yes can be taken back.
+    private var showsAppleCloud: Bool {
+        settings.appleCloudAccepted || app.models.models.contains { $0.id == ApplePCCLogic.modelID && $0.isInstalled }
+    }
+
     var body: some View {
         @Bindable var settings = settings
         List {
@@ -32,7 +37,15 @@ struct PrivacySettings: View {
                 Toggle("Send messages to cloud models", isOn: $settings.cloudSharingAccepted)
                     .accessibilityIdentifier("privacy.cloudSharing")
             } footer: {
-                Text("Messages to AnyRouter models go to AnyRouter and the company that runs the model. Off, the app asks again before the next one. Apple Intelligence (Cloud) is not part of this switch: its messages go to Apple.")
+                Text("Messages to AnyRouter models go to AnyRouter and the company that runs the model. Off, the app asks again before the next one.")
+            }
+            if showsAppleCloud {
+                Section {
+                    Toggle(CloudConsentLogic.appleSwitchTitle, isOn: $settings.appleCloudAccepted)
+                        .accessibilityIdentifier("privacy.appleCloud")
+                } footer: {
+                    Text("Messages to this model go to Apple's Private Cloud Compute, not to AnyRouter. Off, the app asks again before the next one.")
+                }
             }
             Section {
                 Toggle("Share anonymous diagnostics", isOn: $settings.shareDiagnostics)

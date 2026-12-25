@@ -300,7 +300,8 @@ final class AgentRunner {
     private func tidy(_ id: String, in place: Place) async -> Bool {
         await loadModels()
         let conditions = AgentRunConditions(
-            isOnline: false, isSignedIn: false, isCloudAllowed: false, isInBackground: place.isBackground)
+            isOnline: false, isSignedIn: false, isCloudAllowed: false, isAppleCloudAllowed: false,
+            isInBackground: place.isBackground)
         guard case .success(let model) = AgentRunnerLogic.model(
             for: AgentConfig(), modelRef: AppleFoundationEngine.modelID, in: models.models, conditions: conditions)
         else { return false }
@@ -341,7 +342,7 @@ final class AgentRunner {
             for: agent.setup, modelRef: agent.modelRef, in: models.models,
             conditions: AgentRunConditions(
                 isOnline: online, isSignedIn: store.isSignedIn(), isCloudAllowed: settings.cloudSharingAccepted,
-                isInBackground: inBackground))
+                isAppleCloudAllowed: settings.appleCloudAccepted, isInBackground: inBackground))
     }
 
     /// Asks in the agent's chat, with nothing awaited, so nobody else can write there first.

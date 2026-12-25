@@ -8,6 +8,8 @@ struct HeadlessChat {
     var params: @MainActor () -> GenerationParams
     var system: @MainActor () -> String?
     var isOnline: @MainActor () async -> Bool
+    /// A run without a screen cannot ask, so Apple Intelligence (Cloud) answers it only after the person allowed it in the app.
+    var isAppleCloudAllowed: @MainActor () -> Bool
 
     /// What the intents use. Tests replace it with scripted engines.
     static var make: @MainActor () -> HeadlessChat = { HeadlessChat(state: .shared) }
@@ -19,18 +21,21 @@ struct HeadlessChat {
         params = { state.settings.generationParams }
         system = { InstructionsLogic.effective(chat: nil, global: state.settings.systemPrompt) }
         isOnline = { await state.network.currentlyOnline() }
+        isAppleCloudAllowed = { state.settings.appleCloudAccepted }
     }
 
     init(registry: ModelRegistry, models: ModelStore, presets: PresetStore,
          params: @escaping @MainActor () -> GenerationParams = { GenerationParams() },
          system: @escaping @MainActor () -> String? = { nil },
-         isOnline: @escaping @MainActor () async -> Bool = { true }) {
+         isOnline: @escaping @MainActor () async -> Bool = { true },
+         isAppleCloudAllowed: @escaping @MainActor () -> Bool = { false }) {
         self.registry = registry
         self.models = models
         self.presets = presets
         self.params = params
         self.system = system
         self.isOnline = isOnline
+        self.isAppleCloudAllowed = isAppleCloudAllowed
     }
 
     /// The models that can answer now. The first call waits for the engines to list theirs.
@@ -50,6 +55,7 @@ struct HeadlessChat {
         let available = await usableModels()
         let model = try HeadlessLogic.resolve(
             requestedID: modelID, models: available, fallback: models.selected, isOnline: await isOnline())
+        if CloudConsentLogic.receiver(of: model) == .apple, !isAppleCloudAllowed() { throw HeadlessError.appleNotAllowed }
         let answer: String
         do {
             let request = ModelRequest(

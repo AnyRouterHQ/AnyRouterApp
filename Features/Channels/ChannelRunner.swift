@@ -179,7 +179,7 @@ final class ChannelRunner {
         switch runner.pick(for: bot, online: online, inBackground: false) {
         case .failure(.offline): return .failure(.offline)
         case .failure(.signedOut): return .failure(.signedOut)
-        case .failure(.notAllowed): return .failure(.cloudNotAgreed)
+        case .failure(.notAllowed), .failure(.appleNotAllowed): return .failure(.cloudNotAgreed)
         case .failure(.unavailable), .failure(.needsApp): return .failure(.modelUnavailable)
         case .success(let model):
             if OfflineLogic.needsNetwork(model), !member.allowsCloud { return .failure(.cloudNotAgreed) }
