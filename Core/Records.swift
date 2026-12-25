@@ -53,6 +53,8 @@ final class ThreadRecord {
     var channelID: String?
     /// The task of a channel that is done in this chat (`ChannelTaskRecord.id`). Optional so existing stores migrate.
     var taskID: String?
+    /// The task of a bot that is done in this chat (`AgentTaskRecord.id`). Optional so existing stores migrate.
+    var agentTaskID: String?
     @Relationship(deleteRule: .cascade, inverse: \MessageRecord.thread)
     var messages: [MessageRecord] = []
 
@@ -66,8 +68,8 @@ final class ThreadRecord {
         self.modelID = modelID
     }
 
-    /// Every list and search of chats asks this. A channel's chats are shown by the channel.
-    var isListed: Bool { channelID == nil && taskID == nil }
+    /// Every list and search of chats asks this. A channel's chats are shown by the channel, and a task's by Tasks.
+    var isListed: Bool { channelID == nil && taskID == nil && agentTaskID == nil }
 
     var titleSource: TitleSource {
         get { titleSourceRaw.flatMap(TitleSource.init(rawValue:)) ?? .user }
@@ -246,6 +248,7 @@ extension ModelContainer {
             for: ThreadRecord.self, MessageRecord.self, DecisionRunRecord.self, MemoryRecord.self, AgentRunRecord.self, SkillRecord.self,
             ArtifactRecord.self, SavedDecisionApp.self, AgentInstanceRecord.self, AgentMemoryItem.self, AgentInstanceRun.self,
             AgentScheduleRecord.self, ChannelRecord.self, ChannelRequestRecord.self, ChannelTaskRecord.self, ChannelNoteRecord.self,
+            AgentTaskRecord.self,
             configurations: configuration
         )
     }
