@@ -84,7 +84,7 @@ struct OutboundArrow: View {
 
 #Preview {
     List {
-        ListRow("Local Models", subtitle: "2 installed · 1.3 GB") {
+        ListRow("On-Device Models", subtitle: "2 installed · 1.3 GB") {
             SettingsIcon(glyph: .symbol("cube"), color: .green)
         }
         ListRow("Read the full text", icon: { Image(systemName: "hand.raised") }) { OutboundArrow() }

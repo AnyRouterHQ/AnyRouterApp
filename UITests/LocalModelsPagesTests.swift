@@ -4,7 +4,7 @@ import XCTest
 final class LocalModelsPagesTests: XCTestCase {
     func testTheSystemModelPageSetsTheDefaultAndLinksToSampling() {
         let app = XCUIApplication.launchedOnDemoData()
-        app.showSettingsPage("Local Models")
+        app.showSettingsPage("On-Device Models")
         let apple = app.buttons["local.apple"]
         XCTAssertTrue(apple.waitForExistence(timeout: 10), "the system model is listed under On This iPhone")
         apple.tap()
@@ -23,17 +23,17 @@ final class LocalModelsPagesTests: XCTestCase {
 
     func testADownloadHasItsOwnPauseButton() {
         let app = XCUIApplication.launchedOnDemoData()
-        app.showSettingsPage("Local Models")
+        app.showSettingsPage("On-Device Models")
         let pause = app.listRow("Pause Gemma 3 1B")
-        app.scrollPage(under: app.navigationBars["Local Models"], until: pause)
+        app.scrollPage(under: app.navigationBars["On-Device Models"], until: pause)
         XCTAssertTrue(pause.isHittable, "the running download has a Pause button that needs no long press")
     }
 
     func testAdvancedListsTheCatalogSourceAndItsDevelopmentSwitchRenamesIt() {
         let app = XCUIApplication.launchedOnDemoData()
-        app.showSettingsPage("Local Models")
+        app.showSettingsPage("On-Device Models")
         let advanced = app.buttons["local.advanced"]
-        app.scrollPage(under: app.navigationBars["Local Models"], until: advanced)
+        app.scrollPage(under: app.navigationBars["On-Device Models"], until: advanced)
         XCTAssertTrue(advanced.isHittable, "Advanced is reachable")
         advanced.tap()
         XCTAssertTrue(app.navigationBars["Advanced"].waitForExistence(timeout: 10), "the Advanced page opened")

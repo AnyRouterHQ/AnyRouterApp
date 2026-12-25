@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// The Local Models screen's rules: storage and featured. The fit estimate never hides a model, so there is no "cannot
+/// The On-Device Models screen's rules: storage and featured. The fit estimate never hides a model, so there is no "cannot
 /// run here" list to test.
 struct LocalModelsLogicTests {
     private func entry(

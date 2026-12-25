@@ -12,10 +12,10 @@ final class SettingsModelsTests: XCTestCase {
         app.launch()
         app.revealSidebar(whenVisible: button(app, "Settings"))
         button(app, "Settings").tap()
-        let row = button(app, "Local Models")
+        let row = button(app, "On-Device Models")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
-        XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["On-Device Models"].waitForExistence(timeout: 10))
         return app
     }
 

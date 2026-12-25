@@ -59,7 +59,7 @@ struct LocalModelsScreen: View {
         .listStyle(.insetGrouped)
         .readableList()
         .accessibilityIdentifier("local.list")
-        .navigationTitle("Local Models")
+        .navigationTitle("On-Device Models")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $detail) { ModelDetailView(entry: $0) }
         .refreshable { await hub.refreshCatalog() }

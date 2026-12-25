@@ -54,7 +54,8 @@ struct ModelPickerSheet: View {
     }
 
     private struct Shown {
-        var local: [ModelDescriptor] = []
+        var system: [ModelDescriptor] = []
+        var downloaded: [ModelDescriptor] = []
         var cloud = CloudList(topPicks: [], rest: [])
         /// Apple Intelligence on Private Cloud Compute, in the Cloud scope.
         var apple: [ModelDescriptor] = []
@@ -63,9 +64,11 @@ struct ModelPickerSheet: View {
 
     private var shown: Shown {
         switch tab {
-        case .onDevice, .local:
+        case .onDevice:
             let split = localAvailability
-            return Shown(local: localModels(split.available), unavailable: localUnavailable(split.unavailable))
+            let needle = debouncedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            let listed = ModelPickerLogic.onDevice(split.available, needle: needle, isKept: passesLocalFilter)
+            return Shown(system: listed.system, downloaded: listed.downloaded, unavailable: localUnavailable(split.unavailable))
         case .cloud:
             let split = cloudAvailability
             let needle = debouncedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -82,7 +85,7 @@ struct ModelPickerSheet: View {
             List {
                 if app.network.isOffline { offlineSection }
                 switch tab {
-                case .onDevice, .local: localRows(shown.local, unavailable: shown.unavailable)
+                case .onDevice: localRows(shown)
                 case .cloud: cloudRows(shown)
                 }
             }
@@ -137,8 +140,8 @@ struct ModelPickerSheet: View {
                 if showsClose {
                     ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                 }
-                // One system model needs no filter.
-                if tab != .onDevice {
+                // Where no model runs on the device there is nothing to filter.
+                if tab == .cloud || requirement.allowsLocal {
                     ToolbarItem(placement: .primaryAction) { filterButton }
                 }
                 if tab == .cloud {
@@ -201,10 +204,7 @@ struct ModelPickerSheet: View {
         kind == .chat ? models.loadFailures[.anyrouter] : models.kindLoadFailure
     }
 
-    /// The filters belong to the downloaded models; the system ones always show.
-    private var deviceFilter: LocalFilter { tab == .local ? localFilter : LocalFilter() }
-
-    /// The system's or the downloaded models, split by what this device can use now. A catalog model that is not
+    /// The system's and the downloaded models, split by what this device can use now. A catalog model that is not
     /// downloaded is not listed: Browse models is the way to it.
     private var localAvailability: ModelAvailability {
         let catalog = requirement.allowsLocal ? app.hub.catalog : []
@@ -218,28 +218,23 @@ struct ModelPickerSheet: View {
         let needle = debouncedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         return items.filter { item in
             (needle.isEmpty || ModelPickerLogic.matches(item.model, needle))
-                && deviceFilter.matches(item.model, fit: fitVerdict(for: item.model))
+                && (item.model.source == .apple || passesLocalFilter(item.model))
         }
     }
 
-    private func localModels(_ usable: [ModelDescriptor]) -> [ModelDescriptor] {
-        let needle = debouncedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        let local = usable
-        let searched = needle.isEmpty ? local : local.filter { ModelPickerLogic.matches($0, needle) }
-        let matched = searched.filter { deviceFilter.matches($0, fit: fitVerdict(for: $0)) }
-        return matched.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+    private func passesLocalFilter(_ model: ModelDescriptor) -> Bool {
+        localFilter.matches(model, fit: fitVerdict(for: model))
     }
 
     @ViewBuilder
-    private func localRows(_ list: [ModelDescriptor], unavailable: [PickerUnavailableModel]) -> some View {
-        if !requirement.allowsLocal {
-            EmptyView()
-        } else if tab == .local {
-            downloadedSection(list)
-        } else if !list.isEmpty {
-            Section { ForEach(list) { modelButton($0) } }
+    private func localRows(_ shown: Shown) -> some View {
+        if requirement.allowsLocal {
+            if !shown.system.isEmpty {
+                Section { ForEach(shown.system) { modelButton($0) } }
+            }
+            downloadedSection(shown.downloaded)
+            notAvailableRow(shown.unavailable)
         }
-        notAvailableRow(unavailable)
     }
 
     private func downloadedSection(_ list: [ModelDescriptor]) -> some View {
@@ -287,7 +282,7 @@ struct ModelPickerSheet: View {
         return app.hub.catalog.first(where: { $0.id == model.id })?.fitDetail?.verdict
     }
 
-    private var activeFilterCount: Int { tab == .cloud ? cloudFilter.activeCount : deviceFilter.activeCount }
+    private var activeFilterCount: Int { tab == .cloud ? cloudFilter.activeCount : localFilter.activeCount }
 
     private func fitBadge(for model: ModelDescriptor) -> String? {
         guard model.source == .gguf || model.source == .mlx else { return nil }
@@ -402,10 +397,11 @@ struct ModelPickerSheet: View {
             }
         } else if !requirement.allowsLocal {
             ContentUnavailableView(
-                "No local models", systemImage: "iphone.slash",
+                "No on-device models", systemImage: "iphone.slash",
                 description: Text("Decisions run on AnyRouter decision models. None run on this device."))
-        } else if shown.local.isEmpty, shown.unavailable.isEmpty, !debouncedQuery.isEmpty || deviceFilter.isActive {
-            noMatches(clear: { localFilter = LocalFilter() }, isFiltered: deviceFilter.isActive)
+        } else if shown.system.isEmpty, shown.downloaded.isEmpty, shown.unavailable.isEmpty,
+                  !debouncedQuery.isEmpty || localFilter.isActive {
+            noMatches(clear: { localFilter = LocalFilter() }, isFiltered: localFilter.isActive)
         }
     }
 

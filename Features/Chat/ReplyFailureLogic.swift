@@ -138,7 +138,7 @@ enum ReplyFailureLogic {
         case .signIn: String(localized: "Sign in")
         case .chooseModel: String(localized: "Choose another model")
         case .shortenChat: String(localized: "Shorten chat")
-        case .openSettings: String(localized: "Open Local Models")
+        case .openSettings: String(localized: "Open On-Device Models")
         case .askCloudModel: String(localized: "Ask a cloud model")
         }
     }

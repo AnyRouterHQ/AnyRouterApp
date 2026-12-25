@@ -4,9 +4,9 @@ import XCTest
 final class HubBrowseTests: XCTestCase {
     private func openBrowse() -> XCUIApplication {
         let app = XCUIApplication.launchedOnDemoData()
-        app.showSettingsPage("Local Models")
+        app.showSettingsPage("On-Device Models")
         let browse = app.listRow("Browse all models")
-        app.scrollPage(under: app.navigationBars["Local Models"], until: browse)
+        app.scrollPage(under: app.navigationBars["On-Device Models"], until: browse)
         XCTAssertTrue(browse.isHittable, "Browse all models is reachable")
         browse.tap()
         XCTAssertTrue(app.navigationBars["Browse models"].waitForExistence(timeout: 10), "Browse models opened")

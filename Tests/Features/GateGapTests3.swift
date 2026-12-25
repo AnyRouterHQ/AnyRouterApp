@@ -135,8 +135,8 @@ struct PickerOrderGapTests {
     }
 
     @Test func tabsAndSortsHaveIDsAndTitles() {
-        #expect(PickerTab.allCases.map(\.id) == ["cloud", "onDevice", "local"])
-        #expect(PickerTab.allCases.map(\.title) == ["Cloud", "On-device", "Local"])
+        #expect(PickerTab.allCases.map(\.id) == ["cloud", "onDevice"])
+        #expect(PickerTab.allCases.map(\.title) == ["Cloud", "On Device"])
         #expect(PickerSort.allCases.map(\.id) == ["topUsage", "newest", "cheapest", "free", "name"])
         #expect(PickerSort.allCases.map(\.title) == ["Top this week", "Newest", "Cheapest", "Free", "Name"])
     }
@@ -145,8 +145,8 @@ struct PickerOrderGapTests {
         func opening(_ id: String?, allowsLocal: Bool = true) -> PickerTab { .opening(currentID: id, allowsLocal: allowsLocal) }
         #expect(opening("anyrouter/openai/gpt-5") == .cloud)
         #expect(opening("apple/foundation") == .onDevice)
-        #expect(opening("apple/pcc") == .cloud, "it runs on Apple's servers, so it is not On-device")
-        #expect(opening("gguf/org/repo/file.gguf") == .local && opening("mlx/org/repo") == .local)
+        #expect(opening("apple/pcc") == .cloud, "it runs on Apple's servers, so it is not on the device")
+        #expect(opening("gguf/org/repo/file.gguf") == .onDevice && opening("mlx/org/repo") == .onDevice)
         #expect(opening(nil) == .cloud, "no model yet: the scope that starts with the sign-in row")
         #expect(opening("unknown/model") == .cloud)
         #expect(opening("apple/foundation", allowsLocal: false) == .cloud, "a kind that runs only in the cloud")

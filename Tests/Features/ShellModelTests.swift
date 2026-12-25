@@ -23,7 +23,7 @@ struct ShellModelTests {
         #expect(!shell.openHubAfterPicker)
     }
 
-    /// On iPhone, Local Models is a page of the Settings tab. A sheet that stays up would cover it.
+    /// On iPhone, On-Device Models is a page of the Settings tab. A sheet that stays up would cover it.
     @Test func localModelsOpensInSettingsAndNoSheetCoversIt() {
         let shell = ShellModel()
         shell.layoutChanged(isRegular: false)

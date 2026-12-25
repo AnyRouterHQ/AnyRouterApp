@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Local Models over the form of a bot, which keeps what was typed. Everywhere else it opens in Settings.
+/// On-Device Models over the form of a bot, which keeps what was typed. Everywhere else it opens in Settings.
 struct HubSheet: View {
     @Environment(\.dismiss) private var dismiss
 

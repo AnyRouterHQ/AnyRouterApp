@@ -63,7 +63,7 @@ final class ShellModel {
     private(set) var decisionDraft: String?
     var isModelPickerPresented = false
     @ObservationIgnored private var choosesModelOnAppear = false
-    /// Browse models wants Local Models. It opens from the picker's dismiss, not in the same turn: a second sheet
+    /// Browse models wants On-Device Models. It opens from the picker's dismiss, not in the same turn: a second sheet
     /// started while the picker is still up is dropped, so the tap looks dead.
     var openHubAfterPicker = false
     var isSearchPresented = false
@@ -82,7 +82,7 @@ final class ShellModel {
         if hasSettingsTab { selectedTab = .settings } else { isSettingsPresented = true }
     }
 
-    /// Local Models, in Settings. A sheet over the chat would cover it.
+    /// On-Device Models, in Settings. A sheet over the chat would cover it.
     func openModels() {
         routeSheet = nil
         presentSettings(destination: .localModels)

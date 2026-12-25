@@ -8,7 +8,7 @@ import UIKit
 /// `-ARDemoOnboarding YES`: a first launch where nothing can answer (signed out, no Apple Intelligence, no downloaded model).
 /// `-ARDemoKeepSettings YES` keeps settings from the previous launch, to test persistence.
 /// `-ARDemoMemories YES` seeds a few memories for Settings > Memory.
-/// `-ARDemoOffCatalog YES` puts a model the catalog dropped and an unfinished download in Local Models and Storage.
+/// `-ARDemoOffCatalog YES` puts a model the catalog dropped and an unfinished download in On-Device Models and Storage.
 /// `-ARDemoAwaySeconds N` records a trip to the background N seconds before launch.
 /// `-ARDemoApproval YES`: the demo cloud engine asks for one external tool (`send_note`) in its first round and answers with
 /// the tool's result in the second, so a UI test can leave a run waiting for approval and relaunch the app.
@@ -727,7 +727,7 @@ enum DemoData {
     }
 
     /// `-ARDemoTooBigInstalled YES`: Llama 3.1 8B, which the demo estimate calls too big, is on the device too, so the
-    /// picker and Local Models show an installed model the estimate doubts (still pickable, with a quiet line).
+    /// picker and On-Device Models show an installed model the estimate doubts (still pickable, with a quiet line).
     static var hasTooBigInstalled: Bool { UserDefaults.standard.bool(forKey: "ARDemoTooBigInstalled") }
 
     private static var installedLocal: [ModelDescriptor] {
@@ -1005,7 +1005,7 @@ final class DemoAccount: AccountService {
 }
 
 /// `-ARDemoOffCatalog YES` adds, on disk only, a model the catalog dropped (Qwen3 0.6B) and an unfinished download, so
-/// Local Models and Storage show both and the UI test can delete them.
+/// On-Device Models and Storage show both and the UI test can delete them.
 @MainActor @Observable
 final class DemoHub: ModelHubService {
     private(set) var catalog: [LocalModelEntry]

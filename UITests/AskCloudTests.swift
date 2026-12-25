@@ -15,7 +15,7 @@ final class AskCloudTests: XCTestCase {
 
         let ask = app.buttons["reply-failure.askCloudModel"]
         XCTAssertTrue(ask.waitForExistence(timeout: 30), "a device model that cannot load leads with a cloud model")
-        XCTAssertFalse(app.buttons["reply-failure.openSettings"].exists, "Open Local Models waits under More")
+        XCTAssertFalse(app.buttons["reply-failure.openSettings"].exists, "Open On-Device Models waits under More")
         ask.tap()
 
         let confirm = app.buttons["reply.askCloud.confirm"].firstMatch

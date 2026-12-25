@@ -113,7 +113,7 @@ protocol ModelHubService: AnyObject {
     var lastError: String? { get }
     var remoteCatalogURL: String { get }
     var usesDevelopmentCatalog: Bool { get }
-    /// One line for Local Models when this install has the standard memory limit (the increased limit is not signed in),
+    /// One line for On-Device Models when this install has the standard memory limit (the increased limit is not signed in),
     /// else nil. Sideloaded builds re-signed with a free Apple ID lose it.
     var memoryLimitNote: String? { get }
     var catalogCheckedAt: Date? { get }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Local Models screen shows, with no UI: which models are installed, which ones to feature, and what they all
+/// What the On-Device Models screen shows, with no UI: which models are installed, which ones to feature, and what they all
 /// cost in storage. The fit estimate ranks and labels models; it never hides one.
 enum LocalModelsLogic {
     static let disclaimer = "On-device models can give inaccurate or incomplete answers. Double-check important information. Models are provided by their publishers through Hugging Face."

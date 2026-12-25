@@ -37,7 +37,7 @@ Steps:
 
 1. Install the newest IPA from the CI `device-build` job: `AnyRouter-debug-unsigned` for a free Apple ID, `AnyRouter-debug-adhoc` for a paid team whose tool keeps entitlements.
 2. Open Settings › Diagnostics and note: Installed RAM, Memory limit, Increased memory limit, Extended address space, Large address space, Largest file it can open, and the Inkling line under Large models on this device.
-3. If Inkling is offered, open Settings › Local Models, pick Inkling 2 Mini 26B (1-bit) and download it on Wi-Fi. It needs about 7.9 GB free (the file plus 1 GB to spare). The download goes on in the background and resumes after a drop.
+3. If Inkling is offered, open Settings › On-Device Models, pick Inkling 2 Mini 26B (1-bit) and download it on Wi-Fi. It needs about 7.9 GB free (the file plus 1 GB to spare). The download goes on in the background and resumes after a drop.
 4. Start a chat with Inkling and send "What is 2+2? Answer with one number." Expect minutes before the first word.
 5. Back in Settings › Diagnostics, open the newest **Model load** record. It lists each step with its time and the app's memory: started, mapped (with how it runs), context ready, first token, finished (with tokens per second), or failed with the reason llama.cpp gave. If iOS closed the app, the record ends with "Ended after <step>".
 6. A day later, Times iOS ended the app shows whether iOS ended it for memory.

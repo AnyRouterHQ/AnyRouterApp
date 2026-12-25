@@ -3,7 +3,7 @@ import Testing
 @testable import AnyRouter
 
 struct ModelShortLabelTests {
-    /// One name everywhere (picker rows, the chat header, reply footers, switch notes, Local Models): family and size.
+    /// One name everywhere (picker rows, the chat header, reply footers, switch notes, On-Device Models): family and size.
     @Test func onDeviceModelsGoByFamilyAndSizeAndKeepTheVariantForTheDetailLine() {
         let gemma = localModel("gguf/google/gemma-4-E2B-it-qat-GGUF/gemma-4-E2B-it-qat-Q4_0.gguf", name: "Gemma 4 E2B (Q4_0 (QAT))")
         #expect(ModelShortLabel.name(of: gemma) == "Gemma 4 E2B")

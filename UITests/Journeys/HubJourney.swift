@@ -2,7 +2,7 @@ import XCTest
 
 @MainActor
 final class HubJourney: JourneyCase {
-    /// Only in the Local Models list: the chat behind the iPad sheet has a banner with the downloading model's name, and a
+    /// Only in the On-Device Models list: the chat behind the iPad sheet has a banner with the downloading model's name, and a
     /// search of the whole app found that covered banner first.
     private func card(_ app: XCUIApplication, _ text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "hub.list").firstMatch.staticTexts
@@ -13,7 +13,7 @@ final class HubJourney: JourneyCase {
         runPasses { app, _ in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             openSettings(app)
-            let local = button(app, containing: "Local Models")
+            let local = button(app, containing: "On-Device Models")
             reveal(local, in: app)
             local.tap()
             let browse = button(app, containing: "Browse all models")

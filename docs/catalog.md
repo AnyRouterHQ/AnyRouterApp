@@ -6,7 +6,7 @@ The list of local models in the app comes from JSON files in this repo. Adding o
 | File | Used by |
 |---|---|
 | `catalog/models.json` | Production. Bundled in the app as the offline fallback, and fetched from GitHub at launch and on pull-to-refresh. |
-| `catalog/dev-models.json` | Development. Fetched when **Settings > Local Models > Catalog Sources > AnyRouter catalog > Use the development catalog** is on. Try new models here first. |
+| `catalog/dev-models.json` | Development. Fetched when **Settings > On-Device Models > Catalog Sources > AnyRouter catalog > Use the development catalog** is on. Try new models here first. |
 
 Remote URL: `https://raw.githubusercontent.com/AnyRouterHQ/AnyRouterApp/main/catalog/models.json` (and `dev-models.json`).
 A user can replace it with their own https URL in Settings.
@@ -77,7 +77,7 @@ longer matches.
 
 1. Keep the list short: at most three sizes per family, the best quant per size, GGUF and MLX only where both are tested.
 2. One current generation per line. When a new generation lands, set the old family to `deprecated` with `replacedBy`; do not delete it.
-3. A deprecated model is hidden from browsing, search and recommendations. A person who installed it keeps using it, sees "Older model, try <replacement>" in Local Models, and can delete it.
+3. A deprecated model is hidden from browsing, search and recommendations. A person who installed it keeps using it, sees "Older model, try <replacement>" in On-Device Models, and can delete it.
 4. A model enters `models.json` only after it loaded and answered in the `model-smoke` workflow. New ones start in `dev-models.json`.
 5. Memory claims come from the `memory` facts and the fit check, never from prose.
 
@@ -86,7 +86,7 @@ longer matches.
 A mixture-of-experts file too big for the app's memory limit can still run from mmap: only the experts a token uses stay
 resident, the rest is read from storage through the page cache. `FitPlanner` calls this `.streamed`. It needs a device
 whose RAM holds the whole file plus about 4 GB for iOS and other apps (`FitPlanner.streamingSystemBytes`), so a 6.9 GB
-file needs a 12 GB iPhone; below that, Local Models > Not Available says "Needs an iPhone with 12 GB of memory." A streamed
+file needs a 12 GB iPhone; below that, On-Device Models > Not Available says "Needs an iPhone with 12 GB of memory." A streamed
 model loads with the largest context the measured budget holds (up to 8,192 tokens, the chat window), mmap on, no mlock, and every layer on the CPU (Metal would map the whole file into
 GPU buffers that count against the app). Replies are slow: give the size a `sampling.maxOutputTokens` cap.
 

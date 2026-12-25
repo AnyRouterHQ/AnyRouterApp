@@ -254,12 +254,10 @@ final class AccessibilityAuditTests: XCTestCase {
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            tabs.buttons["On-device"].tap()
+            tabs.buttons["On Device"].tap()
             XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForExistence(timeout: 5))
-            audit(app, "model-picker-on-device", appearance)
-            tabs.buttons["Local"].tap()
             XCTAssertTrue(app.buttons["model-picker.browse"].waitForExistence(timeout: 5))
-            audit(app, "model-picker-local", appearance)
+            audit(app, "model-picker-on-device", appearance)
             tabs.buttons["Cloud"].tap()
             XCTAssertTrue(app.buttons["model-row.anyrouter/anthropic/claude-sonnet-4-6"].waitForExistence(timeout: 5))
             audit(app, "model-picker-anyrouter", appearance)
@@ -295,15 +293,15 @@ final class AccessibilityAuditTests: XCTestCase {
         eachAppearance { app, appearance in
             app.revealSidebar(whenVisible: button(app, containing: "Settings"))
             button(app, containing: "Settings").tap()
-            let manage = button(app, containing: "Local Models")
+            let manage = button(app, containing: "On-Device Models")
             var swipes = 0
             while !manage.isHittable && swipes < 8 {
                 app.swipeUp()
                 swipes += 1
             }
-            XCTAssertTrue(manage.isHittable, "Local Models is reachable in Settings")
+            XCTAssertTrue(manage.isHittable, "On-Device Models is reachable in Settings")
             manage.tap()
-            XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.navigationBars["On-Device Models"].waitForExistence(timeout: 10))
             audit(app, "hub", appearance)
         }
     }

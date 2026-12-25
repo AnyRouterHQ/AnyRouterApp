@@ -221,11 +221,11 @@ final class PadLayoutTests: XCTestCase {
         pill.tap()
         let popover = app.popovers.firstMatch
         XCTAssertTrue(popover.waitForExistence(timeout: 5))
-        popover.tabsControl.buttons["Local"].tap()
+        popover.tabsControl.buttons["On Device"].tap()
         let browse = popover.buttons["Browse models"]
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
         browse.tap()
-        let bar = app.navigationBars["Local Models"]
+        let bar = app.navigationBars["On-Device Models"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         XCTAssertLessThan(bar.frame.width, app.windows.firstMatch.frame.width * 0.7, "a form-sized sheet over the chat")
     }

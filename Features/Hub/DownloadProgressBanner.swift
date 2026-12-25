@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A glass button over the chat while a model downloads. The download is a background `URLSession`, so leaving
-/// Local Models does not stop it. Tap opens Local Models again.
+/// On-Device Models does not stop it. Tap opens On-Device Models again.
 struct DownloadProgressBanner: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell

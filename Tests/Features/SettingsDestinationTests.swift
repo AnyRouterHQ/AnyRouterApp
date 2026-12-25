@@ -13,7 +13,7 @@ struct SettingsDestinationTests {
     @Test func rootRowsAndTheirOrderFitOneScreen() {
         let rows = SettingsDestination.Group.allCases.map { group in group.destinations.map(\.title) }
         #expect(rows == [
-            ["Local Models", "AnyRouter Models", "Tools", "Chat"], ["Appearance"], ["Privacy", "Diagnostics", "About"],
+            ["On-Device Models", "AnyRouter Models", "Tools", "Chat"], ["Appearance"], ["Privacy", "Diagnostics", "About"],
         ])
         #expect(SettingsDestination.account.title == "Account" && SettingsDestination.account.group == nil)
     }
@@ -28,7 +28,7 @@ struct SettingsDestinationTests {
     }
 
     @Test func modelsComeFirstAsLocalThenAnyRouter() {
-        #expect(SettingsDestination.localModels.title == "Local Models")
+        #expect(SettingsDestination.localModels.title == "On-Device Models")
         #expect(SettingsDestination.anyRouterModels.title == "AnyRouter Models")
         #expect(SettingsDestination.localModels.group == .models)
     }

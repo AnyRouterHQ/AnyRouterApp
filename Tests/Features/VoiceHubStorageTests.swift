@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-/// Settings › Local Models › Storage lists the voice folder too: a voice model shows with its catalog title and size,
+/// Settings › On-Device Models › Storage lists the voice folder too: a voice model shows with its catalog title and size,
 /// and deleting the selected one hands speech back to System so nothing points at a model that is gone.
 @MainActor
 struct VoiceHubStorageTests {

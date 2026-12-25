@@ -14,7 +14,7 @@ struct ModelFilterForm: View {
         Form {
             switch tab {
             case .cloud: cloudSections
-            case .onDevice, .local: localSections
+            case .onDevice: localSections
             }
             Section {
                 Button("Clear filters", role: .destructive) {

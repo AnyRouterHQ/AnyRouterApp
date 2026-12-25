@@ -6,14 +6,14 @@ final class ModelStorageTests: XCTestCase {
 
     private func openLocalModels() -> XCUIApplication {
         let app = XCUIApplication.launchedOnDemoData(extra: ["-ARDemoOffCatalog", "YES"])
-        app.showSettingsPage("Local Models")
+        app.showSettingsPage("On-Device Models")
         return app
     }
 
     func testAModelTheCatalogDroppedIsListedAndDeletesFromInstalled() {
         let app = openLocalModels()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Qwen3-0.6B")).firstMatch
-        app.scrollPage(under: app.navigationBars["Local Models"], until: row)
+        app.scrollPage(under: app.navigationBars["On-Device Models"], until: row)
         XCTAssertTrue(row.isHittable, "the dropped model is listed under Installed")
         XCTAssertTrue(app.words(of: row).contains("No longer in the catalog"), "it says why it is not in the catalog")
         app.choose("Delete", fromMenuOf: row)

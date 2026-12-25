@@ -1,17 +1,16 @@
 import Foundation
 
-/// The scopes of the picker: what answers on a server (AnyRouter, and Apple's Private Cloud Compute), the model of the
-/// system, and the downloaded ones.
+/// The scopes of the picker: what answers on a server (AnyRouter, and Apple's Private Cloud Compute), and what answers on
+/// this device (the model of the system and the downloaded ones).
 enum PickerTab: String, CaseIterable, Identifiable {
-    case cloud, onDevice, local
+    case cloud, onDevice
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .cloud: "Cloud"
-        case .onDevice: "On-device"
-        case .local: "Local"
+        case .onDevice: "On Device"
         }
     }
 
@@ -20,8 +19,7 @@ enum PickerTab: String, CaseIterable, Identifiable {
         if modelID == ApplePCCLogic.modelID { return .cloud }
         switch AgentRunnerLogic.source(of: modelID) {
         case .anyrouter: return .cloud
-        case .apple: return .onDevice
-        case .gguf, .mlx: return .local
+        case .apple, .gguf, .mlx: return .onDevice
         case nil: return nil
         }
     }

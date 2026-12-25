@@ -35,7 +35,7 @@ struct HubListOptionsTests {
         #expect(line.hasSuffix("· Uses ~3.1 GB"))
     }
 
-    /// Review #20: "Runs well" on every row of Local Models was noise. A row speaks only to warn; the model page keeps it.
+    /// Review #20: "Runs well" on every row of On-Device Models was noise. A row speaks only to warn; the model page keeps it.
     @Test func aRowSaysNothingWhenTheModelRunsWellAndStillWarns() {
         #expect(HubListOptions.rowStatus(entry("a", fit: .fits), device: "iPhone") == nil)
         #expect(HubListOptions.fitStatus(entry("a", fit: .fits), device: "iPhone") == "Runs well")

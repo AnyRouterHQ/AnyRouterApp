@@ -52,10 +52,10 @@ final class MenuToggleTests: XCTestCase {
         let gear = app.settingsEntry
         app.revealSidebar(whenVisible: gear)
         gear.tap()
-        let models = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Local Models")).firstMatch
+        let models = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "On-Device Models")).firstMatch
         XCTAssertTrue(models.waitForExistence(timeout: 10))
         models.tap()
-        let bar = app.navigationBars["Local Models"]
+        let bar = app.navigationBars["On-Device Models"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
         // A NavigationLink row in a List: XCUITest does not always type it as a button.
         let browse = app.descendants(matching: .any)["local.browse"]

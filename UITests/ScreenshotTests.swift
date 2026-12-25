@@ -657,20 +657,20 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The picker at its medium height, Local and Cloud: the last Local row must not sit under anything (operator's device).
+    /// The picker at its medium height, On Device and Cloud: the last row on the device must not sit under anything (operator's device).
     func testModelPickerMedium() {
         forEachAppearance(extra: ["-ARDemoPickerMedium", "YES"]) { app, appearance in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            let local = tabs.buttons["Local"]
+            let local = tabs.buttons["On Device"]
             for _ in 0..<3 where !local.isSelected {
                 local.tap()
                 sleep(1)
             }
             XCTAssertTrue(app.buttons["model-picker.browse"].waitForExistence(timeout: 5))
-            capture("model-picker-local-medium", appearance)
+            capture("model-picker-on-device-medium", appearance)
             tabs.buttons["Cloud"].tap()
             sleep(1)
             capture("model-picker-medium", appearance)
@@ -685,14 +685,14 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
             // The sheet opens on the tab of the current model (Cloud in demo data), so switch before the capture.
             // Both tabs' rows can sit in the tree, so wait for the segment itself to be selected, not for a row.
-            let local = tabs.buttons["Local"]
+            let local = tabs.buttons["On Device"]
             for _ in 0..<3 where !local.isSelected {
                 local.tap()
                 sleep(1)
             }
-            XCTAssertTrue(local.isSelected, "the Local segment is selected before the capture")
+            XCTAssertTrue(local.isSelected, "the On Device segment is selected before the capture")
             XCTAssertTrue(app.buttons["model-picker.browse"].waitForExistence(timeout: 5))
-            capture("model-picker-local", appearance)
+            capture("model-picker-on-device", appearance)
             tabs.buttons["Cloud"].tap()
             XCTAssertTrue(app.buttons["model-row.anyrouter/anthropic/claude-sonnet-4-6"].waitForExistence(timeout: 5))
             capture("model-picker", appearance)
@@ -707,7 +707,7 @@ final class ScreenshotTests: XCTestCase {
             app.buttons["Model"].tap()
             let tabs = app.tabsControl
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            for tab in ["On-device", "Local", "Cloud"] {
+            for tab in ["On Device", "Cloud"] {
                 let segment = tabs.buttons[tab]
                 for _ in 0..<3 where !segment.isSelected {
                     segment.tap()
@@ -756,7 +756,7 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 15),
                           "the home greeting is on screen at the largest text size, with the launcher and the Chat / Task switch")
             capture("largest-text-home", appearance)
-            openPicker(app, on: "Local")
+            openPicker(app, on: "On Device")
             capture("largest-text-picker", appearance)
         }
     }
@@ -765,7 +765,7 @@ final class ScreenshotTests: XCTestCase {
     /// showed "I… >" left of centre).
     func testEmptyChatLongModelName() {
         forEachAppearance(extra: ["-ARDemoTooBigInstalled", "YES"]) { app, appearance in
-            openPicker(app, on: "Local")
+            openPicker(app, on: "On Device")
             let row = app.buttons["model-row.gguf/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"]
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             row.tap()
@@ -802,7 +802,7 @@ final class ScreenshotTests: XCTestCase {
     /// An installed model the estimate doubts: listed with the downloaded ones, with its quiet line.
     func testModelPickerTooBigInstalled() {
         forEachAppearance(extra: ["-ARDemoTooBigInstalled", "YES"]) { app, appearance in
-            openPicker(app, on: "Local")
+            openPicker(app, on: "On Device")
             let row = app.buttons["model-row.gguf/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"]
             XCTAssertTrue(row.waitForExistence(timeout: 5))
             capture("model-picker-too-big-installed", appearance)
@@ -813,10 +813,10 @@ final class ScreenshotTests: XCTestCase {
     func testBrowseTooBig() {
         forEachAppearance { app, appearance in
             open(app, footer: "Settings")
-            let manage = button(app, containing: "Local Models")
+            let manage = button(app, containing: "On-Device Models")
             scrollTo(manage, in: app)
             manage.tap()
-            XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.navigationBars["On-Device Models"].waitForExistence(timeout: 10))
             let browse = app.buttons["local.browse"]
             scrollTo(browse, in: app)
             browse.tap()
@@ -864,16 +864,16 @@ final class ScreenshotTests: XCTestCase {
             if UIDevice.current.userInterfaceIdiom == .phone {
                 showSidebar(app)
                 tapRow(app.settingsEntry)
-                tapRow(button(app, containing: "Local Models"))
+                tapRow(button(app, containing: "On-Device Models"))
             } else {
                 // From the picker: the account in the sidebar shows the credit, and an App Store picture shows no prices.
                 XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
                 app.buttons["Model"].tap()
                 XCTAssertTrue(app.tabsControl.waitForExistence(timeout: 5))
-                app.tabsControl.buttons["Local"].tap()
+                app.tabsControl.buttons["On Device"].tap()
                 tapRow(app.buttons["Browse models"])
             }
-            XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.navigationBars["On-Device Models"].waitForExistence(timeout: 10))
             capture("hub", appearance)
         }
     }
@@ -882,10 +882,10 @@ final class ScreenshotTests: XCTestCase {
     func testHubInkling() {
         forEachAppearance { app, appearance in
             open(app, footer: "Settings")
-            let manage = button(app, containing: "Local Models")
+            let manage = button(app, containing: "On-Device Models")
             scrollTo(manage, in: app)
             manage.tap()
-            XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.navigationBars["On-Device Models"].waitForExistence(timeout: 10))
             let browse = app.buttons["local.browse"]
             scrollTo(browse, in: app)
             browse.tap()
@@ -895,14 +895,14 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// Local Models with a model the catalog dropped (Qwen3 0.6B), scrolled to its Installed row, then Storage.
+    /// On-Device Models with a model the catalog dropped (Qwen3 0.6B), scrolled to its Installed row, then Storage.
     func testModelStorage() {
         forEachAppearance(extra: ["-ARDemoOffCatalog", "YES"]) { app, appearance in
             open(app, footer: "Settings")
-            let manage = button(app, containing: "Local Models")
+            let manage = button(app, containing: "On-Device Models")
             scrollTo(manage, in: app)
             manage.tap()
-            XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
+            XCTAssertTrue(app.navigationBars["On-Device Models"].waitForExistence(timeout: 10))
             let dropped = button(app, containing: "Qwen3-0.6B")
             scrollTo(dropped, in: app)
             capture("local-off-catalog", appearance)

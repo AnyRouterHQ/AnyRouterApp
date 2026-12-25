@@ -1,6 +1,6 @@
 import Foundation
 
-/// Local Models owns its own sub-pages (Not available, Catalog Sources, Voice): they push from there, not from this list.
+/// On-Device Models owns its own sub-pages (Not available, Catalog Sources, Voice): they push from there, not from this list.
 /// Chat owns `chatPages` and About owns `aboutPages`: they push from those pages, not from the root. The account row at the
 /// top of the root opens `account`.
 enum SettingsDestination: Hashable, CaseIterable, Sendable {
@@ -28,7 +28,7 @@ enum SettingsDestination: Hashable, CaseIterable, Sendable {
     var title: String {
         switch self {
         case .account: "Account"
-        case .localModels: "Local Models"
+        case .localModels: "On-Device Models"
         case .anyRouterModels: "AnyRouter Models"
         case .chat: "Chat"
         case .responseCustomization: "Responses"

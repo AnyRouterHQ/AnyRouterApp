@@ -180,7 +180,7 @@ struct CatalogSourceDetailScreen: View {
             Button("Remove Source", role: .destructive) { confirmsRemove = true }
                 .disabled(!removable)
         } footer: {
-            if !removable { Text("Delete its downloaded models in Local Models first.") }
+            if !removable { Text("Delete its downloaded models in On-Device Models first.") }
         }
     }
 

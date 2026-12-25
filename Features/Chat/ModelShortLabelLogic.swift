@@ -5,7 +5,7 @@ enum ModelShortLabel {
 
     private static let makers: Set<String> = ["google", "openai", "anthropic", "meta", "nvidia", "microsoft"]
 
-    /// The name a model goes by everywhere: picker rows, the chat header, reply footers, switch notes, Local Models.
+    /// The name a model goes by everywhere: picker rows, the chat header, reply footers, switch notes, On-Device Models.
     /// An on-device model drops the quantization its catalog name carries in brackets ("Gemma 4 E2B (Q4_0 (QAT))" is
     /// "Gemma 4 E2B"); the auto router is "AnyRouter"; every other model keeps its name.
     static func name(of model: ModelDescriptor) -> String {

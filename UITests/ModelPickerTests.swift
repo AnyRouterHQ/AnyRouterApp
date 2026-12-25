@@ -45,21 +45,19 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertTrue(detail.waitForExistence(timeout: 5), "so does the long press menu")
     }
 
-    func testOnDeviceListsTheSystemModelAndLocalTheDownloadedOnes() {
+    func testOnDeviceListsTheSystemModelThenTheDownloadedOnesAndBrowse() {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
         XCTAssertTrue(app.tabsControl.waitForExistence(timeout: 5))
-        app.tabsControl.buttons["On-device"].tap()
-        XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForExistence(timeout: 5), "On-device lists the system model")
-        XCTAssertFalse(app.buttons["model-filter"].exists, "and has no filters")
-        app.tabsControl.buttons["Local"].tap()
-        XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForNonExistence(timeout: 5), "Local lists only the downloaded ones")
+        XCTAssertFalse(app.tabsControl.buttons["Local"].exists, "two scopes: Cloud and On Device")
+        app.tabsControl.buttons["On Device"].tap()
+        XCTAssertTrue(app.buttons["model-row.apple/foundation"].waitForExistence(timeout: 5), "On Device lists the system model")
         let browse = app.buttons["Browse models"]
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
         XCTAssertTrue(browse.isHittable, "Browse models accepts a tap")
         browse.tap()
-        XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10), "Browse models opens Local Models")
+        XCTAssertTrue(app.navigationBars["On-Device Models"].waitForExistence(timeout: 10), "Browse models opens On-Device Models")
     }
 
     func testNotAvailableListsWhatCannotBeUsedWithReasons() {
@@ -87,15 +85,15 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertTrue(app.alerts["Needs your provider key"].waitForExistence(timeout: 5), "tapping offers to add the key")
     }
 
-    /// The Local scope lists only real blockers under Not available: a model that is not downloaded is not one (Browse
+    /// The On Device scope lists only real blockers under Not available: a model that is not downloaded is not one (Browse
     /// models is the way to it), and the fit estimate is never one.
-    func testLocalNotAvailableHasNoDownloadReason() {
+    func testOnDeviceNotAvailableHasNoDownloadReason() {
         let app = launch()
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
         app.buttons["Model"].tap()
         let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-        tabs.buttons["Local"].tap()
+        tabs.buttons["On Device"].tap()
         let notAvailable = app.buttons["model-picker.not-available"]
         if notAvailable.waitForExistence(timeout: 5) { notAvailable.tap() }
         let download = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Download first")).firstMatch
@@ -104,7 +102,7 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertFalse(tooBig.exists, "a catalog model that is not downloaded is not listed")
     }
 
-    /// An installed model the estimate calls too big stays in the Local scope and can be picked (-ARDemoTooBigInstalled).
+    /// An installed model the estimate calls too big stays in the On Device scope and can be picked (-ARDemoTooBigInstalled).
     func testAnInstalledModelTheEstimateDoubtsIsPickable() {
         let app = XCUIApplication()
         app.launchArguments = ["-ARDemoData", "YES", "-ARDemoTooBigInstalled", "YES"]
@@ -113,7 +111,7 @@ final class ModelPickerTests: XCTestCase {
         app.buttons["Model"].tap()
         let tabs = app.tabsControl
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-        tabs.buttons["Local"].tap()
+        tabs.buttons["On Device"].tap()
         let row = app.buttons["model-row.gguf/bartowski/Meta-Llama-3.1-8B-Instruct-GGUF/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf"]
         XCTAssertTrue(row.waitForExistence(timeout: 5), "it is listed with the downloaded models")
         XCTAssertTrue(row.label.contains("May not load on this"), "with a quiet line: \(row.label)")

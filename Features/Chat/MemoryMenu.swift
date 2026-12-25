@@ -6,7 +6,7 @@ struct MemoryMenu: View {
 
     private var monitor: MemoryMonitor { app.memory }
     private var loadedName: String? {
-        monitor.loadedModelID.map { id in models.models.first { $0.id == id }?.displayName ?? "Local model" }
+        monitor.loadedModelID.map { id in models.models.first { $0.id == id }?.displayName ?? "On-device model" }
     }
     private var isLow: Bool { monitor.readout.availableBytes > 0 && monitor.readout.availableBytes < 1_000_000_000 }
 
