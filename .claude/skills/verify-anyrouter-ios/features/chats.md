@@ -5,7 +5,7 @@ The thread list. iPhone: the Chats tab, a plain list with a search field, Pinned
 ## Sub-features
 
 - `chats-list` Pinned and Recents sections; rows are at least 44 pt tall and show a date.
-- `chats-search` iPhone: the field `Search chats` in the list filters it. iPad: `sidebar.search` opens a sheet with the keyboard up; `Close` returns. Archived chats (`chats.archived`) is the first row on iPhone and the last row of View all on iPad.
+- `chats-search` the field `Search chats` above the list filters it, on iPhone and in the iPad sidebar. Archived chats (`chats.archived`) is a row above Pinned.
 - `chats-open` tapping a row pushes the chat; `Chats` (the back button) returns to the list.
 - `chats-new` `sidebar.compose` starts a blank chat; the chat is listed after its first send.
 - `chats-context` More (`chat.more`) › Context (`chat.context`) opens the sheet with `context.heading` and a row for each part (`context.part.<part>`). Files and pages has `context.take-out` and `context.put-back`; `context.compact` compacts and closes the sheet (flow `ChatContextFlowTests`).

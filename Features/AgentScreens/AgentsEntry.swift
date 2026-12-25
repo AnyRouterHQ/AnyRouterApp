@@ -10,14 +10,13 @@ struct AgentsEntry: View {
 
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
-    var minHeight: CGFloat = 44
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         let waiting = app.agents.waitingCountWithChannels
-        Button { shell.open(.agents) } label: {
-            Label("Bots", systemImage: AgentFormLogic.defaultSymbol)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: minHeight)
+        Button { shell.pick(.area(.bots)) } label: {
+            // Words only at accessibility sizes, as the other areas of the sidebar.
+            if typeSize.isAccessibilitySize { Text("Bots") } else { Label("Bots", systemImage: AgentFormLogic.defaultSymbol) }
         }
         .foregroundStyle(.primary)
         .badge(waiting)

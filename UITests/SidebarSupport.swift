@@ -12,7 +12,7 @@ extension XCUIApplication {
         UIDevice.current.userInterfaceIdiom == .phone ? tabBars.buttons["Apps"] : buttons["sidebar-apps"]
     }
 
-    /// Where Settings is opened. iPhone: the Settings tab. iPad: the gear in the sidebar.
+    /// Where Settings is opened. iPhone: the Settings tab. iPad: the account at the bottom of the sidebar.
     var settingsEntry: XCUIElement {
         UIDevice.current.userInterfaceIdiom == .phone ? tabBars.buttons["Settings"] : buttons["sidebar.settings"]
     }
@@ -47,19 +47,12 @@ extension XCUIApplication {
         sleep(1)
     }
 
-    /// Opens the search of the chat list: the field in the list on iPhone, the search button of the column on iPad.
+    /// Opens the search of the chat list, a field above the chats on iPhone and iPad.
     @discardableResult
     func openChatSearch() -> XCUIElement {
         let field = searchFields["Search chats"]
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            revealSidebar(whenVisible: field)
-            field.tap()
-        } else {
-            let button = buttons["sidebar.search"]
-            revealSidebar(whenVisible: button)
-            button.tap()
-        }
-        _ = field.waitForExistence(timeout: 10)
+        revealSidebar(whenVisible: field)
+        field.tap()
         return field
     }
 }

@@ -23,18 +23,9 @@ struct AppShell: View {
         .sheet(isPresented: Bindable(shell).isExtractPresented) { ExtractSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isArtifactsPresented) { ArtifactsSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isPaperPresented) { PaperSheet().presentationSizing(.page) }
-        // The compact root searches in the chat list itself.
-        .sheet(isPresented: searchSheet) { ThreadSearchScreen().presentationSizing(.page) }
         .onChange(of: isRegular, initial: true) { shell.layoutChanged(isRegular: isRegular) }
         .onAppear { restoreSelection() }
         .onChange(of: shell.selectedThreadID) { _, id in storedThread = id?.uuidString ?? "" }
-    }
-
-    private var searchSheet: Binding<Bool> {
-        Binding(
-            get: { shell.isSearchPresented && isRegular },
-            set: { if !$0 { shell.isSearchPresented = false } }
-        )
     }
 
     /// Reopens the thread this scene showed before it was closed, unless the app was away longer than
@@ -63,11 +54,13 @@ struct AppShell: View {
     }
 }
 
+/// The regular-width root: the sidebar beside the chat or an area. The areas stay out of sheets there; only what is
+/// opened from a chat comes up over it.
 private struct PadShell: View {
     @Environment(ShellModel.self) private var shell
 
     @State private var visibility = NavigationSplitViewVisibility.automatic
-    @State private var isPortrait = false
+    @State private var isNarrow = false
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
@@ -76,15 +69,20 @@ private struct PadShell: View {
         } detail: {
             Detail()
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width < $0.size.height } action: { isPortrait = $0 }
-        // A toggle made in one shape of window is not carried into the other: turning the iPad gives the system default back.
-        .onChange(of: isPortrait) { visibility = .automatic }
-        // In portrait the sidebar floats over the chat, so picking a chat closes it.
-        .onChange(of: shell.selectedThreadID) { if isPortrait { visibility = .detailOnly } }
+        .onGeometryChange(for: Bool.self) { PadLayoutLogic.isNarrow($0.size) } action: { isNarrow = $0 }
+        // A toggle made in one shape of window is not carried into the other: turning the iPad gives the default back.
+        .onChange(of: isNarrow) { visibility = isNarrow ? .detailOnly : .automatic }
+        // In a narrow window the sidebar is over the chat, so a pick closes it.
+        .onChange(of: shell.pickCount) { if isNarrow { visibility = .detailOnly } }
+        .onChange(of: shell.sidebarOpenRequest) {
+            withAnimation { visibility = .all } completion: { shell.isSearchPresented = true }
+        }
         .onChange(of: shell.sidebarToggleRequest) {
-            let showing = visibility == .all || visibility == .doubleColumn || (visibility == .automatic && !isPortrait)
+            let showing = visibility == .all || visibility == .doubleColumn || (visibility == .automatic && !isNarrow)
             visibility = showing ? .detailOnly : .all
         }
+        // A search in a hidden sidebar would hold back the next Find Chats.
+        .onChange(of: visibility) { if visibility == .detailOnly { shell.isSearchPresented = false } }
     }
 }
 
@@ -140,8 +138,16 @@ private struct ChatsTab: View {
 }
 
 private struct Detail: View {
+    @Environment(ShellModel.self) private var shell
+
     var body: some View {
-        NavigationStack { ChatDestination() }
+        switch shell.padArea {
+        case .bots: AgentsSheet(isTab: true)
+        case .apps: AppsSheet(isTab: true, listsArtifacts: false)
+        case .artifacts: ArtifactsSheet(showsClose: false)
+        case .models: HubSheet(showsClose: false)
+        case nil: NavigationStack { ChatDestination() }
+        }
     }
 }
 

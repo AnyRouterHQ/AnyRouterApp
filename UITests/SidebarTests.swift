@@ -69,15 +69,12 @@ final class SidebarTests: XCTestCase {
         let compose = app.buttons["sidebar.compose"]
         app.revealSidebar(whenVisible: compose)
 
-        let list = app.collectionViews.firstMatch
+        let list = app.collectionViews["chats.list"]
         let first = list.staticTexts["Explain Swift actors"], second = list.staticTexts["Switch models in a chat"]
         XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists, "the demo chats are listed")
         XCTAssertGreaterThanOrEqual(second.frame.midY - first.frame.midY, 43, "chat rows are at least 44 pt")
-        // The Chats tab groups by date; the iPad sidebar lists the newest chats under Recents.
-        let header = isPhone ? "Today" : "Recents"
-        XCTAssertTrue(list.staticTexts["Trip ideas for Lisbon"].exists && list.staticTexts[header].exists, "Pinned and \(header) are listed")
-        // On iPhone the row is a button, on iPad the title is the element.
-        let row = isPhone ? list.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Explain Swift actors")).firstMatch : first
+        XCTAssertTrue(list.staticTexts["Trip ideas for Lisbon"].exists && list.staticTexts["Today"].exists, "Pinned and Today are listed")
+        let row = list.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Explain Swift actors")).firstMatch
         let spoken = row.value as? String ?? ""
         XCTAssertTrue(spoken.contains("actor protects its own mutable state"), "VoiceOver reads the preview after the title: \(spoken)")
     }

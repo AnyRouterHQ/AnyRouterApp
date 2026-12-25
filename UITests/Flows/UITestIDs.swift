@@ -9,7 +9,6 @@ enum UITestIDs {
     static let mentionPanel = "mention.panel"
     static let mentionPrefix = "mention."
     static let mentionChipPrefix = "mention.chip."
-    static let sidebarHeader = "sidebar.header"
     static let hubStorage = "hub.storage"
     static let chatMore = "chat.more"
     static let chatMode = "chat.mode"

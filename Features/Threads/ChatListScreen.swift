@@ -17,7 +17,7 @@ struct ChatListScreen: View {
 
     var body: some View {
         let results = isSearching ? ThreadSearchLogic.results(in: threads, query: query) : []
-        let sections = ThreadListLogic.sections(from: threads, recentLimit: nil, includesBots: !AgentsEntry.isShown)
+        let sections = ThreadListLogic.sections(from: threads, includesBots: !AgentsEntry.isShown)
         List {
             if isSearching {
                 ThreadSearchResults(results: results, now: now, summaries: summaries, editing: $editing)

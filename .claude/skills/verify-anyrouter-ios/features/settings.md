@@ -1,6 +1,6 @@
 # Settings
 
-The Settings tab on iPhone (a sheet from the sidebar gear on iPad): the account row, then three groups without headers: Default Model (`settings.default-model`, opens the model picker), Local Models, AnyRouter Models, Tools, Chat; Appearance and the Haptics switch (`settings.haptics`); Privacy, Diagnostics, About. Chat holds Responses, Presets, Memory, Skills, Chat Behavior, Shortcuts & Controls. About holds Terms and Licenses. A row has the id `settings.<case>`, for example `settings.chat`.
+The Settings tab on iPhone (a sheet from the account row at the bottom of the iPad sidebar): the account row, then three groups without headers: Default Model (`settings.default-model`, opens the model picker), Local Models, AnyRouter Models, Tools, Chat; Appearance and the Haptics switch (`settings.haptics`); Privacy, Diagnostics, About. Chat holds Responses, Presets, Memory, Skills, Chat Behavior, Shortcuts & Controls. About holds Terms and Licenses. A row has the id `settings.<case>`, for example `settings.chat`.
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ The Settings tab on iPhone (a sheet from the sidebar gear on iPad): the account 
 
 ## How to get to it (user POV)
 
-- iPhone: the `Settings` tab. iPad: the gear `sidebar.settings` in the sidebar.
+- iPhone: the `Settings` tab. iPad: `sidebar.settings`, the account row at the bottom of the sidebar (label `Settings`).
 
 ## Driving it with the journeys harness
 

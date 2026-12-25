@@ -24,8 +24,6 @@ final class ThreadMenuTests: XCTestCase {
         app.buttons["thread.menu.archive"].tap()
         XCTAssertTrue(XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row).waitUntilFulfilled(), "the chat leaves the list")
 
-        // iPhone: the first row of the list. iPad: the last row of View all.
-        if UIDevice.current.userInterfaceIdiom == .pad { app.openChatSearch() }
         let archived = app.descendants(matching: .any)["chats.archived"]
         XCTAssertTrue(archived.waitForExistence(timeout: 10), "Archived chats has a row")
         archived.tap()

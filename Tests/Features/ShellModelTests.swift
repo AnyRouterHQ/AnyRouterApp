@@ -123,10 +123,12 @@ struct ShellModelTests {
         #expect(shell.sidebarToggleRequest == before + 2)
     }
 
-    @Test func findCommandPresentsTheSearchScreen() {
+    @Test func findChatsOpensTheSidebarOfAWideWindowBeforeItsSearchField() {
         let shell = ShellModel()
+        shell.isArchiveOpen = true
         shell.presentSearch()
-        #expect(shell.isSearchPresented)
+        #expect(shell.sidebarOpenRequest == 1 && !shell.isArchiveOpen)
+        #expect(!shell.isSearchPresented, "a field that is not on screen yet takes no focus")
     }
 
     @Test func whereTheListHasTheSearchFieldTheCommandGoesToThatListFirst() {
@@ -138,7 +140,7 @@ struct ShellModelTests {
         #expect(shell.isSearchPresented && shell.selectedTab == .chats)
         #expect(!shell.isChatOpen && !shell.isArchiveOpen, "the list itself, not a page over it")
         shell.layoutChanged(isRegular: true)
-        #expect(!shell.isSearchPresented, "the field does not come back as the sheet of the wide window")
+        #expect(!shell.isSearchPresented, "the wide window has a field of its own")
     }
 
     @Test func aChatOfTheArchiveGoesBackToItAndANewChatDoesNot() {
@@ -155,7 +157,7 @@ struct ShellModelTests {
     @Test func openingAThreadFromSearchClosesTheSearch() {
         let shell = ShellModel()
         let id = UUID()
-        shell.presentSearch()
+        shell.isSearchPresented = true
         shell.openFromSearch(threadID: id)
         #expect(shell.selectedThreadID == id)
         #expect(!shell.isSearchPresented)
@@ -252,6 +254,98 @@ struct ShellModelTests {
         #expect(!shell.isChatOpen)
     }
 
+    // MARK: - iPad window
+
+    @Test func anAreaTakesThePlaceOfTheChatUntilAChatIsPicked() {
+        let shell = ShellModel(), id = UUID()
+        shell.select(threadID: id)
+        #expect(shell.sidebarItem == .chat(id))
+        shell.agentPath = [.agent("a")]
+        shell.open(.hub)
+        shell.pick(.area(.bots))
+        #expect(shell.padArea == .bots && shell.sidebarItem == .area(.bots), "the row of the area is highlighted, not the chat")
+        #expect(shell.routeSheet == nil && shell.agentPath.isEmpty, "Bots starts on its list")
+        shell.pick(.chat(id))
+        #expect(shell.padArea == nil && shell.selectedThreadID == id)
+        shell.pick(.area(.models))
+        shell.newChat()
+        #expect(shell.padArea == nil && shell.sidebarItem == nil)
+    }
+
+    /// The sidebar of an upright iPad floats over the window and closes on a pick, also of what is open already.
+    @Test func everyPickIsCounted() {
+        let shell = ShellModel(), id = UUID()
+        var last = shell.pickCount
+        for pick in [{ shell.pick(.chat(id)) }, { shell.pick(.chat(id)) }, { shell.pick(.area(.apps)) }, { shell.newChat() }, { shell.newChat() }] {
+            pick()
+            #expect(shell.pickCount > last)
+            last = shell.pickCount
+        }
+    }
+
+    @Test func archivingTheLastChatFromTheSidebarLeavesTheAreaOpen() {
+        let shell = ShellModel(), id = UUID()
+        shell.select(threadID: id)
+        shell.pick(.area(.apps))
+        shell.threadArchived(id)
+        #expect(shell.selectedThreadID == nil && shell.padArea == .apps)
+    }
+
+    @Test func aBotsPageOpensOverAChatAndInPlaceWhereBotsIsOpen() {
+        let shell = ShellModel()
+        shell.openAgents([.agent("a")])
+        #expect(shell.isAgentsPresented)
+        shell.pick(.area(.bots))
+        shell.openAgents([.agent("b")])
+        #expect(shell.routeSheet == nil && shell.agentPath == [.agent("b")])
+    }
+
+    /// The picker hangs on the chat, so over an area the command did nothing until the user went back.
+    @Test func chooseModelBringsTheChatBackFirst() {
+        let shell = ShellModel(), id = UUID()
+        shell.pick(.area(.apps))
+        shell.chooseModel()
+        #expect(shell.padArea == nil && shell.isModelPickerPresented)
+        shell.select(threadID: id)
+        shell.pick(.area(.apps))
+        shell.chooseModel()
+        #expect(shell.padArea == nil && shell.selectedThreadID == id)
+    }
+
+    @Test(arguments: [(.bots, .bots), (.apps, .apps), (.artifacts, .apps), (.models, .models)] as [(PadArea, RootTab)])
+    func aWindowThatGetsNarrowKeepsItsArea(area: PadArea, tab: RootTab) {
+        let shell = ShellModel()
+        shell.pick(.area(area))
+        shell.layoutChanged(isRegular: false)
+        #expect(shell.selectedTab == tab && shell.padArea == nil)
+        shell.layoutChanged(isRegular: true)
+        #expect(shell.padArea == PadArea(tab: tab) && shell.selectedTab == .chats)
+    }
+
+    @Test func settingsMovesBetweenItsTabAndItsSheet() {
+        let shell = ShellModel()
+        shell.presentSettings()
+        shell.layoutChanged(isRegular: false)
+        #expect(shell.selectedTab == .settings && !shell.isSettingsPresented)
+        shell.layoutChanged(isRegular: true)
+        #expect(shell.isSettingsPresented && shell.padArea == nil)
+    }
+
+    @Test func aWindowThatGetsNarrowShowsTheChatThatWasOpen() {
+        let shell = ShellModel()
+        shell.layoutChanged(isRegular: false)
+        shell.isChatOpen = false
+        shell.layoutChanged(isRegular: true)
+        shell.layoutChanged(isRegular: false)
+        #expect(shell.selectedTab == .chats && shell.isChatOpen, "the wide window showed the chat, not only the list")
+    }
+
+    @Test func anUprightOrSmallWindowIsNarrow() {
+        #expect(PadLayoutLogic.isNarrow(CGSize(width: 1032, height: 1376)), "13-inch iPad upright")
+        #expect(PadLayoutLogic.isNarrow(CGSize(width: 800, height: 700)), "a small Stage Manager window")
+        #expect(!PadLayoutLogic.isNarrow(CGSize(width: 1133, height: 744)), "iPad mini on its side")
+    }
+
     // MARK: - Bots
 
     /// A compact window whose bot "a" has the chat that is returned.
@@ -329,6 +423,10 @@ struct ShellModelTests {
         #expect(shell.agentPath == [.agent("a")], "the wide window has the chat in its detail")
         shell.select(threadID: chat)
         #expect(shell.isChatOpen && shell.agentPath == [.agent("a")])
+        shell.layoutChanged(isRegular: false)
+        #expect(shell.selectedTab == .bots && shell.agentPath == [.agent("a"), .chat("a")], "a narrow window has it in the Bots tab again")
+        shell.layoutChanged(isRegular: true)
+        #expect(shell.padArea == nil, "the chat, not the list of bots")
         shell.openAgents([])
         #expect(shell.isAgentsPresented)
         shell.layoutChanged(isRegular: false)

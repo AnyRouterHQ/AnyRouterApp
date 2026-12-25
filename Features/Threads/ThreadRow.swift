@@ -76,7 +76,7 @@ struct ThreadRow: View {
     }
 }
 
-/// A chat row that opens its chat. The iPad sidebar selects its rows instead.
+/// A chat row that opens its chat.
 struct ThreadRowButton: View {
     let row: ThreadRow
     let action: () -> Void
@@ -113,6 +113,8 @@ struct ThreadSections: View {
             ThreadRowButton(row: ThreadRow(thread: thread, now: now, summaries: summaries, dayIsInHeader: dayIsInHeader)) {
                 onOpen(thread.id)
             }
+            // The iPad sidebar highlights the open chat.
+            .tag(SidebarItem.chat(thread.id))
             .threadActions(thread, editing: $editing)
         }
     }

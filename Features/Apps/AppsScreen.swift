@@ -4,6 +4,8 @@ import SwiftUI
 struct AppsSheet: View {
     /// The sheet has a close button; the Apps tab does not, and lists Artifacts.
     var isTab = false
+    /// The iPad sidebar has an Artifacts row of its own.
+    var listsArtifacts = true
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -14,7 +16,7 @@ struct AppsSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            AppsScreen(showsRecent: $showsRecent, listsArtifacts: isTab) { path.append($0) }
+            AppsScreen(showsRecent: $showsRecent, listsArtifacts: isTab && listsArtifacts) { path.append($0) }
                 .toolbar {
                     if !isTab {
                         ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }

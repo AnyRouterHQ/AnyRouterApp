@@ -172,7 +172,7 @@ class JourneyCase: XCTestCase {
             "window=" + NSCoder.string(for: app.windows.firstMatch.frame),
             "gear=" + frame(app.buttons["Settings"].firstMatch),
             "compose=" + frame(app.buttons["sidebar.compose"]),
-            "search=" + frame(app.buttons["sidebar.search"]),
+            "search=" + frame(app.searchFields["Search chats"]),
             "chatPlus=" + frame(app.buttons["Add"]),
             "chat=" + frame(app.descendants(matching: .any)["chat.detail"]),
         ]

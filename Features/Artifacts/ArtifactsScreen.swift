@@ -2,13 +2,18 @@ import SwiftData
 import SwiftUI
 
 struct ArtifactsSheet: View {
+    /// The sheet has a close button; beside the iPad sidebar there is nothing to close.
+    var showsClose = true
+
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             ArtifactsScreen()
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                    if showsClose {
+                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                    }
                 }
         }
     }

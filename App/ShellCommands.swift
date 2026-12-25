@@ -24,7 +24,7 @@ struct ShellCommands: Commands {
                 .disabled(shell == nil)
         }
         CommandMenu("Model") {
-            Button("Choose Model") { shell?.isModelPickerPresented = true }
+            Button("Choose Model") { shell?.chooseModel() }
                 .keyboardShortcut("k")
                 .disabled(shell == nil)
         }

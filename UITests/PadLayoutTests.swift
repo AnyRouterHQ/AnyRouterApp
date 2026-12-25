@@ -67,6 +67,31 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(wait { !sidebarIsVisible(app) }, "picking a chat closes the overlay")
     }
 
+    /// The areas are tabs on iPhone. Here they open beside the sidebar, with no sheet to close.
+    func testEveryAreaOpensBesideTheSidebarAndAChatComesBack() {
+        let app = launch(orientation: .landscapeLeft)
+        XCTAssertTrue(element(app, "composer.input").waitForExistence(timeout: 15))
+        for (id, title) in [("sidebar-agents", "Bots"), ("sidebar-apps", "Apps"), ("sidebar-artifacts", "Artifacts"), ("sidebar-models", "Local Models")] {
+            let row = app.buttons[id]
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "\(title) is in the sidebar")
+            row.tap()
+            XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), "\(title) opens")
+            XCTAssertTrue(sidebarIsVisible(app), "beside the sidebar")
+        }
+        app.staticTexts["Explain Swift actors"].firstMatch.tap()
+        XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10), "a chat takes the place of the area")
+    }
+
+    func testCmdFOpensTheSidebarOfAnUprightIPadWithItsSearchField() {
+        let app = launch(orientation: .portrait)
+        XCTAssertTrue(element(app, "composer.input").waitForExistence(timeout: 15))
+        app.typeKey("f", modifierFlags: .command)
+        let field = app.searchFields["Search chats"]
+        if !field.waitForExistence(timeout: 4) { app.typeKey("f", modifierFlags: .command) }
+        let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 10), .completed, "the field has focus")
+    }
+
     func testRotationKeepsTheChatAndTheDraft() {
         let app = launch(["-ARDemoLongThread", "8"], orientation: .portrait)
         let input = element(app, "composer.input")
@@ -86,7 +111,7 @@ final class PadLayoutTests: XCTestCase {
         let app = launch(["-ARSizeClass", "compact"], orientation: .landscapeLeft)
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "compact width takes the tab bar")
         XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "the phone's tabs are on screen")
-        XCTAssertFalse(element(app, "sidebar.header").exists, "no split view column")
+        XCTAssertFalse(app.navigationBars["AnyRouter"].exists, "no split view column")
         app.tabBars.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 8), "the Settings tab opens")
     }

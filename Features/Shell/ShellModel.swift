@@ -6,6 +6,10 @@ final class ShellModel {
     enum Route: Hashable, Sendable { case chat, hub, agents, apps, extract, artifacts, paper }
 
     var selectedThreadID: UUID?
+    /// The area beside the sidebar of a regular-width window. Nil shows the chat, and a compact window keeps it nil.
+    private(set) var padArea: PadArea?
+    /// Goes up with each pick, also of what is open already, so a sidebar that floats over the window can close.
+    private(set) var pickCount = 0
     /// The compact root's selected tab. Choosing a chat, a new chat or a share brings the Chats tab back.
     var selectedTab = RootTab.chats
     /// The Chats tab shows the chat (true) or the chat list (false). It starts on the chat, so a launch and a return after
@@ -13,7 +17,7 @@ final class ShellModel {
     var isChatOpen = true
     /// Archived chats stand on the chat list. A chat opened from there goes back to them.
     var isArchiveOpen = false
-    /// The pages of the Bots tab, and of the Bots sheet in a regular-width window. A bot's chat is one of them, only in the
+    /// The pages of the Bots tab. In a regular-width window, of Bots beside the sidebar or of the sheet over a chat. A bot's chat is one of them, only in the
     /// tab. The chat screen shows `selectedThreadID`, so it is open in the Chats tab or here, never in both.
     var agentPath: [AgentRoute] = []
     /// The bot a chat belongs to, nil for a plain chat. The window sets it, because it has the store.
@@ -59,6 +63,7 @@ final class ShellModel {
     var isReplyStreaming = false
     var didFocusComposerOnLaunch = false
     private(set) var sidebarToggleRequest = 0
+    private(set) var sidebarOpenRequest = 0
     private(set) var inbound: InboundChat?
     /// A notification or a link that the user put off to go on editing.
     var heldVisit: Visit?
@@ -131,18 +136,35 @@ final class ShellModel {
         open(.hub)
     }
 
+    /// The row of the sidebar that is highlighted.
+    var sidebarItem: SidebarItem? { padArea.map(SidebarItem.area) ?? selectedThreadID.map(SidebarItem.chat) }
+
+    /// A pick in the sidebar. An area starts on its first page.
+    func pick(_ item: SidebarItem) {
+        switch item {
+        case .chat(let id):
+            openFromSearch(threadID: id)
+        case .area(let area):
+            routeSheet = nil
+            agentPath = []
+            padArea = area
+            pickCount += 1
+        }
+    }
+
     func open(_ route: Route) {
         if route == .agents { openAgents([]) } else { routeSheet = route == .chat ? nil : route }
     }
 
-    /// Bots on one of its pages, with Back to the list. The compact root has a tab for it.
+    /// Bots on one of its pages, with Back to the list. The compact root has a tab for it. A regular-width window shows the
+    /// page over the chat, or beside the sidebar when Bots is there already.
     func openAgents(_ path: [AgentRoute]) {
         agentPath = path
         if hasSettingsTab {
             selectedTab = .bots
             routeSheet = nil
         } else {
-            routeSheet = .agents
+            routeSheet = padArea == .bots ? nil : .agents
         }
     }
 
@@ -153,19 +175,39 @@ final class ShellModel {
         openAgents(hasSettingsTab ? Array(agentPath.prefix(while: { $0 != page })) + [page] : [page])
     }
 
-    /// The window took the other layout. Bots moves between its tab and its sheet, and a bot's chat into the one chat
-    /// that a regular-width window shows.
+    /// The window took the other layout, and what is open stays open: an area is a tab of the compact root, Settings a tab
+    /// or a sheet, and a bot's chat a page of the Bots tab or the one chat of a regular-width window.
     func layoutChanged(isRegular: Bool) {
         guard hasSettingsTab == isRegular else { return }
         hasSettingsTab = !isRegular
-        // The field of one layout would come up as the sheet of the other.
+        // Each layout has a field of its own, and the text typed in one is not in the other.
         isSearchPresented = false
         if isRegular {
+            let showsBotChat = selectedTab == .bots && agentPath.contains(where: \.isChat)
+            padArea = showsBotChat ? nil : PadArea(tab: selectedTab)
+            isSettingsPresented = selectedTab == .settings
+            selectedTab = .chats
             leaveBotChat()
+        } else {
+            showInTabs()
+        }
+    }
+
+    private func showInTabs() {
+        if isSettingsPresented {
+            isSettingsPresented = false
+            selectedTab = .settings
         } else if routeSheet == .agents {
             routeSheet = nil
             selectedTab = .bots
+        } else if let padArea {
+            selectedTab = padArea.tab
+        } else if let selectedThreadID, let agentID = agentOfChat(selectedThreadID) {
+            showBotChat(agentID)
+        } else {
+            isChatOpen = true
         }
+        padArea = nil
     }
 
     /// The keyboard command that toggles the sidebar flips between the chat and the list.
@@ -174,10 +216,23 @@ final class ShellModel {
             isChatOpen = false
         } else if selectedTab == .bots, agentPath.contains(where: \.isChat) {
             leaveBotChat()
-        } else if let selectedThreadID {
+        } else {
+            showOpenChat()
+        }
+    }
+
+    /// The keyboard command that chooses a model. The picker hangs on the chat, so the chat comes back first.
+    func chooseModel() {
+        showOpenChat()
+        isModelPickerPresented = true
+    }
+
+    private func showOpenChat() {
+        if let selectedThreadID {
             select(threadID: selectedThreadID)
         } else {
             showChat()
+            routeSheet = nil
         }
     }
 
@@ -191,14 +246,17 @@ final class ShellModel {
         return decisionDraft
     }
 
-    /// The search field of the chat list, so the compact root goes to that list first. An iPad window shows a sheet.
+    /// The search field of the chat list. The compact root goes to that list first, an iPad window opens its sidebar.
     func presentSearch() {
-        if hasSettingsTab {
-            leaveBotChat()
-            selectedTab = .chats
-            isChatOpen = false
-            isArchiveOpen = false
+        isArchiveOpen = false
+        guard hasSettingsTab else {
+            // The window presents the search once its sidebar is open: a field that is not on screen takes no focus.
+            sidebarOpenRequest += 1
+            return
         }
+        leaveBotChat()
+        selectedTab = .chats
+        isChatOpen = false
         isSearchPresented = true
     }
 
@@ -243,13 +301,16 @@ final class ShellModel {
     /// Archiving the open chat from the list must not push a new chat over that list.
     func threadArchived(_ id: UUID) {
         guard selectedThreadID == id else { return }
-        let wasOpen = isChatOpen
+        let wasOpen = isChatOpen, area = padArea
         newChat()
         isChatOpen = wasOpen
+        padArea = area
     }
 
     private func showChat() {
         leaveBotChat()
+        padArea = nil
+        pickCount += 1
         selectedTab = .chats
         isChatOpen = true
     }

@@ -7,17 +7,11 @@ enum ThreadListLogic {
         var isEmpty: Bool { pinned.isEmpty && recent.isEmpty }
     }
 
-    /// The sidebar lists this many unpinned chats; "View all" opens the rest in the search screen.
-    static let sidebarRecentLimit = 10
-
-    /// `recentLimit` nil lists every unpinned chat, as the Chats tab does. The chat of a bot is opened from Bots, so the
-    /// lists pass `includesBots` false where Bots is shown; search still finds it.
-    static func sections(
-        from threads: [ThreadRecord], recentLimit: Int? = sidebarRecentLimit, includesBots: Bool = true
-    ) -> Sections {
+    /// The chat of a bot is opened from Bots, so the lists pass `includesBots` false where Bots is shown; search still
+    /// finds it.
+    static func sections(from threads: [ThreadRecord], includesBots: Bool = true) -> Sections {
         let sorted = threads.filter { $0.isListed && !$0.isArchived && (includesBots || $0.agentID == nil) }.sorted { $0.updatedAt > $1.updatedAt }
-        let unpinned = sorted.filter { !$0.isPinned }
-        return Sections(pinned: sorted.filter(\.isPinned), recent: recentLimit.map { Array(unpinned.prefix($0)) } ?? unpinned)
+        return Sections(pinned: sorted.filter(\.isPinned), recent: sorted.filter { !$0.isPinned })
     }
 
     /// Chats under one date header.

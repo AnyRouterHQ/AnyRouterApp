@@ -32,13 +32,13 @@ struct ThreadListLogicTests {
         #expect(s.recent.map(\.title) == ["new", "old"])
     }
 
-    @Test func recentsStopAtTheSidebarLimitButPinnedAreAllKept() throws {
+    /// The iPad sidebar once stopped at ten and sent the rest to another screen.
+    @Test func everyChatIsListed() throws {
         let c = try makeContext()
         var all = (0..<15).map { thread(c, "chat \($0)", age: Double($0)) }
         all += (0..<12).map { thread(c, "pin \($0)", pinned: true, age: 1000 + Double($0)) }
         let s = ThreadListLogic.sections(from: all)
-        #expect(s.recent.count == ThreadListLogic.sidebarRecentLimit)
-        #expect(s.recent.first?.title == "chat 0", "the newest stay")
+        #expect(s.recent.count == 15)
         #expect(s.pinned.count == 12)
     }
 
@@ -51,7 +51,7 @@ struct ThreadListLogicTests {
         bot.agentID = "a"
         pinnedBot.agentID = "b"
         let all = [plain, bot, pinnedBot]
-        let sections = ThreadListLogic.sections(from: all, recentLimit: nil, includesBots: false)
+        let sections = ThreadListLogic.sections(from: all, includesBots: false)
         #expect(sections.pinned.isEmpty)
         #expect(sections.recent.map(\.title) == ["Trip to Lisbon"])
         #expect(ThreadListLogic.sections(from: [bot], includesBots: false).isEmpty, "the list then says there are no chats")
@@ -70,15 +70,6 @@ struct ThreadListLogicTests {
     @Test func renameTrimsTheProposedTitle() {
         #expect(ThreadListLogic.renamed("  ").isEmpty)
         #expect(ThreadListLogic.renamed(" New ") == "New")
-    }
-
-    @Test func theChatsTabListsEveryUnpinnedChatWhereTheSidebarStoppedAtTen() throws {
-        let c = try makeContext()
-        let all = (0..<15).map { thread(c, "chat \($0)", age: TimeInterval($0)) }
-        let sidebar = ThreadListLogic.sections(from: all)
-        let tab = ThreadListLogic.sections(from: all, recentLimit: nil)
-        #expect(sidebar.recent.count == ThreadListLogic.sidebarRecentLimit)
-        #expect(tab.recent.count == 15)
     }
 
     private var rowCalendar: Calendar {

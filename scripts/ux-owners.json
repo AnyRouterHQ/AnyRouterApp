@@ -40,7 +40,7 @@
     "Features/Threads/ChatListScreen.swift",
     "Features/Threads/ThreadRow.swift",
     "Features/Threads/ThreadSidebar.swift",
-    "Features/Threads/ThreadSearchScreen.swift"
+    "Features/Threads/ThreadSearchResults.swift"
    ]
   },
   {
