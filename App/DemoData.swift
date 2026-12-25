@@ -4,7 +4,8 @@ import SwiftData
 import UIKit
 
 /// Offline sample data for screenshots and UI tests. Active only with the launch argument `-ARDemoData YES`.
-/// Optional flags: `-ARDemoParts YES` (a reply with reasoning, tools, files, a subagent and a compacted history), `-ARDemoSources YES` (a markdown reply that cites five pages), `-ARReplyTextStep -2...3`, `-ARReplyFont serif|rounded`, `-ARDemoSignedOut YES`, `-ARDemoOnboarding YES`, `-ARDemoTools YES` (a thread with a web search step), `-ARAppearance light|dark`.
+/// Optional flags: `-ARDemoParts YES` (a reply with reasoning, tools, files, a subagent and a compacted history), `-ARDemoSources YES` (a markdown reply that cites five pages), `-ARReplyTextStep -2...3`, `-ARReplyFont serif|rounded`, `-ARDemoSignedOut YES`, `-ARDemoTools YES` (a thread with a web search step), `-ARAppearance light|dark`.
+/// `-ARDemoOnboarding YES`: a first launch where nothing can answer (signed out, no Apple Intelligence, no downloaded model).
 /// `-ARDemoKeepSettings YES` keeps settings from the previous launch, to test persistence.
 /// `-ARDemoMemories YES` seeds a few memories for Settings > Memory.
 /// `-ARDemoOffCatalog YES` puts a model the catalog dropped and an unfinished download in Local Models and Storage.
@@ -563,7 +564,6 @@ enum DemoData {
         let defaults = UserDefaults(suiteName: suite) ?? .standard
         if !UserDefaults.standard.bool(forKey: "ARDemoKeepSettings") { defaults.removePersistentDomain(forName: suite) }
         let settings = AppSettings(defaults: defaults)
-        settings.hasOnboarded = !onboarding
         settings.cloudSharingAccepted = !UserDefaults.standard.bool(forKey: "ARDemoAskCloudConsent")
         if UserDefaults.standard.object(forKey: "ARReplyTextStep") != nil {
             settings.replyTextStep = UserDefaults.standard.integer(forKey: "ARReplyTextStep")
@@ -583,7 +583,7 @@ enum DemoData {
         let cloud = onboarding ? [] : signedOut
             ? (cloudModels + [keyCloudModel]).map { var model = $0; model.isInstalled = false; return model }
             : cloudModels + [keyCloudModel] + extraCloudModels
-        registry.register(DemoEngine(source: .apple, models: [descriptor("apple/foundation", .apple, "Apple Intelligence")] + demoPCC))
+        registry.register(DemoEngine(source: .apple, models: [descriptor("apple/foundation", .apple, "Apple Intelligence", installed: !onboarding)] + demoPCC))
         registry.register(DemoEngine(source: .gguf, models: onboarding ? [] : installedLocal))
         let cloudEngine = DemoEngine(source: .anyrouter, models: cloud, listDelay: .seconds(cloudDelay))
         if approval {

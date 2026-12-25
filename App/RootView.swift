@@ -4,7 +4,6 @@ import SwiftUI
 struct RootView: View {
     @Environment(AppState.self) private var appState
     @State private var shell = ShellModel(selectedThreadID: DemoData.initialThreadID)
-    @State private var showsOnboarding = false
     @State private var storeNote = StoreOpening.takeNote()
     @Environment(\.scenePhase) private var scenePhase
     /// This window's id for the memory monitor, which unloads only when every window is in the background.
@@ -18,6 +17,8 @@ struct RootView: View {
             // with a photo or file card (quickLookPreview, fullScreenCover) the composer button turned system blue.
             .tint(ARPalette.tint)
             .haptic(.success, trigger: appState.hub.finishedDownloads)
+            // A model that finished while the chat was up can answer there at once.
+            .onChange(of: appState.hub.finishedDownloads) { Task { await appState.models.refresh() } }
             .overlay { VoiceReadyBanner() }
             .overlay { HeldVisitBanner() }
             // The banner opens the hub, so it has to be inside the shell. An overlay
@@ -58,18 +59,7 @@ struct RootView: View {
                 appState.memory.sceneClosed(sceneID)
                 OpenChatsStore.shared.window(sceneID, isActive: nil)
             }
-            .fullScreenCover(isPresented: $showsOnboarding) {
-                OnboardingScreen {
-                    appState.settings.hasOnboarded = true
-                    showsOnboarding = false
-                }
-                .environment(appState)
-                .environment(appState.models)
-            }
-            .onAppear {
-                showsOnboarding = !appState.settings.hasOnboarded
-                pickUpShare()
-            }
+            .onAppear { pickUpShare() }
             // The share extension opens `anyrouter://share` (a share waits in the App Group) or `anyrouter://ask?...`.
             .onOpenURL { url in
                 if let request = ShareImportLogic.request(for: url, presets: appState.presets) {
@@ -83,8 +73,7 @@ struct RootView: View {
             }
             .onChange(of: InboundChatMailbox.shared.pending?.id, initial: true) {
                 guard let request = InboundChatMailbox.shared.take() else { return }
-                // The first-launch pages stay up; the chat waits under them.
-                if showsOnboarding { shell.start(request) } else { VisitOpener(shell: shell).open(.request(request)) }
+                VisitOpener(shell: shell).open(.request(request))
             }
             .alert("Chat history", isPresented: Binding(get: { storeNote != nil }, set: { if !$0 { storeNote = nil } })) {
                 Button("OK", role: .cancel) {}

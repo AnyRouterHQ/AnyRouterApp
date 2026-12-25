@@ -146,8 +146,8 @@ struct PickerOrderGapTests {
         #expect(opening("anyrouter/openai/gpt-5") == .cloud)
         #expect(opening("apple/foundation") == .onDevice)
         #expect(opening("gguf/org/repo/file.gguf") == .local && opening("mlx/org/repo") == .local)
-        #expect(opening(nil) == .onDevice, "no model yet: the scope that needs no account and no download")
-        #expect(opening("unknown/model") == .onDevice)
+        #expect(opening(nil) == .cloud, "no model yet: the scope that starts with the sign-in row")
+        #expect(opening("unknown/model") == .cloud)
         #expect(opening("apple/foundation", allowsLocal: false) == .cloud, "a kind that runs only in the cloud")
     }
 

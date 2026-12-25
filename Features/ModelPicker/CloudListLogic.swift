@@ -22,11 +22,12 @@ enum PickerTab: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The scope that holds the model in use. With none, the models of the system: they need no account and no download.
+    /// The scope that holds the model in use. With none, nothing can answer yet, and
+    /// Cloud starts with the sign-in row.
     static func opening(currentID: String?, allowsLocal: Bool) -> PickerTab {
         guard allowsLocal else { return .cloud }
         let source = currentID.flatMap { $0.split(separator: "/").first }.flatMap { ModelSource(rawValue: String($0)) }
-        return source.map(of) ?? .onDevice
+        return source.map(of) ?? .cloud
     }
 }
 

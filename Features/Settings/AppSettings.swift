@@ -25,7 +25,6 @@ final class AppSettings {
         static let systemPrompt = "settings.systemPrompt"
         static let appearance = "settings.appearance"
         static let haptics = "settings.haptics"
-        static let onboarded = "settings.onboarded"
         static let showKeyboard = "settings.showKeyboardOnLaunch"
         static let shareDiagnostics = "settings.shareDiagnostics"
         static let cloudSharingAccepted = "settings.cloudSharingAccepted"
@@ -103,11 +102,6 @@ final class AppSettings {
     var haptics: Bool {
         get { access(keyPath: \.haptics); return defaults.object(forKey: Key.haptics) as? Bool ?? true }
         set { withMutation(keyPath: \.haptics) { defaults.set(newValue, forKey: Key.haptics) } }
-    }
-
-    var hasOnboarded: Bool {
-        get { access(keyPath: \.hasOnboarded); return defaults.bool(forKey: Key.onboarded) }
-        set { withMutation(keyPath: \.hasOnboarded) { defaults.set(newValue, forKey: Key.onboarded) } }
     }
 
     /// True while the one-time "Help improve AnyRouter?" alert should show. Not stored: it is set after the first good chat.

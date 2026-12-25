@@ -22,6 +22,24 @@ struct HomeTests {
         #expect(!local.contains("Qwen3"))
     }
 
+    @Test func theStartButtonsShowOnlyWhenNoModelCanAnswerAndThatIsKnown() {
+        var off = model("apple/foundation", .apple)
+        off.isInstalled = false
+        #expect(!HomeLogic.needsStart(hasModel: true, hasLoaded: true, models: []))
+        #expect(!HomeLogic.needsStart(hasModel: false, hasLoaded: false, models: []), "a launch does not flash them")
+        #expect(HomeLogic.needsStart(hasModel: false, hasLoaded: false, models: [off]), "a slow cloud list does not hold them back")
+        #expect(HomeLogic.needsStart(hasModel: false, hasLoaded: true, models: []))
+    }
+
+    @Test func theDownloadButtonNamesTheModelAndItsSizeWhenKnown() {
+        var descriptor = testModel(id: "gguf/org/repo/file.gguf", source: .gguf)
+        descriptor.sizeBytes = nil
+        var entry = LocalModelEntry(descriptor: descriptor, summary: "", tags: [], fit: .fits, isUserAdded: false)
+        #expect(HomeLogic.downloadTitle(entry) == "Download \(descriptor.shortName)")
+        entry.descriptor.sizeBytes = 700_000_000
+        #expect(HomeLogic.downloadTitle(entry).hasSuffix(")"))
+    }
+
     @Test func theThinkingSwitchShowsOnlyWhereItChangesTheAnswer() {
         let reasons: ModelCapabilities = [.chat, .reasoning]
         for id in [

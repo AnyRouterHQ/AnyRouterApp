@@ -38,7 +38,7 @@ sizes. The app lists families first, then the sizes of one family.
 | `contextLength`, `license` | Display and fit. |
 | `memory` | `{"fullKVBytesPerToken", "windowKVBytesPerToken", "windowTokens", "activeFraction", "lazyWeightBytes"}`. Written by the scripts from the model's own metadata: KV cache per token, sliding-window layers, expert share, and the embedding tables that mmap keeps out of RAM. The app's fit check uses it. |
 | `vision` | `{"mmprojFile", "mmprojSize", "imageSide", "optional"}`: the projector file in the same repo, its size, and the longest image side to feed it. The app downloads it with the model and the size accepts photos (llama.cpp `mtmd`). The family needs the `vision` tag. Add it with `--mmproj FILE --image-side 896`. With `"optional": true` (`--optional-projector`) the model downloads without it, the model's page offers "Add photo support" as a separate download, the size lists the vision capability only while the file is on disk, and the family needs no `vision` tag. |
-| `isOnboarding` | Offered first in onboarding when it fits the device. |
+| `isOnboarding` | Offered in the empty chat on a device that has no model yet, when it fits. |
 | `sampling` | GGUF only, optional: `{"temperature", "topP", "topK", "minP", "maxOutputTokens"}`. The publisher's sampling, used for this size in place of the app's settings, and a cap on one reply, thinking included. `topK` 0 and `minP` 0 turn those filters off. |
 | `platforms` | `["ios", "ipados"]`; omit for all. |
 | `createdAt`, `updatedAt` | `yyyy-MM-dd`. "Newest" sorts by them. |

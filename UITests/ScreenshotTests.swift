@@ -142,13 +142,11 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element.isHittable)
     }
 
-    func testOnboarding() {
+    /// A first launch with no model that can answer: the chat with its two ways to get one.
+    func testFirstLaunch() {
         forEachAppearance(extra: ["-ARDemoOnboarding", "YES"]) { app, appearance in
-            XCTAssertTrue(app.buttons["onboarding.continue"].waitForExistence(timeout: 15))
-            capture("onboarding", appearance)
-            app.buttons["onboarding.continue"].tap()
-            XCTAssertTrue(app.buttons["onboarding.signIn"].waitForExistence(timeout: 15))
-            capture("onboarding-signin", appearance)
+            XCTAssertTrue(app.buttons["home.start.sign-in"].waitForExistence(timeout: 15))
+            capture("first-launch", appearance)
         }
     }
 

@@ -260,6 +260,7 @@ struct ChatScreen: View {
 
 private struct ChatContent: View {
     @Environment(AppState.self) private var app
+    @Environment(ModelStore.self) private var models
     @Environment(ShellModel.self) private var shell
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var chat: ChatViewModel
@@ -325,7 +326,6 @@ private struct ChatContent: View {
         app.speaker.follow(messageID: last.id, text: last.content, isFinal: false, hub: app.voice)
     }
 
-
     /// With the keyboard up and the @ list open there is little room above the composer. The greeting then gives way
     /// (first the logo, then all of it) instead of pushing the composer under the keyboard.
     private var emptyState: some View {
@@ -373,6 +373,9 @@ private struct ChatContent: View {
                 .contentTransition(.opacity)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: tip)
                 .accessibilityIdentifier("home.subtitle")
+            if HomeLogic.needsStart(hasModel: chat.model != nil, hasLoaded: models.hasLoaded, models: models.models) {
+                HomeStart { chat.showError($0) }
+            }
             Spacer()
         }
     }

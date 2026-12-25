@@ -44,7 +44,7 @@ Status is what the last run on record showed. Dec 9 is nightly run 48293145387 o
 | [Attachments](./attachments.md) | flow `AttachmentTests`, `ChromeTests` | not in the Dec 9 run |
 | [Apps](./apps.md) | journey `apps`; `DecisionsTests`, `PaperTests`, `ExtractTests` | journey passed light and dark, failed large text on Dec 9 and Dec 12 (run 48938840579); a fix is pushed and not run |
 | [Artifacts](./artifacts.md) | flow `ArtifactsFlowTests` (saves screenshots) | not in the Dec 9 run |
-| [Account](./account.md) | journey `account`; flows `AccountCardTests`, `OnboardingTests` | journey passed light and dark (run 48938840579, Dec 12) |
+| [Account](./account.md) | journey `account`; flows `AccountCardTests`, `FirstLaunchTests` | journey passed light and dark (run 48938840579, Dec 12) |
 | [Reply parts](./reply-parts.md) | flows `ReplyPartsTests`, `ToolRowTests`, `ReplySheetsTests`, `ReplyFailureTests` | not in the Dec 9 run |
 | [Entry points](./entry-points.md) | flow `ShortcutsSettingsTests` for the Settings page only | system surfaces unreachable |
 

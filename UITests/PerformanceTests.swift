@@ -28,10 +28,8 @@ final class PerformanceTests: XCTestCase {
     }
 
     /// M1. The real launch path: real container, Keychain, background session. No demo data.
-    /// `-settings.onboarded YES` skips the onboarding cover so every iteration shows the chat.
     func testColdLaunch() {
         let app = XCUIApplication()
-        app.launchArguments = ["-settings.onboarded", "YES"]
         let metrics: [XCTMetric] = [
             XCTApplicationLaunchMetric(waitUntilResponsive: true),
             signpost("launch.container"), signpost("launch.engines"), signpost("launch.auth"), signpost("launch.hub"),
