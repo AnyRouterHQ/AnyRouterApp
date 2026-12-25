@@ -377,6 +377,7 @@ struct AgentStoreFixtureTests {
         #expect(run.scheduleID == "s" && run.dueAt == date && run.endedAt == later && run.messageID == messageID && run.isDirty)
         #expect(run.inputTokens == 90 && run.costUSD == 0.5 && run.summary == "All well." && run.status == .done)
         #expect(run.cutShort == 0 && !run.isTooLarge && run.channelRequestID == nil && run.agentTaskID == nil)
+        #expect(!run.isNothingNew)
         #expect(AgentStore(context: context).taskItems.map(\.id) == ["r"], "an old run is in Tasks")
         let schedule = try #require(try context.fetch(FetchDescriptor<AgentScheduleRecord>()).first)
         #expect(schedule.rule == .interval(minutes: 60) && schedule.lastRunAt == later && schedule.activeFrom == date)

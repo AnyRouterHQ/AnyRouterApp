@@ -24,6 +24,13 @@ enum AgentRunTextLogic {
         }
     }
 
+    static let nothingNew = "Nothing new"
+
+    /// The state in a row of a run list, where a scheduled run that found nothing says so.
+    static func rowState(of run: AgentInstanceRun) -> State {
+        run.isNothingNew && run.status == .done ? State(title: nothingNew, symbol: "moon.zzz") : state(run.status)
+    }
+
     /// To follow "Failed: ".
     static func shortReason(_ failure: AgentRunFailure) -> String {
         switch failure {

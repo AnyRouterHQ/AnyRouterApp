@@ -79,6 +79,25 @@ struct AgentRunnerTests {
         #expect(second.contains(AgentPromptLogic.scheduledRunNote), "each time, also when the chat has it already")
     }
 
+    @Test func aScheduledRunThatFoundNothingIsMarkedAndKept() async throws {
+        let rig = try await AgentRig([.text("By hand."), .call("nothing_new"), .text("Nothing to tell."), .text("News!")])
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        try await rig.runner.start(agent.id).task.value
+        #expect(rig.script.requests.last?.tools.contains { $0.name == "nothing_new" } == false, "only a schedule's run has it")
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        let quiet = try newestRun(of: agent, in: rig)
+        #expect(quiet.status == .done && quiet.isNothingNew && quiet.summary == "Nothing to tell.")
+        #expect(AgentRunTextLogic.rowState(of: quiet).title == "Nothing new")
+        #expect(rig.store.taskItems.first { $0.id == quiet.id }?.detail == "Nothing new")
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        let news = try newestRun(of: agent, in: rig)
+        #expect(news.status == .done && !news.isNothingNew && rig.store.runs(for: agent.id).count == 3)
+        #expect(AgentRunTextLogic.rowState(of: news) == AgentRunTextLogic.state(.done))
+    }
+
     @Test func aRunSaysWhyItCannotStart() async throws {
         let rig = try await AgentRig()
         await #expect(throws: AgentStoreError.notFound) { try await rig.runner.start("nobody") }

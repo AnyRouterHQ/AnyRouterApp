@@ -296,6 +296,7 @@ extension AgentStore {
             asksUser: task?.flag != nil && task?.flaggedReplyID == run.messageID)
         run.status = outcome.status
         run.failure = outcome.failure
+        run.isNothingNew = outcome.isNothingNew
         run.endedAt = now
         if let reply {
             run.summary = AgentRunOutcomeLogic.summary(of: reply.content)

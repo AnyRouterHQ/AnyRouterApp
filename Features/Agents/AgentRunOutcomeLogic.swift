@@ -4,12 +4,15 @@ import Foundation
 struct AgentRunOutcome: Equatable, Sendable {
     var status: AgentInstanceRunStatus
     var failure: AgentRunFailure?
+    var isNothingNew = false
 }
 
 enum AgentRunOutcomeLogic {
     /// The answer to a tool call past the agent's limit, for a model that runs its own tool loop.
     static let limitText = "This run has made all the tool calls it may make. Answer with what you have."
     static let summaryLength = 1_000
+    /// The tool with which a scheduled run says that there is nothing to tell.
+    static let nothingNewName = "nothing_new"
 
     /// `stopped` means that the user, or the deletion of the chat, ended the reply. Nil without a reply to read.
     /// `asksUser` means that the reply left a question or a result for the user to look at. The bot is told to end there, so
@@ -19,6 +22,8 @@ enum AgentRunOutcomeLogic {
         if let failure = reply?.failure { return AgentRunOutcome(status: .failed, failure: runFailure(failure.kind)) }
         if stopped { return AgentRunOutcome(status: .cancelled) }
         if asksUser { return AgentRunOutcome(status: .done) }
+        // The bot is told to end there, so a last word may be missing.
+        if let reply, foundNothing(reply) { return AgentRunOutcome(status: .done, isNothingNew: true) }
         guard let reply, !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return AgentRunOutcome(status: .failed, failure: .other)
         }
@@ -32,6 +37,13 @@ enum AgentRunOutcomeLogic {
             return AgentRunOutcome(status: .failed, failure: .other)
         }
         return AgentRunOutcome(status: .done)
+    }
+
+    /// The run said that there is nothing to tell, and nothing that it did failed.
+    @MainActor
+    private static func foundNothing(_ reply: MessageRecord) -> Bool {
+        let results = reply.toolSteps.compactMap(\.result)
+        return results.contains { $0.name == nothingNewName } && !results.contains(where: \.isError)
     }
 
     static func runFailure(_ kind: ReplyFailure.Kind) -> AgentRunFailure {

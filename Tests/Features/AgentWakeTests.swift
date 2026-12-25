@@ -73,6 +73,19 @@ struct AgentWakeLogicTests {
         #expect(plan.ready.count == AgentWakeLogic.notesLimit && plan.ready.first?.id == "agent-ready-s0")
     }
 
+    @Test func theNoteAfterARunSaysOnlyWhatThereIsToSee() {
+        func note(_ runs: [(AgentInstanceRunStatus, Bool)]) -> AgentNote? {
+            AgentWakeLogic.endNote("a", name: "News", of: runs.map { (status: $0.0, isNothingNew: $0.1) })
+        }
+        #expect(note([]) == nil)
+        #expect(note([(.done, true)]) == nil, "nothing new, no note")
+        #expect(note([(.waitingApproval, false), (.cancelled, false)]) == nil)
+        #expect(note([(.done, true), (.done, false)]) == AgentWakeLogic.doneNote("a", name: "News"))
+        let failed = note([(.done, false), (.failed, false)])
+        #expect(failed?.id == AgentWakeLogic.doneID("a") && failed?.title == "News")
+        #expect(failed?.body == "A scheduled run did not finish. Tap to see why.", "a locked screen shows no more than this")
+    }
+
     @Test func anAgentThatAsksIsToldApartFromOneThatIsDue() {
         let agent = AgentWakeLogic.Agent(id: "a", name: "Trip", schedules: [schedule("s", everyMinutes: 60)], isWaiting: true)
         let plan = AgentWakeLogic.plan(for: [agent], at: start.addingTimeInterval(3_700))
@@ -182,6 +195,20 @@ struct AgentWakeUpsTests {
         #expect(isDone && rig.store.runs(for: agent.id).map(\.summary) == ["One."])
         #expect(notifier.shown == [AgentWakeLogic.doneID(agent.id)], "nothing is left to start, and one note says that there is something to read")
         #expect(notifier.planned.values.map(\.date) == [rig.now + hour] && scheduler.next == rig.now + hour)
+    }
+
+    @Test func aRunWithNothingNewLeavesNoNoteAndAFailedOneDoes() async throws {
+        let rig = try await AgentRig([.call("nothing_new"), .text("Nothing."), .fail("boom")])
+        let wakeUps = makeWakeUps(for: rig)
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        _ = await wakeUps.run(in: .refresh)
+        #expect(rig.store.runs(for: agent.id).map(\.isNothingNew) == [true] && notifier.shown.isEmpty)
+        rig.now += hour
+        _ = await wakeUps.run(in: .refresh)
+        #expect(rig.store.runs(for: agent.id).first?.status == .failed)
+        #expect(notifier.shown == [AgentWakeLogic.doneID(agent.id)])
     }
 
     @Test func aRunThatHasToAskSaysSoOnce() async throws {

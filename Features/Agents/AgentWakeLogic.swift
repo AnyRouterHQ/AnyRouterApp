@@ -58,6 +58,17 @@ enum AgentWakeLogic {
         AgentNote(id: doneID(agentID), agentID: agentID, title: name, body: "Finished a scheduled run. Tap to read it.", isQuiet: true)
     }
 
+    /// What to say about the scheduled runs of a bot that ended while nobody watched: a failure before anything else, and
+    /// nothing when they found nothing to tell. A question has a note of its own.
+    static func endNote(_ agentID: String, name: String, of runs: [(status: AgentInstanceRunStatus, isNothingNew: Bool)]) -> AgentNote? {
+        if runs.contains(where: { $0.status == .failed }) {
+            return AgentNote(
+                id: doneID(agentID), agentID: agentID, title: name, body: "A scheduled run did not finish. Tap to see why.",
+                isQuiet: true)
+        }
+        return runs.contains { $0.status == .done && !$0.isNothingNew } ? doneNote(agentID, name: name) : nil
+    }
+
     static func isWaitingNote(_ id: String) -> Bool { id.hasPrefix(waitingPrefix) }
 
     /// The words stand on a locked screen, so they hold the agent's name and nothing that it was told to do.

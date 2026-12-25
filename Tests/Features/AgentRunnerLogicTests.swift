@@ -163,6 +163,30 @@ struct AgentRunOutcomeLogicTests {
         #expect(outcome(reply("Done", rounds: endless)) == limit)
     }
 
+    @Test func aRunIsQuietOnlyWhenItSaidSoAndNothingFailed() {
+        func step(_ name: String, isError: Bool = false) -> ToolStep {
+            ToolStep(
+                call: ToolCall(id: name, name: name, argumentsJSON: "{}"),
+                result: ToolResult(callID: name, name: name, text: "ok", isError: isError))
+        }
+        let quiet = AgentRunOutcome(status: .done, isNothingNew: true)
+        let silent = reply("")
+        silent.toolSteps = [step("look"), step(AgentRunOutcomeLogic.nothingNewName)]
+        #expect(outcome(silent) == quiet)
+        #expect(outcome(silent, stopped: true) == AgentRunOutcome(status: .cancelled))
+        let said = reply("Nothing new.")
+        #expect(outcome(said) == AgentRunOutcome(status: .done), "the words are not read for it")
+        said.toolSteps = [step("look", isError: true), step(AgentRunOutcomeLogic.nothingNewName)]
+        #expect(outcome(said) == AgentRunOutcome(status: .done), "something failed, so the user hears of the run")
+        let refused = reply("")
+        refused.toolSteps = [step(AgentRunOutcomeLogic.nothingNewName, isError: true)]
+        #expect(outcome(refused) == AgentRunOutcome(status: .failed, failure: .other))
+        let offline = reply("")
+        offline.toolSteps = [step(AgentRunOutcomeLogic.nothingNewName)]
+        offline.failure = ReplyFailure(kind: .offline, detail: "No connection")
+        #expect(outcome(offline) == AgentRunOutcome(status: .failed, failure: .offline))
+    }
+
     @Test func aQuestionForTheUserEndsARunWithoutALastWord() {
         func asking(_ reply: MessageRecord?, stopped: Bool = false) -> AgentRunOutcome {
             AgentRunOutcomeLogic.outcome(of: reply, stopped: stopped, maxToolRounds: 2, asksUser: true)

@@ -212,7 +212,7 @@ extension AgentStore {
         let detail: String? = switch state {
         case .needsApproval: question(of: run)
         case .failed: AgentRunTextLogic.shortReason(run.failure ?? .other)
-        default: run.summary
+        default: run.isNothingNew ? AgentRunTextLogic.nothingNew : run.summary
         }
         let name = botName(run.agentID)
         let scheduled = run.scheduleID.flatMap(schedule)?.title ?? ""

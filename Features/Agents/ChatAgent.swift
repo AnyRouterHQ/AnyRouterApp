@@ -64,7 +64,8 @@ struct ChatAgent {
     /// `startsTasks` is true for a reply to words that the user sent by hand. A run or a task starts no task, so none can go on
     /// making more.
     func host(
-        over base: (any ToolHost)?, model: any ChatModel, reply: MessageRecord, approver: (any ToolApproving)?, startsTasks: Bool = false
+        over base: (any ToolHost)?, model: any ChatModel, reply: MessageRecord, approver: (any ToolApproving)?, startsTasks: Bool = false,
+        isScheduled: Bool = false
     ) -> any ToolHost {
         let memory = AgentMemoryTools(store: store, agentID: id, reply: reply)
         let isSmall = ToolProfile.forModel(model.descriptor.source, contextLength: model.descriptor.contextLength).maxTools <= 4
@@ -79,6 +80,8 @@ struct ChatAgent {
         if work == nil, store.agent(id)?.status == .active {
             tools.append(PlanFollowUpTool(store: store, agentID: id, replyID: reply.id))
         }
+        // A reply that is written on after a relaunch has its run already.
+        if work == nil, isScheduled || store.run(writing: reply.id)?.trigger == .schedule { tools.append(NothingNewTool()) }
         var base = base
         if work != nil, toolNames == nil, let all = base { base = ReadOnlyToolHost(base: all) }
         // With `knowledge` the guard only looks at what leaves the device, which nothing here does.

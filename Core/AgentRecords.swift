@@ -157,6 +157,8 @@ enum AgentRunFailure: String, Codable, CaseIterable, Sendable {
     var channelRequestID: String?
     /// The task that this run is a turn of (`AgentTaskRecord.id`). AnyRouter gets the run without it. Local only.
     var agentTaskID: String?
+    /// A scheduled run that found nothing to tell the user. Local only.
+    var isNothingNew: Bool = false
 
     init(
         id: String = UUID().uuidString.lowercased(), agentID: String, trigger: AgentRunTrigger, scheduleID: String? = nil,

@@ -131,8 +131,10 @@ final class AgentWakeUps {
         let start = now()
         let hadWork = await runner.runDue(in: place)
         // Before the sync, which may bring runs of another device.
-        for agent in store.agents where store.runs(for: agent.id).contains(where: { $0.status == .done && $0.startedAt >= start }) {
-            notifier.show(AgentWakeLogic.doneNote(agent.id, name: agent.name))
+        for agent in store.agents {
+            let runs = store.runs(for: agent.id).filter { $0.trigger == .schedule && $0.startedAt >= start }
+            let ended = runs.map { (status: $0.status, isNothingNew: $0.isNothingNew) }
+            if let note = AgentWakeLogic.endNote(agent.id, name: agent.name, of: ended) { notifier.show(note) }
         }
         if hadWork, !runner.isExpired { await store.sync() }
         replan()

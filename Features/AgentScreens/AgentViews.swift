@@ -39,7 +39,7 @@ struct AgentRunRow: View {
     let run: AgentInstanceRun
 
     var body: some View {
-        let state = AgentRunTextLogic.state(run.status)
+        let state = AgentRunTextLogic.rowState(of: run)
         ListRow(title(state), subtitle: details) {
             Image(systemName: state.symbol).foregroundStyle(run.status == .failed ? Color.red : Color.secondary)
         }
