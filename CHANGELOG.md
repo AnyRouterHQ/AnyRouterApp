@@ -1,5 +1,49 @@
 # Changelog
 
+## [0.1.20](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.19...v0.1.20) (2026-12-25)
+
+
+### Features
+
+* **chat:** change the app by asking, behind a switch that is off ([09e5d4b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/09e5d4bee0340b1feb29c10d8d1473debfe99037))
+* **chat:** choose the mode, thinking and tools in one Mode menu ([173dc5b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/173dc5ba7f59eb5b248dbd99c157f7ebb5135351))
+* **chat:** make the Thinking switch change how the model answers ([de72b11](https://github.com/AnyRouterHQ/AnyRouterApp/commit/de72b11934692853eef5ed01eccbab7068d08cb6))
+* **chat:** run slash commands from the message field ([d0323df](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d0323df97aa4e7a34476624c8e8eb360a3c83e96))
+* **chat:** save who wrote a message ([13250c8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/13250c8cd7bbece833a6527677d766332eee9b3d))
+* **chat:** show a compaction as a note with Undo, and say when one comes next ([16b2329](https://github.com/AnyRouterHQ/AnyRouterApp/commit/16b232987f821a07dba0ab75c7752b379638517f))
+* **chat:** show what fills the context and take parts out ([cf6ed18](https://github.com/AnyRouterHQ/AnyRouterApp/commit/cf6ed1836a3ae7796363d9a3a9c5d500f682b510))
+* **ui:** show changes of the app in the reply, with Undo ([97f91f2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/97f91f2bdd1dac4eef4799be6534e535bed54238))
+
+
+### Bug Fixes
+
+* **app:** a tap keeps the keyboard that it opened ([4758d8b](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4758d8baf5dff33c954e57d27bc1cc919d87b7bd))
+* **app:** one tap is enough for Save in an alert and for a row under the keyboard ([4a134e5](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4a134e5fbc9f74062febb4ce250e9420ed064132))
+* **chat:** ask again for a change that waited when its chat is opened anew ([4cf3cb3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4cf3cb322a285eeab1df79f18e6929b344c96b65))
+* **chat:** ask before a change when a memory, a note or a skill holds words of others ([b20afe1](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b20afe1c4ae3b30002230e512c8a2b9a45707eab))
+* **chat:** dictated words are never a command, and a new chat saves its model at once ([9682bcc](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9682bcc652c50fecd76e33270a0766f69975e658))
+* **chat:** hold the space before a tool call for the next round ([c69da15](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c69da15da6c443238e91b41532af5b787a789c75))
+* **chat:** keep a no through the second try after a compaction ([ff629e4](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ff629e4287107917802d7e45ed222a4449990737))
+* **chat:** keep a tool call that a device model wrote inside its thinking ([689ba3d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/689ba3d90e3ca7a1cdffb771ad4ffbc786ebb1cc))
+* **chat:** keep the default model when one chat changes its own ([0a35c66](https://github.com/AnyRouterHQ/AnyRouterApp/commit/0a35c66d82dd9bdb90aa11adfbc206cd05e66825))
+* **chat:** say so when thinking used the whole reply ([2dfd8d4](https://github.com/AnyRouterHQ/AnyRouterApp/commit/2dfd8d490e3605ab76a20199c1b2560e1c974fe3))
+* **chat:** scroll to the note by its id and name the pick of the command list ([a4703e6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a4703e6e7eae08ab15c68893c60df3121eae7f46))
+* **chat:** show Context once the models of a restored chat are listed ([a40a6bf](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a40a6bf539585f1149123445429df0475f138998))
+* **ci:** hold a release while a TestFlight upload is still queued ([15553a6](https://github.com/AnyRouterHQ/AnyRouterApp/commit/15553a6086a76e519603c0bd236c790b583a6b84))
+* **ci:** point the UX owners map at the current bot screens ([3d7b82d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/3d7b82dae48ae1aef76f2a94751f0ef7dd69c048))
+* **core:** count the hidden code points of a paste ([549cd30](https://github.com/AnyRouterHQ/AnyRouterApp/commit/549cd3080b8414f2b0d3edef7f85c6e69a8f3e43))
+* **design:** make Settings icons, trace rows and row arrows easier to see ([7139f8f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/7139f8f31fb6938be671cc4f7f0cb83fe36b7e4e))
+* **design:** show all of a row's second line at large text sizes ([bd9dd42](https://github.com/AnyRouterHQ/AnyRouterApp/commit/bd9dd4247c73c97b874f1bb28f9f49fa46ec0018))
+* **ui:** show all six commands of the / list at once ([61f30bb](https://github.com/AnyRouterHQ/AnyRouterApp/commit/61f30bb2d30a1fb7c2384c02b911ad137b80c2ab))
+* **ui:** the language name of a code block is not a tap target ([82615b3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/82615b31b27d81f9be77d56713a35cf902f2b7c8))
+* **ui:** the language name of a code block is one element of 44 points ([76cf9ba](https://github.com/AnyRouterHQ/AnyRouterApp/commit/76cf9ba437e3580a6f95267ee045c491c0c41067))
+* **voice:** allowing speech recognition no longer crashes the app ([4899f9e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4899f9e4b10935d13d159fe5ad912e7e781ff4e8)), refs [#104](https://github.com/AnyRouterHQ/AnyRouterApp/issues/104)
+
+
+### Refactoring
+
+* **ui:** voice engine rows keep their own identifier ([d919559](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d919559cdd856ff18610431bd9171ea46fdf43fe))
+
 ## [0.1.19](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.18...v0.1.19) (2026-12-23)
 
 
