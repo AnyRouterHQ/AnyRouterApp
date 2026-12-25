@@ -150,9 +150,4 @@ struct ThreadListLogicTests {
         #expect(Set(groups.map(\.id)).count == groups.count, "the list draws each header once")
         #expect(ThreadListLogic.dateGroups(of: [], now: day(calendar, 10), calendar: calendar).isEmpty)
     }
-
-    @Test func anEmptyListSaysWhereArchivedChatsAre() {
-        #expect(ThreadListLogic.emptyMessage(hasArchived: true).contains("Search"))
-        #expect(!ThreadListLogic.emptyMessage(hasArchived: false).contains("Search"))
-    }
 }

@@ -137,6 +137,29 @@ struct ShellModelTests {
         #expect(shell.isSearchPresented)
     }
 
+    @Test func whereTheListHasTheSearchFieldTheCommandGoesToThatListFirst() {
+        let shell = ShellModel()
+        shell.layoutChanged(isRegular: false)
+        shell.selectedTab = .models
+        shell.isArchiveOpen = true
+        shell.presentSearch()
+        #expect(shell.isSearchPresented && shell.selectedTab == .chats)
+        #expect(!shell.isChatOpen && !shell.isArchiveOpen, "the list itself, not a page over it")
+        shell.layoutChanged(isRegular: true)
+        #expect(!shell.isSearchPresented, "the field does not come back as the sheet of the wide window")
+    }
+
+    @Test func aChatOfTheArchiveGoesBackToItAndANewChatDoesNot() {
+        let shell = ShellModel()
+        shell.layoutChanged(isRegular: false)
+        shell.isChatOpen = false
+        shell.isArchiveOpen = true
+        shell.openFromSearch(threadID: UUID())
+        #expect(shell.isChatOpen && shell.isArchiveOpen)
+        shell.newChat(closeSidebar: false)
+        #expect(shell.isChatOpen && !shell.isArchiveOpen)
+    }
+
     @Test func openingAThreadFromSearchClosesTheSearchAndTheDrawer() {
         let shell = ShellModel()
         let id = UUID()

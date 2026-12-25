@@ -16,7 +16,7 @@ final class SidebarTests: XCTestCase {
         for tab in ["Chats", "Bots", "Apps", "Models", "Settings"] {
             XCTAssertTrue(app.tabBars.buttons[tab].exists, "the \(tab) tab is in the tab bar")
         }
-        XCTAssertEqual(app.searchFields.count, 0, "the list has no inline search field")
+        XCTAssertTrue(app.searchFields["Search chats"].exists, "the search field is in the list")
     }
 
     func testSettingsEntryOpensSettings() {
@@ -60,12 +60,7 @@ final class SidebarTests: XCTestCase {
 
     func testSearchOpensWithEveryChat() {
         let app = launch()
-        let search = app.buttons["sidebar.search"]
-        app.revealSidebar(whenVisible: search)
-        XCTAssertGreaterThanOrEqual(search.frame.height, 44, "Search has a 44 pt target")
-        XCTAssertGreaterThanOrEqual(search.frame.width, 44, "Search has a 44 pt target")
-        search.tap()
-        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.openChatSearch().exists)
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Dinner with chickpeas")).firstMatch.waitForExistence(timeout: 5))
     }
 

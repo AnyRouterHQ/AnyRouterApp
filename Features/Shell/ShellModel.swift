@@ -11,6 +11,8 @@ final class ShellModel {
     /// The Chats tab shows the chat (true) or the chat list (false). It starts on the chat, so a launch and a return after
     /// time away still open the restored or the fresh chat; Back goes to the list.
     var isChatOpen = true
+    /// Archived chats stand on the chat list. A chat opened from there goes back to them.
+    var isArchiveOpen = false
     /// The pages of the Bots tab, and of the Bots sheet in a regular-width window. A bot's chat is one of them, only in the
     /// tab. The chat screen shows `selectedThreadID`, so it is open in the Chats tab or here, never in both.
     var agentPath: [AgentRoute] = []
@@ -102,6 +104,7 @@ final class ShellModel {
 
     func newChat(closeSidebar: Bool) {
         selectedThreadID = nil
+        isArchiveOpen = false
         showChat()
         routeSheet = nil
         if closeSidebar { isSidebarOpen = false }
@@ -162,6 +165,8 @@ final class ShellModel {
     func layoutChanged(isRegular: Bool) {
         guard hasSettingsTab == isRegular else { return }
         hasSettingsTab = !isRegular
+        // The field of one layout would come up as the sheet of the other.
+        isSearchPresented = false
         if isRegular {
             leaveBotChat()
         } else if routeSheet == .agents {
@@ -193,7 +198,16 @@ final class ShellModel {
         return decisionDraft
     }
 
-    func presentSearch() { isSearchPresented = true }
+    /// The search field of the chat list, so the compact root goes to that list first. An iPad window shows a sheet.
+    func presentSearch() {
+        if hasSettingsTab {
+            leaveBotChat()
+            selectedTab = .chats
+            isChatOpen = false
+            isArchiveOpen = false
+        }
+        isSearchPresented = true
+    }
 
     func presentExtract(seed: ExtractSeed?) {
         extractSeed = seed

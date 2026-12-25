@@ -61,11 +61,6 @@ enum ThreadListLogic {
         calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day!
     }
 
-    /// What the empty chat list says. Archived chats are not listed there, so it says where they are.
-    static func emptyMessage(hasArchived: Bool) -> String {
-        hasArchived ? String(localized: "Your archived chats are in Search.") : String(localized: "Your chats show up here.")
-    }
-
     /// The date on a chat row: the time today, "Yesterday", the weekday within the last week, else the day and month, with
     /// the year when it is another one. Under a "Yesterday" header (`dayIsInHeader`) the row shows the time.
     static func dateLabel(_ date: Date, now: Date, calendar: Calendar = .current, dayIsInHeader: Bool = false) -> String {

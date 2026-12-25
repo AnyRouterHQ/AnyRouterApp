@@ -11,8 +11,7 @@ final class DrawerJourney: JourneyCase {
             step("drawer-open")
             audit(app, "drawer")
 
-            app.buttons["sidebar.search"].tap()
-            let field = app.searchFields["Search chats"]
+            let field = app.openChatSearch()
             XCTAssertTrue(field.waitForExistence(timeout: 5), "search screen opens")
             XCTAssertTrue(app.keyboards.element.waitForExistence(timeout: 5), "the keyboard is up as soon as search opens")
             step("search-open")

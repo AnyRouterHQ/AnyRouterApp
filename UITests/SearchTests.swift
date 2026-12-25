@@ -1,7 +1,10 @@
+import UIKit
 import XCTest
 
 @MainActor
 final class SearchTests: XCTestCase {
+    private var isPhone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-ARDemoData", "YES"]
@@ -10,11 +13,8 @@ final class SearchTests: XCTestCase {
     }
 
     private func openSearch(_ app: XCUIApplication) -> XCUIElement {
-        let row = app.buttons["sidebar.search"]
-        app.revealSidebar(whenVisible: row)
-        row.tap()
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "the search screen opens")
+        let field = app.openChatSearch()
+        XCTAssertTrue(field.exists, "the search opens")
         return field
     }
 
@@ -26,7 +26,7 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard is up")
 
         // Only the rows of this screen: the chat list that it covers is in the tree too, with the same chats (verify-ui 51218726776).
-        let rows = app.collectionViews["search.list"].buttons
+        let rows = app.collectionViews[isPhone ? "chats.list" : "search.list"].buttons
         let other = rows.matching(NSPredicate(format: "label CONTAINS[c] %@", "Rust or Go")).firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 5), "every chat is listed before the search")
         field.typeText("lisbon")
@@ -35,12 +35,12 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         result.tap()
 
-        XCTAssertFalse(app.searchFields.firstMatch.waitForExistence(timeout: 2), "the search screen closes")
         let chat = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "relaxed 3 day plan")).firstMatch
         XCTAssertTrue(chat.waitForExistence(timeout: 10), "the chat shows the picked conversation")
     }
 
-    func testCloseButtonReturnsToTheSidebar() {
+    func testCloseButtonReturnsToTheSidebar() throws {
+        try XCTSkipIf(isPhone, "the iPhone list has the field itself, so there is no screen to close")
         let app = launch()
         _ = openSearch(app)
         // A toolbar Button(role: .close) drops its accessibility identifier; its label is "Close" (verify-ui 46166828054).
@@ -57,46 +57,11 @@ final class SearchTests: XCTestCase {
                       "the search screen is gone; Close buttons: \(closes)")
     }
 
-    /// On iPhone ending the search closes the screen (e743b2c, c62c662), so a scroll that puts the keyboard down must not
-    /// end it. iPhone only, like the rule: in an iPad sheet an inactive search field leaves the tree, so its absence
-    /// says nothing there (verify-ui 46225799425).
-    func testScrollingTheListKeepsTheScreen() throws {
-        let app = launch()
-        try skipUnlessCompact(app)
-        _ = openSearch(app)
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rust or Go")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.swipeUp()
-        sleep(1)
-        XCTAssertTrue(app.searchFields.firstMatch.exists, "the search screen is still there after a scroll")
-    }
-
-    func testRenameCancelledKeepsTheScreen() throws {
-        let app = launch()
-        try skipUnlessCompact(app)
-        _ = openSearch(app)
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Rust or Go")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        row.press(forDuration: 1.0)
-        let rename = app.buttons["Rename"]
-        XCTAssertTrue(rename.waitForExistence(timeout: 5), "the row's menu offers Rename")
-        rename.tap()
-        let cancel = app.alerts.buttons["Cancel"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "the Rename alert shows")
-        cancel.tap()
-        sleep(1)
-        XCTAssertTrue(app.searchFields.firstMatch.exists, "the search screen is still there after Rename, Cancel")
-    }
-
     func testNoMatchShowsTheSystemEmptyState() {
         let app = launch()
         let field = openSearch(app)
         field.typeText("qqqzzz")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No Results")).firstMatch.waitForExistence(timeout: 5))
-    }
-
-    private func skipUnlessCompact(_ app: XCUIApplication) throws {
-        if app.windows.firstMatch.frame.width > 600 { throw XCTSkip("the close-on-search-end rule is iPhone only") }
     }
 
     private func evidence(_ app: XCUIApplication, _ name: String) {

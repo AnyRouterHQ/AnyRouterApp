@@ -46,4 +46,20 @@ extension XCUIApplication {
         XCTAssertTrue(visible.waitForExistence(timeout: 5), "the sidebar did not show what the test needs")
         sleep(1)
     }
+
+    /// Opens the search of the chat list: the field in the list on iPhone, the search button of the column on iPad.
+    @discardableResult
+    func openChatSearch() -> XCUIElement {
+        let field = searchFields["Search chats"]
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            revealSidebar(whenVisible: field)
+            field.tap()
+        } else {
+            let button = buttons["sidebar.search"]
+            revealSidebar(whenVisible: button)
+            button.tap()
+        }
+        _ = field.waitForExistence(timeout: 10)
+        return field
+    }
 }

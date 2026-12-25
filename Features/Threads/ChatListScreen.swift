@@ -1,7 +1,7 @@
 import SwiftData
 import SwiftUI
 
-/// The root of the Chats tab: pinned chats, then the rest by date. Tapping a row opens the chat.
+/// The root of the Chats tab: a search field, pinned chats, then the rest by date. Tapping a row opens the chat.
 struct ChatListScreen: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.scenePhase) private var scenePhase
@@ -11,23 +11,37 @@ struct ChatListScreen: View {
     @State private var summaries = ThreadSummaries()
     /// Read again when the app comes back, so a list left open overnight does not still say "Today".
     @State private var now = Date.now
+    @State private var query = ""
+
+    private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
+        let results = isSearching ? ThreadSearchLogic.results(in: threads, query: query) : []
         let sections = ThreadListLogic.sections(from: threads, recentLimit: nil, includesBots: !AgentsEntry.isShown)
         List {
-            ThreadSections(sections: sections, now: now, summaries: summaries, editing: $editing) { id in
-                shell.select(threadID: id, closeSidebar: false)
+            if isSearching {
+                ThreadSearchResults(results: results, now: now, summaries: summaries, editing: $editing)
+            } else {
+                archivedRow
+                ThreadSections(sections: sections, now: now, summaries: summaries, editing: $editing) { id in
+                    shell.openFromSearch(threadID: id)
+                }
             }
         }
+        .listStyle(.plain)
+        .accessibilityIdentifier("chats.list")
         .overlay {
-            if sections.isEmpty { emptyState }
+            if isSearching {
+                if results.isEmpty { ContentUnavailableView.search(text: query) }
+            } else if sections.isEmpty {
+                emptyState
+            }
         }
         .navigationTitle("Chats")
+        .searchable(
+            text: $query, isPresented: Bindable(shell).isSearchPresented,
+            placement: .navigationBarDrawer(displayMode: .always), prompt: "Search chats")
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { shell.presentSearch() } label: { Label("Search chats", systemImage: "magnifyingglass") }
-                    .accessibilityIdentifier("sidebar.search")
-            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { shell.newChat(closeSidebar: false) } label: { Label("New chat", systemImage: "square.and.pencil") }
                     .accessibilityIdentifier("sidebar.compose")
@@ -35,14 +49,26 @@ struct ChatListScreen: View {
         }
         .threadEditingDialogs($editing)
         .onAppear { now = .now }
+        .onChange(of: shell.isSearchPresented) { _, presented in if !presented { query = "" } }
         .onChange(of: scenePhase) { if scenePhase == .active { now = .now } }
+    }
+
+    /// First, not after the last chat: in a long list nobody would find it there.
+    @ViewBuilder private var archivedRow: some View {
+        let count = ThreadListLogic.archived(from: threads).count
+        if count > 0 {
+            NavigationLink(value: ChatRoute.archived) {
+                Label("Archived chats", systemImage: "archivebox").badge(count)
+            }
+            .accessibilityIdentifier("chats.archived")
+        }
     }
 
     private var emptyState: some View {
         ContentUnavailableView {
             Label("No chats yet", systemImage: "bubble.left")
         } description: {
-            Text(ThreadListLogic.emptyMessage(hasArchived: threads.contains { $0.isListed && $0.isArchived }))
+            Text("Your chats show up here.")
         } actions: {
             Button { shell.newChat(closeSidebar: false) } label: { Text("New chat").prominentLabel() }
                 .buttonStyle(.borderedProminent)

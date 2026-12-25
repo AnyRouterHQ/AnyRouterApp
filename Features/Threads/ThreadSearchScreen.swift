@@ -3,9 +3,9 @@ import SwiftUI
 
 private enum SearchRoute: Hashable { case archived }
 
+/// The search of an iPad window, as a sheet. The iPhone searches in the chat list (`ChatListScreen`).
 struct ThreadSearchScreen: View {
     @Environment(ShellModel.self) private var shell
-    @Environment(\.horizontalSizeClass) private var sizeClass
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
 
     @State private var query = ""
@@ -13,8 +13,6 @@ struct ThreadSearchScreen: View {
     @State private var isSearching = false
     @State private var editing = ThreadEditing()
     @State private var summaries = ThreadSummaries()
-    /// Archived chats pushed over the list; ending the search on the way there must not close the screen.
-    @State private var path: [SearchRoute] = []
 
     private var archived: [ThreadRecord] { ThreadListLogic.archived(from: threads) }
     private var isBlank: Bool { query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -22,7 +20,7 @@ struct ThreadSearchScreen: View {
     var body: some View {
         let results = ThreadSearchLogic.results(in: threads, query: query)
         let all = ThreadListLogic.sections(from: threads, recentLimit: nil, includesBots: !AgentsEntry.isShown)
-        NavigationStack(path: $path) {
+        NavigationStack {
             List {
                 if isBlank {
                     ThreadSections(
@@ -33,11 +31,11 @@ struct ThreadSearchScreen: View {
                             NavigationLink(value: SearchRoute.archived) {
                                 Label("Archived chats", systemImage: "archivebox").badge(archived.count)
                             }
-                            .accessibilityIdentifier("search.archived")
+                            .accessibilityIdentifier("chats.archived")
                         }
                     }
                 } else {
-                    rows(results)
+                    ThreadSearchResults(results: results, now: .now, summaries: summaries, editing: $editing)
                 }
             }
             .listStyle(.plain)
@@ -61,19 +59,21 @@ struct ThreadSearchScreen: View {
             .navigationDestination(for: SearchRoute.self) { _ in ArchivedChatsScreen() }
         }
         .onAppear { isSearching = true }
-        // On iPhone, while the field is active the system shows its own × beside it in place of the toolbar, and that ×
-        // only ended the search; the screen took a second tap (verify-ui 46208709025, PNGs before and after). There,
-        // ending the search closes the screen (manager). Not in a regular-width sheet: on both iPads a scroll ended the
-        // search and closed the screen, and Archived chats broke (verify-ui 46222433788).
-        .onChange(of: isSearching) { _, active in
-            if !active && path.isEmpty && sizeClass == .compact { shell.isSearchPresented = false }
-        }
     }
+}
 
-    private func rows(_ results: [ThreadSearchLogic.Hit]) -> some View {
+/// The chats a typed search found, each with the text that matched.
+struct ThreadSearchResults: View {
+    let results: [ThreadSearchLogic.Hit]
+    let now: Date
+    let summaries: ThreadSummaries
+    @Binding var editing: ThreadEditing
+    @Environment(ShellModel.self) private var shell
+
+    var body: some View {
         ForEach(results) { hit in
             ThreadRowButton(row: ThreadRow(
-                thread: hit.thread, now: .now, summaries: summaries, snippet: hit.snippet, showsPin: true)) {
+                thread: hit.thread, now: now, summaries: summaries, snippet: hit.snippet, showsPin: true)) {
                 shell.openFromSearch(threadID: hit.thread.id)
             }
             .threadActions(hit.thread, editing: $editing)

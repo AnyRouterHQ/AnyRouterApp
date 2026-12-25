@@ -31,9 +31,8 @@ final class BotChatTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Chats"].waitForExistence(timeout: 10))
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Morning news")).firstMatch
         XCTAssertFalse(row.waitForExistence(timeout: 2), "the Bots tab lists it already")
-        app.buttons["sidebar.search"].tap()
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "the search screen opens")
+        let field = app.openChatSearch()
+        XCTAssertTrue(field.exists, "the list has a search field")
         field.typeText("Morning news")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "search finds the chat of a bot")
         XCTAssertTrue(app.words(of: row).contains("Bot"), "and says whose it is, not \(app.words(of: row))")

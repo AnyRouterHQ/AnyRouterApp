@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -23,11 +24,10 @@ final class ThreadMenuTests: XCTestCase {
         app.buttons["thread.menu.archive"].tap()
         XCTAssertTrue(XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: row).waitUntilFulfilled(), "the chat leaves the list")
 
-        let search = app.buttons["sidebar.search"]
-        app.revealSidebar(whenVisible: search)
-        search.tap()
-        let archived = app.descendants(matching: .any)["search.archived"]
-        XCTAssertTrue(archived.waitForExistence(timeout: 10), "View all ends with Archived chats")
+        // iPhone: the first row of the list. iPad: the last row of View all.
+        if UIDevice.current.userInterfaceIdiom == .pad { app.openChatSearch() }
+        let archived = app.descendants(matching: .any)["chats.archived"]
+        XCTAssertTrue(archived.waitForExistence(timeout: 10), "Archived chats has a row")
         archived.tap()
         // A row is a button whose label is the title; match the label on any element.
         let archivedRow = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", title)).firstMatch

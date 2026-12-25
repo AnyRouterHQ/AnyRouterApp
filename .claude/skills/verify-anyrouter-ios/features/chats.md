@@ -1,11 +1,11 @@
 # Chats
 
-The thread list. iPhone: the Chats tab, a plain list of Pinned and Recents with a search button and a compose button. iPad: the sidebar column with the same rows.
+The thread list. iPhone: the Chats tab, a plain list with a search field, Pinned and the rest by date, and a compose button. iPad: the sidebar column with the same rows.
 
 ## Sub-features
 
 - `chats-list` Pinned and Recents sections; rows are at least 44 pt tall and show a date.
-- `chats-search` `sidebar.search` opens a full-screen search with the keyboard up; typing filters; `Close` returns. View all ends with Archived chats (`search.archived`).
+- `chats-search` iPhone: the field `Search chats` in the list filters it. iPad: `sidebar.search` opens a sheet with the keyboard up; `Close` returns. Archived chats (`chats.archived`) is the first row on iPhone and the last row of View all on iPad.
 - `chats-open` tapping a row pushes the chat; `Chats` (the back button) returns to the list.
 - `chats-new` `sidebar.compose` starts a blank chat; the chat is listed after its first send.
 - `chats-context` More (`chat.more`) › Context (`chat.context`) opens the sheet with `context.heading` and a row for each part (`context.part.<part>`). Files and pages has `context.take-out` and `context.put-back`; `context.compact` compacts and closes the sheet (flow `ChatContextFlowTests`).
@@ -23,7 +23,7 @@ Preconditions:
 - Demo launch. `-ARDemoNoPins YES` removes the pinned chat.
 
 - **Open the list.** `openSidebar(app)`. `sidebar.compose` is on screen; `Explain Swift actors` and the pinned `Trip ideas for Lisbon` are listed.
-- **Search.** Tap `sidebar.search`. The search field `Search chats` is focused. Type `swift`: `Trip ideas for Lisbon` leaves, `Explain Swift actors` stays.
+- **Search.** `app.openChatSearch()`. The search field `Search chats` is focused. Type `swift`: `Trip ideas for Lisbon` leaves, `Explain Swift actors` stays.
 - **Open a chat.** Tap the `Explain Swift actors` result. The reply text `Key points:` is visible.
 - **New chat.** Tap `New chat` (`chat.new` inside a chat). `home.greeting` shows.
 - **Menu.** Flow `ThreadActionsTests`: long-press `Dinner with chickpeas`; Pin becomes Unpin, Rename shows the new name, Delete asks and Cancel keeps it. `ThreadMenuTests`: Archive moves it to Archived chats.

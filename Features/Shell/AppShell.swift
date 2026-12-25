@@ -23,16 +23,16 @@ struct AppShell: View {
         .sheet(isPresented: Bindable(shell).isExtractPresented) { ExtractSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isArtifactsPresented) { ArtifactsSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isPaperPresented) { PaperSheet().presentationSizing(.page) }
-        .fullScreenCover(isPresented: searchBinding(whenRegular: false)) { ThreadSearchScreen() }
-        .sheet(isPresented: searchBinding(whenRegular: true)) { ThreadSearchScreen().presentationSizing(.page) }
+        // The compact root searches in the chat list itself.
+        .sheet(isPresented: searchSheet) { ThreadSearchScreen().presentationSizing(.page) }
         .onChange(of: isRegular, initial: true) { shell.layoutChanged(isRegular: isRegular) }
         .onAppear { restoreSelection() }
         .onChange(of: shell.selectedThreadID) { _, id in storedThread = id?.uuidString ?? "" }
     }
 
-    private func searchBinding(whenRegular: Bool) -> Binding<Bool> {
+    private var searchSheet: Binding<Bool> {
         Binding(
-            get: { shell.isSearchPresented && isRegular == whenRegular },
+            get: { shell.isSearchPresented && isRegular },
             set: { if !$0 { shell.isSearchPresented = false } }
         )
     }
@@ -110,21 +110,30 @@ private struct PhoneShell: View {
     }
 }
 
-private enum ChatRoute: Hashable { case chat }
+/// The pages of the Chats tab: Archived chats over the list, and a chat over either.
+enum ChatRoute: Hashable { case archived, chat }
 
 private struct ChatsTab: View {
     @Environment(ShellModel.self) private var shell
 
     /// The chat is pushed while `isChatOpen`, so a launch lands in the chat and Back lands on the list.
     private var path: Binding<[ChatRoute]> {
-        Binding(get: { shell.isChatOpen ? [.chat] : [] }, set: { shell.isChatOpen = !$0.isEmpty })
+        Binding(
+            get: { (shell.isArchiveOpen ? [.archived] : []) + (shell.isChatOpen ? [.chat] : []) },
+            set: {
+                shell.isArchiveOpen = $0.contains(.archived)
+                shell.isChatOpen = $0.contains(.chat)
+            })
     }
 
     var body: some View {
         NavigationStack(path: path) {
             ChatListScreen()
-                .navigationDestination(for: ChatRoute.self) { _ in
-                    ChatDestination().toolbar(.hidden, for: .tabBar)
+                .navigationDestination(for: ChatRoute.self) { route in
+                    switch route {
+                    case .archived: ArchivedChatsScreen()
+                    case .chat: ChatDestination().toolbar(.hidden, for: .tabBar)
+                    }
                 }
         }
     }
