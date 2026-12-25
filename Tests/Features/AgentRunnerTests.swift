@@ -80,7 +80,7 @@ struct AgentRunnerTests {
     }
 
     @Test func aScheduledRunThatFoundNothingIsMarkedAndKept() async throws {
-        let rig = try await AgentRig([.text("By hand."), .call("nothing_new"), .text("Nothing to tell."), .text("News!")])
+        let rig = try await AgentRig([.text("By hand."), .call("nothing_new"), .text(""), .text("News!")])
         let agent = try rig.makeAgent()
         try rig.addHourlySchedule(to: agent)
         try await rig.runner.start(agent.id).task.value
@@ -88,7 +88,7 @@ struct AgentRunnerTests {
         rig.now += hour
         await rig.runner.runDue(in: .app)
         let quiet = try newestRun(of: agent, in: rig)
-        #expect(quiet.status == .done && quiet.isNothingNew && quiet.summary == "Nothing to tell.")
+        #expect(quiet.status == .done && quiet.isNothingNew && quiet.summary == nil)
         #expect(AgentRunTextLogic.rowState(of: quiet).title == "Nothing new")
         #expect(rig.store.taskItems.first { $0.id == quiet.id }?.detail == "Nothing new")
         rig.now += hour
@@ -96,6 +96,18 @@ struct AgentRunnerTests {
         let news = try newestRun(of: agent, in: rig)
         #expect(news.status == .done && !news.isNothingNew && rig.store.runs(for: agent.id).count == 3)
         #expect(AgentRunTextLogic.rowState(of: news) == AgentRunTextLogic.state(.done))
+    }
+
+    @Test(arguments: [("Should I send it?", ""), ("", "Should I send it?")])
+    func aScheduledRunWithAQuestionBesideTheCallIsNotQuiet(_ before: String, _ after: String) async throws {
+        let call = ToolCall(id: "c1", name: "nothing_new", argumentsJSON: "{}")
+        let rig = try await AgentRig([.parts([.text(before), .toolCall(call), .finish(reason: "tool_calls")]), .text(after)])
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        let run = try newestRun(of: agent, in: rig)
+        #expect(run.status == .done && !run.isNothingNew && run.summary == "Should I send it?")
     }
 
     @Test func aRunSaysWhyItCannotStart() async throws {

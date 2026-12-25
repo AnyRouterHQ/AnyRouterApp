@@ -163,38 +163,51 @@ struct AgentRunOutcomeLogicTests {
         #expect(outcome(reply("Done", rounds: endless)) == limit)
     }
 
-    @Test func aRunIsQuietOnlyWhenItSaidSoAndNothingFailed() {
-        func step(_ name: String, isError: Bool = false) -> ToolStep {
-            ToolStep(
-                call: ToolCall(id: name, name: name, argumentsJSON: "{}"),
-                result: ToolResult(callID: name, name: name, text: "ok", isError: isError))
-        }
+    private func step(_ name: String, isError: Bool = false) -> ToolStep {
+        ToolStep(
+            call: ToolCall(id: name, name: name, argumentsJSON: "{}"),
+            result: ToolResult(callID: name, name: name, text: "ok", isError: isError))
+    }
+
+    private func saidNothing(_ text: String, _ steps: [ToolStep]? = nil) -> AgentRunOutcome {
+        let message = reply(text)
+        message.toolSteps = steps ?? [step("look"), step(AgentRunOutcomeLogic.nothingNewName)]
+        return outcome(message)
+    }
+
+    @Test func aRunIsQuietOnlyWithTheCallAndNoWordOfItsOwn() {
         let quiet = AgentRunOutcome(status: .done, isNothingNew: true)
-        let silent = reply("")
-        silent.toolSteps = [step("look"), step(AgentRunOutcomeLogic.nothingNewName)]
-        #expect(outcome(silent) == quiet)
-        #expect(outcome(silent, stopped: true) == AgentRunOutcome(status: .cancelled))
-        let early = reply("Here is the news.")
-        early.toolSteps = [step(AgentRunOutcomeLogic.nothingNewName), step("look")]
-        #expect(outcome(early) == AgentRunOutcome(status: .done), "it went on to do more")
-        let beside = reply("Here is the news.")
-        beside.toolSteps = [step("look"), step(AgentRunOutcomeLogic.nothingNewName)]
-        beside.sentRounds = [
-            AgentRound(text: "", calls: beside.toolSteps.map(\.call), results: []),
-            AgentRound(text: "Here is the news.", calls: [], results: []),
-        ]
-        #expect(outcome(beside) == AgentRunOutcome(status: .done), "said before it saw what the other call found")
-        let said = reply("Nothing new.")
-        #expect(outcome(said) == AgentRunOutcome(status: .done), "the words are not read for it")
-        said.toolSteps = [step("look", isError: true), step(AgentRunOutcomeLogic.nothingNewName)]
-        #expect(outcome(said) == AgentRunOutcome(status: .done), "something failed, so the user hears of the run")
-        let refused = reply("")
-        refused.toolSteps = [step(AgentRunOutcomeLogic.nothingNewName, isError: true)]
-        #expect(outcome(refused) == AgentRunOutcome(status: .failed, failure: .other))
+        #expect(saidNothing("") == quiet && saidNothing(" \n ") == quiet)
+        #expect(saidNothing("Nothing new.") == AgentRunOutcome(status: .done), "also when the words say the same")
+        // The reply holds what was written before and after the call.
+        #expect(saidNothing("Should I send it?") == AgentRunOutcome(status: .done))
+        #expect(saidNothing("", [step("look")]) == AgentRunOutcome(status: .failed, failure: .other), "silence alone is no answer")
+        let nothingNew = AgentRunOutcomeLogic.nothingNewName
+        #expect(saidNothing("", [step(nothingNew), step("look")]) == AgentRunOutcome(status: .done), "it went on to do more")
+    }
+
+    @Test func aRunWhereSomethingFailedIsNeverQuiet() {
+        let nothingNew = AgentRunOutcomeLogic.nothingNewName
+        let failed = AgentRunOutcome(status: .failed, failure: .other)
+        #expect(saidNothing("", [step("look", isError: true), step(nothingNew)]) == failed)
+        #expect(saidNothing("", [step(nothingNew, isError: true)]) == failed)
         let offline = reply("")
-        offline.toolSteps = [step(AgentRunOutcomeLogic.nothingNewName)]
+        offline.toolSteps = [step(nothingNew)]
         offline.failure = ReplyFailure(kind: .offline, detail: "No connection")
         #expect(outcome(offline) == AgentRunOutcome(status: .failed, failure: .offline))
+        let stopped = reply("")
+        stopped.toolSteps = [step(nothingNew)]
+        #expect(outcome(stopped, stopped: true) == AgentRunOutcome(status: .cancelled))
+    }
+
+    /// With words, the call takes no tool round from the work.
+    @Test func sayingThatNothingIsNewIsNotWork() {
+        func round(_ name: String) -> AgentRound {
+            AgentRound(text: "", calls: [ToolCall(id: "c1", name: name, argumentsJSON: "{}")], results: [])
+        }
+        let answer = AgentRound(text: "News.", calls: [], results: [])
+        let rounds = [round("look"), round(AgentRunOutcomeLogic.nothingNewName), answer]
+        #expect(outcome(reply("News.", rounds: rounds)) == AgentRunOutcome(status: .done))
     }
 
     @Test func aQuestionForTheUserEndsARunWithoutALastWord() {

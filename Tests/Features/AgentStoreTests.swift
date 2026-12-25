@@ -638,7 +638,8 @@ struct AgentStoreTests {
         #expect(AgentRunnerLogic.manualPrompt
             == "Work on your goal now and take the clear next step. Then report the result, what is not done and what needs me.")
         #expect(AgentPromptLogic.scheduledRunNote
-            == "This message is a scheduled run and the user is away. Report only what is new since your last report, or what needs the user.")
+            == "This message is a scheduled run and the user is away. Report only what is new since your last report, or what needs the user. "
+            + "If there is neither, call nothing_new and write nothing.")
     }
 
     @Test func aBotKnowsItsSchedulesInAFewShortLines() {

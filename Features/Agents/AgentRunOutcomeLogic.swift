@@ -22,14 +22,17 @@ enum AgentRunOutcomeLogic {
         if let failure = reply?.failure { return AgentRunOutcome(status: .failed, failure: runFailure(failure.kind)) }
         if stopped { return AgentRunOutcome(status: .cancelled) }
         if asksUser { return AgentRunOutcome(status: .done) }
-        // The bot is told to end there, so a last word may be missing.
-        if let reply, foundNothing(reply) { return AgentRunOutcome(status: .done, isNothingNew: true) }
+        // The bot is told to write nothing then, so any word of its own makes this a run like every other. A call that was not
+        // the last one leaves the run done and not quiet, because the model went on after it.
+        if let reply, saidNothingNew(reply) {
+            return AgentRunOutcome(status: .done, isNothingNew: reply.toolSteps.last?.call.name == nothingNewName)
+        }
         guard let reply, !reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return AgentRunOutcome(status: .failed, failure: .other)
         }
         // The last round is the answer.
         let rounds = reply.sentRounds.dropLast()
-        let worked = rounds.count(where: { $0.calls.contains { $0.name != AgentTaskLogic.updateName } })
+        let worked = rounds.count(where: { $0.calls.contains { $0.name != AgentTaskLogic.updateName && $0.name != nothingNewName } })
         let usedAllRounds = !rounds.isEmpty && (worked >= maxToolRounds || rounds.count >= maxToolRounds + AgentTaskLogic.freeUpdates)
         let usedAllCalls = reply.toolSteps.contains { $0.result?.text == limitText }
         if usedAllRounds || usedAllCalls { return AgentRunOutcome(status: .failed, failure: .toolRoundLimit) }
@@ -39,16 +42,12 @@ enum AgentRunOutcomeLogic {
         return AgentRunOutcome(status: .done)
     }
 
-    /// The last thing the run did was to say that there is nothing to tell, and nothing that it did failed. A call made in the
-    /// same round as another does not count, because the model had not seen what the other one found.
+    /// It called the tool, wrote no word before or after, and nothing that it did failed.
     @MainActor
-    private static func foundNothing(_ reply: MessageRecord) -> Bool {
-        let steps = reply.toolSteps
-        guard let last = steps.last?.result, last.name == nothingNewName else { return false }
-        let isBeside = reply.sentRounds.contains { round in
-            round.calls.count > 1 && round.calls.contains { $0.name == nothingNewName }
-        }
-        return !isBeside && !steps.contains { $0.result?.isError == true }
+    private static func saidNothingNew(_ reply: MessageRecord) -> Bool {
+        reply.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && reply.toolSteps.contains { $0.result?.name == nothingNewName }
+            && !reply.toolSteps.contains { $0.result?.isError == true }
     }
 
     static func runFailure(_ kind: ReplyFailure.Kind) -> AgentRunFailure {

@@ -198,7 +198,7 @@ struct AgentWakeUpsTests {
     }
 
     @Test func aRunWithNothingNewLeavesNoNoteAndAFailedOneDoes() async throws {
-        let rig = try await AgentRig([.call("nothing_new"), .text("Nothing."), .fail("boom")])
+        let rig = try await AgentRig([.call("nothing_new"), .text(""), .fail("boom")])
         let wakeUps = makeWakeUps(for: rig)
         let agent = try rig.makeAgent()
         try rig.addHourlySchedule(to: agent)
