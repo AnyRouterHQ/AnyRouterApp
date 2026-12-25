@@ -156,9 +156,7 @@ extension AgentStore {
         guard let messageID = run.messageID else { return }
         if let reply = message(messageID) { revertMemory(of: reply) }
         // The next try plans it again, under the id of its own reply.
-        if let planned = schedule(AgentFollowUpLogic.id(for: messageID)), planned.deletedAt == nil {
-            try deleteSchedule(planned, now: now)
-        }
+        try dropFollowUp(plannedBy: messageID, now: now)
         try change { context in
             settle(run, stopped: true, now)
             for saved in stored(AgentRunRecord.self) where saved.messageID == messageID { context.delete(saved) }

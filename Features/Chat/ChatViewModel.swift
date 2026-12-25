@@ -774,6 +774,7 @@ final class ChatViewModel {
             memory = last.memoryUpdates
             made = AppChangeLogic.kept(last.appControl)
             replaced = last.id
+            try? agents?.dropFollowUp(plannedBy: last.id)
             remove(last)
         }
         guard messages.last?.role == .user else { return nil }

@@ -114,7 +114,7 @@ struct AgentFollowUpTests {
         _ = try plan(rig, agent)
     }
 
-    @Test func aFollowUpThatHadItsTimeMakesRoomAndGoes() async throws {
+    @Test func aFollowUpThatHadItsTimeStaysForADayAndIsNotOpen() async throws {
         let rig = try await AgentRig()
         let agent = try rig.makeAgent()
         for _ in 0..<AgentFollowUpLogic.mostOpen { _ = try plan(rig, agent) }
@@ -122,7 +122,11 @@ struct AgentFollowUpTests {
         rig.now += 3_600
         for schedule in rig.store.schedules(for: agent.id) { schedule.lastRunAt = rig.now }
         _ = try plan(rig, agent)
-        #expect(rig.store.schedules(for: agent.id).count == 1 && !ids.contains(rig.store.schedules(for: agent.id)[0].id))
+        #expect(rig.store.schedules(for: agent.id).count == AgentFollowUpLogic.mostOpen + 1, "another device may still run them")
+        rig.now += AgentFollowUpLogic.keptAfter
+        try rig.store.pruneFollowUps(of: agent.id, now: rig.now)
+        let left = rig.store.schedules(for: agent.id).map(\.id)
+        #expect(left.count == 1 && !ids.contains(left[0]))
     }
 
     @Test func theUsersSchedulesStillHaveRoomWhenFollowUpsAreSpent() async throws {
@@ -217,6 +221,12 @@ struct AgentFollowUpTests {
         let agent = try rig.makeAgent()
         try rig.addHourlySchedule(to: agent)
         _ = try plan(rig, agent)
+        _ = try plan(rig, agent)
+        // The user makes one of them repeat.
+        let changed = try #require(rig.store.schedules(for: agent.id).first { $0.isPlannedByBot })
+        var draft = try #require(AgentScheduleDraft(changed))
+        draft.rule = .interval(minutes: 60)
+        try rig.store.updateSchedule(changed, with: draft, now: rig.now)
         let copy = try rig.store.duplicate(agent.id, now: rig.now)
         #expect(rig.store.schedules(for: copy.id).map(\.prompt) == ["Look for news"])
     }
@@ -256,6 +266,21 @@ struct AgentFollowUpTests {
         #expect(OutsideText.wasRead(in: thread))
     }
 
+    @Test func aReplyThatIsMadeAgainLeavesOneFollowUp() async throws {
+        let rig = try await AgentRig([followUp(), .text("Planned."), followUp(id: "c2"), .text("Planned again.")])
+        let agent = try rig.makeAgent()
+        let chat = try rig.openChat(of: agent)
+        chat.input = "Keep an eye on it"
+        chat.send()
+        await chat.finishReplying()
+        let first = rig.store.schedules(for: agent.id).map(\.id)
+        #expect(first.count == 1)
+        chat.regenerate()
+        await chat.finishReplying()
+        let second = rig.store.schedules(for: agent.id).map(\.id)
+        #expect(second.count == 1 && second != first)
+    }
+
     // MARK: - Saved bots
 
     @Test func aSavedBotKeepsASpentFollowUpUntilItsRunIsOnAnyRouter() async throws {
@@ -270,6 +295,7 @@ struct AgentFollowUpTests {
         await rig.runner.runDue(in: .app)
         let run = try #require(rig.store.runs(for: agent.id).first)
         #expect(run.status == .done && run.isDirty)
+        rig.now += AgentFollowUpLogic.keptAfter
         run.isOnServer = false
         try rig.store.pruneFollowUps(of: agent.id, now: rig.now)
         #expect(rig.store.schedules(for: agent.id).map(\.id) == [planned.id])

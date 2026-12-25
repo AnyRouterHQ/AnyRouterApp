@@ -9,6 +9,8 @@ enum AgentFollowUpLogic {
     static let leastDelay: TimeInterval = 15 * 60
     static let mostDelay: TimeInterval = 30 * 86_400
     static let promptLength = 500
+    /// How long after its time a follow-up stays.
+    static let keptAfter: TimeInterval = 86_400
 
     /// The first block of the id. With version 8, which is free for an app's own use, no other schedule has such an id.
     private static let mark = "f0110f00-"

@@ -27,14 +27,28 @@ extension AgentStore {
         return "Planned for \(AgentFollowUpLogic.text(order.date, timeZone: timeZone)). The user sees it in this bot's schedules."
     }
 
-    /// Removes the follow-ups that have had their time, so they do not use up the bot's schedules. One whose run is not over,
-    /// or has not reached AnyRouter, stays: AnyRouter takes no run of a schedule that is gone.
+    /// A reply that is gone takes the follow-up that it planned with it, so what takes its place plans at most one. One that
+    /// has had its time stays for its run, and one that the user made repeat is the user's.
+    func dropFollowUp(plannedBy replyID: UUID, now: Date = Date()) throws {
+        guard let planned = schedule(AgentFollowUpLogic.id(for: replyID)), planned.deletedAt == nil, planned.isPlannedByBot,
+            !planned.isSpentFollowUp(at: now)
+        else { return }
+        try deleteSchedule(planned, now: now)
+    }
+
+    /// Removes the follow-ups that have had their time, so they do not use up the bot's schedules. One stays for a day after
+    /// its time, because another device may still run it, and goes sooner only when the bot has no room left. One whose run is
+    /// not over, or has not reached AnyRouter, always stays: AnyRouter takes no run of a schedule that is gone.
     func pruneFollowUps(of agentID: String, now: Date = Date()) throws {
         let isSaved = agent(agentID)?.setup.sync == true
         let runs = fetch(#Predicate<AgentInstanceRun> { $0.agentID == agentID }, by: SortDescriptor(\.startedAt))
         let held = Set(runs.filter { !$0.status.isFinal || (isSaved && !$0.isOnServer && $0.isDirty) }.compactMap(\.scheduleID))
+        let dayAgo = now.addingTimeInterval(-AgentFollowUpLogic.keptAfter)
+        var count = schedules(for: agentID).count
         for schedule in schedules(for: agentID) where schedule.isSpentFollowUp(at: now) && !held.contains(schedule.id) {
+            guard schedule.hasPassed(at: dayAgo) || count >= AgentLimits.schedules else { continue }
             try deleteSchedule(schedule, now: now)
+            count -= 1
         }
     }
 }

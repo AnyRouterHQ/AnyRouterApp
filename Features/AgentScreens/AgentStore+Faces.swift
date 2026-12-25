@@ -44,8 +44,9 @@ extension AgentStore {
         // The copy belongs to whoever makes it.
         draft.setup.sync = original.setup.sync && isSignedIn() && !belongsToAnotherAccount(id)
         let copy = try create(draft, now: now)
-        // What the bot planned for itself belongs to the chat it was planned in, so the copy does not get it.
-        let chosen = schedules(for: id).filter { !$0.isPlannedByBot }
+        // What the bot planned for itself belongs to the chat it was planned in, so the copy does not get it. Also not after the
+        // user made it repeat: a copy would lose the mark, and its words would count as the user's.
+        let chosen = schedules(for: id).filter { !AgentFollowUpLogic.isFollowUp($0.id) }
         for var schedule in chosen.compactMap({ AgentScheduleDraft($0) }) where schedule.rule.isValid(now: now) {
             schedule.isEnabled = false
             try addSchedule(schedule, for: copy.id, now: now)
