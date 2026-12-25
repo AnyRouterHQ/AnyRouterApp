@@ -134,7 +134,8 @@ struct AgentFollowUpTests {
         rig.now += 3_600
         for schedule in rig.store.schedules(for: agent.id) where schedule.isPlannedByBot { schedule.lastRunAt = rig.now }
         _ = try rig.addHourlySchedule(to: agent)
-        #expect(!rig.store.schedules(for: agent.id).contains(where: \.isPlannedByBot))
+        let isStillThere = rig.store.schedules(for: agent.id).contains(where: \.isPlannedByBot)
+        #expect(!isStillThere)
     }
 
     @Test func onlyWhatRanOrPassedSwitchedOffIsSpent() {
@@ -204,7 +205,8 @@ struct AgentFollowUpTests {
         rig.runner.expire()
         _ = await pass.value
         #expect(try rig.chatMessages(of: agent).isEmpty)
-        #expect(!rig.store.schedules(for: agent.id).contains(where: \.isPlannedByBot))
+        let isStillThere = rig.store.schedules(for: agent.id).contains(where: \.isPlannedByBot)
+        #expect(!isStillThere)
     }
 
     @Test func aCopyOfABotGetsNoneOfWhatTheBotPlanned() async throws {
