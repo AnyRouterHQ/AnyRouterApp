@@ -329,6 +329,18 @@ struct ShellModelTests {
         #expect(shell.isModelPickerPresented, "a bot's chat is a chat too")
     }
 
+    @Test(arguments: [true, false])
+    func chooseModelOnTheChatsTab(isChatOpen: Bool) {
+        let shell = ShellModel()
+        shell.hasSettingsTab = true
+        shell.selectedTab = .chats
+        shell.isChatOpen = isChatOpen
+        shell.chooseModel()
+        #expect(shell.isModelPickerPresented == isChatOpen, "the picker hangs on the chat, so the list opens the chat first")
+        let asked = shell.takeChooseModelRequest()
+        #expect(asked == !isChatOpen && shell.selectedTab == .chats && shell.isChatOpen)
+    }
+
     @Test func chooseModelWaitsForNoSheet() {
         let shell = ShellModel()
         shell.open(.artifacts)

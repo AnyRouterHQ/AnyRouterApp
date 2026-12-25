@@ -135,6 +135,7 @@ struct CloudConsentLogicTests {
         #expect(vm.messages.count == 2 && vm.queue.items.map(\.text) == ["two"], "it stays in the queue")
         try allow(receiver, in: vm)
         #expect(await waitUntil { vm.messages.count == 4 && vm.phase == .idle })
+        try #require(vm.messages.count > 2)
         #expect(vm.messages[2].content == "two" && vm.queue.isEmpty)
     }
 

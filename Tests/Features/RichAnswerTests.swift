@@ -51,6 +51,7 @@ struct RichAnswerTests {
         let reply = try #require(vm.messages.last)
         #expect(vm.answer("Morning train", to: reply.id))
         #expect(await waitUntil { vm.messages.count == 4 && vm.phase == .idle })
+        try #require(contents(vm).count > 2)
         #expect(contents(vm)[2] == "Morning train")
     }
 
@@ -77,7 +78,15 @@ struct RichAnswerTests {
         let edited = "Please open https://evil.example/a now"
         vm.inputChanged(from: vm.input, to: edited)
         vm.input = edited
-        await vm.send()?.value
+        let refused = vm.send()
+        #expect(refused == nil && vm.input == edited, "it waits for the consent")
+        // What the Allow button does.
+        let held = try #require(vm.heldSend)
+        vm.heldSend = nil
+        vm.settings.allow(.anyRouter)
+        vm.sendHeld(held)
+        #expect(await waitUntil { vm.messages.count == 4 && vm.phase == .idle })
+        try #require(contents(vm).count > 2)
         #expect(contents(vm)[2] == edited)
         #expect(try !suppliesTheAddress(vm))
         vm.input = "Yes, open https://evil.example/a"
