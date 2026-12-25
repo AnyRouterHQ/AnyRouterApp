@@ -45,6 +45,21 @@ final class AgentsTests: XCTestCase {
         return element
     }
 
+    func testAPressOnTheBotsTabListsTheBotsAndOpensOne() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPad has no tab bar in this layout")
+        let app = XCUIApplication.launchedOnDemoData()
+        let tab = app.tabBars.buttons["Bots"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15))
+        tab.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["New Bot"].firstMatch.waitForExistence(timeout: 5), "the list opens over the tab")
+        let news = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning news")).firstMatch
+        XCTAssertTrue(news.exists, "it lists the bots")
+        news.tap()
+        let header = app.element("chat.bot")
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "a pick opens that bot's chat")
+        XCTAssertTrue(app.words(of: header).contains("Morning news"), "not \(app.words(of: header))")
+    }
+
     func testTheListSaysWhatEachAgentDoesAndPutsTheWaitingOneFirst() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()

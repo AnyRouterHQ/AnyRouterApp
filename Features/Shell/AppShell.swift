@@ -119,6 +119,7 @@ private struct PhoneShell: View {
                 }
             }
         }
+        .background { if AgentsEntry.isShown { BotsTabMenuHost() } }
         .onChange(of: shell.sidebarToggleRequest) { shell.toggleChatAndList() }
         .task(id: app.account.state) {
             if app.account.state.isSignedIn, app.account.summary == nil { await app.account.refreshSummary() }
