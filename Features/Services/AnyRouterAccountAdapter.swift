@@ -10,6 +10,8 @@ final class AnyRouterAccountAdapter: AccountService {
     /// Where the last summary waits for the next launch. Never the token.
     @ObservationIgnored private let cache: UserDefaults?
     private(set) var summary: AccountSummary?
+    /// A sign-in on top of another one ended in a different account, or in one that cannot be told apart from it.
+    @ObservationIgnored var onAccountChange: (@MainActor () -> Void)?
 
     static let summaryCacheKey = "account.summaryCache"
 
@@ -53,8 +55,10 @@ final class AnyRouterAccountAdapter: AccountService {
         guard isNew else { return telemetry.track(.signInFail(reason: "cancelled")) }
         telemetry.track(.signInOK)
         // It may be another account.
+        let before = summary?.email
         forgetSignedInData()
         await refreshSummary()
+        if before == nil || summary?.email != before { onAccountChange?() }
     }
 
     private func throwFailure() throws {

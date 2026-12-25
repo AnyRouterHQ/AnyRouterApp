@@ -46,6 +46,8 @@ final class ClerkSigner: OAuthSigning {
     private let clerk: any ClerkSessioning
     private let keys: any KeyMinting
     private let store: any AuthTokenStore
+    /// Tells a key that arrives late that the user has signed out since it was asked for.
+    private var signOuts = 0
     private let log = Logger(subsystem: "oneni.anyr.app", category: "auth")
 
     init(clerk: any ClerkSessioning, keys: any KeyMinting, store: any AuthTokenStore) {
@@ -64,21 +66,34 @@ final class ClerkSigner: OAuthSigning {
     }
 
     /// A session that is still here is one the server refused: it would skip the sheet and be refused again.
-    func signInAgain() async throws -> IssuedToken {
+    func signInAgain(save: @MainActor (IssuedToken) -> Bool) async throws {
         if await clerk.hasSession() { await clerk.signOut() }
         guard await clerk.presentSignIn(mode: .signIn) else { throw ClerkSignInFailure.cancelled }
-        let old = store.keyHash()
-        let issued: IssuedToken
+        let signOutsBefore = signOuts
+        let bearer: String, minted: MintedKey
         do {
-            issued = try await mintKey()
+            bearer = try await clerk.sessionToken()
+            minted = try await keys.mint(bearer: bearer)
         } catch {
             // The old key stays, so a session that may be of another account must not stay beside it: bots would sync to it.
-            await clerk.signOut()
+            // After a sign-out it is gone already, and a session that is here now is of a newer sign-in.
+            if signOuts == signOutsBefore { await clerk.signOut() }
             throw error
         }
+        guard signOuts == signOutsBefore else {
+            // The user signed out while the key was on its way, so it must not sign them in again.
+            try? await keys.revoke(hash: minted.hash, bearer: bearer)
+            throw ClerkSignInFailure.cancelled
+        }
+        let old = store.keyHash()
+        guard save(IssuedToken(accessToken: minted.key, expiresAt: minted.expiresAt)) else {
+            await clerk.signOut()
+            try? await keys.revoke(hash: minted.hash, bearer: bearer)
+            throw ClerkSignInFailure.message(AnyRouterAuth.keychainRefusedText)
+        }
+        store.saveKeyHash(minted.hash)
         // Not to leave a key behind: an account may hold only a few. One of another account is refused, and expires.
-        if let old, let bearer = try? await clerk.sessionToken() { try? await keys.revoke(hash: old, bearer: bearer) }
-        return issued
+        if let old { try? await keys.revoke(hash: old, bearer: bearer) }
     }
 
     func renew() async throws -> IssuedToken? {
@@ -96,6 +111,7 @@ final class ClerkSigner: OAuthSigning {
     }
 
     func signOut() async {
+        signOuts += 1
         // A key from the browser sign-in has no hash, and without a session there is no Bearer to revoke with.
         if let hash = store.keyHash(), await clerk.hasSession() {
             do {

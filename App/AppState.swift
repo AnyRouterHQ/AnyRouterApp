@@ -214,6 +214,11 @@ final class AppState {
                 modelStore.forgetCloudList()
             }
         }
+        // The cloud list is what one account may use, so another one starts from its own.
+        accountAdapter.onAccountChange = { [modelStore] in
+            modelStore.forgetCloudList()
+            Task { await modelStore.refresh() }
+        }
         if auth.isSignedIn { _ = integrations.accountChanged(signedIn: true) }
         let anyRouter = auth.makeEngine()
         registry.register(anyRouter)

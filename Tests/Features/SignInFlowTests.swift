@@ -5,9 +5,14 @@ import Testing
 private final class MemoryTokenStore: AuthTokenStore, @unchecked Sendable {
     private let lock = NSLock()
     private var stored: String?
+    private let refused: String?
+    init(refused: String? = nil) { self.refused = refused }
     func token() -> String? { lock.withLock { stored } }
     func expiresAt() -> Date? { nil }
-    func save(token: String, expiresAt: Date?) -> Bool { lock.withLock { stored = token }; return true }
+    func save(token: String, expiresAt: Date?) -> Bool {
+        lock.withLock { stored = token == refused ? nil : token }
+        return token != refused
+    }
     func clear() { lock.withLock { stored = nil } }
 }
 
@@ -62,6 +67,36 @@ struct AccountSignUpTests {
         browser.result = .failure(OAuthClient.Failure.busy)
         await #expect(throws: AnyRouterAccountAdapter.SignInFailed.self) { try await account.signInAgain() }
         #expect(account.state.isSignedIn, "the account stays")
+    }
+
+    /// The cloud list of the account before stayed after a sign-in as somebody else.
+    @Test func onlyAnotherAccountCountsAsAChange() async throws {
+        let browser = StubBrowser(.success(IssuedToken(accessToken: "ada", expiresAt: nil)))
+        let account = AnyRouterAccountAdapter(
+            auth: AnyRouterAuth(store: MemoryTokenStore(), client: browser),
+            loader: AccountSummaryLoader(fetch: { request in
+                let name = request.value(forHTTPHeaderField: "Authorization")?.dropFirst("Bearer ".count) ?? ""
+                return (Data(#"{"email":"\#(name)@example.com"}"#.utf8), 200)
+            }))
+        var changes = 0
+        account.onAccountChange = { changes += 1 }
+        try await account.signIn()
+        await account.refreshSummary()
+        try await account.signInAgain()
+        #expect(changes == 0 && account.summary?.email == "ada@example.com", "the same account keeps its list")
+        browser.result = .success(IssuedToken(accessToken: "bob", expiresAt: nil))
+        try await account.signInAgain()
+        #expect(changes == 1 && account.summary?.email == "bob@example.com")
+    }
+
+    @Test func aBrowserKeyThatCannotBeSavedLeavesTheOldOne() async throws {
+        let browser = StubBrowser(.success(IssuedToken(accessToken: "old", expiresAt: nil)))
+        let store = MemoryTokenStore(refused: "new")
+        let account = AnyRouterAccountAdapter(auth: AnyRouterAuth(store: store, client: browser))
+        try await account.signIn()
+        browser.result = .success(IssuedToken(accessToken: "new", expiresAt: nil))
+        await #expect(throws: AnyRouterAccountAdapter.SignInFailed.self) { try await account.signInAgain() }
+        #expect(store.token() == "old" && account.state.isSignedIn)
     }
 
     @Test func aBusyServerThrowsAnErrorTheScreenCanRetry() async {

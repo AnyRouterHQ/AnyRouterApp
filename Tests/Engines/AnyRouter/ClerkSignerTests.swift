@@ -37,22 +37,28 @@ private final class FakeKeys: KeyMinting, @unchecked Sendable {
     private var minted = 0
     private var revokedHashes: [String] = []
     private var seenBearers: [String] = []
+    private var duringMint: (@Sendable () async -> Void)?
 
     init(failure: ClerkSignInFailure? = nil, revokeFails: Bool = false) {
         self.failure = failure
         self.revokeFails = revokeFails
     }
 
+    /// Runs once, while the next key is on its way.
+    func duringNextMint(_ work: @escaping @Sendable () async -> Void) { lock.withLock { duringMint = work } }
+
     var mints: Int { lock.withLock { minted } }
     var revoked: [String] { lock.withLock { revokedHashes } }
     var bearers: [String] { lock.withLock { seenBearers } }
 
     func mint(bearer: String) async throws -> MintedKey {
-        let (n, failure) = lock.withLock { () -> (Int, ClerkSignInFailure?) in
+        let (n, failure, work) = lock.withLock { () -> (Int, ClerkSignInFailure?, (@Sendable () async -> Void)?) in
             minted += 1
             seenBearers.append(bearer)
-            return (minted, self.failure)
+            defer { duringMint = nil }
+            return (minted, self.failure, duringMint)
         }
+        await work?()
         try await Task.sleep(for: .milliseconds(30))
         if let failure { throw failure }
         return MintedKey(key: "sk-ar-v1-\(n)", hash: "hash-\(n)", expiresAt: Date(timeIntervalSinceNow: 3600))
@@ -64,6 +70,18 @@ private final class FakeKeys: KeyMinting, @unchecked Sendable {
             seenBearers.append(bearer)
         }
         if revokeFails { throw ClerkSignInFailure.busy }
+    }
+}
+
+/// Refuses one value. Like the Keychain, it has removed the old value by then.
+private struct RefusingBacking: SecretBacking {
+    let base = InMemoryBacking()
+    let refused: String
+
+    func read(_ account: String) -> String? { base.read(account) }
+    func write(_ account: String, _ value: String?) -> Bool {
+        _ = base.write(account, value == refused ? nil : value)
+        return value != refused
     }
 }
 
@@ -192,6 +210,41 @@ struct ClerkSignerTests {
         let worked = await auth.signInAgain()
         #expect(!worked && auth.isSignedIn && auth.failure?.isBusy == true && store.token() == "sk-ar-old")
         #expect(clerk.signOuts == 1 && !clerk.session, "the new session may be of another account, so it does not stay with the old key")
+    }
+
+    @Test func aSignOutWhileTheNewKeyIsOnItsWayWins() async {
+        let clerk = FakeClerk(), keys = FakeKeys()
+        let auth = makeAuth(clerk, keys)
+        await auth.signIn()
+        keys.duringNextMint { await auth.signOut() }
+        let worked = await auth.signInAgain()
+        #expect(!worked && auth.state == .signedOut && auth.failure == nil && store.token() == nil && store.keyHash() == nil)
+        #expect(!clerk.session && keys.revoked == ["hash-1", "hash-2"], "the late key is given back")
+    }
+
+    @Test func aLateKeyLeavesANewerSignInAlone() async {
+        let clerk = FakeClerk(), keys = FakeKeys()
+        let auth = makeAuth(clerk, keys)
+        await auth.signIn()
+        keys.duringNextMint {
+            await auth.signOut()
+            await auth.signIn()
+        }
+        let worked = await auth.signInAgain()
+        #expect(!worked && auth.isSignedIn && clerk.session && store.token() == "sk-ar-v1-3" && store.keyHash() == "hash-3")
+        #expect(keys.revoked == ["hash-1", "hash-2"])
+    }
+
+    @Test func aNewKeyThatCannotBeSavedLeavesTheOldOneInUse() async {
+        let store = KeychainStore(backing: RefusingBacking(refused: "sk-ar-v1-2"))
+        let clerk = FakeClerk(), keys = FakeKeys()
+        let auth = AnyRouterAuth(store: store, client: ClerkSigner(clerk: clerk, keys: keys, store: store))
+        await auth.signIn()
+        let expiry = store.expiresAt()
+        let worked = await auth.signInAgain()
+        #expect(!worked && auth.isSignedIn && auth.failure?.message == AnyRouterAuth.keychainRefusedText)
+        #expect(store.token() == "sk-ar-v1-1" && store.keyHash() == "hash-1" && store.expiresAt() == expiry)
+        #expect(keys.revoked == ["hash-2"] && !clerk.session, "only the key that nobody uses is revoked")
     }
 
     @Test func a401WithALiveSessionMintsANewKeyWithoutSigningOut() async {

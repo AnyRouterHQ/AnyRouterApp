@@ -7,8 +7,9 @@ protocol OAuthSigning {
     func signIn(mode: AuthMode) async throws -> IssuedToken
     /// A new key without any UI, from a session that can still mint one. Nil when only the person can sign in again.
     func renew() async throws -> IssuedToken?
-    /// A sign-in for someone who has a key already, because the session behind it is gone or refused.
-    func signInAgain() async throws -> IssuedToken
+    /// A sign-in for someone who has a key already, because the session behind it is gone or refused. `save` keeps the new key
+    /// and answers whether that worked. The old key is given up only after it. No call means that the user signed out meanwhile.
+    func signInAgain(save: @MainActor (IssuedToken) -> Bool) async throws
     /// Revokes the stored key and ends the session behind it. Signing out always finishes on the device.
     func signOut() async
 }
@@ -16,7 +17,10 @@ protocol OAuthSigning {
 extension OAuthSigning {
     /// The browser flow keeps no session to mint from.
     func renew() async throws -> IssuedToken? { nil }
-    func signInAgain() async throws -> IssuedToken { try await signIn(mode: .signIn) }
+    func signInAgain(save: @MainActor (IssuedToken) -> Bool) async throws {
+        let issued = try await signIn(mode: .signIn)
+        guard save(issued) else { throw ClerkSignInFailure.message(AnyRouterAuth.keychainRefusedText) }
+    }
     func signOut() async {}
 }
 
@@ -152,20 +156,28 @@ final class AnyRouterAuth {
         defer { isSigningInAgain = false }
         failure = nil
         do {
-            let issued = try await client.signInAgain()
-            guard store.save(token: issued.accessToken, expiresAt: issued.expiresAt) else {
-                failure = Failure(message: Self.keychainRefusedText)
-                return false
-            }
-            let was = isSignedIn
-            apply(signedIn: true, expiresAt: issued.expiresAt)
-            // It may be another account, so everyone hears of it, as after a sign-out and a sign-in.
-            if was { onSignedInChange?(true) }
+            try await client.signInAgain { replaceKey(with: $0) }
             return true
         } catch {
             failure = Self.failure(for: error)
             return false
         }
+    }
+
+    /// The key and the state change together, so a sign-out right after it finds the new key.
+    private func replaceKey(with issued: IssuedToken) -> Bool {
+        let old = store.token(), oldExpiry = store.expiresAt()
+        guard store.save(token: issued.accessToken, expiresAt: issued.expiresAt) else {
+            // A write that the Keychain refuses has removed the old key already.
+            if let old { store.save(token: old, expiresAt: oldExpiry) }
+            refresh()
+            return false
+        }
+        let was = isSignedIn
+        apply(signedIn: true, expiresAt: issued.expiresAt)
+        // It may be another account, so everyone hears of it, as after a sign-out and a sign-in.
+        if was { onSignedInChange?(true) }
+        return true
     }
 
     /// Nil when the user closed the sheet.
