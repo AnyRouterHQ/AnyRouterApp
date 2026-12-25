@@ -118,11 +118,13 @@ private struct AccountAvatar: View {
     let initials: String
     /// Grows with the name beside it (the audit flagged a fixed 48 pt as Dynamic Type unsupported).
     @ScaledMetric(relativeTo: .headline) private var size: CGFloat = 48
+    /// Not an `AsyncImage`, which leaves the picture in the shared web cache after a sign-out.
+    @State private var photo: UIImage?
 
     var body: some View {
-        AsyncImage(url: url) { phase in
-            if let image = phase.image {
-                image.resizable().scaledToFill()
+        Group {
+            if let photo {
+                Image(uiImage: photo).resizable().scaledToFill()
             } else {
                 // The accent is white in dark mode, so the initials take the background color to stay readable on it.
                 Text(initials).font(.headline).foregroundStyle(Color(.systemBackground))
@@ -133,5 +135,10 @@ private struct AccountAvatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
+        .task(id: url) {
+            photo = nil
+            guard let url, let loaded = await AccountTabIcon.photo(url), !Task.isCancelled else { return }
+            photo = loaded
+        }
     }
 }

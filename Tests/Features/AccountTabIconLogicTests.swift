@@ -11,4 +11,8 @@ struct AccountTabIconLogicTests {
         summary.avatarURL = URL(string: "https://example.com/a.png")
         #expect(AccountTabIconLogic.icon(.signingIn, summary) == .person(initials: "AL", picture: summary.avatarURL))
     }
+
+    @MainActor @Test func theAccountsPictureIsReadWithoutAWebCache() {
+        #expect(AccountTabIcon.session.configuration.urlCache == nil, "it would stay there after a sign-out")
+    }
 }
