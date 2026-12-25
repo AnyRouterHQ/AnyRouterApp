@@ -2,8 +2,11 @@ import XCTest
 
 @MainActor
 final class HubJourney: JourneyCase {
+    /// Only in the Local Models list: the chat behind the iPad sheet has a banner with the downloading model's name, and a
+    /// search of the whole app found that covered banner first.
     private func card(_ app: XCUIApplication, _ text: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        app.descendants(matching: .any).matching(identifier: "hub.list").firstMatch.staticTexts
+            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
     func testBrowseInstalledDownloadingSortFilterAndSearch() {
@@ -27,7 +30,8 @@ final class HubJourney: JourneyCase {
             XCTAssertTrue(downloading.isHittable, "the downloading model is listed")
             XCTAssertTrue(app.progressIndicators.firstMatch.exists || card(app, "42%").exists, "download progress is shown")
             step("hub-download-progress")
-            app.swipeDown(); app.swipeDown(); app.swipeDown()
+            // Back only as far as it went: a swipe down at the top of a sheet closes it.
+            for _ in 0..<tries { app.swipeDown() }
 
             app.buttons["hub.sort"].tap()
             let recommended = app.buttons["Recommended"]
@@ -38,8 +42,9 @@ final class HubJourney: JourneyCase {
             app.buttons["hub.filter"].tap()
             sleep(1)
             step("hub-filter-menu")
-            app.buttons["hub.filter"].tap()
-            sleep(1)
+            // The open menu lies over its own button, so a tap beside the menu closes it.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.4)).tap()
+            XCTAssertTrue(waitGone(app.buttons["GGUF"], timeout: 5), "the filter menu closes")
 
             let search = app.searchFields["Search models"]
             search.tap()

@@ -5,6 +5,8 @@ name: Verify UI
 # findings, an xcresult summary per device, results-<device>.txt and journeys.md.
 # Run it with: gh workflow run verify-ui.yml --ref main -f journeys=theme -f flows=none
 # (see .claude/skills/verify-anyrouter-ios). Nightly it runs everything on iPhone, and the iPad layout, sidebar and search tests on iPad.
+# A manual run gives the iPads that same list unless journeys are named. The text of every failure, with the audit
+# findings, is in failures-<device>.txt and in the job summary.
 on:
   workflow_dispatch:
     inputs:
@@ -41,13 +43,16 @@ permissions:
 jobs:
   verify:
     runs-on: ${{ inputs.xcode == '27' && 'xcode-27' || 'macos-26' }}
-    # Each device leg has its own limit (LEG_MINUTES in "Run journeys"): iPhone 50, each iPad 25. This is the backstop.
+    # Every part of a device leg has its own limit in "Run journeys", inside this one.
     timeout-minutes: 130
     env:
       JOURNEYS: ${{ inputs.journeys || 'all' }}
       FLOWS: ${{ inputs.flows || (github.event_name == 'schedule' && 'all' || 'none') }}
       WITH_IPAD: ${{ inputs.ipad || github.event_name == 'schedule' }}
     steps:
+      - name: Note when the job started
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
 
       - uses: ./.github/actions/select-xcode
@@ -143,56 +148,58 @@ jobs:
             all)
               only+=("-only-testing:AnyRouterUITests")
               # Screenshots have their own workflow, performance has perf.yml.
-              skip+=("-skip-testing:AnyRouterUITests/ScreenshotTests" "-skip-testing:AnyRouterUITests/PerformanceTests") ;;
+              skip+=("-skip-testing:AnyRouterUITests/ScreenshotTests" "-skip-testing:AnyRouterUITests/PerformanceTests")
+              # AnyRouterUITests compiles UITests/Journeys too, so without this every journey ran a second time.
+              for f in UITests/Journeys/*Journey.swift; do
+                skip+=("-skip-testing:AnyRouterUITests/$(basename "$f" .swift)")
+              done ;;
             *)
               for c in $(echo "$FLOWS" | tr ',' ' '); do only+=("-only-testing:AnyRouterUITests/$c"); done ;;
           esac
           if [ ${#only[@]} -eq 0 ] && [ "$WITH_IPAD" != "true" ]; then echo "nothing selected: set journeys or flows"; exit 2; fi
           devices="IPHONE"
-          [ "$WITH_IPAD" = "true" ] && devices="IPHONE IPAD IPADMINI"
-          # A leg that hangs (the iPad mini once sat past the job's 2 h limit, run 45933670046) is stopped at its own
-          # limit with SIGINT, so xcodebuild still writes the result bundle, and the next legs and the upload still run.
+          # The iPads go first: their legs are short and bounded, and the iPhone then gets all the time they leave.
+          [ "$WITH_IPAD" = "true" ] && devices="IPAD IPADMINI IPHONE"
+          # A leg that hangs (the iPad mini once sat past the job's 2 h limit, run 45933670046) is stopped with SIGINT,
+          # so xcodebuild still writes the result bundle. It gets 3 minutes for that: with 1 the iPhone bundle was lost
+          # (run 51783670197).
           run_leg() {
             local minutes=$1; shift
             "$@" & local pid=$!
             ( sleep $((minutes * 60)); echo "leg over $minutes minutes, stopping it" >&2; kill -INT "$pid" 2>/dev/null
-              sleep 60; kill -KILL "$pid" 2>/dev/null ) &
+              sleep 180; kill -KILL "$pid" 2>/dev/null ) &
             local watcher=$!
             wait "$pid"; local status=$?
             kill "$watcher" 2>/dev/null || true
             return $status
           }
-          for device in $devices; do
-            # The iPad layout tests run on every iPad leg; an iPhone leg with nothing selected is skipped. At night an iPad
-            # runs only what differs there: with every journey first, both legs ran out of time before the iPad tests
-            # started (run 51525186493).
-            tests=("${only[@]}" "${skip[@]}")
-            case "$device" in
-              IPAD*)
-                [ "$GITHUB_EVENT_NAME" = "schedule" ] && tests=("-only-testing:AnyRouterUITests/SidebarTests" "-only-testing:AnyRouterUITests/SearchTests")
-                tests+=("-only-testing:AnyRouterUITests/PadLayoutTests") ;;
-            esac
-            if [ ${#tests[@]} -eq 0 ]; then continue; fi
-            udid_var="${device}_UDID"; name_var="${device}_NAME"
-            udid="${!udid_var}"; name="${!name_var}"
-            case "$device" in IPHONE) LEG_MINUTES=50 ;; *) LEG_MINUTES=25 ;; esac
+          # Tests of one part: run_part <label> <limit in minutes> <xcodebuild test args>.
+          # The step ends by minute 122 of the job, so the report and the upload still run.
+          deadline=$((JOB_START + 122 * 60))
+          run_part() {
+            local part=$1 cap=$2; shift 2
+            local left=$(( (deadline - $(date +%s)) / 60 - 3 ))
+            [ "$left" -lt "$cap" ] && cap=$left
+            if [ "$cap" -lt 5 ]; then echo "NOT RUN=$name $part, no time left" >> failed.txt; return 0; fi
+            local log="test-$name-$part.log" result failed_part
+            echo "== $name $part, limit $cap minutes"
             # The simulator sometimes disappears between boot and test ("Unable to find a device"): retry from a clean boot.
             for attempt in 1 2 3; do
               xcrun simctl bootstatus "$udid" -b
-              rm -rf "TestResults-$name.xcresult"
+              # One bundle per attempt: xcodebuild does not write over an existing one.
+              result="TestResults-$name-$part-$attempt.xcresult"
               TEST_RUNNER_SCREENSHOT_DIR="$PWD/evidence/$name" \
-              run_leg "$LEG_MINUTES" xcodebuild test-without-building \
+              run_leg "$cap" xcodebuild test-without-building \
                 -project AnyRouter.xcodeproj -scheme AnyRouterVerify \
                 -destination "platform=iOS Simulator,id=$udid" \
                 -derivedDataPath DerivedData \
-                -resultBundlePath "TestResults-$name.xcresult" \
+                -resultBundlePath "$result" \
                 -test-timeouts-enabled YES \
                 -default-test-execution-time-allowance 600 \
                 -maximum-test-execution-time-allowance 900 \
-                "${tests[@]}" \
-                CODE_SIGNING_ALLOWED=NO > "test-$name.log" 2>&1 && failed_leg=0 || failed_leg=1
-              grep -q "leg over" "test-$name.log" && echo "TIMEOUT=$name after $LEG_MINUTES minutes" >> failed.txt
-              if grep -q "Unable to find a device" "test-$name.log"; then
+                "$@" \
+                CODE_SIGNING_ALLOWED=NO > "$log" 2>&1 && failed_part=0 || failed_part=1
+              if grep -q "Unable to find a device" "$log"; then
                 echo "attempt $attempt: simulator not found, retrying"
                 xcrun simctl shutdown all || true
                 sleep 20
@@ -200,10 +207,51 @@ jobs:
               fi
               break
             done
-            [ "$failed_leg" = "1" ] && echo "FAILED=$name" >> failed.txt
-            tail -n 40 "test-$name.log"
-            grep -E "Test Case .* (passed|failed)" "test-$name.log" | sed 's/^.*Test Case //' > "evidence/results-$name.txt" || true
-            xcrun xcresulttool get test-results summary --path "TestResults-$name.xcresult" --compact > "evidence/summary-$name.json" || true
+            [ "$failed_part" = "1" ] && echo "FAILED=$name $part" >> failed.txt
+            tail -n 40 "$log"
+            grep -E "Test Case .* (passed|failed)" "$log" | sed 's/^.*Test Case //' >> "evidence/results-$name.txt" || true
+            # Each failure's own words, from its "error: -[" line to the end of its message (an audit lists its findings
+            # there). The log has them even when the result bundle is lost.
+            awk '/error: -\[/ { on = 1; n = 0; print; next } /^(Test Case|Test Suite)|^ +t = / { on = 0 } on && ++n <= 40' \
+              "$log" >> "evidence/failures-$name.txt" || true
+            if grep -q "leg over" "$log"; then
+              echo "TIMEOUT=$name $part after $cap minutes" >> failed.txt
+              { echo "$part stopped after $cap minutes, last started:"; grep -E "Test Case .* started" "$log" | tail -n 1; } \
+                >> "evidence/failures-$name.txt" || true
+            fi
+            # journeys-report.py reads summary-<device>.json, so the journeys keep that name.
+            local summary="evidence/summary-$name-$part.json"
+            case "$part" in journeys|ipad) summary="evidence/summary-$name.json" ;; esac
+            xcrun xcresulttool get test-results summary --path "$result" --compact > "$summary" || true
+          }
+          journeys=(); flows=(); audit=()
+          for t in "${only[@]}"; do
+            case "$t" in *AnyRouterJourneys*) journeys+=("$t") ;; *) flows+=("$t") ;; esac
+          done
+          if [ "$FLOWS" = "all" ]; then
+            audit=("-only-testing:AnyRouterUITests/AccessibilityAuditTests")
+            flows+=("${skip[@]}" "-skip-testing:AnyRouterUITests/AccessibilityAuditTests")
+          fi
+          for device in $devices; do
+            udid_var="${device}_UDID"; name_var="${device}_NAME"
+            udid="${!udid_var}"; name="${!name_var}"
+            case "$device" in
+              IPHONE)
+                # In parts, so a part that runs out of time takes only its own result bundle and tests with it.
+                if [ ${#journeys[@]} -gt 0 ]; then run_part journeys 50 "${journeys[@]}"; fi
+                if [ ${#audit[@]} -gt 0 ]; then run_part audit 30 "${audit[@]}"; fi
+                if [ ${#flows[@]} -gt 0 ]; then run_part flows 130 "${flows[@]}"; fi ;;
+              *)
+                # The iPad layout tests run on every iPad leg. An iPad runs only what differs there: with every journey
+                # first, both legs ran out of time before the iPad tests started (run 51525186493).
+                tests=("${only[@]}" "${skip[@]}")
+                if [ "$GITHUB_EVENT_NAME" = "schedule" ] || [ "$JOURNEYS" = "all" ] || [ "$JOURNEYS" = "none" ]; then
+                  tests=("-only-testing:AnyRouterUITests/SidebarTests" "-only-testing:AnyRouterUITests/SearchTests")
+                  if [ "$FLOWS" != "all" ] && [ ${#flows[@]} -gt 0 ]; then tests+=("${flows[@]}"); fi
+                fi
+                tests+=("-only-testing:AnyRouterUITests/PadLayoutTests")
+                run_part ipad 22 "${tests[@]}" ;;
+            esac
             # Free the simulator before the next device boots; a mini booted on top of a running Pro vanished once.
             xcrun simctl shutdown "$udid" || true
           done
@@ -213,7 +261,14 @@ jobs:
         if: always()
         run: |
           python3 .claude/skills/verify-anyrouter-ios/scripts/journeys-report.py evidence > evidence/journeys.md || true
-          cat evidence/journeys.md >> "$GITHUB_STEP_SUMMARY"
+          {
+            if [ -s failed.txt ]; then echo "## Failed or cut short"; echo '```'; cat failed.txt; echo '```'; fi
+            for f in evidence/failures-*.txt; do
+              [ -s "$f" ] || continue
+              echo "## $(basename "$f" .txt)"; echo '```'; head -c 150000 "$f"; echo; echo '```'
+            done
+            head -c 500000 evidence/journeys.md
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v7
         if: always()

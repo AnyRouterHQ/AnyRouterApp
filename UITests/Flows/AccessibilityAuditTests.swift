@@ -158,7 +158,17 @@ final class AccessibilityAuditTests: XCTestCase {
         attachment.lifetime = .keepAlways
         add(attachment)
         guard !failing.isEmpty else { return }
+        keepEvidence("\(screen)-\(appearance)", ([note] + failing + details).joined(separator: "\n"))
         XCTFail("\(screen) (\(appearance)): \(note)\n\((failing + details).joined(separator: "\n"))")
+    }
+
+    /// The picture a false-alarm entry needs, next to the findings, outside the result bundle.
+    private func keepEvidence(_ name: String, _ findings: String) {
+        guard let path = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"], !path.isEmpty else { return }
+        let dir = URL(fileURLWithPath: path).appendingPathComponent("accessibility")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: dir.appendingPathComponent("\(name).png"))
+        try? findings.write(to: dir.appendingPathComponent("\(name).txt"), atomically: true, encoding: .utf8)
     }
 
     private func button(_ app: XCUIApplication, containing text: String) -> XCUIElement {

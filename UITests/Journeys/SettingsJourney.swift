@@ -57,6 +57,7 @@ final class SettingsJourney: JourneyCase {
             app.terminate()
 
             let on = launch(pass.launchArguments)
+            XCTAssertTrue(on.buttons["Model"].waitForExistence(timeout: 15))
             setKeyboardToggle(true, on)
             on.terminate()
             let relaunchedOn = launch(pass.launchArguments, keepSettings: true)

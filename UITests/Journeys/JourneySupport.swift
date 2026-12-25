@@ -22,6 +22,15 @@ class JourneyCase: XCTestCase {
     private var currentPass = Pass.light
     var journey: String { String(describing: type(of: self)).replacingOccurrences(of: "Journey", with: "").lowercased() }
 
+    /// The screen and its element tree at the moment a journey failed: the result bundle can be lost with a stopped run.
+    override func tearDown() async throws {
+        guard (testRun?.totalFailureCount ?? 0) > 0 else { return }
+        step("failed")
+        guard let dir = evidenceDir else { return }
+        try? XCUIApplication().debugDescription.write(
+            to: dir.appendingPathComponent("\(currentPass.rawValue)-failed.tree.txt"), atomically: true, encoding: .utf8)
+    }
+
     func runPasses(_ passes: [Pass] = Pass.allCases, _ body: (XCUIApplication, Pass) -> Void) {
         continueAfterFailure = false
         for pass in passes {

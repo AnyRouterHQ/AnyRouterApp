@@ -15,6 +15,10 @@ on:
         description: "Submit the version for review after the fill (with apply unticked: only run the checks). Stops with BLOCKED when anything is open"
         type: boolean
         default: false
+      withdraw:
+        description: "Version to take out of the review queue first, for example 0.1.14 (needs submit). It loses its place for good. Empty: never cancel"
+        required: false
+        default: ""
       screenshots_run:
         description: "Run id of a screenshots.yml run made with app_store=true (empty: leave the screenshots alone)"
         required: false
@@ -51,6 +55,7 @@ jobs:
         env:
           APPLY: ${{ inputs.apply && '1' || '0' }}
           SUBMIT: ${{ inputs.submit && '1' || '0' }}
+          WITHDRAW: ${{ inputs.withdraw }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
