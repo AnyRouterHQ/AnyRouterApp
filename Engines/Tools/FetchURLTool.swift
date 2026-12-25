@@ -5,7 +5,7 @@ struct FetchURLTool: BuiltInTool {
     let name = FetchURLTool.toolName
     let title = "Read a web page"
     let summary = "Fetch a page and read its text (https only)"
-    let description = "Fetch a web page over https and return its readable text. Use it to read a link the user gave you or a search result."
+    let description = "Fetch a web page over https and return its text. Use it for a link the user gave you or a search found. Never guess an address: search first."
     let schema: JSONSchema = #"{"type":"object","properties":{"url":{"type":"string","description":"The https URL to read"}},"required":["url"]}"#
     let needsNetwork = true
 

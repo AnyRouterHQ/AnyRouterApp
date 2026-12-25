@@ -46,10 +46,33 @@ final class ToolSourceRegistryTests: XCTestCase {
         XCTAssertEqual(names(registry, nil), device + exa + docs)
     }
 
-    func testSignedInOnACloudModelLeavesWebSearchToAnyRouter() {
+    func testSignedInWithoutAnAnyRouterSearchStillGetsExa() {
         let registry = makeRegistry(signedIn: true)
-        XCTAssertEqual(names(registry, .anyrouter), device + docs)
-        XCTAssertEqual(names(registry, nil), device + docs)
+        XCTAssertEqual(names(registry, .anyrouter), device + exa + docs)
+        XCTAssertEqual(names(registry, nil), device + exa + docs)
+    }
+
+    /// The account is connected and has tools, but none that searches: without Exa the model could only guess addresses.
+    func testAConnectedAccountWithoutASearchStillGetsExa() async {
+        MCPStubProtocol.register(host: MCPServer.anyRouter.url.host()!, standardMCPHandler())
+        let registry = makeRegistry(signedIn: true, token: "sk-ar-test")
+        await registry.integrations.connect(within: .seconds(10))
+        XCTAssertEqual(registry.integrations.state(for: .anyRouter).status, .connected)
+        let offered = names(registry, .anyrouter) ?? []
+        XCTAssertTrue(offered.contains("web_search_exa"), "\(offered)")
+        XCTAssertFalse(offered.contains(WebSearchBinding.name))
+    }
+
+    func testSignedInOnACloudModelLeavesWebSearchToAnyRouter() async {
+        MCPStubProtocol.register(host: MCPServer.anyRouter.url.host()!) { request in
+            request.rpcMethod == "tools/list"
+                ? MCPFixtures.reply(MCPFixtures.anyRouterToolsList, to: request) : standardMCPHandler()(request)
+        }
+        let registry = makeRegistry(signedIn: true, token: "sk-ar-test")
+        await registry.integrations.connect(within: .seconds(10))
+        let offered = names(registry, .anyrouter) ?? []
+        XCTAssertTrue(offered.contains(WebSearchBinding.name), "\(offered)")
+        XCTAssertFalse(offered.contains("web_search_exa"), "one search, AnyRouter's")
     }
 
     func testSignedInOnADeviceModelStillGetsExa() {

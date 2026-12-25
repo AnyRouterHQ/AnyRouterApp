@@ -38,6 +38,11 @@ struct ToolSourceCatalogTests {
         }
     }
 
+    @Test func aSignInWithoutASearchFallsBackToExa() {
+        let situation = ToolSituation(signedIn: true, modelSource: .anyrouter, hasAnyRouterSearch: false)
+        #expect(ToolSourceCatalog.exa.isOnByDefault(in: situation), "the model would have no way to search")
+    }
+
     /// Tools are on out of the box: a new person gets the device tools and the no-account services without a trip to Settings.
     @Test func everyOtherSourceStartsOn() {
         for signedIn in [true, false] {

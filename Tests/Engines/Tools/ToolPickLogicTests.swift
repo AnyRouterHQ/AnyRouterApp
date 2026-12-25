@@ -14,7 +14,7 @@ struct ToolPickLogicTests {
         spec("current_date_time", "Get the current local date and time on this device. Call it without arguments unless the user names another time zone."),
         spec("calculator", "Evaluate an arithmetic expression. Supports + - * / % ^, parentheses, sqrt, abs, round, floor, ceil, ln, exp, and the constants pi and e."),
         spec("web_search", "Search the web. Returns the top results with titles, links and snippets."),
-        spec("fetch_url", "Fetch a web page over https and return its readable text. Use it to read a link the user gave you or a search result."),
+        spec("fetch_url", "Fetch a web page over https and return its text. Use it for a link the user gave you or a search found. Never guess an address: search first."),
         spec("read_attachment", "Read the text of a file the user attached to this chat. Call it without a name to list the attachments."),
         spec("ocr_image", "Read the text in a photo attached to this chat, with tables kept as rows. Call it without a name to read the newest photos."),
         spec("decide", "Ask a decision model one question about a text and get a calibrated answer: yes or no, or one of the options you give, with probabilities. Use it to classify or judge a text, not to look things up."),

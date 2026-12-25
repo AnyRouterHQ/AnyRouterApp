@@ -8,6 +8,8 @@ struct ToolRecipient: Hashable, Sendable {
 struct ToolSituation: Equatable, Sendable {
     var signedIn: Bool
     var modelSource: ModelSource?
+    /// The connected AnyRouter server has a search tool. It comes with a connection of the account, not with the sign-in.
+    var hasAnyRouterSearch = true
 
     /// Apple's model and local models cannot use AnyRouter's own web search.
     var isOnDeviceModel: Bool { modelSource == .apple || modelSource == .gguf || modelSource == .mlx }
@@ -63,7 +65,8 @@ struct ToolSource: Identifiable, Hashable, Sendable {
     enum DefaultState: Hashable, Sendable {
         case on
         case off
-        /// On when AnyRouter cannot search for the chat: the user is signed out, or the model runs on the device.
+        /// On when AnyRouter cannot search for the chat: the user is signed out, the account has no search, or the model
+        /// runs on the device.
         case searchFallback
     }
 
@@ -86,7 +89,7 @@ struct ToolSource: Identifiable, Hashable, Sendable {
         switch defaultState {
         case .on: true
         case .off: false
-        case .searchFallback: !situation.signedIn || situation.isOnDeviceModel
+        case .searchFallback: !situation.signedIn || situation.isOnDeviceModel || !situation.hasAnyRouterSearch
         }
     }
 }

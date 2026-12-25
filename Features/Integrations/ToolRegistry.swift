@@ -96,7 +96,14 @@ final class ToolRegistry {
     }
 
     func isOn(_ source: ToolSource, modelSource: ModelSource? = nil) -> Bool {
-        isOn(source, in: ToolSituation(signedIn: integrations.signedIn, modelSource: modelSource))
+        isOn(source, in: toolSituation(for: modelSource))
+    }
+
+    private func toolSituation(for modelSource: ModelSource?) -> ToolSituation {
+        // Whatever the switches say: a search that the user switched off is a choice, not a missing one.
+        ToolSituation(
+            signedIn: integrations.signedIn, modelSource: modelSource,
+            hasAnyRouterSearch: WebSearchBinding.find(in: connectedTools) != nil)
     }
 
     /// `forced` are the sources the user named with @ for this request: on, whatever their switch says. With `only`, no
@@ -210,13 +217,16 @@ final class ToolRegistry {
         var usesNetwork: Bool { match != nil || scrape != nil || !mcpTools.isEmpty || builtIns.contains { $0.needsNetwork } }
     }
 
+    private var connectedTools: [(server: MCPServer, tool: MCPTool)] {
+        integrations.servers.flatMap { server -> [(server: MCPServer, tool: MCPTool)] in
+            let state = integrations.state(for: server)
+            return state.status == .connected ? state.tools.map { (server: server, tool: $0) } : []
+        }
+    }
+
     /// Every tool of the connected servers and the public services, also those that are off in Settings.
     private var reachableMCPTools: [(server: MCPServer, tool: MCPTool)] {
-        var list: [(server: MCPServer, tool: MCPTool)] = []
-        for server in integrations.servers {
-            let state = integrations.state(for: server)
-            if state.status == .connected { list += state.tools.map { (server: server, tool: $0) } }
-        }
+        var list = connectedTools
         for source in publicSources {
             if let server = source.server { list += source.tools.map { (server: server, tool: $0.mcpTool) } }
         }
@@ -247,7 +257,7 @@ final class ToolRegistry {
     }
 
     private func plan(for context: ToolContext) -> HostPlan {
-        let situation = ToolSituation(signedIn: integrations.signedIn, modelSource: context.modelSource)
+        let situation = toolSituation(for: context.modelSource)
         let forced = context.forcedSourceIDs, only = context.narrowsToForced
         let chosen = only ? nil : context.toolNames.map(Set.init)
         func isOffered(_ name: String) -> Bool { chosen.map { $0.contains(name) } ?? isBuiltInEnabled(name) }
