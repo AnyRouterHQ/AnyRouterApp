@@ -107,9 +107,9 @@ struct MessageRow: View {
         let steps = message.toolSteps
         let parts = ReplyParts.make(
             reasoning: message.reasoning, steps: steps, content: message.content, isStreaming: isStreamingThis,
-            attachments: message.attachments)
+            attachments: message.attachments, toolMs: message.metadata?.toolMs)
         let answerStarted = !message.content.isEmpty
-        let thinking = parts.contains { if case .activity(let activity) = $0 { activity.isThinking } else { false } }
+        let thinking = parts.contains { if case .activity(let activity) = $0 { activity.isGenerating } else { false } }
         return VStack(alignment: .leading, spacing: 6) {
             ForEach(message.memoryUpdates) { update in MemoryUpdateRow(update: update, message: message) }
             ForEach(message.skillProposals) { proposal in SkillProposalRow(proposal: proposal, message: message) }

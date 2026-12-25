@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Everything the reply did before its answer, as one line: what it thought and the tools it called. Open, the thought comes
-/// first and then a row for each call. Folded, only the calls that wait for the person stay under the line.
+/// Everything the reply did before its answer, as one line: what happens now, or what was done and how long it took. Open,
+/// the first lines of the thought come first and then a line for each call. Folded, only a call that points to Settings
+/// stays under it.
 struct ActivityRow: View {
     let activity: ReplyActivity
     @State private var isOpen = false
@@ -17,15 +18,10 @@ struct ActivityRow: View {
                 .accessibilityHint(isOpen ? "Hides the steps" : "Shows the steps")
                 .accessibilityIdentifier("reply.activity")
             if isOpen, let thought = activity.reasoning {
-                Text(thought.text)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                ThoughtText(text: thought.text)
                     .padding(.leading, TraceRowMetrics.contentInset)
                     .padding(.bottom, 8)
                     .transition(.opacity)
-                    .accessibilityIdentifier("reasoning.text")
             }
             ToolStepList(rows: isOpen ? chain.rows : chain.foldedRows, steps: activity.steps)
                 .padding(.leading, TraceRowMetrics.contentInset)
@@ -35,14 +31,34 @@ struct ActivityRow: View {
 
     private func label(_ chain: ToolChain) -> some View {
         TraceRow(symbol: activity.symbol, status: chain.status, isExpanded: isOpen) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(activity.heading(chain))
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .shimmering(activity.isThinking && chain.status == nil)
-                if !isOpen, let line = activity.liveThought(chain) {
-                    Text(line).font(.caption).lineLimit(1)
-                }
+            Text(activity.heading(chain))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .shimmering(activity.isGenerating && chain.status == nil)
+        }
+    }
+}
+
+/// What the model thought, its first lines only: a long thought is read on request.
+private struct ThoughtText: View {
+    let text: String
+    @State private var showsAll = false
+
+    var body: some View {
+        // The limit goes with the button: a thought that is cut always has the way to the rest.
+        let isLong = ToolRowLogic.exceedsPreview(text, characters: 200)
+        VStack(alignment: .leading, spacing: 0) {
+            Text(text)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .lineLimit(showsAll || !isLong ? nil : 6)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("reasoning.text")
+            if isLong {
+                Button(showsAll ? "Show less" : "Show more") { showsAll.toggle() }
+                    .font(.footnote)
+                    .frame(minHeight: 44)
             }
         }
     }

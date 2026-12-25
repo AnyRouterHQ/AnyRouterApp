@@ -116,9 +116,29 @@ struct ReasoningRecorderTests {
         recorder.end(at: 5)
         #expect(recorder.trace?.durationMs == 0)
     }
+
+    @Test func theRoundsOfAReplyWithToolsStayApartAndTheirTimesAddUp() {
+        var recorder = ReasoningRecorder()
+        recorder.add("Search for AnyRouter.", at: 10)
+        recorder.endRound(at: 13)
+        #expect(recorder.hasEnded)
+        recorder.add("", at: 19)
+        #expect(recorder.hasEnded, "nothing new was said")
+        recorder.add("Let me ", at: 20)
+        #expect(recorder.trace?.durationMs == nil, "it thinks again")
+        recorder.add("read it.", at: 21)
+        recorder.end(at: 22)
+        #expect(recorder.trace == ReasoningTrace(text: "Search for AnyRouter.\n\nLet me read it.", durationMs: 5_000))
+    }
 }
 
 struct ReasoningLogicTests {
+    @Test func theWordsOfTwoRoundsGetABlankLineBetweenThem() {
+        #expect(ReasoningLogic.gap(after: "AnyRouter.") == "\n\n")
+        #expect(ReasoningLogic.gap(after: "Sending. ").isEmpty, "a space is there already")
+        #expect(ReasoningLogic.gap(after: "").isEmpty, "nothing to keep apart")
+    }
+
     @Test func theTitleSaysThinkingWhileItWritesAndTheTimeAfter() {
         #expect(ReasoningLogic.title(durationMs: nil, isStreaming: true) == "Thinking…")
         #expect(ReasoningLogic.title(durationMs: 12_000, isStreaming: false) == "Thought for 12s")
@@ -128,18 +148,6 @@ struct ReasoningLogicTests {
     @Test(arguments: [(0, "1s"), (400, "1s"), (1_499, "1s"), (12_000, "12s"), (59_400, "59s"), (60_000, "1m"), (125_000, "2m 5s")])
     func durationsReadInSecondsThenMinutes(ms: Int, text: String) {
         #expect(ReasoningLogic.duration(ms) == text)
-    }
-
-    @Test func theLatestLineIsTheLastOneWithWords() {
-        #expect(ReasoningLogic.latestLine("") == nil)
-        #expect(ReasoningLogic.latestLine("  \n\n") == nil)
-        #expect(ReasoningLogic.latestLine("first\n  second thought  \n\n") == "second thought")
-    }
-
-    @Test func aLongLineIsCutToOne() {
-        let line = String(repeating: "word ", count: 40)
-        let cut = ReasoningLogic.latestLine(line, limit: 20)
-        #expect(cut == "word word word word…")
     }
 }
 
@@ -161,8 +169,10 @@ struct ReplyPartsTests {
     @Test func theModelIsThinkingWhileTheReplyStreamsAndTheThoughtHasNoEnd() {
         let open = ReasoningTrace(text: "hm", durationMs: nil)
         let closed = ReasoningTrace(text: "hm", durationMs: 1_000)
-        #expect(ReplyParts.make(reasoning: open, steps: [], content: "", isStreaming: true) == [.activity(ReplyActivity(reasoning: open, isThinking: true))])
-        #expect(ReplyParts.make(reasoning: closed, steps: [], content: "", isStreaming: true) == [.activity(ReplyActivity(reasoning: closed))])
+        #expect(ReplyParts.make(reasoning: open, steps: [], content: "", isStreaming: true)
+                == [.activity(ReplyActivity(reasoning: open, isThinking: true, isLive: true))])
+        #expect(ReplyParts.make(reasoning: closed, steps: [], content: "", isStreaming: true)
+                == [.activity(ReplyActivity(reasoning: closed, isLive: true))])
         #expect(ReplyParts.make(reasoning: open, steps: [], content: "", isStreaming: false) == [.activity(ReplyActivity(reasoning: open))],
                 "a stopped reply is not still thinking")
     }
@@ -178,8 +188,10 @@ struct ReplyActivityTests {
 
     private func heading(_ activity: ReplyActivity) -> String { activity.heading(ToolChain(steps: activity.steps)) }
 
-    @Test func aFinishedReplySaysWhatItThoughtAndDidInOneLine() {
-        #expect(heading(ReplyActivity(reasoning: closed, steps: [done])) == "Thought for 12s · Searched the web")
+    @Test func aFinishedReplySaysWhatItDidAndHowLongItTook() {
+        #expect(heading(ReplyActivity(reasoning: closed, steps: [done])) == "Searched the web · 12s")
+        #expect(heading(ReplyActivity(reasoning: closed, steps: [done], toolMs: 3_000)) == "Searched the web · 15s")
+        #expect(heading(ReplyActivity(steps: [done], toolMs: 3_000)) == "Searched the web · 3s")
         #expect(heading(ReplyActivity(reasoning: closed)) == "Thought for 12s")
         #expect(heading(ReplyActivity(steps: [done])) == "Searched the web")
     }
@@ -187,11 +199,17 @@ struct ReplyActivityTests {
     @Test func whatHappensNowWinsOverWhatIsOver() {
         let calling = ReplyActivity(reasoning: open, isThinking: true, steps: [running])
         #expect(heading(calling) == ToolChain(steps: [running]).heading, "the call that runs, not the thought")
-        #expect(calling.liveThought(ToolChain(steps: [running])) == nil)
-        let thinkingAgain = ReplyActivity(reasoning: open, isThinking: true, steps: [done])
-        #expect(heading(thinkingAgain) == "Thinking…")
-        #expect(thinkingAgain.liveThought(ToolChain(steps: [done])) == "second")
-        #expect(ReplyActivity(reasoning: closed).liveThought(ToolChain(steps: [])) == nil, "a finished thought has no live line")
+        #expect(heading(ReplyActivity(reasoning: open, isThinking: true, steps: [done])) == "Thinking…")
+        #expect(heading(ReplyActivity(steps: [done], isLive: true)) == "Thinking…", "the model reads what the call brought back")
+        #expect(!ReplyActivity(isLive: true).isGenerating, "with no call, only a thought that is coming in says so")
+    }
+
+    @Test func aReplyIsLiveUntilItsAnswerStarts() {
+        let steps = [done]
+        let waiting = ReplyParts.make(reasoning: nil, steps: steps, content: "", isStreaming: true)
+        #expect(waiting == [.activity(ReplyActivity(steps: steps, isLive: true))])
+        let writing = ReplyParts.make(reasoning: nil, steps: steps, content: "So", isStreaming: true, toolMs: 2_000)
+        #expect(writing.first == .activity(ReplyActivity(steps: steps, toolMs: 2_000)))
     }
 
     @Test func theSymbolSaysWhetherToolsWereUsed() {

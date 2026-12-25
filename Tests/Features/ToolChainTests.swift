@@ -45,7 +45,7 @@ struct ToolChainTests {
             makeStep("photos", "find_photos", result: settings), makeStep("ask"), makeStep("running"),
         ]
         let chain = ToolChain(steps: steps, asking: "ask")
-        #expect(chain.foldedRows.map(\.id) == ["photos", "ask"])
+        #expect(chain.foldedRows.map(\.id) == ["photos"], "the card of the asking call is over the field")
         #expect(chain.rows.count == 5, "open, every call is a row")
         #expect(chain.status == .awaitingApproval)
         let quiet = ToolChain(steps: steps, asking: "a call of another reply")

@@ -16,8 +16,8 @@ struct ToolChain: Equatable {
     let heading: String
     /// Nil once every call has ended: how each one ended is in the words and in the open list.
     let status: TraceStatus?
-    /// The rows that stay under the folded line, because they wait for the person: a call that asks first, and one that
-    /// points to a switch in Settings.
+    /// The rows that stay under the folded line: a call that points to a switch in Settings. A call that asks first has its
+    /// card over the field.
     let foldedRows: [Row]
 
     /// `asking` is the call whose approval card is open.
@@ -27,7 +27,7 @@ struct ToolChain: Equatable {
                 name: ToolRowLogic.displayName(for: step.call.name), summary: ToolRowLogic.summary(for: step.call),
                 resultHint: ToolRowLogic.resultHint(for: step), title: ToolRowLogic.title(for: step), status: ToolRowLogic.status(of: step))
         }
-        let waiting = Set(steps.filter { $0.id == asking || $0.result?.display == .openSettings }.map(\.id))
+        let waiting = Set(steps.filter { $0.result?.display == .openSettings }.map(\.id))
         self.rows = rows
         foldedRows = rows.filter { waiting.contains($0.id) }
         heading = ToolChain.heading(steps: steps, rows: rows)

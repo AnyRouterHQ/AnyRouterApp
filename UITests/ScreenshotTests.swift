@@ -409,7 +409,7 @@ final class ScreenshotTests: XCTestCase {
             tapRow(app.staticTexts["Reply parts"])
             let reasoning = app.buttons["reply.activity"].firstMatch
             XCTAssertTrue(reasoning.waitForExistence(timeout: 10), "the reasoning row is there")
-            XCTAssertTrue(reasoning.label.contains("Thought for 12s"), "it says how long the model thought: \(reasoning.label)")
+            XCTAssertTrue(reasoning.label.contains("· 12s"), "it says how long the work took: \(reasoning.label)")
             let photo = app.buttons["attachment.diagram.jpg"].firstMatch
             XCTAssertTrue(photo.waitForExistence(timeout: 10), "the photo sits under the answer")
             XCTAssertTrue(app.buttons["attachment.Actors.pdf"].firstMatch.exists, "and so does the file card")

@@ -15,34 +15,28 @@ struct ToolStepList: View {
     }
 }
 
-/// One call: its symbol, name, a short argument summary, a status and the same chevron as the rows above it.
-/// Tap for the arguments and the result. A Button, not a DisclosureGroup, which would tint the chevron with the accent.
+/// One call on one line: its symbol, what it did in plain words with the site, and a quiet mark of how it went. Tap for
+/// its page with the result and the arguments, which are never in the chat itself. A call that asks first has its card
+/// over the field (`PendingApprovalBar`).
 struct ToolStepRow: View {
     let row: ToolChain.Row
     let step: ToolStep
-    @State private var isOpen = false
+    @State private var showsDetail = false
     @Environment(AppState.self) private var app
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var approval: ToolApprovalRequest? {
-        guard let request = app.toolApprovals.pending?.request, request.call.id == step.call.id else { return nil }
-        return request
+    private var status: TraceStatus {
+        app.toolApprovals.pending?.request.call.id == step.call.id ? .awaitingApproval : row.status
     }
-
-    private var status: TraceStatus { approval == nil ? row.status : .awaitingApproval }
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { isOpen.toggle() } label: { label }
+            Button { showsDetail = true } label: { label }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
-                .accessibilityHint(isOpen ? "Hides the result and arguments" : "Shows the result and arguments")
+                .accessibilityHint("Shows the result and arguments")
                 .accessibilityIdentifier("tool.row")
-            if let approval {
-                ToolApprovalCard(request: approval) { app.toolApprovals.resolveCurrent($0) }
-                    .padding(.bottom, 8)
-            }
             // Outside the details, so a refused call shows the way to its switch without a tap. `.photos` is not drawn yet.
             if step.result?.display == .openSettings {
                 Button("Open Settings") {
@@ -53,32 +47,18 @@ struct ToolStepRow: View {
                 .accessibilityIdentifier("tool.open-settings")
                 .padding(.bottom, 8)
             }
-            if isOpen {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let result = step.result {
-                        ToolDetailText(title: "Result", text: ToolRowLogic.displayResult(result.text))
-                    }
-                    ToolDetailText(title: "Arguments", text: ToolRowLogic.prettyJSON(step.call.argumentsJSON))
-                }
-                .padding(.top, 4)
-            }
         }
-        .animation(reduceMotion ? nil : .snappy, value: isOpen)
+        .sheet(isPresented: $showsDetail) { ToolStepDetail(row: row, step: step, status: status) }
     }
 
     private var label: some View {
-        TraceRow(status: status, isExpanded: isOpen) {
+        TraceRow(status: status, isExpanded: false) {
             ToolSourceIcon(icon: row.icon)
         } title: {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(row.name).font(.footnote.weight(.medium))
-                if let summary = row.summary {
-                    Text(summary).font(.caption).lineLimit(1).truncationMode(.middle)
-                }
-                if let hint = row.resultHint {
-                    Text(hint).font(.caption).lineLimit(1).truncationMode(.middle)
-                }
-            }
+            Text(row.title)
+                .lineLimit(typeSize > .large ? 3 : 1)
+                .truncationMode(.middle)
+                .multilineTextAlignment(.leading)
         }
         // One element that reads the full sentence, so VoiceOver and the UI tests get the same words as before.
         .accessibilityElement(children: .combine)
@@ -87,24 +67,40 @@ struct ToolStepRow: View {
     }
 }
 
-private struct ToolDetailText: View {
-    let title: String
-    let text: String
-    @State private var showsAll = false
+/// The page of one call: what it did, what came back and what it was asked with.
+private struct ToolStepDetail: View {
+    let row: ToolChain.Row
+    let step: ToolStep
+    let status: TraceStatus
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
-            Text(text)
-                .font(.system(.caption, design: .monospaced))
-                .lineLimit(showsAll ? nil : 6)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if ToolRowLogic.exceedsPreview(text) {
-                Button(showsAll ? "Show less" : "Show more") { showsAll.toggle() }
-                    .font(.caption)
-                    .frame(minHeight: 44)
+        NavigationStack {
+            List {
+                Section {
+                    Text(row.title).textSelection(.enabled)
+                    LabeledContent("Status", value: status.accessibilityText)
+                    if let summary = row.summary { Text(summary).textSelection(.enabled) }
+                    if let hint = row.resultHint { Text(hint).textSelection(.enabled) }
+                }
+                if let result = step.result {
+                    Section("Result") { code(ToolRowLogic.displayResult(result.text)) }
+                }
+                Section("Arguments") { code(ToolRowLogic.prettyJSON(step.call.argumentsJSON)) }
             }
+            .navigationTitle(row.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+            }
+            .accessibilityIdentifier("tool.detail")
         }
+    }
+
+    private func code(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote.monospaced())
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

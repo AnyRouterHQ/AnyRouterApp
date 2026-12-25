@@ -46,7 +46,8 @@ struct TraceStatusGlyph: View {
             case .running: ProgressView().controlSize(.small)
             case .awaitingApproval: Image(systemName: "clock.badge.questionmark").foregroundStyle(ARPalette.deep(.orange))
             case .done: Image(systemName: "checkmark.circle")
-            case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(.red)
+            // Quiet: the run goes on after a call that failed. A reply that failed says so on its own.
+            case .failed: Image(systemName: "exclamationmark.circle")
             case .denied: Image(systemName: "hand.raised")
             case .cancelled: Image(systemName: "xmark.circle")
             }

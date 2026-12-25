@@ -1076,6 +1076,8 @@ final class ChatViewModel {
             var written = ""
             var finishReason: String?
             var thoughts = ReasoningRecorder()
+            // Set by a tool call: what the reply writes next is a new paragraph.
+            var isNewRound = false
             var thoughtsShownAt: TimeInterval?
             @MainActor func showThoughts(_ piece: String) {
                 thoughts.add(piece, at: clock())
@@ -1123,16 +1125,21 @@ final class ChatViewModel {
                         }
                         if split.text.isEmpty { continue }
                         endThoughts()
+                        let gap = isNewRound ? ReasoningLogic.gap(after: assistant.content) : ""
+                        isNewRound = false
                         if !firstTokenSeen {
                             firstTokenSeen = true
                             self.loadingModelName = nil
                             ttftMs = Self.milliseconds(clock() - startedAt)
                             telemetry.track(.firstTokenMs(TelemetryEvent.milliseconds(ContinuousClock.now - started), source: source))
                         }
-                        pending.add(split.text)
+                        pending.add(gap + split.text)
                     case .toolCall(let call):
                         show(splitter.endRound())
-                        endThoughts()
+                        pending.flush()
+                        thoughts.endRound(at: clock())
+                        if thoughts.trace != nil { assistant.reasoning = thoughts.trace }
+                        isNewRound = true
                         written = ""
                         let step = ToolStep(call: call, result: nil, sourceID: tools?.sourceID(forTool: call.name))
                         assistant.toolSteps = AgentRunLogic.adding(step, to: assistant.toolSteps)

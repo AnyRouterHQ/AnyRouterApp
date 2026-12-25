@@ -91,26 +91,40 @@ struct ReasoningSplitter: Equatable {
     }
 }
 
+/// The thought of one reply. A reply that calls tools thinks in several rounds: they are kept apart by a blank line, and
+/// the time is the sum of them, without the tools in between.
 struct ReasoningRecorder: Equatable {
     private var text = ""
+    /// When the round that thinks now began, nil between rounds.
     private var startedAt: TimeInterval?
-    private var endedAt: TimeInterval?
+    private var spent: TimeInterval = 0
+    private var isNewRound = false
 
     mutating func add(_ piece: String, at time: TimeInterval) {
         guard !piece.isEmpty else { return }
         if startedAt == nil { startedAt = time }
+        if isNewRound { text += ReasoningLogic.gap(after: text) }
+        isNewRound = false
         text += piece
     }
 
     mutating func end(at time: TimeInterval) {
-        if startedAt != nil, endedAt == nil { endedAt = time }
+        guard let began = startedAt else { return }
+        spent += max(0, time - began)
+        startedAt = nil
     }
 
-    var hasEnded: Bool { endedAt != nil }
+    /// The model called a tool: what it thinks next is a new paragraph.
+    mutating func endRound(at time: TimeInterval) {
+        end(at: time)
+        isNewRound = true
+    }
+
+    var hasEnded: Bool { !text.isEmpty && startedAt == nil }
 
     var trace: ReasoningTrace? {
-        guard let startedAt else { return nil }
-        return ReasoningTrace(text: text, durationMs: endedAt.map { max(0, Int((($0 - startedAt) * 1000).rounded())) })
+        guard !text.isEmpty else { return nil }
+        return ReasoningTrace(text: text, durationMs: startedAt == nil ? Int((spent * 1000).rounded()) : nil)
     }
 }
 
@@ -126,14 +140,9 @@ enum ReasoningLogic {
         if seconds < 60 { return "\(seconds)s" }
         let rest = seconds % 60
         return rest == 0 ? "\(seconds / 60)m" : "\(seconds / 60)m \(rest)s"
-    }
 
-    static func latestLine(_ text: String, limit: Int = 80) -> String? {
-        guard let line = text.split(whereSeparator: \.isNewline).last(where: { !$0.allSatisfy(\.isWhitespace) }) else {
-            return nil
-        }
-        let trimmed = line.trimmingCharacters(in: .whitespaces)
-        guard trimmed.count > limit else { return trimmed }
-        return String(trimmed.prefix(limit)).trimmingCharacters(in: .whitespaces) + "…"
+    /// What goes between the words of two rounds, so they do not run into each other.
+    static func gap(after text: String) -> String {
+        text.last.map { $0.isWhitespace ? "" : "\n\n" } ?? ""
     }
 }

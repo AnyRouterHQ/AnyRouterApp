@@ -23,7 +23,7 @@ final class ReplyPartsTests: XCTestCase {
         let app = openPartsChat()
         let reasoning = app.buttons["reply.activity"].firstMatch
         XCTAssertTrue(reasoning.waitForExistence(timeout: 10), "the reasoning row is there")
-        XCTAssertTrue(reasoning.label.contains("Thought for 12s"), "it says how long the model thought: \(reasoning.label)")
+        XCTAssertTrue(reasoning.label.contains("· 12s"), "it says how long the work took: \(reasoning.label)")
         bringIntoView(reasoning, in: app)
         reasoning.tap()
         XCTAssertTrue(app.element("reasoning.text").waitForExistence(timeout: 5), "the row opens to the reasoning")

@@ -6,21 +6,24 @@ struct ReplyActivity: Equatable {
     /// The thought is still coming in.
     var isThinking = false
     var steps: [ToolStep] = []
+    /// The reply is being written and has no word of its answer yet.
+    var isLive = false
+    /// How long its tools ran, known once the reply is over.
+    var toolMs: Int?
 
     var symbol: String { steps.isEmpty ? "clock" : "wrench.and.screwdriver" }
 
-    /// What happens now wins: a call that runs or asks, then the thought. When all of it is over, both in one sentence.
+    /// The model works and no call does: it thinks, or it reads what a call brought back.
+    var isGenerating: Bool { isThinking || isLive && !steps.isEmpty }
+
+    /// One line. While work runs it says what happens now; after that what was done, with the time it took.
     func heading(_ chain: ToolChain) -> String {
         if chain.status != nil { return chain.heading }
-        guard let reasoning else { return chain.heading }
-        let thought = ReasoningLogic.title(durationMs: reasoning.durationMs, isStreaming: isThinking)
-        return isThinking || steps.isEmpty ? thought : "\(thought) · \(chain.heading)"
-    }
-
-    /// The newest line of the thought, while it is what the reply does.
-    func liveThought(_ chain: ToolChain) -> String? {
-        guard isThinking, chain.status == nil, let reasoning else { return nil }
-        return ReasoningLogic.latestLine(reasoning.text)
+        if isGenerating { return ReasoningLogic.title(durationMs: nil, isStreaming: true) }
+        if steps.isEmpty, let reasoning { return ReasoningLogic.title(durationMs: reasoning.durationMs, isStreaming: false) }
+        var spent = toolMs ?? 0
+        spent += reasoning?.durationMs ?? 0
+        return spent > 0 ? "\(chain.heading) · \(ReasoningLogic.duration(spent))" : chain.heading
     }
 }
 
@@ -44,13 +47,15 @@ enum ReplyPart: Equatable, Identifiable {
 
 enum ReplyParts {
     static func make(
-        reasoning: ReasoningTrace?, steps: [ToolStep], content: String, isStreaming: Bool, attachments: [ChatAttachment] = []
+        reasoning: ReasoningTrace?, steps: [ToolStep], content: String, isStreaming: Bool, attachments: [ChatAttachment] = [],
+        toolMs: Int? = nil
     ) -> [ReplyPart] {
         var parts: [ReplyPart] = []
         let plain = steps.filter { !SubagentLogic.isSubagent($0) && !AppControlTool.isOwn($0) }
         if reasoning != nil || !plain.isEmpty {
             let thinking = isStreaming && reasoning != nil && reasoning?.durationMs == nil
-            parts.append(.activity(ReplyActivity(reasoning: reasoning, isThinking: thinking, steps: plain)))
+            parts.append(.activity(ReplyActivity(
+                reasoning: reasoning, isThinking: thinking, steps: plain, isLive: isStreaming && content.isEmpty, toolMs: toolMs)))
         }
         parts += steps.compactMap(SubagentLogic.make).map { .subagent($0) }
         if !content.isEmpty { parts.append(.text(content)) }
