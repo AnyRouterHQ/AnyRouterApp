@@ -49,7 +49,8 @@ final class HubJourney: JourneyCase {
             let search = app.searchFields["Search models"]
             search.tap()
             search.typeText("Llama")
-            XCTAssertTrue(waitGone(card(app, "Qwen 3.5 0.8B"), timeout: 5), "non-matching model leaves the list")
+            // Not `waitGone`: asking a row that has left the list whether it can be tapped outlasts the wait.
+            XCTAssertTrue(card(app, "Qwen 3.5 0.8B").waitForNonExistence(timeout: 10), "non-matching model leaves the list")
             XCTAssertTrue(card(app, "Llama 3.2 1B").waitForExistence(timeout: 5), "matching model stays")
             step("hub-search-llama")
         }
