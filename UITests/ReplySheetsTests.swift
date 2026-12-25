@@ -30,14 +30,15 @@ final class ReplySheetsTests: XCTestCase {
         let more = app.buttons.matching(identifier: "reply.more").element(boundBy: 1)
         XCTAssertTrue(more.waitForExistence(timeout: 15), "the reply has its menu")
         XCTAssertTrue(app.buttons["reply.copy"].firstMatch.exists, "Copy stays on the row")
-        XCTAssertFalse(app.descendants(matching: .any)["reply.share"].exists, "Share is not on the row")
+        XCTAssertFalse(app.buttons["Share"].exists, "Share is not on the row")
         more.tap()
-        let details = app.descendants(matching: .any)["response-details"]
+        // By label: iOS 27 does not pass a menu item's identifier on.
+        let details = app.buttons["Details"]
         XCTAssertTrue(details.waitForExistence(timeout: 5), "the menu offers Details")
-        for id in ["reply.share", "reply.readAloud", "reply.report"] {
-            XCTAssertTrue(app.descendants(matching: .any)[id].exists, "menu item \(id)")
+        for title in ["Share", "Read Aloud", "Report"] {
+            XCTAssertTrue(app.buttons[title].exists, "menu item \(title)")
         }
-        XCTAssertFalse(app.descendants(matching: .any)["reply.regenerate"].exists, "only the last reply can be written again")
+        XCTAssertFalse(app.buttons["Regenerate"].exists, "only the last reply can be written again")
         details.tap()
         XCTAssertTrue(app.navigationBars["Reply details"].waitForExistence(timeout: 5), "the details sheet opened")
         XCTAssertTrue(app.buttons["reply.details.copy-all"].exists, "it offers Copy all")

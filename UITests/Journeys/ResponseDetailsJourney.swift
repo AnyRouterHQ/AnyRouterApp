@@ -48,9 +48,10 @@ final class ResponseDetailsJourney: JourneyCase {
         let more = app.buttons["reply.more"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5), "the reply has its menu")
         more.tap()
-        let share = app.descendants(matching: .any)["reply.share"]
+        // By label: iOS 27 does not pass a menu item's identifier on.
+        let share = app.buttons["Share"]
         XCTAssertTrue(share.waitForExistence(timeout: 5), "the menu opens")
-        let offers = app.descendants(matching: .any)["response-details"].exists
+        let offers = app.buttons["Details"].exists
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         XCTAssertTrue(waitGone(share, timeout: 5), "the menu closes")
         return offers
