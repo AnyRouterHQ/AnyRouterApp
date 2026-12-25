@@ -127,12 +127,15 @@ struct AgentsScreen: View {
         let channels = Dictionary(listed.map { ($0.id, $0) }) { first, _ in first }
         let rows = AgentListLogic.sorted(store.agents.map { store.row(for: $0, now: now) } + listed.map { store.row(for: $0) })
         let moving = rows.filter { $0.status == .running || store.isReplying($0.id) }.prefix(Self.movingFaces).map(\.id)
+        let note = fixing ?? syncNote
         List {
-            if let note = fixing ?? syncNote {
+            if let note {
                 FixRow(
                     text: note.text, fix: note.fix.map { $0 == .signIn ? "Sign in again" : "Try again" }, isWorking: fixing != nil,
                     action: { fix(note) })
                     .accessibilityIdentifier("agents.sync-error")
+                // As an overlay it would lie over the note and could take its tap.
+                if rows.isEmpty { empty.listRowSeparator(.hidden) }
             }
             ForEach(rows) { row in
                 if let agent = agents[row.id] {
@@ -146,7 +149,7 @@ struct AgentsScreen: View {
         .readableList()
         .accessibilityIdentifier("agents.list")
         .overlay {
-            if rows.isEmpty { empty }
+            if rows.isEmpty, note == nil { empty }
         }
         .navigationTitle("Bots")
         .toolbar {

@@ -68,7 +68,14 @@ final class ClerkSigner: OAuthSigning {
         if await clerk.hasSession() { await clerk.signOut() }
         guard await clerk.presentSignIn(mode: .signIn) else { throw ClerkSignInFailure.cancelled }
         let old = store.keyHash()
-        let issued = try await mintKey()
+        let issued: IssuedToken
+        do {
+            issued = try await mintKey()
+        } catch {
+            // The old key stays, so a session that may be of another account must not stay beside it: bots would sync to it.
+            await clerk.signOut()
+            throw error
+        }
         // Not to leave a key behind: an account may hold only a few. One of another account is refused, and expires.
         if let old, let bearer = try? await clerk.sessionToken() { try? await keys.revoke(hash: old, bearer: bearer) }
         return issued

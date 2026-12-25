@@ -34,7 +34,7 @@ struct LocalModelsScreen: View {
                 Section { FixRow(text: note, fix: "Choose a model") { showsDefaultModel = true } }
             }
             if let error = hub.lastError {
-                Section { FixRow(text: error, fix: "Load the list again") { Task { await hub.refreshCatalog() } } }
+                Section { FixRow(text: error, fix: hub.catalog.isEmpty ? "Load the list again" : nil) { Task { await hub.refreshCatalog() } } }
             }
             onDeviceSection
             if !downloading.isEmpty {

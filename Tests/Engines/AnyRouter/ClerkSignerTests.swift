@@ -191,6 +191,7 @@ struct ClerkSignerTests {
         let auth = makeAuth(clerk, FakeKeys(failure: .busy))
         let worked = await auth.signInAgain()
         #expect(!worked && auth.isSignedIn && auth.failure?.isBusy == true && store.token() == "sk-ar-old")
+        #expect(clerk.signOuts == 1 && !clerk.session, "the new session may be of another account, so it does not stay with the old key")
     }
 
     @Test func a401WithALiveSessionMintsANewKeyWithoutSigningOut() async {

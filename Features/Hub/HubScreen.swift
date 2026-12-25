@@ -93,7 +93,7 @@ struct HubScreen: View {
     var body: some View {
         List {
             if let error = hub.lastError {
-                Section { FixRow(text: error, fix: "Load the list again") { Task { await hub.refreshCatalog() } } }
+                Section { FixRow(text: error, fix: hub.catalog.isEmpty ? "Load the list again" : nil) { Task { await hub.refreshCatalog() } } }
             }
             Section {
                 LabeledContent("Storage", value: HubListOptions.storageSummary(usedBytes: usedBytes, freeBytes: freeBytes))
