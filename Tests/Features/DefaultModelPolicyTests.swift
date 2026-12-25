@@ -37,6 +37,13 @@ struct DefaultModelPolicyTests {
         #expect(pick(signedIn: false, apple: false, local: true) == "gguf/org/m/m.gguf")
     }
 
+    @Test func applesServerModelIsTheDefaultOnlyWhenNothingElseCanAnswer() {
+        let pcc = ApplePCCLogic.descriptor(.available(contextSize: 32_768))
+        func pick(_ models: [ModelDescriptor]) -> String? { DefaultModelPolicy.resolve(saved: nil, models: models)?.id }
+        #expect(pick([pcc] + world(signedIn: false, apple: false, local: true)) == "gguf/org/m/m.gguf")
+        #expect(pick([pcc] + world(signedIn: false, apple: false, local: false)) == ApplePCCLogic.modelID)
+    }
+
     @Test func nothingUsableMeansNoDefault() {
         #expect(pick(signedIn: false, apple: false, local: false) == nil)
     }

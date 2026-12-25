@@ -21,7 +21,9 @@ protocol ApplePCCProbing: Sendable {
 enum ApplePCCLogic {
     static let modelID = "apple/pcc"
     static let displayName = "Apple Intelligence (Cloud)"
-    static let detail = "Free · Private Cloud Compute"
+    /// Where it runs, said wherever another model says "on device": what is sent leaves the phone.
+    static let place = "Apple's Private Cloud Compute"
+    static let detail = "Free · \(place)"
     static let entitlementKey = "com.apple.developer.private-cloud-compute"
 
     /// A readable signature without the entitlement wins over what the framework says: the app may not call it.

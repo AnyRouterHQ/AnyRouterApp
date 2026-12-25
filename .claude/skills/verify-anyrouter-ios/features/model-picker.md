@@ -5,7 +5,7 @@ The sheet (iPhone) or popover (iPad) opened from the model pill: search, three s
 ## Sub-features
 
 - `picker-open` opens from the pill (`Model`).
-- `picker-tabs` a segmented control with `Cloud`, `On-device` and `Local`. On-device lists `model-row.apple/foundation` and has no filter button. Local lists the downloaded models and `model-picker.browse`.
+- `picker-tabs` a segmented control with `Cloud`, `On-device` and `Local`. On-device lists `model-row.apple/foundation` and has no filter button. Apple's Private Cloud Compute (`model-row.apple/pcc`, `-ARDemoPCC available`) is under Cloud, because messages leave the device. Local lists the downloaded models and `model-picker.browse`.
 - `picker-search` `Search models` filters by name.
 - `picker-select` choosing a row closes the picker and updates the pill.
 - `picker-switch-mid-chat` the next message uses the new model and the chat shows a `chat.event.model` line.

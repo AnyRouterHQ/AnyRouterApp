@@ -4,11 +4,13 @@ What the AnyRouter app collects, where it goes, and how to turn it off.
 
 ## What never leaves your device
 
-- Chats, prompts and replies. Local models (Apple, GGUF, MLX) run on the device. A message leaves it only when you pick an AnyRouter cloud model, and then it goes to AnyRouter to be answered.
+- Chats, prompts and replies. Local models (Apple's on-device model, GGUF, MLX) run on the device. A message leaves it only when you pick a cloud model: see below.
 - Your AnyRouter sign-in key. It lives in the Keychain.
 - Prompts, keys, tokens and email addresses are never written to logs, events, crash reports or breadcrumbs.
 
 ## Cloud models
+
+Apple Intelligence (Cloud), where a build and the device have it, sends messages to Apple's Private Cloud Compute. The picker lists it under Cloud. The question and the switch below are about AnyRouter models only.
 
 Before the first message to an AnyRouter cloud model, the app asks once: messages and attachments sent to a cloud model go to AnyRouter and to the company that runs the model, so it can answer. Turn it off in **Settings, Privacy, Send messages to cloud models**, and the app asks again before the next one. Web search without an account goes to Exa; with an account it goes through AnyRouter.
 

@@ -74,7 +74,7 @@ struct HubScreen: View {
     }
 
     private var appleModel: ModelDescriptor? {
-        models.models.first { $0.source == .apple && $0.isInstalled }
+        models.models.first { $0.id == AppleFoundationEngine.modelID && $0.isInstalled }
     }
 
     private var showsApple: Bool {

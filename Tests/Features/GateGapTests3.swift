@@ -145,6 +145,7 @@ struct PickerOrderGapTests {
         func opening(_ id: String?, allowsLocal: Bool = true) -> PickerTab { .opening(currentID: id, allowsLocal: allowsLocal) }
         #expect(opening("anyrouter/openai/gpt-5") == .cloud)
         #expect(opening("apple/foundation") == .onDevice)
+        #expect(opening("apple/pcc") == .cloud, "it runs on Apple's servers, so it is not On-device")
         #expect(opening("gguf/org/repo/file.gguf") == .local && opening("mlx/org/repo") == .local)
         #expect(opening(nil) == .cloud, "no model yet: the scope that starts with the sign-in row")
         #expect(opening("unknown/model") == .cloud)

@@ -1,6 +1,7 @@
 import Foundation
 
-/// The scopes of the picker: AnyRouter, the models of the system, and the downloaded ones.
+/// The scopes of the picker: what answers on a server (AnyRouter, and Apple's Private Cloud Compute), the model of the
+/// system, and the downloaded ones.
 enum PickerTab: String, CaseIterable, Identifiable {
     case cloud, onDevice, local
 
@@ -14,11 +15,14 @@ enum PickerTab: String, CaseIterable, Identifiable {
         }
     }
 
-    static func of(_ source: ModelSource) -> PickerTab {
-        switch source {
-        case .anyrouter: .cloud
-        case .apple: .onDevice
-        case .gguf, .mlx: .local
+    /// By id, not by source: both Apple models have one source, and only one of them stays on the device.
+    static func of(_ modelID: String) -> PickerTab? {
+        if modelID == ApplePCCLogic.modelID { return .cloud }
+        switch AgentRunnerLogic.source(of: modelID) {
+        case .anyrouter: return .cloud
+        case .apple: return .onDevice
+        case .gguf, .mlx: return .local
+        case nil: return nil
         }
     }
 
@@ -26,8 +30,7 @@ enum PickerTab: String, CaseIterable, Identifiable {
     /// Cloud starts with the sign-in row.
     static func opening(currentID: String?, allowsLocal: Bool) -> PickerTab {
         guard allowsLocal else { return .cloud }
-        let source = currentID.flatMap { $0.split(separator: "/").first }.flatMap { ModelSource(rawValue: String($0)) }
-        return source.map(of) ?? .cloud
+        return currentID.flatMap(of) ?? .cloud
     }
 }
 
@@ -110,6 +113,9 @@ enum CloudListLogic {
     /// The part of the list rules that does not depend on availability or sort. `needle` is already trimmed.
     static func isListed(_ model: ModelDescriptor, needle: String, filter: ModelFilter, prefs: CloudModelPrefs) -> Bool {
         let searching = !needle.isEmpty
+        var filter = filter
+        // Apple's server model is free and has no price data, so the price filters do not hide it.
+        if model.source == .apple { (filter.freeOnly, filter.maxInputPrice) = (false, .any) }
         if !filter.matches(model) { return false }
         // A hidden model stays out of the lists. A search still finds it, so it can be brought back.
         if !searching && prefs.isHidden(model) { return false }

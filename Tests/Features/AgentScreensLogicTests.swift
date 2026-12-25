@@ -70,6 +70,11 @@ struct AgentScheduleTextLogicTests {
         #expect(meaning(.daily(hour: 9, minute: 0)).hasSuffix("iOS decides the exact time, so a run can start later."))
     }
 
+    @Test func aScheduleOnApplesServerModelSaysThatItsMessagesLeave() {
+        let text = meaning(.daily(hour: 9, minute: 0), model: ApplePCCLogic.modelID)
+        #expect(text.contains("sends its messages to Apple's Private Cloud Compute") && !text.contains("on this device"))
+    }
+
     @Test func aScheduleSaysWhatItsRunsCost() {
         let daily = AgentScheduleRule.daily(hour: 9, minute: 0), cloud = "anyrouter/openai/gpt-5", local = "gguf/demo/gemma.gguf"
         for model in [nil, AppleFoundationEngine.modelID] {

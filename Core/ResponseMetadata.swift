@@ -2,7 +2,7 @@ import Foundation
 
 /// What is known about one reply: who served it, what it cost, and how fast it came.
 /// AnyRouter sends most of it in the last stream chunk; the chat measures the timings.
-/// Local and Apple models report cost 0 and provider "On device".
+/// Local and Apple models report cost 0 and provider "On device", or Apple's Private Cloud Compute for the model that runs there.
 struct ResponseMetadata: Hashable, Codable, Sendable {
     var requestID: String?
     /// The model that really answered. For `anyrouter/auto` this is the routed model.

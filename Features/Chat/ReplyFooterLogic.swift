@@ -180,7 +180,8 @@ struct ReplyDetails: Equatable {
     }
 
     private static func engine(_ id: String) -> String? {
-        switch id.split(separator: "/").first {
+        if id == ApplePCCLogic.modelID { return ApplePCCLogic.place }
+        return switch id.split(separator: "/").first {
         case "apple": "Apple, on device"
         case "gguf": "llama.cpp, on device"
         case "mlx": "MLX, on device"

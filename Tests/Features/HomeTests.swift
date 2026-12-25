@@ -17,6 +17,7 @@ struct HomeTests {
         #expect(HomeLogic.subtitle(for: model("anyrouter/openai/gpt-x", .anyrouter, name: "GPT X"))
             == "Using AnyRouter")
         #expect(HomeLogic.subtitle(for: model("apple/foundation", .apple)).contains("Apple Intelligence"))
+        #expect(HomeLogic.subtitle(for: model(ApplePCCLogic.modelID, .apple)) == "Using Apple's Private Cloud Compute", "never \"on device\"")
         let local = HomeLogic.subtitle(for: model("mlx/x", .mlx, name: "Qwen3 1.7B"))
         #expect(local == "Runs on this device")
         #expect(!local.contains("Qwen3"))

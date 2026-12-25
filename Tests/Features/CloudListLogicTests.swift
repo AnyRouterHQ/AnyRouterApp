@@ -131,6 +131,17 @@ struct CloudListLogicTests {
         #expect(rows.first { $0.title == "Freebie" }?.rankText == nil, "a model without traffic has no rank")
     }
 
+    @Test func applesServerModelPassesThePriceFiltersAndFollowsTheOthers() {
+        let pcc = ApplePCCLogic.descriptor(.available(contextSize: 32_768))
+        func isListed(_ filter: ModelFilter, needle: String = "") -> Bool {
+            CloudListLogic.isListed(pcc, needle: needle, filter: filter, prefs: CloudModelPrefs())
+        }
+        #expect(isListed(ModelFilter()))
+        #expect(isListed(ModelFilter(freeOnly: true)), "it is free")
+        #expect(!isListed(ModelFilter(vision: true)), "it reads no pictures here")
+        #expect(isListed(ModelFilter(), needle: "apple") && !isListed(ModelFilter(), needle: "claude"))
+    }
+
     @Test func isListedHidesHiddenAndBYOKModelsUnlessSearching() {
         let mini = models[4]
         let byok = models[2]

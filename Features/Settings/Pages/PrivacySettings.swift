@@ -32,7 +32,7 @@ struct PrivacySettings: View {
                 Toggle("Send messages to cloud models", isOn: $settings.cloudSharingAccepted)
                     .accessibilityIdentifier("privacy.cloudSharing")
             } footer: {
-                Text("Messages to AnyRouter models go to AnyRouter and the company that runs the model. Off, the app asks again before the next one.")
+                Text("Messages to AnyRouter models go to AnyRouter and the company that runs the model. Off, the app asks again before the next one. Apple Intelligence (Cloud) is not part of this switch: its messages go to Apple.")
             }
             Section {
                 Toggle("Share anonymous diagnostics", isOn: $settings.shareDiagnostics)

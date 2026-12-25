@@ -1355,7 +1355,7 @@ final class ChatViewModel {
         if model.source != .anyrouter {
             metadata.servedModelID = model.id
             metadata.servedModelName = model.shortName
-            metadata.provider = "On device"
+            metadata.provider = OfflineLogic.needsNetwork(model) ? ApplePCCLogic.place : "On device"
             metadata.costUSD = 0
         } else {
             let served = metadata.servedModelID ?? model.wireID

@@ -714,7 +714,7 @@ final class ScreenshotTests: XCTestCase {
                     sleep(1)
                 }
                 let row = app.buttons["model-picker.not-available"]
-                // The models on the device list only real blockers (PCC not entitled, MLX in the Simulator), often none.
+                // The models on the device list only real blockers (MLX in the Simulator), often none.
                 guard row.waitForExistence(timeout: 10) else {
                     XCTAssertNotEqual(tab, "Cloud", "\(tab) has a Not available row")
                     continue
@@ -777,10 +777,10 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// Apple Intelligence on Private Cloud Compute, ready: a row of the On-device scope with its 32K context.
+    /// Apple Intelligence on Private Cloud Compute, ready: a row of the Cloud scope with its 32K context.
     func testModelPickerPCC() {
         forEachAppearance(extra: ["-ARDemoPCC", "available"]) { app, appearance in
-            openPicker(app, on: "On-device")
+            openPicker(app, on: "Cloud")
             XCTAssertTrue(app.buttons["model-row.apple/pcc"].waitForExistence(timeout: 5))
             capture("model-picker-pcc", appearance)
         }
@@ -789,13 +789,12 @@ final class ScreenshotTests: XCTestCase {
     /// A build without the entitlement: Private Cloud Compute is under Not available with its reason.
     func testModelPickerPCCNotEntitled() {
         forEachAppearance(extra: ["-ARDemoPCC", "notEntitled"]) { app, appearance in
-            openPicker(app, on: "On-device")
+            openPicker(app, on: "Cloud")
             let row = app.buttons["model-picker.not-available"]
-            XCTAssertTrue(row.waitForExistence(timeout: 10), "On-device has a Not available row")
+            scrollTo(row, in: app)
             row.tap()
-            XCTAssertTrue(app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS %@", "not yet allowed")).firstMatch.waitForExistence(timeout: 5),
-                "the reason shows")
+            let reason = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "not yet allowed")).firstMatch
+            scrollTo(reason, in: app)
             capture("model-picker-pcc-not-entitled", appearance)
         }
     }

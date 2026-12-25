@@ -2,7 +2,7 @@ import Foundation
 
 enum OfflineLogic {
     static let label = "Offline"
-    static let pickerNote = "AnyRouter models need a connection."
+    static let pickerNote = "Cloud models need a connection."
     static let toolNote = "You are offline, so web tools were skipped."
 
     /// AnyRouter models and Apple Intelligence on Private Cloud Compute run on servers. The on-device Apple model and the

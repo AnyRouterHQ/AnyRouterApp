@@ -55,6 +55,7 @@ enum AgentScheduleTextLogic {
         guard AgentFormLogic.runsInBackground(modelRef) || fallback != nil else {
             return "Its model works only while the app is open, so a run waits until then."
         }
+        if model == ApplePCCLogic.modelID { return "Each run sends its messages to \(ApplePCCLogic.place) and costs nothing." }
         return model.flatMap(AgentRunnerLogic.source) == .anyrouter
             ? "Each run uses your AnyRouter plan and credit." : "Its model runs on this device and costs nothing."
     }

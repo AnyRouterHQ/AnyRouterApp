@@ -34,7 +34,7 @@ enum TitleLogic {
     /// device even when the chat itself is in the cloud. Otherwise the chat's own model: a local chat stays local, and
     /// a cloud chat needs the connection. A device chat's text is never sent to the cloud for a title.
     static func engineModel(chat: ModelDescriptor, models: [ModelDescriptor], isOnline: Bool) -> ModelDescriptor? {
-        if let apple = models.first(where: { $0.source == .apple && $0.isInstalled }) { return apple }
+        if let apple = models.first(where: { $0.id == AppleFoundationEngine.modelID && $0.isInstalled }) { return apple }
         return OfflineLogic.needsNetwork(chat) && !isOnline ? nil : chat
     }
 

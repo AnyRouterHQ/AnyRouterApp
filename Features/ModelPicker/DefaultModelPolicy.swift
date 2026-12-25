@@ -5,9 +5,11 @@ enum DefaultModelPolicy {
         let usable = models.filter(\.isInstalled)
         if let saved, let match = usable.first(where: { $0.id == saved }) { return match }
         return usable.first { $0.id == ModelDescriptor.autoRouterID }
-            ?? usable.first { $0.source == .apple }
+            ?? usable.first { $0.source == .apple && !OfflineLogic.needsNetwork($0) }
             ?? usable.first { $0.source == .gguf || $0.source == .mlx }
             ?? usable.first { $0.source == .anyrouter && $0.id != ModelDescriptor.byokRouterID }
+            // Last: what a person writes leaves the device only when nothing on it can answer.
+            ?? usable.first { $0.source == .apple }
     }
 
     static func fallbackNote(saved: String?, models: [ModelDescriptor]) -> String? {

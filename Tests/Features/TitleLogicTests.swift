@@ -57,6 +57,11 @@ struct TitleLogicTests {
         #expect(text.count < 2 * TitleLogic.maxExcerpt + 100)
     }
 
+    @Test func applesServerModelNeverWritesTheTitleOfADeviceChat() throws {
+        let pcc = ApplePCCLogic.descriptor(.available(contextSize: 32_768))
+        #expect(try #require(plan(chat: local, models: [pcc])).model.id == local.id)
+    }
+
     @Test func appleWritesTheTitleWhenItIsReadyEvenForACloudChat() throws {
         let forCloud = try #require(plan(chat: cloud, models: [cloud, apple]))
         let forLocal = try #require(plan(chat: local, models: [local, apple]))

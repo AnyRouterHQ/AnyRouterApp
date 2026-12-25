@@ -90,7 +90,7 @@ struct ResponseFooterTests {
     }
 
     @Test(arguments: [
-        ("apple/foundation", "Apple, on device"), ("gguf/org/repo/file.gguf", "llama.cpp, on device"),
+        ("apple/foundation", "Apple, on device"), ("apple/pcc", "Apple's Private Cloud Compute"), ("gguf/org/repo/file.gguf", "llama.cpp, on device"),
         ("mlx/org/repo", "MLX, on device"), ("anyrouter/openai/gpt-5", "AnyRouter cloud"),
     ])
     func theEngineComesFromTheIdPrefix(id: String, engine: String) {

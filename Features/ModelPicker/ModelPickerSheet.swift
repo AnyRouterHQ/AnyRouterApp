@@ -56,6 +56,8 @@ struct ModelPickerSheet: View {
     private struct Shown {
         var local: [ModelDescriptor] = []
         var cloud = CloudList(topPicks: [], rest: [])
+        /// Apple Intelligence on Private Cloud Compute, in the Cloud scope.
+        var apple: [ModelDescriptor] = []
         var unavailable: [PickerUnavailableModel] = []
     }
 
@@ -66,7 +68,11 @@ struct ModelPickerSheet: View {
             return Shown(local: localModels(split.available), unavailable: localUnavailable(split.unavailable))
         case .cloud:
             let split = cloudAvailability
-            return Shown(cloud: cloudList(split.available), unavailable: cloudUnavailable(split.unavailable))
+            let needle = debouncedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            let apple = split.available.filter {
+                $0.source == .apple && CloudListLogic.isListed($0, needle: needle, filter: cloudFilter, prefs: models.cloudPrefs)
+            }
+            return Shown(cloud: cloudList(split.available), apple: apple, unavailable: cloudUnavailable(split.unavailable))
         }
     }
 
@@ -77,7 +83,7 @@ struct ModelPickerSheet: View {
                 if app.network.isOffline { offlineSection }
                 switch tab {
                 case .onDevice, .local: localRows(shown.local, unavailable: shown.unavailable)
-                case .cloud: cloudRows(shown.cloud, unavailable: shown.unavailable)
+                case .cloud: cloudRows(shown)
                 }
             }
             .navigationDestination(for: Page.self) { page in
@@ -131,7 +137,7 @@ struct ModelPickerSheet: View {
                 if showsClose {
                     ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                 }
-                // One or two system models need no filter.
+                // One system model needs no filter.
                 if tab != .onDevice {
                     ToolbarItem(placement: .primaryAction) { filterButton }
                 }
@@ -204,7 +210,7 @@ struct ModelPickerSheet: View {
         let catalog = requirement.allowsLocal ? app.hub.catalog : []
         let entries = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ModelAvailabilityLogic.partition(
-            listed.filter { PickerTab.of($0.source) == tab },
+            listed.filter { PickerTab.of($0.id) == tab },
             signedIn: signedIn, summary: app.account.summary, engineNote: { entries[$0.id]?.unavailableReason })
     }
 
@@ -292,7 +298,7 @@ struct ModelPickerSheet: View {
 
     private var cloudAvailability: ModelAvailability {
         ModelAvailabilityLogic.partition(
-            listed.filter { $0.source == .anyrouter }, signedIn: signedIn, summary: app.account.summary)
+            listed.filter { PickerTab.of($0.id) == .cloud }, signedIn: signedIn, summary: app.account.summary)
     }
 
     private func cloudUnavailable(_ items: [PickerUnavailableModel]) -> [PickerUnavailableModel] {
@@ -311,9 +317,33 @@ struct ModelPickerSheet: View {
             short: !showsAll && sort == .topUsage && !cloudFilter.isActive, signedIn: app.account.state.isSignedIn)
     }
 
+    /// Why AnyRouter lists nothing at all, nil when it has models or a search or a filter emptied the list.
+    private func anyRouterEmptyReason(_ shown: Shown) -> CloudEmptyReason? {
+        guard debouncedQuery.isEmpty, !cloudFilter.isActive, shown.cloud.isEmpty,
+              !shown.unavailable.contains(where: { $0.model.source == .anyrouter }) else { return nil }
+        return CloudEmptyReason.reason(models: listed, failure: cloudFailure, isLoading: models.isLoading)
+    }
+
     @ViewBuilder
-    private func cloudRows(_ list: CloudList, unavailable: [PickerUnavailableModel]) -> some View {
-        if !signedIn, let target = unavailable.first(where: { $0.model.id == ModelDescriptor.autoRouterID })?.model ?? unavailable.first?.model {
+    private func cloudRows(_ shown: Shown) -> some View {
+        if !shown.apple.isEmpty {
+            Section("Apple") { ForEach(shown.apple) { modelButton($0) } }
+        }
+        if let reason = anyRouterEmptyReason(shown) {
+            // With no Apple row the same view fills the empty list (`stateOverlay`).
+            if !shown.apple.isEmpty {
+                Section { CloudListEmptyState(reason: reason, retry: { Task { await models.refresh() } }) }
+                notAvailableRow(shown.unavailable)
+            }
+        } else {
+            anyRouterRows(shown.cloud, unavailable: shown.unavailable)
+        }
+    }
+
+    @ViewBuilder
+    private func anyRouterRows(_ list: CloudList, unavailable: [PickerUnavailableModel]) -> some View {
+        let locked = unavailable.map(\.model).filter { $0.source == .anyrouter }
+        if !signedIn, let target = locked.first(where: { $0.id == ModelDescriptor.autoRouterID }) ?? locked.first {
             Section {
                 Button { askToSignIn(for: target) } label: {
                     Label("Sign in to use AnyRouter models", systemImage: "person.crop.circle")
@@ -365,15 +395,10 @@ struct ModelPickerSheet: View {
     private func stateOverlay(_ shown: Shown) -> some View {
         if tab == .cloud {
             // The list is public, so it shows signed out too. Only an empty list needs saying why.
-            if shown.cloud.isEmpty && shown.unavailable.isEmpty {
-                if debouncedQuery.isEmpty && !cloudFilter.isActive {
-                    CloudListEmptyState(
-                        reason: CloudEmptyReason.reason(
-                            models: listed, failure: cloudFailure, isLoading: models.isLoading),
-                        retry: { Task { await models.refresh() } })
-                } else {
-                    noMatches(clear: { cloudFilter = ModelFilter() }, isFiltered: cloudFilter.isActive)
-                }
+            if let reason = anyRouterEmptyReason(shown) {
+                if shown.apple.isEmpty { CloudListEmptyState(reason: reason, retry: { Task { await models.refresh() } }) }
+            } else if shown.cloud.isEmpty, shown.apple.isEmpty, shown.unavailable.isEmpty {
+                noMatches(clear: { cloudFilter = ModelFilter() }, isFiltered: cloudFilter.isActive)
             }
         } else if !requirement.allowsLocal {
             ContentUnavailableView(

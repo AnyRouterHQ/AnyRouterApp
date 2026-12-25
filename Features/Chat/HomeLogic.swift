@@ -20,6 +20,7 @@ enum HomeLogic {
         switch model.source {
         case .anyrouter:
             return model.id.hasSuffix("/auto") ? "Using AnyRouter · picks the best model" : "Using AnyRouter"
+        case .apple where model.id == ApplePCCLogic.modelID: return "Using \(ApplePCCLogic.place)"
         case .apple: return "Using Apple Intelligence · on device"
         case .gguf, .mlx: return "Runs on this device"
         }

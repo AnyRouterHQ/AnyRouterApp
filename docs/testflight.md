@@ -46,7 +46,7 @@ When the upload starts, and again when it finishes, the workflow writes a TestFl
 
 ## 5. Apple Intelligence on Private Cloud Compute (optional, off)
 
-The picker has "Apple Intelligence (Cloud)": Apple's server model, the same Foundation Models API as the on-device one, with a 32K context and no API key. It works only when all of these hold:
+The Cloud scope of the picker has "Apple Intelligence (Cloud)": Apple's server model, the same Foundation Models API as the on-device one, with a 32K context and no API key. It works only when all of these hold:
 
 1. **The account has the entitlement.** Apple grants `com.apple.developer.private-cloud-compute` on request to developers in the App Store Small Business Program with fewer than 2 million first-time downloads ([eligibility](https://developer.apple.com/private-cloud-compute/), [entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.private-cloud-compute)). The operator applies from that page.
 2. **The App ID has the capability.** In Certificates, Identifiers & Profiles, turn on Private Cloud Compute for `oneni.anyr.app`, then regenerate the provisioning profile used by the TestFlight workflow.

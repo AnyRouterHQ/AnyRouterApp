@@ -117,10 +117,10 @@ struct PickerRowTests {
     @Test func theCloudAppleRowSaysPrivateCloudComputeAndItsContext() {
         let ready = PickerRow.make(ApplePCCLogic.descriptor(.available(contextSize: 32_768)))
         #expect(ready.title == "Apple Intelligence (Cloud)")
-        #expect(ready.details == ["Free · Private Cloud Compute", "32K context"])
+        #expect(ready.details == ["Free · Apple's Private Cloud Compute", "32K context"])
         #expect(!ready.isDimmed)
         let off = PickerRow.make(ApplePCCLogic.descriptor(.notEntitled))
-        #expect(off.details == ["Free · Private Cloud Compute", "This build is not yet allowed to use Private Cloud Compute"])
+        #expect(off.details == ["Free · Apple's Private Cloud Compute", "This build is not yet allowed to use Private Cloud Compute"])
         #expect(off.isDimmed)
     }
 

@@ -200,6 +200,12 @@ struct ResponseTimingTests {
         #expect(m.requestID == "req_1")
     }
 
+    @Test func aReplyFromApplesServersDoesNotSayOnDevice() {
+        let metadata = ChatViewModel.finalMetadata(
+            nil, tokens: nil, model: ApplePCCLogic.descriptor(.available(contextSize: nil)), ttftMs: nil, totalMs: 10, nameOf: { _ in nil })
+        #expect(metadata.provider == "Apple's Private Cloud Compute" && metadata.costUSD == 0)
+    }
+
     @Test func localAndAppleRepliesAreOnDeviceAndFree() async throws {
         let clock = FakeClock([10, 10.2, 11])
         var engine = ScriptedEngine(source: .apple, models: [testModel(id: "apple/foundation", source: .apple)])
