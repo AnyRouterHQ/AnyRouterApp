@@ -50,6 +50,7 @@ struct ArtifactsScreen: View {
                 if let signInError { ErrorLabel(signInError) }
             }
         }
+        .readableList()
         .navigationTitle("Artifacts")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Search artifacts")

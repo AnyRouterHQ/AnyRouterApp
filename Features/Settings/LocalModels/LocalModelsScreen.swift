@@ -56,6 +56,7 @@ struct LocalModelsScreen: View {
             }
         }
         .listStyle(.insetGrouped)
+        .readableList()
         .accessibilityIdentifier("local.list")
         .navigationTitle("Local Models")
         .navigationBarTitleDisplayMode(.inline)

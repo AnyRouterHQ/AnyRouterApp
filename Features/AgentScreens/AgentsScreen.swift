@@ -138,6 +138,7 @@ struct AgentsScreen: View {
             }
         }
         .listStyle(.plain)
+        .readableList()
         .accessibilityIdentifier("agents.list")
         .overlay {
             if rows.isEmpty { empty }

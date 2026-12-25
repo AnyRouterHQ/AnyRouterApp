@@ -123,6 +123,7 @@ struct AppsScreen: View {
                 }
             }
         }
+        .readableList()
         .undoBar($store.undo)
         .navigationTitle("Apps")
         .navigationBarTitleDisplayMode(.inline)
