@@ -106,14 +106,18 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(run.waitForExistence(timeout: 10))
         XCTAssertTrue(wait { run.isEnabled }, "the document is there")
         run.tap()
+        // The result is below the fold of a short window, and a lazy form has no row in the tree until it is scrolled to.
         let total = app.buttons["extract-field-Total"]
-        XCTAssertTrue(total.waitForExistence(timeout: 10))
+        let bar = app.navigationBars["Extract"]
+        app.scrollPage(under: bar, until: total)
+        XCTAssertTrue(total.exists, "the fields are read")
 
         app.staticTexts["Explain Swift actors"].firstMatch.tap()
         XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10))
         apps.tap()
-        XCTAssertTrue(app.navigationBars["Extract"].waitForExistence(timeout: 10), "Apps comes back on Extract")
-        XCTAssertTrue(total.waitForExistence(timeout: 5), "with what it had read")
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "Apps comes back on Extract")
+        app.scrollPage(under: bar, until: total)
+        XCTAssertTrue(total.exists, "with what it had read")
     }
 
     func testCmdFOpensTheSidebarOfAnUprightIPadWithItsSearchField() {
@@ -143,7 +147,11 @@ final class PadLayoutTests: XCTestCase {
     func testCompactWidthTakesThePhoneLayout() {
         // Split View and Slide Over cannot be scripted; -ARSizeClass compact gives the app the size class they give it.
         let app = launch(["-ARSizeClass", "compact"], orientation: .landscapeLeft)
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 15), "compact width takes the tab bar")
+        // As on iPhone, a launch lands in the chat, which hides the tab bar. Back leads to the list.
+        let back = app.navigationBars.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 15), "compact width shows the chat as a page")
+        back.tap()
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), "compact width takes the tab bar")
         XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "the phone's tabs are on screen")
         XCTAssertFalse(app.navigationBars["AnyRouter"].exists, "no split view column")
         app.tabBars.buttons["Settings"].tap()
