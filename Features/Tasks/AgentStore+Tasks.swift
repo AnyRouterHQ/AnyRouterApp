@@ -189,15 +189,16 @@ extension AgentStore {
     var taskItems: [AgentTaskItem] {
         let waiting = waitingReplies
         var ended = 0
-        let runs = fetch(
-            #Predicate<AgentInstanceRun> { $0.agentTaskID == nil && $0.channelRequestID == nil },
-            by: SortDescriptor(\.startedAt, order: .reverse)
-        ).filter { run in
+        let isInChat = #Predicate<AgentInstanceRun> { $0.agentTaskID == nil }
+        let inChats: [AgentInstanceRun] = fetch(isInChat, by: SortDescriptor(\.startedAt, order: .reverse))
+        let runs: [AgentInstanceRun] = inChats.filter { run in
+            guard run.channelRequestID == nil else { return false }
             guard run.status.isFinal else { return !run.isReserved }
             ended += 1
             return ended <= Self.endedRunsShown
         }
-        return agentTasks().map { item(of: $0, waiting: waiting) } + runs.map { item(of: $0) }
+        let tasks: [AgentTaskItem] = agentTasks().map { item(of: $0, waiting: waiting) }
+        return tasks + runs.map { item(of: $0) }
     }
 
     private func item(of run: AgentInstanceRun) -> AgentTaskItem {
@@ -224,13 +225,14 @@ extension AgentStore {
     /// What the badge of Tasks counts: the rows under Needs You, without making them.
     var tasksThatNeedTheUser: Int {
         let waiting = waitingReplies, status = AgentInstanceRunStatus.waitingApproval.rawValue
-        let runs = fetch(
-            #Predicate<AgentInstanceRun> { $0.statusRaw == status && $0.agentTaskID == nil && $0.channelRequestID == nil },
-            by: SortDescriptor(\.startedAt))
+        let isWaiting = #Predicate<AgentInstanceRun> { $0.statusRaw == status }
+        let waitingRuns: [AgentInstanceRun] = fetch(isWaiting, by: SortDescriptor(\.startedAt))
+        let runs = waitingRuns.filter { $0.agentTaskID == nil && $0.channelRequestID == nil && $0.messageID != nil }
         let tasks = agentTasks().filter { task in
-            AgentTaskLogic.group(state(of: task, run: self.runs(ofTask: task.id).first, waiting: waiting)) == .needsYou
+            let state = self.state(of: task, run: self.runs(ofTask: task.id).first, waiting: waiting)
+            return AgentTaskLogic.group(state) == .needsYou
         }
-        return tasks.count + runs.filter { $0.messageID != nil }.count
+        return tasks.count + runs.count
     }
 
     /// What the bot is told about its tasks: the open ones, and those that ended in the last day.
