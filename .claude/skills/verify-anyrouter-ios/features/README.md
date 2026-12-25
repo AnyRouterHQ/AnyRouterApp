@@ -14,7 +14,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - Start every recipe from the baseline unless its preconditions say otherwise.
 - Prefer accessibility ids and labels over coordinates. Navigation bar titles are stable handles.
-- iPhone root is a tab bar (`Chats`, `Apps`, `Models`, `Settings`). iPad regular width is a split view: the sidebar rows `sidebar-agents`, `sidebar-apps`, `sidebar-artifacts` and `sidebar-models` open beside the sidebar, without `Close`.
+- iPhone root is a tab bar (`Chats`, `Bots`, `Apps`, `Settings`). iPad regular width is a split view: the sidebar rows `sidebar-agents`, `sidebar-apps` and `sidebar-artifacts` open beside the sidebar, without `Close`.
 - Journeys run three passes (light, dark, large text) unless the recipe says once. Flows run once.
 
 ## Proof and skip reporting

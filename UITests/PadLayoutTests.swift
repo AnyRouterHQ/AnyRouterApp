@@ -71,7 +71,7 @@ final class PadLayoutTests: XCTestCase {
     func testEveryAreaOpensBesideTheSidebarAndAChatComesBack() {
         let app = launch(orientation: .landscapeLeft)
         XCTAssertTrue(element(app, "composer.input").waitForExistence(timeout: 15))
-        for (id, title) in [("sidebar-agents", "Bots"), ("sidebar-apps", "Apps"), ("sidebar-artifacts", "Artifacts"), ("sidebar-models", "Local Models")] {
+        for (id, title) in [("sidebar-agents", "Bots"), ("sidebar-apps", "Apps"), ("sidebar-artifacts", "Artifacts")] {
             let row = app.buttons[id]
             XCTAssertTrue(row.waitForExistence(timeout: 5), "\(title) is in the sidebar")
             row.tap()
@@ -193,7 +193,7 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertLessThan(bar.frame.width, app.windows.firstMatch.frame.width * 0.7, "a form-sized sheet")
     }
 
-    func testBrowseModelsIsAPageSheetNotFullWidth() {
+    func testBrowseModelsOpensInTheSettingsSheet() {
         let app = launch(orientation: .landscapeLeft)
         let pill = app.buttons["Model"]
         XCTAssertTrue(pill.waitForExistence(timeout: 15))
@@ -206,7 +206,7 @@ final class PadLayoutTests: XCTestCase {
         browse.tap()
         let bar = app.navigationBars["Local Models"]
         XCTAssertTrue(bar.waitForExistence(timeout: 10))
-        XCTAssertLessThan(bar.frame.width, app.windows.firstMatch.frame.width - 40, "inset from the screen edges")
+        XCTAssertLessThan(bar.frame.width, app.windows.firstMatch.frame.width * 0.7, "a form-sized sheet over the chat")
     }
 
     func testCmdNStartsANewChat() {

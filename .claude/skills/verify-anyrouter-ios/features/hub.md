@@ -1,6 +1,6 @@
 # Hub (Local Models)
 
-The list of local models behind Settings, Local Models, Browse all models: installed ones, ones downloading with progress, ones not installed with a Download button, a fit badge, Sort and Filter menus, and search. The Models tab shows the Local Models screen that leads to it: On This iPhone (Apple, installed models, Storage), Downloading with a Pause or Resume button per row, From Hugging Face (picks with the fit line, Get, and Browse all models), Voice, Advanced.
+The list of local models behind Settings, Local Models, Browse all models: installed ones, ones downloading with progress, ones not installed with a Download button, a fit badge, Sort and Filter menus, and search. Settings, Local Models leads to it: On This iPhone (Apple, installed models, Storage), Downloading with a Pause or Resume button per row, From Hugging Face (picks with the fit line, Get, and Browse all models), Voice, Advanced.
 
 ## Sub-features
 
@@ -15,8 +15,7 @@ The list of local models behind Settings, Local Models, Browse all models: insta
 ## How to get to it (user POV)
 
 - Settings tab, `Local Models`, then `Browse all models` (`local.browse`).
-- The `Models` tab opens Local Models directly.
-- The model picker's Local scope also has `model-picker.browse`.
+- The model picker's Local scope has `model-picker.browse`, which opens the same page in Settings.
 
 ## Driving it with the journeys harness
 

@@ -861,10 +861,18 @@ final class ScreenshotTests: XCTestCase {
 
     func testHub() {
         forEachAppearance { app, appearance in
-            // Not through Settings: on iPad its sheet leaves the sidebar open, and the account there shows the credit
-            // (an App Store picture shows no prices).
-            showSidebar(app)
-            tapRow(UIDevice.current.userInterfaceIdiom == .phone ? app.tabBars.buttons["Models"] : app.buttons["sidebar-models"])
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                showSidebar(app)
+                tapRow(app.settingsEntry)
+                tapRow(button(app, containing: "Local Models"))
+            } else {
+                // From the picker: the account in the sidebar shows the credit, and an App Store picture shows no prices.
+                XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
+                app.buttons["Model"].tap()
+                XCTAssertTrue(app.tabsControl.waitForExistence(timeout: 5))
+                app.tabsControl.buttons["Local"].tap()
+                tapRow(app.buttons["Browse models"])
+            }
             XCTAssertTrue(app.navigationBars["Local Models"].waitForExistence(timeout: 10))
             capture("hub", appearance)
         }

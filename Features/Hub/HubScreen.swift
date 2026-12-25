@@ -1,18 +1,14 @@
 import SwiftUI
 
+/// Local Models over the form of a bot, which keeps what was typed. Everywhere else it opens in Settings.
 struct HubSheet: View {
-    /// The sheet has a close button; the Models tab does not.
-    var showsClose = true
-
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
             LocalModelsScreen()
                 .toolbar {
-                    if showsClose {
-                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
-                    }
+                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                 }
         }
     }

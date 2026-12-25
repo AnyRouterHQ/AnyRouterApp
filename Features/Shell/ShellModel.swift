@@ -3,7 +3,7 @@ import Observation
 
 @MainActor @Observable
 final class ShellModel {
-    enum Route: Hashable, Sendable { case chat, hub, agents, apps, extract, artifacts, paper }
+    enum Route: Hashable, Sendable { case chat, agents, apps, extract, artifacts, paper }
 
     var selectedThreadID: UUID?
     /// The area beside the sidebar of a regular-width window. Nil shows the chat, and a compact window keeps it nil.
@@ -30,10 +30,6 @@ final class ShellModel {
     /// The route sheet that is up. One value, so two route sheets can never be up together. Each `.sheet` in
     /// `AppShell` still binds its own Bool, derived from this.
     private(set) var routeSheet: Route?
-    var isHubPresented: Bool {
-        get { routeSheet == .hub }
-        set { setRouteSheet(.hub, presented: newValue) }
-    }
     var isAgentsPresented: Bool {
         get { routeSheet == .agents }
         set { setRouteSheet(.agents, presented: newValue) }
@@ -59,7 +55,7 @@ final class ShellModel {
     private(set) var decisionDraft: String?
     var isModelPickerPresented = false
     @ObservationIgnored private var choosesModelOnAppear = false
-    /// Browse models wants the hub. The hub opens from the picker's dismiss, not in the same turn: a second sheet
+    /// Browse models wants Local Models. It opens from the picker's dismiss, not in the same turn: a second sheet
     /// started while the picker is still up is dropped, so the tap looks dead.
     var openHubAfterPicker = false
     var isSearchPresented = false
@@ -76,6 +72,12 @@ final class ShellModel {
     func presentSettings(destination: SettingsDestination? = nil) {
         settingsDestination = destination
         if hasSettingsTab { selectedTab = .settings } else { isSettingsPresented = true }
+    }
+
+    /// Local Models, in Settings. A sheet over the chat would cover it.
+    func openModels() {
+        routeSheet = nil
+        presentSettings(destination: .localModels)
     }
 
     init(selectedThreadID: UUID? = nil) {
@@ -125,6 +127,7 @@ final class ShellModel {
         isModelPickerPresented = false
         isSearchPresented = false
         openHubAfterPicker = false
+        if selectedTab == .settings { showOpenChat() }
     }
 
     /// Record the tap. A sheet calls `openHubAfterPickerDismissed` from `onDismiss`. The chat popover has no
@@ -136,7 +139,7 @@ final class ShellModel {
     func openHubAfterPickerDismissed() {
         guard openHubAfterPicker else { return }
         openHubAfterPicker = false
-        open(.hub)
+        openModels()
     }
 
     /// The row of the sidebar that is highlighted.

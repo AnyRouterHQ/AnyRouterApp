@@ -17,7 +17,6 @@ struct AppShell: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         // Form and page sizes only apply in a regular-width window. On iPhone and in a compact iPad window these are the usual sheets.
         .sheet(isPresented: Bindable(shell).isSettingsPresented) { SettingsScreen().presentationSizing(.form) }
-        .sheet(isPresented: Bindable(shell).isHubPresented) { HubSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isAgentsPresented) { AgentsSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isAppsPresented) { AppsSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isExtractPresented) { ExtractSheet().presentationSizing(.page) }
@@ -91,7 +90,7 @@ private struct PadShell: View {
     }
 }
 
-/// The compact root: five tabs, as in Messages and Settings. A chat hides the tab bar and Back returns to the list.
+/// The compact root: tabs, as in Messages and Settings. A chat hides the tab bar and Back returns to the list.
 private struct PhoneShell: View {
     @Environment(ShellModel.self) private var shell
     @Environment(AppState.self) private var app
@@ -104,7 +103,6 @@ private struct PhoneShell: View {
                     .badge(app.agents.waitingCountWithChannels)
             }
             Tab(RootTab.apps.title, systemImage: RootTab.apps.systemImage, value: RootTab.apps) { AppsSheet(isTab: true) }
-            Tab(RootTab.models.title, systemImage: RootTab.models.systemImage, value: RootTab.models) { HubSheet(showsClose: false) }
             Tab(RootTab.settings.title, systemImage: RootTab.settings.systemImage, value: RootTab.settings) {
                 SettingsScreen(showsClose: false)
             }
@@ -150,7 +148,6 @@ private struct Detail: View {
         case .bots: AgentsSheet(isTab: true)
         case .apps: AppsSheet(isTab: true, listsArtifacts: false)
         case .artifacts: ArtifactsSheet(showsClose: false)
-        case .models: HubSheet(showsClose: false)
         case nil: NavigationStack { ChatDestination() }
         }
     }

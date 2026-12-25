@@ -3,13 +3,12 @@ import Foundation
 /// The areas an iPad window shows beside its sidebar, in place of the chat. On iPhone they are tabs, and Artifacts is a row
 /// of Apps.
 enum PadArea: Hashable, Sendable {
-    case bots, apps, artifacts, models
+    case bots, apps, artifacts
 
     init?(tab: RootTab) {
         switch tab {
         case .bots: self = .bots
         case .apps: self = .apps
-        case .models: self = .models
         case .chats, .settings: return nil
         }
     }
@@ -18,7 +17,6 @@ enum PadArea: Hashable, Sendable {
         switch self {
         case .bots: .bots
         case .apps, .artifacts: .apps
-        case .models: .models
         }
     }
 }

@@ -143,12 +143,12 @@ struct ModelStoreGapTests {
 
 @MainActor
 struct ShellGapTests {
-    @Test func openingChatDismissesTheHub() {
+    @Test func openingChatDismissesASheet() {
         let shell = ShellModel()
-        shell.open(.hub)
-        #expect(shell.isHubPresented)
+        shell.open(.artifacts)
+        #expect(shell.isArtifactsPresented)
         shell.open(.chat)
-        #expect(!shell.isHubPresented)
+        #expect(!shell.isArtifactsPresented)
     }
 }
 

@@ -16,35 +16,38 @@ struct ShellModelTests {
         shell.isModelPickerPresented = true
         shell.browseModels()
         #expect(shell.openHubAfterPicker)
-        #expect(!shell.isHubPresented)
+        #expect(!shell.isSettingsPresented)
         shell.isModelPickerPresented = false
         shell.openHubAfterPickerDismissed()
-        #expect(shell.isHubPresented)
+        #expect(shell.isSettingsPresented && shell.settingsDestination == .localModels)
         #expect(!shell.openHubAfterPicker)
+    }
+
+    /// On iPhone, Local Models is a page of the Settings tab. A sheet that stays up would cover it.
+    @Test func localModelsOpensInSettingsAndNoSheetCoversIt() {
+        let shell = ShellModel()
+        shell.layoutChanged(isRegular: false)
+        shell.open(.extract)
+        shell.openModels()
+        #expect(shell.selectedTab == .settings && shell.settingsDestination == .localModels && shell.routeSheet == nil)
+        let chat = UUID()
+        shell.selectedThreadID = chat
+        shell.useTheApp()
+        #expect(shell.selectedTab == .chats && shell.isChatOpen && shell.selectedThreadID == chat, "Use the app leads back to the chat")
     }
 
     @Test func dismissingThePickerWithoutBrowseLeavesTheHubClosed() {
         let shell = ShellModel()
         shell.openHubAfterPickerDismissed()
-        #expect(!shell.isHubPresented)
+        #expect(!shell.isSettingsPresented && shell.settingsDestination == nil)
     }
 
-    @Test func hubIsASheetAndPickingAThreadDismissesIt() {
-        let shell = ShellModel()
-        shell.open(.hub)
-        #expect(shell.isHubPresented)
-        let id = UUID()
-        shell.select(threadID: id)
-        #expect(!shell.isHubPresented)
-        #expect(shell.selectedThreadID == id)
-    }
-
-    @Test func appsIsASheetThatReplacesTheHubAndIsDismissedByPickingAThread() {
+    @Test func appsIsASheetThatReplacesAnotherAndIsDismissedByPickingAThread() {
         let shell = ShellModel()
         shell.open(.apps)
-        #expect(shell.isAppsPresented && !shell.isHubPresented)
-        shell.open(.hub)
-        #expect(shell.isHubPresented && !shell.isAppsPresented)
+        #expect(shell.isAppsPresented && !shell.isArtifactsPresented)
+        shell.open(.artifacts)
+        #expect(shell.isArtifactsPresented && !shell.isAppsPresented)
         shell.open(.apps)
         shell.select(threadID: UUID())
         #expect(!shell.isAppsPresented)
@@ -134,7 +137,7 @@ struct ShellModelTests {
     @Test func whereTheListHasTheSearchFieldTheCommandGoesToThatListFirst() {
         let shell = ShellModel()
         shell.layoutChanged(isRegular: false)
-        shell.selectedTab = .models
+        shell.selectedTab = .apps
         shell.isArchiveOpen = true
         shell.presentSearch()
         #expect(shell.isSearchPresented && shell.selectedTab == .chats)
@@ -165,10 +168,10 @@ struct ShellModelTests {
 
     @Test func eachRouteSheetFlagReadsAndWritesTheOneSheetThatIsUp() {
         let shell = ShellModel()
-        shell.isHubPresented = true
+        shell.isArtifactsPresented = true
         shell.isAppsPresented = true
-        #expect(shell.isAppsPresented && !shell.isHubPresented, "A second sheet replaces the first")
-        shell.isHubPresented = false
+        #expect(shell.isAppsPresented && !shell.isArtifactsPresented, "A second sheet replaces the first")
+        shell.isArtifactsPresented = false
         #expect(shell.isAppsPresented, "Closing a sheet that is not up leaves the one that is")
         shell.isExtractPresented = true
         shell.isArtifactsPresented = true
@@ -176,7 +179,7 @@ struct ShellModelTests {
         #expect(shell.isPaperPresented && !shell.isExtractPresented && !shell.isArtifactsPresented && !shell.isAppsPresented)
         shell.isPaperPresented = false
         #expect(shell.routeSheet == nil)
-        shell.open(.hub)
+        shell.open(.artifacts)
         shell.open(.chat)
         #expect(shell.routeSheet == nil)
     }
@@ -185,7 +188,7 @@ struct ShellModelTests {
         let shell = ShellModel()
         shell.presentSettings()
         #expect(shell.isSettingsPresented)
-        #expect(!shell.isHubPresented)
+        #expect(!shell.isArtifactsPresented)
     }
 
     @Test func withASettingsTabSettingsOpensTheTabNotASheet() {
@@ -199,11 +202,11 @@ struct ShellModelTests {
 
     @Test func useTheAppClosesTheSheetsOverTheChat() {
         let shell = ShellModel()
-        shell.isHubPresented = true
+        shell.isArtifactsPresented = true
         shell.isSettingsPresented = true
         shell.isModelPickerPresented = true
         shell.useTheApp()
-        #expect(!shell.isHubPresented)
+        #expect(!shell.isArtifactsPresented)
         #expect(!shell.isSettingsPresented)
         #expect(!shell.isModelPickerPresented)
     }
@@ -238,7 +241,7 @@ struct ShellModelTests {
         shell.isChatOpen = false
         shell.select(threadID: UUID())
         #expect(shell.selectedTab == .chats && shell.isChatOpen)
-        shell.selectedTab = .models
+        shell.selectedTab = .apps
         shell.isChatOpen = false
         shell.newChat()
         #expect(shell.selectedTab == .chats && shell.isChatOpen)
@@ -261,13 +264,13 @@ struct ShellModelTests {
         shell.select(threadID: id)
         #expect(shell.sidebarItem == .chat(id))
         shell.agentPath = [.agent("a")]
-        shell.open(.hub)
+        shell.open(.artifacts)
         shell.pick(.area(.bots))
         #expect(shell.padArea == .bots && shell.sidebarItem == .area(.bots), "the row of the area is highlighted, not the chat")
         #expect(shell.routeSheet == nil && shell.agentPath.isEmpty, "Bots starts on its list")
         shell.pick(.chat(id))
         #expect(shell.padArea == nil && shell.selectedThreadID == id)
-        shell.pick(.area(.models))
+        shell.pick(.area(.artifacts))
         shell.newChat()
         #expect(shell.padArea == nil && shell.sidebarItem == nil)
     }
@@ -317,7 +320,7 @@ struct ShellModelTests {
 
     @Test func chooseModelInTheTabs() {
         let (shell, chat) = shellWithBot()
-        shell.selectedTab = .models
+        shell.selectedTab = .apps
         shell.chooseModel()
         let asked = shell.takeChooseModelRequest()
         #expect(asked && shell.selectedTab == .chats && shell.isChatOpen)
@@ -328,16 +331,16 @@ struct ShellModelTests {
 
     @Test func chooseModelWaitsForNoSheet() {
         let shell = ShellModel()
-        shell.open(.hub)
+        shell.open(.artifacts)
         shell.chooseModel()
-        #expect(!shell.isModelPickerPresented && shell.isHubPresented)
+        #expect(!shell.isModelPickerPresented && shell.isArtifactsPresented)
         shell.open(.chat)
         shell.presentSettings()
         shell.chooseModel()
         #expect(!shell.isModelPickerPresented)
     }
 
-    @Test(arguments: [(.bots, .bots), (.apps, .apps), (.artifacts, .apps), (.models, .models)] as [(PadArea, RootTab)])
+    @Test(arguments: [(.bots, .bots), (.apps, .apps), (.artifacts, .apps)] as [(PadArea, RootTab)])
     func aWindowThatGetsNarrowKeepsItsArea(area: PadArea, tab: RootTab) {
         let shell = ShellModel()
         shell.pick(.area(area))
@@ -484,7 +487,7 @@ struct ShellModelTests {
 
     @Test func everyTabHasATitleAndASymbol() {
         let titles = RootTab.allCases.map(\.title)
-        #expect(titles == ["Chats", "Bots", "Apps", "Models", "Settings"])
+        #expect(titles == ["Chats", "Bots", "Apps", "Settings"])
         #expect(RootTab.allCases.allSatisfy { !$0.systemImage.isEmpty })
     }
 }

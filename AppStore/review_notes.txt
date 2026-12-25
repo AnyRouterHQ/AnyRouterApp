@@ -4,7 +4,7 @@ Sign-in is optional. No account is needed: the app opens in a new chat. On a dev
 
 Cloud models are optional and need an AnyRouter account: tap Settings > Sign in with AnyRouter (or the same button in the empty chat, when no model is ready yet) and sign in with email and password. Before the first message or decision (Apps) goes to an AnyRouter cloud model, the app asks once whether text, photos and files may go to AnyRouter and the model's provider (Settings > Privacy > Send messages to cloud models). Apple Intelligence (Cloud), where the build and the device have it, asks the same way before its first message, naming Apple.
 
-Key features: new chat and model choice from the chat screen, the tabs Chats, Bots, Apps, Models and Settings (on iPad a sidebar with the same places, and Settings at its bottom), Apps for decisions and Extract, the attach (+) button for photos and files, the microphone button for dictation, and Models for on-device models.
+Key features: new chat and model choice from the chat screen, the tabs Chats, Bots, Apps and Settings (on iPad a sidebar with the same places, and Settings at its bottom), Apps for decisions and Extract, the attach (+) button for photos and files, the microphone button for dictation, and Settings > Local Models for on-device models.
 
 Delete Account: Settings > account row > Delete Account > Delete Account (confirm). The account, keys and credits are deleted from inside the app and the app signs out. No web page, call or email is needed.
 
