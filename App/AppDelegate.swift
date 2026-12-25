@@ -12,6 +12,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        // The system's Find takes Command F from "Find Chats" (`ShellCommands`), so the shortcut did nothing.
+        let menu = UIMainMenuSystem.Configuration()
+        menu.findingPreference = .removed
+        UIMainMenuSystem.shared.setBuildConfiguration(menu)
         if AgentsEntry.isShown {
             UNUserNotificationCenter.current().delegate = AgentNoteDelegate.shared
             AgentBackgroundTask.registerAll()
