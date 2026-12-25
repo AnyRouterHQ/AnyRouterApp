@@ -150,7 +150,7 @@ struct AgentTaskRunnerTests {
         let task = try await start(rig, agent)
         #expect(rig.store.state(of: task.id) == .needsApproval && rig.sent.next() == 1, "nothing went out")
         #expect(rig.store.waitingAgentIDs.isEmpty, "the bot's chat has no card for it")
-        #expect(rig.store.agentsWaitingHere == [agent.id] && rig.store.tasksThatNeedTheUser == 1)
+        #expect(rig.store.agentsWaitingHere == [agent.id] && rig.store.waitingTask(of: agent.id)?.id == task.id && rig.store.tasksThatNeedTheUser == 1)
         await #expect(throws: AgentStoreError.waitsForAnswer) { _ = try await rig.runner.goOn(withTask: task.id, asking: .typed("Go")) }
 
         let page = openPage(rig, task)

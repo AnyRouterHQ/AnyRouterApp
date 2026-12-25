@@ -20,10 +20,11 @@ struct ChatScreen: View {
     @State private var renameText = ""
     @State private var isShown = false
 
-    /// A bot of a channel asks, and this chat is behind another tab or the Bots sheet. A dialog of a hidden screen can go away
-    /// without a choice, which counts as a no. The question waits in its channel.
+    /// A bot of a channel or a task asks, and this chat is behind another tab or the Bots sheet. A dialog of a hidden screen can
+    /// go away without a choice, which counts as a no. The question waits in its channel or on the page of its task.
     private var isAskedElsewhere: Bool {
-        app.toolApprovals.pending?.request.asker != nil && (!isShown || shell.isAgentsPresented)
+        if !isShown, shell.selectedTab == .tasks { return true }
+        return app.toolApprovals.pending?.request.asker != nil && (!isShown || shell.isAgentsPresented)
     }
 
     var body: some View {

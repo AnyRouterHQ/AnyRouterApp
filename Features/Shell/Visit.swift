@@ -4,11 +4,12 @@ import UIKit
 /// What a notification, a link, a share or a shortcut wants to open.
 enum Visit: Equatable {
     case chat(id: UUID, title: String)
+    case task(id: String, title: String)
     case request(InboundChat)
 
     var title: String {
         switch self {
-        case .chat(_, let title): title
+        case .chat(_, let title), .task(_, let title): title
         case .request: String(localized: "New chat")
         }
     }
@@ -50,6 +51,7 @@ struct VisitOpener {
         shell.useTheApp()
         switch visit {
         case .chat(let id, _): shell.select(threadID: id)
+        case .task(let id, _): shell.openTask(id)
         case .request(let request): shell.start(request)
         }
     }

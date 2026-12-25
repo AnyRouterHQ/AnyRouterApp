@@ -133,6 +133,7 @@ private struct AgentWork: ViewModifier {
             .task(id: Tap(agentID: AgentNoteMailbox.shared.agentID, isActive: scenePhase == .active)) {
                 guard let agentID = AgentNoteMailbox.shared.take(isActive: scenePhase == .active) else { return }
                 let opener = VisitOpener(shell: shell)
+                if let task = app.agents.waitingTask(of: agentID) { return opener.open(.task(id: task.id, title: task.title)) }
                 do {
                     let threadID = try app.agents.openThread(for: agentID)
                     opener.open(.chat(id: threadID, title: app.agents.agent(agentID)?.name ?? ""))

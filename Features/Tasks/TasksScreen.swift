@@ -1,0 +1,213 @@
+import SwiftData
+import SwiftUI
+
+/// The way into Tasks in the iPad sidebar, under Bots. On iPhone Tasks is a tab. Both show with Bots.
+struct TasksEntry: View {
+    @Environment(AppState.self) private var app
+    @Environment(ShellModel.self) private var shell
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let waiting = app.agents.tasksThatNeedTheUser
+        Button { shell.pick(.area(.tasks)) } label: {
+            if typeSize.isAccessibilitySize { Text("Tasks") } else { Label("Tasks", systemImage: RootTab.tasks.systemImage) }
+        }
+        .foregroundStyle(.primary)
+        .badge(waiting)
+        .accessibilityValue(waiting == 0 ? "" : "\(waiting) waiting for you")
+        .accessibilityIdentifier("sidebar-tasks")
+    }
+}
+
+/// The Tasks tab on iPhone, and Tasks beside the sidebar on iPad.
+struct TasksTab: View {
+    @Environment(ShellModel.self) private var shell
+
+    var body: some View {
+        NavigationStack(path: Bindable(shell).taskPath) {
+            TasksScreen()
+                .navigationDestination(for: String.self) { TaskScreen(id: $0).id($0).toolbar(.hidden, for: .tabBar) }
+        }
+    }
+}
+
+/// What the bots do, and a field to give them more.
+struct TasksScreen: View {
+    @Environment(AppState.self) private var app
+    @Environment(ShellModel.self) private var shell
+    @State private var text = ""
+    /// The bot that does the next task. Nil until the user picks one.
+    @State private var chosenBot: String?
+    /// Nil shows every bot.
+    @State private var filter: String?
+    @State private var isStarting = false
+    @State private var failure: String?
+
+    var body: some View {
+        let store = app.agents
+        let bots = store.agents
+        // A bot that is deleted meanwhile filters nothing.
+        let shownBot = filter.flatMap { id in bots.contains { $0.id == id } ? id : nil }
+        let sections = AgentTaskLogic.sections(store.taskItems, of: shownBot)
+        TimelineView(.everyMinute) { timeline in
+            List {
+                ForEach(sections) { section in
+                    Section {
+                        ForEach(section.items) { row($0, now: timeline.date, showsBot: bots.count > 1 && shownBot == nil) }
+                    } header: {
+                        header(section)
+                    }
+                }
+            }
+            .listStyle(.plain)
+            .readableList()
+        }
+        .accessibilityIdentifier("tasks.list")
+        .overlay { if sections.isEmpty { empty(hasBots: !bots.isEmpty) } }
+        .navigationTitle("Tasks")
+        .toolbar {
+            if bots.count > 1 {
+                ToolbarItem(placement: .primaryAction) { filterMenu(bots, shownBot) }
+            }
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaBar(edge: .bottom, spacing: 0) {
+            if let bot = AgentTaskLogic.bot(for: chosenBot, among: bots) { field(bot, bots) }
+        }
+        .failureAlert($failure)
+    }
+
+    private func header(_ section: AgentTaskLogic.Section) -> some View {
+        HStack {
+            Text(section.group.title)
+            if section.group == .needsYou { Text(section.items.count, format: .number).foregroundStyle(.secondary) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("tasks.section.\(section.id)")
+    }
+
+    private func row(_ item: AgentTaskItem, now: Date, showsBot: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { open(item) } label: { TaskRow(item: item, now: now, showsBot: showsBot) }
+                .buttonStyle(.plain)
+                .accessibilityHint(item.target == .task(item.id) ? "Opens the task" : "Opens the chat")
+                .accessibilityIdentifier("tasks.row.\(item.id)")
+            if let newest = item.made.first {
+                VStack(alignment: .leading, spacing: 0) {
+                    TaskMadeButton(made: newest)
+                    if let more = AgentTaskLogic.more(item.made) {
+                        Button(more) { open(item) }
+                            .font(.footnote)
+                            .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
+                            .accessibilityHint("Opens the task")
+                            .accessibilityIdentifier("tasks.more.\(item.id)")
+                    }
+                }
+                .padding(.leading, 48)
+            }
+        }
+    }
+
+    private func open(_ item: AgentTaskItem) {
+        switch item.target {
+        case .task(let id): shell.taskPath = [id]
+        case .chat(let agentID): shell.openChat(of: agentID, in: app, failure: $failure)
+        }
+    }
+
+    private func filterMenu(_ bots: [AgentInstanceRecord], _ shown: String?) -> some View {
+        Menu {
+            Picker("Bot", selection: $filter) {
+                Text("All Bots").tag(String?.none)
+                ForEach(bots) { Text($0.name).tag(Optional($0.id)) }
+            }
+        } label: {
+            Label("Filter by Bot", systemImage: shown == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+        }
+        .accessibilityValue(bots.first { $0.id == shown }?.name ?? "All Bots")
+        .accessibilityIdentifier("tasks.filter")
+    }
+
+    private func field(_ bot: AgentInstanceRecord, _ bots: [AgentInstanceRecord]) -> some View {
+        TaskField(text: $text, prompt: "Add a task", canSend: !isStarting, send: { add(for: bot.id) }) {
+            Menu {
+                Picker("Bot", selection: Binding(get: { bot.id }, set: { chosenBot = $0 })) {
+                    ForEach(bots) { Text($0.name).tag($0.id) }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(bot.name)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                }
+                .font(.subheadline)
+                .frame(minHeight: 44)
+            }
+            .accessibilityLabel("Bot for this task")
+            .accessibilityValue(bot.name)
+            .accessibilityIdentifier("tasks.bot")
+        }
+    }
+
+    /// The words stay in the field until the task is made.
+    private func add(for agentID: String) {
+        guard let runner = app.agents.taskRunner else { return failure = AgentStoreError.cannotRunYet.localizedDescription }
+        let sent = text
+        isStarting = true
+        Task {
+            do {
+                try await runner.startTask(AgentTaskOrder(agentID: agentID, text: sent))
+                if text == sent { text = "" }
+            } catch {
+                failure = error.localizedDescription
+            }
+            isStarting = false
+        }
+    }
+
+    private func empty(hasBots: Bool) -> some View {
+        ContentUnavailableView {
+            Label("No tasks yet", systemImage: RootTab.tasks.systemImage)
+        } description: {
+            Text(hasBots ? "Add a task below, or ask a bot in its chat." : "A bot does the tasks. Make one first.")
+        } actions: {
+            if !hasBots {
+                Button("Open Bots") { shell.openAgents([]) }.buttonStyle(.bordered).accessibilityIdentifier("tasks.open-bots")
+            }
+        }
+    }
+}
+
+/// The newest thing a task made. A tap opens it.
+private struct TaskMadeButton: View {
+    let made: AgentTaskItem.Made
+    @Query private var records: [ArtifactRecord]
+    @State private var isOpen = false
+
+    init(made: AgentTaskItem.Made) {
+        self.made = made
+        let id = made.artifactID
+        _records = Query(filter: #Predicate<ArtifactRecord> { $0.localID == id })
+    }
+
+    var body: some View {
+        Button { isOpen = true } label: {
+            Label {
+                VStack(alignment: .leading) {
+                    Text(made.title).font(.subheadline)
+                    Text(made.kind).font(.footnote).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: made.symbol)
+            }
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("tasks.made.\(made.artifactID)")
+        .sheet(isPresented: $isOpen) {
+            if let record = records.first {
+                ArtifactViewerSheet(item: ArtifactListLogic.item(record), record: record).presentationSizing(.page)
+            }
+        }
+    }
+}

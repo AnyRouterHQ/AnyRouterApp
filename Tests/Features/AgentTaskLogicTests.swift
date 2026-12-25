@@ -25,6 +25,7 @@ struct AgentTaskLogicTests {
         (AgentTaskFacts(run: .cancelled), .stopped),
         (AgentTaskFacts(run: .waitingApproval), .stopped),
         (AgentTaskFacts(), .stopped),
+        (AgentTaskFacts(isAnswered: true), .done),
         (AgentTaskFacts(run: .done), .done),
         (AgentTaskFacts(run: .done, flag: .question), .needsInput),
         (AgentTaskFacts(run: .done, flag: .review), .review),
@@ -87,6 +88,22 @@ struct AgentTaskLogicTests {
 
     @Test func aTitleIsShort() {
         #expect(AgentTaskLogic.title(ofTask: "Find lunch\nfor eight") == "Find lunch")
+    }
+
+    @Test func theFieldSaysWhatItIsFor() {
+        #expect(AgentTaskLogic.prompt(.needsInput, botName: "Scout") == "Answer Scout")
+        #expect(AgentTaskLogic.prompt(.review, botName: "Scout") == "Ask for changes")
+        #expect(AgentTaskLogic.prompt(.done, botName: "Scout") == "Message Scout")
+        #expect(AgentTaskLogic.isBlank(" \n") && !AgentTaskLogic.isBlank("a"))
+    }
+
+    @MainActor
+    @Test func aPausedBotIsNotOfferedFirst() {
+        let paused = AgentInstanceRecord(id: "p", name: "P"), active = AgentInstanceRecord(id: "a", name: "A")
+        paused.status = .paused
+        #expect(AgentTaskLogic.bot(for: nil, among: [paused, active])?.id == "a")
+        #expect(AgentTaskLogic.bot(for: "p", among: [paused, active])?.id == "p")
+        #expect(AgentTaskLogic.bot(for: "gone", among: [paused])?.id == "p" && AgentTaskLogic.bot(for: nil, among: []) == nil)
     }
 
     // MARK: - What the bot says and reads

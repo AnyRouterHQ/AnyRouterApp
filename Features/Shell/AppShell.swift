@@ -105,6 +105,10 @@ private struct PhoneShell: View {
                     .badge(app.agents.waitingCountWithChannels)
             }
             Tab(RootTab.apps.title, systemImage: RootTab.apps.systemImage, value: RootTab.apps) { AppsSheet(isTab: true) }
+            if AgentsEntry.isShown {
+                Tab(RootTab.tasks.title, systemImage: RootTab.tasks.systemImage, value: RootTab.tasks) { TasksTab() }
+                    .badge(app.agents.tasksThatNeedTheUser)
+            }
             Tab(value: RootTab.settings) {
                 SettingsScreen(showsClose: false)
             } label: {
@@ -167,6 +171,7 @@ private struct Detail: View {
     var body: some View {
         switch shell.padArea {
         case .bots: AgentsSheet(isTab: true)
+        case .tasks: TasksTab()
         case .apps: AppsSheet(isTab: true, listsArtifacts: false)
         case .artifacts: ArtifactsSheet(showsClose: false)
         case nil: NavigationStack { ChatDestination() }

@@ -352,7 +352,7 @@ struct ShellModelTests {
         #expect(!shell.isModelPickerPresented)
     }
 
-    @Test(arguments: [(.bots, .bots), (.apps, .apps), (.artifacts, .apps)] as [(PadArea, RootTab)])
+    @Test(arguments: [(.bots, .bots), (.tasks, .tasks), (.apps, .apps), (.artifacts, .apps)] as [(PadArea, RootTab)])
     func aWindowThatGetsNarrowKeepsItsArea(area: PadArea, tab: RootTab) {
         let shell = ShellModel()
         shell.pick(.area(area))
@@ -497,9 +497,25 @@ struct ShellModelTests {
         #expect(shell.agentPath == [.chat("a")])
     }
 
+    @Test func aTaskOpensInItsTabOrBesideTheSidebar() {
+        let phone = ShellModel()
+        phone.hasSettingsTab = true
+        phone.open(.artifacts)
+        phone.openTask("t")
+        #expect(phone.selectedTab == .tasks && phone.taskPath == ["t"] && phone.routeSheet == nil && phone.padArea == nil)
+        let pad = ShellModel()
+        pad.openTask("t")
+        #expect(pad.padArea == .tasks && pad.selectedTab == .chats && pad.pickCount == 1)
+        pad.layoutChanged(isRegular: false)
+        #expect(pad.selectedTab == .tasks && pad.taskPath == ["t"], "the page stays open when the window gets narrow")
+        pad.layoutChanged(isRegular: true)
+        pad.pick(.area(.tasks))
+        #expect(pad.taskPath.isEmpty, "a pick in the sidebar starts on the list")
+    }
+
     @Test func everyTabHasATitleAndASymbol() {
         let titles = RootTab.allCases.map(\.title)
-        #expect(titles == ["Chats", "Bots", "Apps", "Settings"])
+        #expect(titles == ["Chats", "Bots", "Apps", "Tasks", "Settings"])
         #expect(RootTab.allCases.allSatisfy { !$0.systemImage.isEmpty })
     }
 }

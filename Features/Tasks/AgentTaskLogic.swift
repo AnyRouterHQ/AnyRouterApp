@@ -29,6 +29,8 @@ struct AgentTaskFacts: Equatable, Sendable {
     var isWaiting = false
     var run: AgentInstanceRunStatus?
     var failure: AgentRunFailure?
+    /// The reply ended well. It stands for a run that is not kept any more.
+    var isAnswered = false
     /// The app closed while the reply was being written.
     var wasInterrupted = false
     /// Only a flag that the newest reply has set.
@@ -84,7 +86,7 @@ enum AgentTaskLogic {
         if facts.isWaiting { return .needsApproval }
         if facts.isLive { return .working }
         if facts.run != .done, facts.failure == .outOfTime || facts.wasInterrupted { return .appClosed }
-        switch facts.run {
+        switch facts.run ?? (facts.isAnswered ? .done : nil) {
         // Its reply is not written any more and does not wait, so it was given up.
         case .cancelled, .waitingApproval, .running, nil: return .stopped
         case .failed: return .failed
@@ -192,6 +194,23 @@ enum AgentTaskLogic {
 
     static func title(ofTask text: String) -> String {
         AgentLimits.clip(ThreadListLogic.title(fromFirstMessage: text), to: titleLength)
+    }
+
+    static func isBlank(_ text: String) -> Bool { text.allSatisfy(\.isWhitespace) }
+
+    /// In the field of a task.
+    static func prompt(_ state: AgentTaskState, botName: String) -> String {
+        switch state {
+        case .needsInput: "Answer \(botName)"
+        case .review: "Ask for changes"
+        default: "Message \(botName)"
+        }
+    }
+
+    /// The bot that the next task is for: the one the user picked, else the first one that may work.
+    @MainActor
+    static func bot(for chosen: String?, among bots: [AgentInstanceRecord]) -> AgentInstanceRecord? {
+        bots.first { $0.id == chosen } ?? bots.first { $0.status == .active } ?? bots.first
     }
 
     // MARK: - What the bot reads

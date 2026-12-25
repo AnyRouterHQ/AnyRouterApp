@@ -13,7 +13,7 @@ final class SidebarTests: XCTestCase {
         let app = launch()
         let list = app.buttons["sidebar.compose"]
         app.revealSidebar(whenVisible: list)
-        for tab in ["Chats", "Bots", "Apps", "Settings"] {
+        for tab in ["Chats", "Bots", "Apps", "Tasks", "Settings"] {
             XCTAssertTrue(app.tabBars.buttons[tab].exists, "the \(tab) tab is in the tab bar")
         }
         XCTAssertTrue(app.searchFields["Search chats"].exists, "the search field is in the list")

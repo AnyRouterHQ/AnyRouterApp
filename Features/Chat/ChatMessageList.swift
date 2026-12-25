@@ -166,6 +166,7 @@ struct ChatMessageList: View {
                         addressee: message.addresseeID.flatMap { chat.channel?.store.botName($0) }
                     )
                     .modifier(ChannelMessageParts(channel: chat.channel, message: message))
+                    .modifier(TaskMessageParts(message: message))
                     .modifier(RowMarks(place: message.id == firstID ? place : nil,
                                        heldGap: message.id == heldRow?.id ? heldRow?.gap : nil))
                     // The last turn is at least one view tall, so a new question can settle at the top (decision D27).

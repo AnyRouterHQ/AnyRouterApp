@@ -116,13 +116,13 @@ final class AppState {
             reportReply = { _ in }
             deleteAccount = {}
             loadArtifactPreview = { DemoData.artifactPreviewURL($0) }
-            // Channels work with the demo models. A bot by itself stays off, so nothing starts on the pages of the bots.
-            channelRunner = ChannelRunner(
-                runner: AgentRunner(
-                    store: agents, registry: registry, settings: settings, models: models,
-                    toolHost: { [tools] in tools.makeHost(approver: $0.approver ?? UnattendedApprover(), context: $0) },
-                    isOnline: { true }),
-                approver: toolApprovals)
+            // Channels and tasks work with the demo models. A bot by itself stays off, so nothing starts on the pages of the bots.
+            let runner = AgentRunner(
+                store: agents, registry: registry, settings: settings, models: models,
+                toolHost: { [tools] in tools.makeHost(approver: $0.approver ?? UnattendedApprover(), context: $0) },
+                isOnline: { true })
+            agents.taskRunner = runner
+            channelRunner = ChannelRunner(runner: runner, approver: toolApprovals)
             return
         }
         let telemetry = dependencies.makeTelemetry()

@@ -129,10 +129,16 @@ extension AgentStore {
         if let reply {
             facts.isLive = LiveReplies.shared.ids.contains(reply.id)
             facts.isWaiting = waiting.contains(reply.id)
+            facts.isAnswered = reply.failure == nil
             facts.wasInterrupted = reply.failure?.kind == .interrupted
             if task.flaggedReplyID == reply.id { facts.flag = task.flag }
         }
         return AgentTaskLogic.state(facts)
+    }
+
+    /// The task that waits for the user when the bot's own chat does not.
+    func waitingTask(of agentID: String) -> AgentTaskRecord? {
+        waitingAgentIDs.contains(agentID) ? nil : agentTasks(of: agentID).first { state(of: $0.id) == .needsApproval }
     }
 
     // MARK: - Rows
@@ -143,7 +149,7 @@ extension AgentStore {
         let run = runs(ofTask: task.id).first
         let state = self.state(of: task, run: run, waiting: waiting)
         let detail: String? = switch state {
-        case .needsApproval: run.flatMap(question)
+        case .needsApproval: run.flatMap { question(of: $0) }
         case .needsInput: task.question
         case .failed: AgentRunTextLogic.shortReason(run?.failure ?? .other)
         case .done: run?.summary
@@ -172,7 +178,7 @@ extension AgentStore {
             ended += 1
             return ended <= Self.endedRunsShown
         }
-        return agentTasks().map { item(of: $0, waiting: waiting) } + runs.map(item(of:))
+        return agentTasks().map { item(of: $0, waiting: waiting) } + runs.map { item(of: $0) }
     }
 
     private func item(of run: AgentInstanceRun) -> AgentTaskItem {

@@ -52,6 +52,10 @@ struct Composer: View {
     private var cloudConsentShown: Binding<Bool> {
         Binding(get: { model.heldSend != nil }, set: { if !$0 { model.heldSend = nil } })
     }
+    /// The chat stays behind the Tasks tab, whose field asks for itself.
+    private var explanationShown: Binding<Bool> {
+        Binding(get: { shell.selectedTab != .tasks && app.dictation.showsExplanation }, set: { app.dictation.showsExplanation = $0 })
+    }
     /// Who the question is about.
     private var receiver: CloudConsentLogic.Receiver { model.model.flatMap(CloudConsentLogic.receiver) ?? .anyRouter }
 
@@ -215,7 +219,7 @@ struct Composer: View {
             if phase != .active { app.dictation.finish() } else { app.clipboard.check(composerEmpty: model.input.isEmpty) }
         }
         .onDisappear { app.dictation.cancel() }
-        .sheet(isPresented: Bindable(app.dictation).showsExplanation, onDismiss: {
+        .sheet(isPresented: explanationShown, onDismiss: {
             if app.dictation.phase == .idle { app.dictation.declineExplanation() }
         }) {
             VoicePermissionSheet(onContinue: { app.dictation.confirmExplanation() }, onNotNow: { app.dictation.declineExplanation() })

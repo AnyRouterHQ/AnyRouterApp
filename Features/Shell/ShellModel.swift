@@ -22,6 +22,8 @@ final class ShellModel {
     /// The pages of the Bots tab. In a regular-width window, of Bots beside the sidebar or of the sheet over a chat.
     /// A bot's chat is one of them, only in the tab. The chat screen shows `selectedThreadID`, so it is open in the Chats tab or here, never in both.
     var agentPath: [AgentRoute] = []
+    /// The task whose page is open in Tasks, by its id.
+    var taskPath: [String] = []
     /// The bot a chat belongs to, nil for a plain chat. The window sets it, because it has the store.
     @ObservationIgnored var agentOfChat: @MainActor (UUID) -> String? = { _ in nil }
     var isSettingsPresented = false
@@ -153,6 +155,7 @@ final class ShellModel {
         case .area(let area):
             routeSheet = nil
             agentPath = []
+            taskPath = []
             padArea = area
             pickCount += 1
         }
@@ -171,6 +174,18 @@ final class ShellModel {
             routeSheet = nil
         } else {
             routeSheet = padArea == .bots ? nil : .agents
+        }
+    }
+
+    /// The page of a task, with Back to the list of Tasks.
+    func openTask(_ id: String) {
+        taskPath = [id]
+        routeSheet = nil
+        if hasSettingsTab {
+            selectedTab = .tasks
+        } else {
+            padArea = .tasks
+            pickCount += 1
         }
     }
 
