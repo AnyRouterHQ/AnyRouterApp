@@ -14,7 +14,7 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 - Start every recipe from the baseline unless its preconditions say otherwise.
 - Prefer accessibility ids and labels over coordinates. Navigation bar titles are stable handles.
-- iPhone root is a tab bar (`Chats`, `Bots`, `Apps`, `Settings`). iPad regular width is a split view: the sidebar rows `sidebar-agents`, `sidebar-apps` and `sidebar-artifacts` open beside the sidebar, without `Close`.
+- iPhone root is a tab bar (`Chats`, `Bots`, `Apps`, `Tasks`, `Settings`). iPad regular width is a split view: the sidebar rows `sidebar-agents`, `sidebar-tasks`, `sidebar-apps` and `sidebar-artifacts` open beside the sidebar, without `Close`.
 - Journeys run three passes (light, dark, large text) unless the recipe says once. Flows run once.
 
 ## Proof and skip reporting
@@ -43,6 +43,7 @@ Status is what the last run on record showed. Dec 9 is nightly run 48293145387 o
 | [Integrations](./integrations.md) | flow `IntegrationsSettingsTests` | not in the Dec 9 run |
 | [Attachments](./attachments.md) | flow `AttachmentTests`, `ChromeTests` | not in the Dec 9 run |
 | [Apps](./apps.md) | journey `apps`; `DecisionsTests`, `PaperTests`, `ExtractTests` | journey passed light and dark, failed large text on Dec 9 and Dec 12 (run 48938840579); a fix is pushed and not run |
+| [Tasks](./tasks.md) | journey `tasks` | not run yet |
 | [Artifacts](./artifacts.md) | flow `ArtifactsFlowTests` (saves screenshots) | not in the Dec 9 run |
 | [Account](./account.md) | journey `account`; flows `AccountCardTests`, `FirstLaunchTests` | journey passed light and dark (run 48938840579, Dec 12) |
 | [Reply parts](./reply-parts.md) | flows `ReplyPartsTests`, `ToolRowTests`, `ReplySheetsTests`, `ReplyFailureTests` | not in the Dec 9 run |

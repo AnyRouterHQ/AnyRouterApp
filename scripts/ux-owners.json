@@ -44,6 +44,16 @@
    ]
   },
   {
+   "match": "^tasks",
+   "lane": "agents",
+   "files": [
+    "Features/Tasks/TasksScreen.swift",
+    "Features/Tasks/TaskScreen.swift",
+    "Features/Tasks/TaskField.swift",
+    "Features/Tasks/TaskViews.swift"
+   ]
+  },
+  {
    "match": "^agent",
    "lane": "agents",
    "files": [

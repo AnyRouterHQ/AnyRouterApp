@@ -202,6 +202,7 @@ enum DemoData {
         insertArtifacts(in: context, at: now)
         insertAgents(in: context, at: now)
         insertChannel(in: context, at: now)
+        insertTasks(in: context, at: now)
         if artifactChat { insertArtifactThread(in: context, at: now) }
         if tools { insertToolThread(in: context, at: now) }
         if sources { insertSourcesThread(in: context, at: now) }
