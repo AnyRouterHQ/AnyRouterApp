@@ -15,16 +15,13 @@ struct LocalModelsScreen: View {
         LocalModelActions(hub: hub, models: models, memory: app.memory, prompts: prompts)
     }
 
-        private var apple: ModelDescriptor? { models.models.first { $0.source == .apple } }
+    private var apple: ModelDescriptor? { models.models.first { $0.source == .apple } }
     /// Catalog models on disk, and models whose catalog entry is gone: those still load and can be deleted here.
     private var installed: [LocalModelEntry] {
         LocalModelsLogic.installed(in: hub)
     }
     private var featured: [LocalModelEntry] { LocalModelsLogic.featured(families: hub.families, state: { hub.downloadState(for: $0) }) }
-    private var downloading: [LocalModelEntry] {
-        let shown = Set(featured.map(\.id))
-        return hub.catalog.filter { hub.downloadState(for: $0.id).isActive && !shown.contains($0.id) }
-    }
+    private var downloading: [LocalModelEntry] { hub.catalog.filter { hub.downloadState(for: $0.id).isActive } }
     private var sourceCount: Int {
         CatalogSourcesLogic.sources(
             catalog: hub.catalog, remoteURL: hub.remoteCatalogURL, usesDevelopmentCatalog: hub.usesDevelopmentCatalog).count
@@ -38,18 +35,14 @@ struct LocalModelsScreen: View {
             if let error = hub.lastError {
                 Section { Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
-            storageSection
-            systemSection
-            featuredSection
+            onDeviceSection
             if !downloading.isEmpty {
                 Section("Downloading") {
-                    ForEach(downloading) { HubModelLink(entry: $0, actions: actions) }
+                    ForEach(downloading) { row($0) }
                     UseAppWhileDownloading()
                 }
             }
-            if !installed.isEmpty {
-                Section("Installed") { ForEach(installed) { HubModelLink(entry: $0, actions: actions) } }
-            }
+            huggingFaceSection
             voiceSection
             Section {
                 NavigationLink("Advanced") { LocalModelsAdvancedScreen(sourceCount: sourceCount) }
@@ -77,39 +70,38 @@ struct LocalModelsScreen: View {
         }
     }
 
-    @ViewBuilder
-    private var systemSection: some View {
-        if let apple {
-            Section("System") {
-                NavigationLink {
-                    AppleModelScreen(model: apple)
-                } label: {
-                    ListRow(apple.shortName, subtitle: LocalModelsLogic.appleStatus(apple)) {
-                        ModelLogo(brand: ModelBrand.resolve(apple), size: logoSize)
-                    } accessory: {
-                        if models.selected?.id == apple.id { DefaultBadge() }
-                    }
+    /// What can answer here now, then what it takes on disk.
+    private var onDeviceSection: some View {
+        Section("On This \(device)") {
+            if let apple { appleRow(apple) }
+            ForEach(installed) { HubModelLink(entry: $0, actions: actions) }
+            NavigationLink {
+                ModelStorageScreen()
+            } label: {
+                ListRow("Storage", subtitle: StorageInventoryLogic.summary(hub.storageItems + app.voice.storageItems, freeBytes: freeBytes)) {
+                    Image(systemName: "internaldrive")
                 }
-                .accessibilityIdentifier("local.apple")
             }
+            .accessibilityIdentifier("local.storage")
         }
     }
 
-    private var featuredSection: some View {
-        Section("Featured") {
-            ForEach(featured) { entry in
-                let state = hub.downloadState(for: entry.id)
-                HStack(spacing: 8) {
-                    Button { detail = entry } label: {
-                        // Fills the row so Get sits at the trailing edge, not right after the name.
-                        ModelRow(entry: entry, state: state).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .hoverEffect(.highlight)
-                    ModelGetAccessory(entry: entry, state: state) { hub.download(entry) }
-                }
-                .rowActions { actions.menu(entry, state: state) } delete: { actions.delete(entry, state: state) }
+    private func appleRow(_ apple: ModelDescriptor) -> some View {
+        NavigationLink {
+            AppleModelScreen(model: apple)
+        } label: {
+            ListRow(apple.shortName, subtitle: LocalModelsLogic.appleStatus(apple)) {
+                ModelLogo(brand: ModelBrand.resolve(apple), size: logoSize)
+            } accessory: {
+                if models.selected?.id == apple.id { DefaultBadge() }
             }
+        }
+        .accessibilityIdentifier("local.apple")
+    }
+
+    private var huggingFaceSection: some View {
+        Section("From Hugging Face") {
+            ForEach(featured) { row($0) }
             NavigationLink {
                 HubScreen()
             } label: {
@@ -117,6 +109,20 @@ struct LocalModelsScreen: View {
             }
             .accessibilityIdentifier("local.browse")
         }
+    }
+
+    private func row(_ entry: LocalModelEntry) -> some View {
+        let state = hub.downloadState(for: entry.id)
+        return HStack(spacing: 8) {
+            Button { detail = entry } label: {
+                // Fills the row so the button sits at the trailing edge, not right after the name.
+                ModelRow(entry: entry, state: state).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .hoverEffect(.highlight)
+            ModelGetAccessory(entry: entry, state: state, hub: hub)
+        }
+        .rowActions { actions.menu(entry, state: state) } delete: { actions.delete(entry, state: state) }
     }
 
     private var voiceSection: some View {
@@ -129,18 +135,6 @@ struct LocalModelsScreen: View {
             .accessibilityIdentifier("local.voice")
         } footer: {
             Text("Speech to text and text to speech. The System voices are always there.")
-        }
-    }
-
-    private var storageSection: some View {
-        Section {
-            NavigationLink {
-                ModelStorageScreen()
-            } label: {
-                Label(StorageInventoryLogic.summary(hub.storageItems + app.voice.storageItems, freeBytes: freeBytes),
-                      systemImage: "internaldrive")
-            }
-            .accessibilityIdentifier("local.storage")
         }
     }
 }

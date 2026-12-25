@@ -62,12 +62,13 @@ struct LocalModelsLogicTests {
         #expect(LocalModelsLogic.featured(families: all, state: states([:])).map(\.id) == ["a4", "c1", "b1"])
         let withInstalled = states(["a4": .installed])
         #expect(LocalModelsLogic.featured(families: all, state: withInstalled).map(\.id) == ["c1", "b1"],
-                "an installed size moves to Installed, its family does not offer a smaller one")
+                "an installed size moves to On This iPhone, its family does not offer a smaller one")
     }
 
-    @Test func aDownloadInFlightStaysFeaturedSoItsProgressShowsWhereGetWas() {
+    @Test func aDownloadInFlightIsInItsOwnSectionNotOfferedAgain() {
         let all = families([entry("a1", family: "a", params: "1B")])
-        #expect(LocalModelsLogic.featured(families: all, state: states(["a1": .downloading(progress: 0.4)])).map(\.id) == ["a1"])
+        #expect(LocalModelsLogic.featured(families: all, state: states(["a1": .downloading(progress: 0.4)])).isEmpty)
+        #expect(LocalModelsLogic.featured(families: all, state: states(["a1": .paused(progress: 0.4)])).isEmpty)
     }
 
     @Test func featuredIsCappedAndNeverNegative() {

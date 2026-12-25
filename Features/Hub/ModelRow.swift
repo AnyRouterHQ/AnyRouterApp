@@ -85,16 +85,17 @@ struct ModelRow: View {
     }
 }
 
+/// The one button at the end of a model row: Get, Pause or Resume.
 struct ModelGetAccessory: View {
     let entry: LocalModelEntry
     let state: DownloadState
-    let get: () -> Void
+    let hub: any ModelHubService
 
     var body: some View {
         switch state {
         case .notInstalled, .failed:
             if entry.unavailableReason == nil {
-                Button(action: get) {
+                Button { hub.download(entry) } label: {
                     Text("Get")
                 }
                 .buttonStyle(.bordered)
@@ -105,8 +106,23 @@ struct ModelGetAccessory: View {
             }
         case .installed:
             Image(systemName: "checkmark.circle.fill").foregroundStyle(.secondary).accessibilityLabel("Installed")
-        case .downloading, .paused, .verifying:
+        case .downloading:
+            symbolButton("Pause", "pause.circle") { hub.pause(modelID: entry.id) }
+        case .paused:
+            symbolButton("Resume", "play.circle") { hub.resume(modelID: entry.id) }
+        case .verifying:
             EmptyView()
         }
+    }
+
+    private func symbolButton(_ verb: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label("\(verb) \(entry.descriptor.displayName)", systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .imageScale(.large)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.borderless)
     }
 }

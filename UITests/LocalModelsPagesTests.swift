@@ -6,7 +6,7 @@ final class LocalModelsPagesTests: XCTestCase {
         let app = XCUIApplication.launchedOnDemoData()
         app.showSettingsPage("Local Models")
         let apple = app.buttons["local.apple"]
-        XCTAssertTrue(apple.waitForExistence(timeout: 10), "the system model is listed under System")
+        XCTAssertTrue(apple.waitForExistence(timeout: 10), "the system model is listed under On This iPhone")
         apple.tap()
 
         let setDefault = app.buttons["Set as Default"]
@@ -19,6 +19,14 @@ final class LocalModelsPagesTests: XCTestCase {
         sampling.tap()
         XCTAssertTrue(app.navigationBars["Response Customization"].waitForExistence(timeout: 10), "the generation settings opened")
         XCTAssertTrue(app.switches["settings-show-response-details"].waitForExistence(timeout: 5), "they are the Responses settings")
+    }
+
+    func testADownloadHasItsOwnPauseButton() {
+        let app = XCUIApplication.launchedOnDemoData()
+        app.showSettingsPage("Local Models")
+        let pause = app.listRow("Pause Gemma 3 1B")
+        app.scrollPage(under: app.navigationBars["Local Models"], until: pause)
+        XCTAssertTrue(pause.isHittable, "the running download has a Pause button that needs no long press")
     }
 
     func testAdvancedListsTheCatalogSourceAndItsDevelopmentSwitchRenamesIt() {

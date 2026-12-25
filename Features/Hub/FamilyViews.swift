@@ -45,7 +45,7 @@ struct FamilyDetailView: View {
                         }
                         .buttonStyle(.plain)
                         .hoverEffect(.highlight)
-                        ModelGetAccessory(entry: entry, state: state) { app.hub.download(entry) }
+                        ModelGetAccessory(entry: entry, state: state, hub: app.hub)
                     }
                     .rowActions { actions.menu(entry, state: state) } delete: { actions.delete(entry, state: state) }
                 }

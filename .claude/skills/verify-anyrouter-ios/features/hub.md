@@ -1,6 +1,6 @@
 # Hub (Local Models)
 
-The list of local models behind Settings, Local Models, Browse all models: installed ones, ones downloading with progress, ones not installed with a Download button, a fit badge, Sort and Filter menus, and search. The Models tab shows the Local Models screen that leads to it.
+The list of local models behind Settings, Local Models, Browse all models: installed ones, ones downloading with progress, ones not installed with a Download button, a fit badge, Sort and Filter menus, and search. The Models tab shows the Local Models screen that leads to it: On This iPhone (Apple, installed models, Storage), Downloading with a Pause or Resume button per row, From Hugging Face (picks with the fit line, Get, and Browse all models), Voice, Advanced.
 
 ## Sub-features
 
