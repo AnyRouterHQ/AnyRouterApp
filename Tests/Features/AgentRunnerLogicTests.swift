@@ -174,6 +174,16 @@ struct AgentRunOutcomeLogicTests {
         silent.toolSteps = [step("look"), step(AgentRunOutcomeLogic.nothingNewName)]
         #expect(outcome(silent) == quiet)
         #expect(outcome(silent, stopped: true) == AgentRunOutcome(status: .cancelled))
+        let early = reply("Here is the news.")
+        early.toolSteps = [step(AgentRunOutcomeLogic.nothingNewName), step("look")]
+        #expect(outcome(early) == AgentRunOutcome(status: .done), "it went on to do more")
+        let beside = reply("Here is the news.")
+        beside.toolSteps = [step("look"), step(AgentRunOutcomeLogic.nothingNewName)]
+        beside.sentRounds = [
+            AgentRound(text: "", calls: beside.toolSteps.map(\.call), results: []),
+            AgentRound(text: "Here is the news.", calls: [], results: []),
+        ]
+        #expect(outcome(beside) == AgentRunOutcome(status: .done), "said before it saw what the other call found")
         let said = reply("Nothing new.")
         #expect(outcome(said) == AgentRunOutcome(status: .done), "the words are not read for it")
         said.toolSteps = [step("look", isError: true), step(AgentRunOutcomeLogic.nothingNewName)]

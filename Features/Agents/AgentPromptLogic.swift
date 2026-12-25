@@ -18,15 +18,17 @@ enum AgentPromptLogic {
         + "Report only what is new since your last report, or what needs the user."
 
     static let schedulesHeading = "Your schedules, which start by themselves:"
+    /// What the bot planned for itself. Its words are a model's, which may have read a page before it wrote them (`OutsideText`).
+    static let followUpsHeading = "Follow-ups that you planned:"
     static let schedulesShown = 5
     static let schedulePromptLength = 120
 
     /// When and what the bot does by itself, as data in front of the question. The words change only with a schedule, so a chat that
     /// has them already does not get them again.
-    static func schedules(_ all: [(String, String)]) -> String? {
+    static func schedules(_ all: [(String, String)], heading: String = schedulesHeading) -> String? {
         guard !all.isEmpty else { return nil }
         let lines = all.prefix(schedulesShown).map { AgentMemoryLogic.line("\($0.0): \($0.1.prefix(schedulePromptLength))") }
-        return ([schedulesHeading] + lines).joined(separator: "\n")
+        return ([heading] + lines).joined(separator: "\n")
     }
 
     /// The instructions of an agent's chat: who it is, the goal that outlasts one conversation, and how the user wants it to

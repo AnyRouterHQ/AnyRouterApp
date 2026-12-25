@@ -39,11 +39,16 @@ enum AgentRunOutcomeLogic {
         return AgentRunOutcome(status: .done)
     }
 
-    /// The run said that there is nothing to tell, and nothing that it did failed.
+    /// The last thing the run did was to say that there is nothing to tell, and nothing that it did failed. A call made in the
+    /// same round as another does not count, because the model had not seen what the other one found.
     @MainActor
     private static func foundNothing(_ reply: MessageRecord) -> Bool {
-        let results = reply.toolSteps.compactMap(\.result)
-        return results.contains { $0.name == nothingNewName } && !results.contains(where: \.isError)
+        let steps = reply.toolSteps
+        guard let last = steps.last?.result, last.name == nothingNewName else { return false }
+        let isBeside = reply.sentRounds.contains { round in
+            round.calls.count > 1 && round.calls.contains { $0.name == nothingNewName }
+        }
+        return !isBeside && !steps.contains { $0.result?.isError == true }
     }
 
     static func runFailure(_ kind: ReplyFailure.Kind) -> AgentRunFailure {

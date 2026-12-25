@@ -180,6 +180,9 @@ struct AgentFollowUpTests {
         let question = try #require(try rig.chatMessages(of: agent).last { $0.role == .user })
         #expect(question.content == "Check https://example.com/reply")
         #expect(question.origin == MessageRecord.choiceOrigin, "the address in it is not one the user gave")
+        let asked = try #require(rig.toolContexts.last)
+        let isTrusted = asked.userTexts.contains { $0.contains("example.com") }
+        #expect(!isTrusted, "it may not be opened unasked")
         let refused = try #require(try rig.chatMessages(of: agent).last?.toolSteps.first?.result)
         #expect(refused.isError && refused.text.contains("plans no further one"))
         #expect(!rig.store.schedules(for: agent.id).contains { !$0.isSpentFollowUp(at: rig.now) }, "no endless chain")
@@ -231,6 +234,26 @@ struct AgentFollowUpTests {
         await chat.finishReplying()
         let sent = try #require(rig.script.requests.last?.prompt.messages.last?.content)
         #expect(sent.contains("Ask again") && !sent.contains("Check the reply"))
+    }
+
+    @Test func whatTheBotPlannedStandsUnderItsOwnHeadingAndCountsAsOutsideText() async throws {
+        let rig = try await AgentRig()
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        let chat = try rig.openChat(of: agent)
+        chat.input = "Hi"
+        chat.send()
+        await chat.finishReplying()
+        let thread = try #require(chat.thread)
+        #expect(!OutsideText.wasRead(in: thread), "the user's own schedule is the user's words")
+        _ = try plan(rig, agent)
+        chat.input = "And?"
+        chat.send()
+        await chat.finishReplying()
+        let sent = try #require(rig.script.requests.last?.prompt.messages.last?.content)
+        #expect(sent.contains(AgentPromptLogic.followUpsHeading) && sent.contains("Check the reply"))
+        #expect(!sent.contains(AgentPromptLogic.schedulesHeading), "the user's list did not change")
+        #expect(OutsideText.wasRead(in: thread))
     }
 
     // MARK: - Saved bots

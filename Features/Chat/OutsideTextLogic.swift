@@ -57,8 +57,12 @@ enum OutsideText {
     /// was given.
     private static func isInMemory(of thread: ThreadRecord) -> Bool {
         guard let context = thread.modelContext else { return true }
-        // The titles and steps of tasks are a model's words, and it may have read a page before it wrote them.
-        if thread.messages.contains(where: { $0.injectedContext?.contains(AgentTaskLogic.noteHeading) == true }) { return true }
+        // The titles and steps of tasks, and the follow-ups that a bot planned, are a model's words, and it may have read a page
+        // before it wrote them.
+        let modelsNotes = [AgentTaskLogic.noteHeading, AgentPromptLogic.followUpsHeading]
+        if thread.messages.contains(where: { message in modelsNotes.contains { message.injectedContext?.contains($0) == true } }) {
+            return true
+        }
         if let id = thread.agentID {
             var usesOwnMemory = true
             if let taskID = thread.taskID {

@@ -44,12 +44,17 @@ struct ChatAgent {
         return task.startedByMessageID == nil
     }
 
-    private var schedules: String? {
+    /// The user's schedules, or what the bot planned for itself, which stands under a heading of its own.
+    private func schedules(planned: Bool) -> String? {
         guard work == nil, taskID == nil else { return nil }
-        let coming = store.schedules(for: id).filter { $0.isEnabled && !$0.isSpentFollowUp(at: store.clock()) }
-        return AgentPromptLogic.schedules(coming.compactMap { schedule in
+        let coming = store.schedules(for: id).filter {
+            $0.isEnabled && !$0.isSpentFollowUp(at: store.clock()) && AgentFollowUpLogic.isFollowUp($0.id) == planned
+        }
+        let lines = coming.compactMap { schedule in
             schedule.rule.map { (AgentScheduleTextLogic.text($0, timeZoneID: schedule.timeZoneID), schedule.prompt) }
-        })
+        }
+        return AgentPromptLogic.schedules(
+            lines, heading: planned ? AgentPromptLogic.followUpsHeading : AgentPromptLogic.schedulesHeading)
     }
 
     /// The newest memory that fits the model and the schedules, as notes in front of the question. Nil when the model reads
@@ -61,7 +66,8 @@ struct ChatAgent {
         func new(_ note: String?) -> String? { note.flatMap { note in earlier.contains { $0.contains(note) } ? nil : note } }
         let tasks = work == nil && taskID == nil && !isRun ? store.taskNote(for: id) : nil
         let scheduled = isScheduled ? AgentPromptLogic.scheduledRunNote : nil
-        return PromptAssembler.injectedContext(new(block), new(schedules), tasks, work?.note(for: model), scheduled)
+        return PromptAssembler.injectedContext(
+            new(block), new(schedules(planned: false)), new(schedules(planned: true)), tasks, work?.note(for: model), scheduled)
     }
 
     /// The chat's tools with the agent's memory tools. They stand beside a small model's few slots, not in them, and such a
