@@ -4,7 +4,7 @@ What goes into a message besides text. The composer's `Add` menu offers Photos, 
 
 ## Sub-features
 
-- `attach-menu` `Add` opens a menu with `composer.add-photos`, `composer.add-camera`, `composer.add-files`, `composer.presets`, and Tools where the model takes tools.
+- `attach-menu` `Add` opens a menu with `composer.add-photos`, `composer.add-camera`, `composer.add-files`, `composer.tools` in Task mode, and `composer.more` (Presets, Plugins, Read text, Extract fields, Decide about this).
 - `attach-chip` a staged file shows `attachment-chip.<filename>` with a `Remove <filename>` button.
 - `attach-viewer` a photo in a message (`attachment.<filename>`) opens `image-viewer`; `Close` returns (flow `ReplyPartsTests`).
 

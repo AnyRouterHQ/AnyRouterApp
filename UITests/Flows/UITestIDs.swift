@@ -70,6 +70,26 @@ extension XCUIApplication {
         return element("context.heading").waitForExistence(timeout: 10)
     }
 
+    /// Opens the composer's + menu.
+    func openPlusMenu() -> Bool {
+        guard buttons["Add"].waitForExistence(timeout: 15) else { return false }
+        buttons["Add"].tap()
+        return buttons["composer.add-photos"].waitForExistence(timeout: 5)
+    }
+
+    /// Closes an open menu with a tap beside it: left of the chat's menus at the top and above the + menu at the bottom.
+    func dismissMenu() {
+        coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.4)).tap()
+        sleep(1)
+    }
+
+    /// Opens + › More, where Presets, Plugins, Read text, Extract fields and Decide about this are.
+    func openPlusMore() -> Bool {
+        guard openPlusMenu() else { return false }
+        element("composer.more").tap()
+        return element("composer.read-text").waitForExistence(timeout: 5)
+    }
+
     /// Opens the Mode menu of the chat (… › Mode).
     func openModeMenu() -> Bool {
         let more = buttons[UITestIDs.chatMore]

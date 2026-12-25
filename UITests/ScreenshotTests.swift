@@ -295,33 +295,33 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// The + menu from the top (Camera first).
+    /// The + menu: Photos, Camera, Files, Tools, More. Then its Tools submenu and the "On this device" switches.
     func testPlusMenu() {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
             app.buttons["Add"].tap()
             XCTAssertTrue(app.buttons["composer.add-camera"].waitForExistence(timeout: 5))
             capture("plus-menu", appearance)
-        }
-    }
-
-    /// The Mode menu of a chat (… › Mode), its Tools submenu, and the "On this device" switches.
-    func testModeMenu() {
-        forEachAppearance { app, appearance in
-            XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
-            XCTAssertTrue(app.openModeMenu(), "the demo model takes tools, so More has Mode")
-            capture("mode-menu", appearance)
             let tools = app.descendants(matching: .any)["composer.tools"]
-            guard tools.exists else { return XCTFail("a chat in Task mode has Tools in the Mode menu") }
+            guard tools.exists else { return XCTFail("a chat in Task mode has Tools in the + menu") }
             tools.tap()
             waitUntilHittable(app.descendants(matching: .any)["composer.tool-group.device"])
-            capture("mode-menu-tools", appearance)
+            capture("plus-menu-tools", appearance)
             let device = app.descendants(matching: .any)["composer.tool-group.device"]
             XCTAssertTrue(device.waitForExistence(timeout: 5))
             device.tap()
             XCTAssertTrue(app.descendants(matching: .any)["composer.tool-source.device"].waitForExistence(timeout: 5))
             waitUntilHittable(app.descendants(matching: .any)["composer.tool-source.device"])
-            capture("mode-menu-tools-device", appearance)
+            capture("plus-menu-tools-device", appearance)
+        }
+    }
+
+    /// The Mode menu of a chat (… › Mode).
+    func testModeMenu() {
+        forEachAppearance { app, appearance in
+            XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
+            XCTAssertTrue(app.openModeMenu(), "the demo model takes tools, so More has Mode")
+            capture("mode-menu", appearance)
         }
     }
 
@@ -1025,11 +1025,10 @@ final class ScreenshotTests: XCTestCase {
     private func extractShot(_ stage: String?, _ name: String, tapsField: String? = nil) {
         forEachAppearance(extra: stage.map { ["-ARDemoExtract", $0] } ?? []) { app, appearance in
             XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 15), "the empty chat is up")
-            XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 15), "the composer's + button (Add) is on screen")
-            app.buttons["Add"].tap()
-            // The + menu now lists Read text (opens Paper) above Extract fields: take the item by its own id.
+            XCTAssertTrue(app.openPlusMore(), "+ has More")
+            // More lists Read text (opens Paper) above Extract fields: take the item by its own id.
             let item = app.element("composer.extract")
-            XCTAssertTrue(item.waitForExistence(timeout: 5), "Extract fields is in the + menu")
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "Extract fields is in + › More")
             waitUntilHittable(item)
             item.tap()
             XCTAssertTrue(app.navigationBars["Extract"].waitForExistence(timeout: 10),

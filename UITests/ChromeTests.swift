@@ -91,21 +91,23 @@ final class ChromeTests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 15))
         app.buttons["Add"].tap()
-        XCTAssertTrue(app.buttons["composer.presets"].waitForExistence(timeout: 5), "presets moved here from the field")
-        XCTAssertTrue(app.buttons["composer.add-camera"].exists)
+        XCTAssertTrue(app.buttons["composer.add-camera"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["composer.add-camera"].isEnabled, "the Simulator has no camera")
         XCTAssertTrue(app.buttons["composer.add-photos"].exists)
         XCTAssertTrue(app.buttons["composer.add-files"].exists)
-        XCTAssertFalse(app.buttons["composer.tools"].exists, "tools are in the Mode menu: + is for the next message")
+        XCTAssertTrue(app.element("composer.tools").exists, "a chat in Task mode has its tools here")
+        XCTAssertFalse(app.buttons["composer.presets"].exists, "the rest is one level down")
+        app.element("composer.more").tap()
+        XCTAssertTrue(app.buttons["composer.presets"].waitForExistence(timeout: 5), "in More")
     }
 
     /// Every row of the Tools submenu and of a source's submenu shows its title. A switch style that leaked into the menu
     /// once split each toggle into a titled row and two blank checkmark rows (screenshots 46075429647).
     func testEveryToolsMenuRowHasATitle() {
         let app = launch()
-        XCTAssertTrue(app.openModeMenu(), "the demo model takes tools")
+        XCTAssertTrue(app.openPlusMenu())
         let tools = app.buttons["composer.tools"]
-        XCTAssertTrue(tools.waitForExistence(timeout: 5), "a chat in Task mode has Tools in the Mode menu")
+        XCTAssertTrue(tools.waitForExistence(timeout: 5), "a chat in Task mode has Tools in the + menu")
         tools.tap()
         let device = app.descendants(matching: .any)["composer.tool-group.device"]
         XCTAssertTrue(device.waitForExistence(timeout: 5), "one submenu per source group")

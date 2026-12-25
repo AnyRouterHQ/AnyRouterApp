@@ -82,10 +82,9 @@ final class PaperTests: XCTestCase {
 
     func testReadTextInThePlusMenuOpensPaperOnThisDevice() {
         let app = launch()
-        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 15))
-        app.buttons["Add"].tap()
+        XCTAssertTrue(app.openPlusMore(), "+ has More")
         let item = app.buttons["composer.read-text"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "Read text is in the + menu")
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "Read text is in + › More")
         item.tap()
         XCTAssertTrue(app.navigationBars["Paper"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.labelled(containing: "never leaves").waitForExistence(timeout: 5), "the page stays on this device")

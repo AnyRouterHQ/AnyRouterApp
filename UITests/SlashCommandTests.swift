@@ -40,7 +40,7 @@ final class SlashCommandTests: XCTestCase {
         XCTAssertTrue(row("chat", in: app).waitForExistence(timeout: 5), "Mode goes on in the same list")
         row("chat", in: app).tap()
         XCTAssertTrue(app.element(UITestIDs.mentionPanel).waitForNonExistence(timeout: 5), "a choice closes the list")
-        XCTAssertTrue(app.openModeMenu())
+        XCTAssertTrue(app.openPlusMenu())
         XCTAssertFalse(app.element("composer.tools").exists, "the chat is in Chat mode")
     }
 

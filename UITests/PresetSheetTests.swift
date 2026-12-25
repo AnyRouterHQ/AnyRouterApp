@@ -3,11 +3,9 @@ import XCTest
 @MainActor
 final class PresetSheetTests: XCTestCase {
     private func openSheet(_ app: XCUIApplication) {
-        let plus = app.buttons["Add"]
-        XCTAssertTrue(plus.waitForExistence(timeout: 15))
-        plus.tap()
+        XCTAssertTrue(app.openPlusMore(), "+ has More")
         let presets = app.buttons["composer.presets"]
-        XCTAssertTrue(presets.waitForExistence(timeout: 5), "the + menu has Presets")
+        XCTAssertTrue(presets.waitForExistence(timeout: 5), "+ › More has Presets")
         presets.tap()
         XCTAssertTrue(app.navigationBars["Presets"].waitForExistence(timeout: 10), "the Presets sheet opened")
     }

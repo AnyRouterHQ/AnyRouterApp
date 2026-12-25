@@ -109,10 +109,9 @@ final class DecisionsTests: XCTestCase {
         XCTAssertTrue(input.waitForExistence(timeout: 15))
         input.tap()
         input.typeText("Should I reply today")
-        XCTAssertTrue(app.buttons["Add"].waitForExistence(timeout: 5))
-        app.buttons["Add"].tap()
+        XCTAssertTrue(app.openPlusMore(), "+ has More")
         let item = app.buttons["composer.decide"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "Decide about this is in the + menu")
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "Decide about this is in + › More")
         item.tap()
         XCTAssertTrue(app.navigationBars["Custom decision"].waitForExistence(timeout: 10))
         let state = app.descendants(matching: .any)["decisions-state"]

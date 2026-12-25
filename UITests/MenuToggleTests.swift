@@ -32,16 +32,19 @@ final class MenuToggleTests: XCTestCase {
         expectNoBlankRows(app, before: before, "chat … menu")
     }
 
-    func testTheModeMenuAndItsToolsSubmenuHaveNoBlankRows() {
+    func testTheModeMenuAndTheToolsMenuHaveNoBlankRows() {
         let app = launch()
         XCTAssertTrue(app.buttons["chat.more"].waitForExistence(timeout: 20))
         let before = blankRows(app)
         XCTAssertTrue(app.openModeMenu(), "More has Mode")
         expectNoBlankRows(app, before: before, "chat … menu › Mode")
+        app.dismissMenu()
+        XCTAssertTrue(app.openPlusMenu())
+        expectNoBlankRows(app, before: before, "+ menu")
         let tools = app.buttons["composer.tools"]
-        XCTAssertTrue(tools.waitForExistence(timeout: 5), "Mode has Tools")
+        XCTAssertTrue(tools.waitForExistence(timeout: 5), "+ has Tools")
         tools.tap()
-        expectNoBlankRows(app, before: before, "chat … menu › Mode › Tools")
+        expectNoBlankRows(app, before: before, "+ menu › Tools")
     }
 
     func testTheModelFiltersMenuInLocalModelsHasNoBlankRows() {

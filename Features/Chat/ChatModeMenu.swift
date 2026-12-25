@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// How this chat answers: Chat or Task (the chat's Tools switch), thinking and tools, in one place (D23).
+/// How this chat answers: Chat or Task (the chat's Tools switch) and thinking, in one place (D23).
+/// The tools themselves are in the composer's + menu.
 struct ChatModeMenu: View {
     @Bindable var chat: ChatViewModel
 
@@ -21,7 +22,6 @@ struct ChatModeMenu: View {
                     .toggleStyle(.automatic)
                     .accessibilityIdentifier("chat.mode.thinking")
                 }
-                if chat.supportsTools, chat.toolsEnabled { ComposerToolsMenu(model: chat) }
             }
         } label: {
             Label("Mode", systemImage: "slider.horizontal.3")

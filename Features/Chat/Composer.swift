@@ -444,35 +444,16 @@ struct Composer: View {
     private var plusMenu: some View {
         Menu {
             Section {
+                Button("Photos", systemImage: "photo") { showsPhotos = true }
+                    .accessibilityIdentifier("composer.add-photos")
                 Button("Camera", systemImage: "camera") { showsCamera = true }
                     .disabled(!AVCameraController.isAvailable)
                     .accessibilityIdentifier("composer.add-camera")
-                Button("Photos", systemImage: "photo") { showsPhotos = true }
-                    .accessibilityIdentifier("composer.add-photos")
                 Button("Files", systemImage: "folder") { showsFiles = true }
                     .accessibilityIdentifier("composer.add-files")
-                Button("Read text", systemImage: "text.viewfinder") { shell.presentPaper(images: []) }
-                    .accessibilityIdentifier("composer.read-text")
-                Button("Extract fields", systemImage: "doc.text.magnifyingglass") { openExtract() }
-                    .accessibilityIdentifier("composer.extract")
-                Button("Decide about this", systemImage: "checklist") { shell.decide(about: model.input) }
-                    .disabled(model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .accessibilityIdentifier("composer.decide")
+                if model.supportsTools, model.toolsEnabled { ComposerToolsMenu(model: model) }
             }
-            Section {
-                if presets != nil {
-                    Button("Presets", systemImage: "sparkles") { showsPresets = true }
-                        .accessibilityIdentifier("composer.presets")
-                }
-                if model.supportsTools {
-                    Button("Plugins", systemImage: "at") {
-                        showsPluginList = true
-                        focused.wrappedValue = true
-                    }
-                    .accessibilityIdentifier("composer.plugins")
-                }
-            }
-            MemoryMenu()
+            Section { moreMenu }
         } label: {
             // A floating control beside the field, so it takes glass like the field: one 48 pt circle, the field's height.
             // Title 2 semibold draws the + about as tall and as heavy as the voice button's glyph; title 3 medium read
@@ -486,6 +467,36 @@ struct Composer: View {
         // The menu lists from the top as written, even though it opens upward from the bottom of the screen.
         .menuOrder(.fixed)
         .accessibilityLabel("Add")
+    }
+
+    /// What a message needs less often, one level down so the + menu itself stays four rows.
+    private var moreMenu: some View {
+        Menu("More", systemImage: "ellipsis") {
+            Section {
+                if presets != nil {
+                    Button("Presets", systemImage: "sparkles") { showsPresets = true }
+                        .accessibilityIdentifier("composer.presets")
+                }
+                if model.supportsTools {
+                    Button("Plugins", systemImage: "at") {
+                        showsPluginList = true
+                        focused.wrappedValue = true
+                    }
+                    .accessibilityIdentifier("composer.plugins")
+                }
+            }
+            Section {
+                Button("Read text", systemImage: "text.viewfinder") { shell.presentPaper(images: []) }
+                    .accessibilityIdentifier("composer.read-text")
+                Button("Extract fields", systemImage: "doc.text.magnifyingglass") { openExtract() }
+                    .accessibilityIdentifier("composer.extract")
+                Button("Decide about this", systemImage: "checklist") { shell.decide(about: model.input) }
+                    .disabled(model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("composer.decide")
+            }
+            MemoryMenu()
+        }
+        .accessibilityIdentifier("composer.more")
     }
 
     private var trailingButton: some View {
