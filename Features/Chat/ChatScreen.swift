@@ -292,7 +292,10 @@ private struct ChatContent: View {
         // The composer floats on glass over the list. As a bar (not a plain inset) it also gets the system's scroll
         // edge effect, so messages blur and fade beneath it like they do under the top bar.
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            Composer(model: chat, hasModel: chat.model != nil, presets: presets, botName: bot?.name, focused: $composerFocused)
+            VStack(spacing: 0) {
+                PendingApprovalBar(reply: chat.messages.last)
+                Composer(model: chat, hasModel: chat.model != nil, presets: presets, botName: bot?.name, focused: $composerFocused)
+            }
         }
         .refreshesMemory(app.memory, activity: chat.memoryActivity)
         .environment(chat)

@@ -86,6 +86,8 @@ struct ChannelWorkScreen: View {
             .readableWidth()
         }
         .accessibilityIdentifier("channel-work")
+        // Only here can a bot's question be answered while this page covers the channel.
+        .safeAreaBar(edge: .bottom, spacing: 0) { PendingApprovalBar(reply: reply) }
         .navigationTitle("\(name)’s Work")
         .navigationBarTitleDisplayMode(.inline)
         .failureAlert($failure)

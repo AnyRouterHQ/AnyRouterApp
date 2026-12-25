@@ -8,6 +8,17 @@ enum ToolApprovalPrompt {
         return "Allow \(request.spec.title ?? request.spec.name)?"
     }
 
+    /// The web site the call goes to, nil when it has no address. With several sites it says how many, because naming the
+    /// first would hide the others; the message has every address.
+    static func site(for request: ToolApprovalRequest) -> String? {
+        var hosts: [String] = []
+        for url in request.urls {
+            if let host = URL(string: url)?.host(), !hosts.contains(host) { hosts.append(host) }
+        }
+        guard hosts.count > 1 else { return hosts.first }
+        return String(localized: "\(hosts.count) sites")
+    }
+
     /// Longest address the message shows; an address is never cut short of this, because the user decides on it.
     static let maxAddressCharacters = 2_000
 

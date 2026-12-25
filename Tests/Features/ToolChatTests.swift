@@ -296,6 +296,15 @@ struct ToolApprovalPromptTests {
         #expect(ToolApprovalPrompt.title(for: request(args: "{}", title: nil)) == "Allow send_note?")
     }
 
+    @Test func theSiteIsNamedFirstAndManySitesAreNotHiddenBehindOne() {
+        var asked = request(args: "{}")
+        #expect(ToolApprovalPrompt.site(for: asked) == nil, "no address, no site")
+        asked.urls = ["https://docs.example.com/a", "https://docs.example.com/b"]
+        #expect(ToolApprovalPrompt.site(for: asked) == "docs.example.com")
+        asked.urls.append("https://other.example.net/c")
+        #expect(ToolApprovalPrompt.site(for: asked) == "2 sites")
+    }
+
     @Test func messageHasServerAndCompactArguments() {
         let message = ToolApprovalPrompt.message(for: request(args: "{ \"to\": \"team\",\n  \"text\": \"a/b\" }"))
         #expect(message == "Example\n{\"text\":\"a/b\",\"to\":\"team\"}")

@@ -73,12 +73,15 @@ private struct TaskPage: View {
         .toolbar { actions(item) }
         .safeAreaBar(edge: .top, spacing: 0) { status(item) }
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            // Without its bot nobody would answer.
-            if app.agents.agent(task.agentID) != nil {
-                TaskField(
-                    text: $text, prompt: AgentTaskLogic.prompt(item.state, botName: item.botName),
-                    canSend: !isStarting && !AgentTaskLogic.canStop(item.state), send: { goOn(.typed(text)) }
-                ) { EmptyView() }
+            VStack(spacing: 0) {
+                PendingApprovalBar(reply: messages.last)
+                // Without its bot nobody would answer.
+                if app.agents.agent(task.agentID) != nil {
+                    TaskField(
+                        text: $text, prompt: AgentTaskLogic.prompt(item.state, botName: item.botName),
+                        canSend: !isStarting && !AgentTaskLogic.canStop(item.state), send: { goOn(.typed(text)) }
+                    ) { EmptyView() }
+                }
             }
         }
         .onAppear { chat = OpenChatsStore.shared.open(thread.id, on: screenID) { makeChat() } }
