@@ -306,11 +306,12 @@ struct AgentTaskRunnerTests {
 
     /// There is no tool that publishes: only the user's own button in the viewer does.
     @Test func whatSendsSomethingOutStillWaitsInATaskThatTheUserStarted() async throws {
-        let (rig, agent) = try await makeRig([.call("send_note")])
+        let (rig, agent) = try await artifactRig()
+        rig.script.add(.call("send_note"))
         let task = try await start(rig, agent)
         #expect(rig.store.state(of: task.id) == .needsApproval && rig.sent.next() == 1, "nothing went out")
         let offered = try #require(rig.script.requests.last).tools.map(\.name)
-        #expect(!offered.contains { $0.contains("publish") })
+        #expect(offered.contains(ArtifactToolLogic.createName) && !offered.contains { $0.contains("publish") })
     }
 
     @Test func aTaskThatWaitsOpensItsPageAndLeavesRunNowAlone() async throws {
