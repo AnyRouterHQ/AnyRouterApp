@@ -40,7 +40,8 @@ struct ListRow<Icon: View, Accessory: View>: View {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
-                        secondaryText(lines: 2)
+                        // Two lines are a preview at the default size. Above it they cut off state such as "Downloading 42%".
+                        secondaryText(lines: typeSize > .large ? nil : 2)
                     }
                     // Separators start under the title, not under the icon, as in iOS Settings.
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
