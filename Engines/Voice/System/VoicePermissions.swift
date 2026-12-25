@@ -28,7 +28,8 @@ enum VoicePermissions {
         guard microphone == .granted else { throw VoiceError.microphoneDenied }
         if speechRecognition == .notDetermined {
             await withCheckedContinuation { continuation in
-                SFSpeechRecognizer.requestAuthorization { _ in continuation.resume() }
+                // iOS answers on a background queue. Without `@Sendable` the closure is main-actor code and traps there.
+                SFSpeechRecognizer.requestAuthorization { @Sendable _ in continuation.resume() }
             }
         }
         guard speechRecognition == .granted else { throw VoiceError.speechRecognitionDenied }
