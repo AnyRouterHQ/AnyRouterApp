@@ -45,6 +45,24 @@ struct DecideCostTests {
         #expect(approver.requests.first?.reason?.contains("credits") == true && approver.requests.first?.canRemember == false)
     }
 
+    /// It refuses before the approval card: a yes there would send nothing.
+    @Test @MainActor func withoutTheOneTimeYesItSendsNothingAndNamesTheSwitch() async {
+        let settings = AppSettings(defaults: testDefaults(agreesToCloud: false))
+        let base = FakeDecisionsService()
+        let service = ConsentedDecisions(base: base, settings: settings)
+        let approver = Approver()
+        for onDevice in [true, false] {
+            let host = AgentToolHost(builtIns: [DecideTool(service: service, onDevice: onDevice)], search: nil, mcp: nil, approver: approver)
+            let refused = await host.execute(call)
+            #expect(refused.isError && refused.text.contains(CloudConsentLogic.Receiver.anyRouter.switchTitle))
+        }
+        #expect(base.requests.isEmpty && approver.requests.isEmpty)
+        settings.allow(.anyRouter)
+        let host = AgentToolHost(builtIns: [DecideTool(service: service)], search: nil, mcp: nil, approver: approver)
+        let answer = await host.execute(call)
+        #expect(!answer.isError && base.requests.count == 1)
+    }
+
     @Test func theRowShowsTheCostAndTheReplyCountsIt() {
         var result = ToolResult(callID: "c", name: "decide", text: "Yes (90%)", isError: false)
         result.costUSD = Decimal(0.0004)

@@ -76,6 +76,30 @@ struct DecisionsStoreTests {
         return (container, ModelContext(container))
     }
 
+    @Test func theFirstDecisionAsksBeforeTheTextLeaves() async {
+        let base = FakeDecisionsService()
+        let settings = AppSettings(defaults: testDefaults(agreesToCloud: false))
+        let models = ModelStore(registry: ModelRegistry(), defaults: testDefaults())
+        models.catalogSource = base
+        let store = DecisionsStore(
+            service: ConsentedDecisions(base: base, settings: settings), models: models, picks: MiniAppModelPicks(defaults: testDefaults()))
+        await store.loadModels()
+        store.state = "Please refund my order"
+        store.addQuestion()
+        store.questions[0].prompt = "Is it urgent?"
+        await store.run()
+        #expect(store.asksForCloud && store.phase == .idle && base.requests.isEmpty)
+        let picked = await store.pickTool(question: "What is new?", names: ["web_search"])
+        #expect(picked == nil && base.requests.isEmpty, "nor does the question of a chat, which picks its tools")
+
+        store.asksForCloud = false
+        settings.allow(.anyRouter)
+        await store.run()
+        await store.run()
+        #expect(!store.asksForCloud && base.requests.count == 2, "asked once")
+        #expect(store.phase == .finished(FakeDecisionsService.result) && store.state == "Please refund my order")
+    }
+
     @Test func modelsLoadAndTheFreeDecisionModelIsSelected() async {
         let service = FakeDecisionsService()
         service.models = .success([testDecision("x/a"), testDecision("anyrouter/decision")])

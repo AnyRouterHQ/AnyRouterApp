@@ -2,7 +2,7 @@ AnyRouter is a chat app. It runs Apple Intelligence on the device, downloads ope
 
 Sign-in is optional. No account is needed: the app opens in a new chat. On a device with Apple Intelligence turned on, chat works right away. Without it, the empty chat offers one small model to download and then chats offline.
 
-Cloud models are optional and need an AnyRouter account: tap Settings > Sign in with AnyRouter (or the same button in the empty chat, when no model is ready yet) and sign in with email and password. Before the first message to a cloud model the app asks once whether messages may go to AnyRouter and the model's provider (Settings > Privacy > Send messages to cloud models). Apple Intelligence (Cloud), where the build and the device have it, asks the same way before its first message, naming Apple.
+Cloud models are optional and need an AnyRouter account: tap Settings > Sign in with AnyRouter (or the same button in the empty chat, when no model is ready yet) and sign in with email and password. Before the first message or decision (Apps) goes to an AnyRouter cloud model, the app asks once whether text, photos and files may go to AnyRouter and the model's provider (Settings > Privacy > Send messages to cloud models). Apple Intelligence (Cloud), where the build and the device have it, asks the same way before its first message, naming Apple.
 
 Key features: new chat and model choice from the chat screen, the tabs Chats, Bots, Apps, Models and Settings (on iPad a sidebar with the same places, and Settings at its bottom), Apps for decisions and Extract, the attach (+) button for photos and files, the microphone button for dictation, and Models for on-device models.
 

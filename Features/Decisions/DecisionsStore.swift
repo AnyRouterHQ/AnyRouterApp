@@ -24,6 +24,8 @@ final class DecisionsStore {
     private(set) var images: [DecisionImage] = []
     private(set) var imageError: String?
     private(set) var phase: Phase = .idle
+    /// The run stopped because the person has not agreed yet that text goes to AnyRouter. The screen asks.
+    var asksForCloud = false
     private var pickedID: String?
     private var runCount = 0
 
@@ -194,6 +196,9 @@ final class DecisionsStore {
             let result = try await service.run(request)
             save(result, modelID: ran.modelID, state: ran.state, questions: ran.questions, appID: ran.appID)
             finish(id, .finished(result))
+        } catch is CloudNotAllowed {
+            asksForCloud = true
+            finish(id, .idle)
         } catch {
             finish(id, .failed(message: error.localizedDescription, canChangeModel: error is DecisionRunError))
         }

@@ -37,7 +37,7 @@ struct PrivacySettings: View {
                 Toggle(CloudConsentLogic.Receiver.anyRouter.switchTitle, isOn: $settings.cloudSharingAccepted)
                     .accessibilityIdentifier("privacy.cloudSharing")
             } footer: {
-                Text("Messages to AnyRouter models go to AnyRouter and the company that runs the model. Off, the app asks again before the next one.")
+                Text("Messages to AnyRouter models, and what you run in Decide, go to AnyRouter and the company that runs the model. Off, the app asks again before the next one.")
             }
             if showsAppleCloud {
                 Section {

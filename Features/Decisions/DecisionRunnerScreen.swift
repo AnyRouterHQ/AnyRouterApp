@@ -6,6 +6,7 @@ struct DecisionRunnerScreen: View {
     @FocusState private var focus: DecisionField?
     @State private var showsQuestions = false
     @Environment(ShellModel.self) private var shell
+    @Environment(AppSettings.self) private var settings
     @State private var showsModelPicker = false
     @State private var showsSaveApp = false
     @State private var appName = ""
@@ -72,6 +73,16 @@ struct DecisionRunnerScreen: View {
         }
         .sheet(isPresented: $showsModelPicker, onDismiss: { shell.openHubAfterPickerDismissed() }) {
             ModelPickerSheet(currentID: store.selectedModel?.id, requirement: store.requirement) { store.choose($0) }
+        }
+        .alert(CloudConsentLogic.title, isPresented: $store.asksForCloud) {
+            Button(CloudConsentLogic.allowTitle) {
+                settings.allow(.anyRouter)
+                Task { await store.run() }
+            }
+            .accessibilityIdentifier("decisions.consent.allow")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(CloudConsentLogic.decisionMessage)
         }
         .alert("Save as app", isPresented: $showsSaveApp) {
             TextField("Name", text: $appName)

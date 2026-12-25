@@ -40,6 +40,10 @@ enum CloudConsentLogic {
         Messages and attachments you send to an AnyRouter model go to AnyRouter and to the company that runs the model, \
         such as OpenAI, Anthropic or Google, so it can answer. Chats with models on this device stay on it.
         """)
+    static let decisionMessage = String(localized: """
+        The text and photos of a decision, like messages and attachments you send to an AnyRouter model, go to AnyRouter \
+        and to the company that runs the model, such as OpenAI, Anthropic or Google, so it can answer.
+        """)
     static let allowTitle = String(localized: "Allow")
 
     /// Nil for a model that runs on the device.

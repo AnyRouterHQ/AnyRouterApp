@@ -108,7 +108,7 @@ final class AppState {
             memory = MemoryMonitor.inert()
             warmUp = { _ in }
             demo.models.catalogSource = DemoCatalogSource()
-            decisions = DecisionsStore(service: DemoDecisionsService(), models: demo.models)
+            decisions = DecisionsStore(service: ConsentedDecisions(base: DemoDecisionsService(), settings: settings), models: demo.models)
             agents = AgentStore()
             agents.isSignedIn = { demo.account.state.isSignedIn }
             listArtifacts = { DemoData.remoteArtifacts() }
@@ -218,7 +218,7 @@ final class AppState {
         let anyRouter = auth.makeEngine()
         registry.register(anyRouter)
         modelStore.catalogSource = anyRouter
-        let decisionsService = AnyRouterDecisionsAdapter(engine: anyRouter)
+        let decisionsService = ConsentedDecisions(base: AnyRouterDecisionsAdapter(engine: anyRouter), settings: settings)
         decisions = DecisionsStore(service: decisionsService, models: modelStore)
         tools.decisions = decisionsService
         cloudOCR = { AnyRouterOCRReader(engine: anyRouter, filename: $0) }

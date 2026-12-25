@@ -101,6 +101,23 @@ final class DecisionsTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["decisions-result-line"].waitForExistence(timeout: 10))
     }
 
+    func testTheFirstDecisionAsksBeforeTheTextGoesToAnyRouter() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ARDemoData", "YES", "-ARDemoAskCloudConsent", "YES"]
+        app.launch()
+        openApps(app)
+        app.buttons["apps-tile-email-triage"].tap()
+        let sample = app.buttons["decisions-sample-Needs a reply"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 10))
+        sample.tap()
+        app.buttons["decisions-run"].tap()
+        let alert = app.alerts["Send messages to cloud models?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the app asks first")
+        XCTAssertFalse(app.descendants(matching: .any)["decisions-result-line"].exists)
+        alert.buttons["Allow"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["decisions-result-line"].waitForExistence(timeout: 10), "then it runs")
+    }
+
     func testDecideAboutThisCarriesTheComposerTextIntoTheCustomDecision() {
         let app = XCUIApplication()
         app.launchArguments = ["-ARDemoData", "YES"]
