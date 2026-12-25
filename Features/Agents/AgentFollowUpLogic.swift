@@ -35,8 +35,8 @@ enum AgentFollowUpLogic {
 
     /// What to do and when, from the arguments of the tool.
     static func order(from arguments: JSONValue, now: Date, timeZone: TimeZone) throws -> (prompt: String, date: Date) {
-        let prompt = arguments["what"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let prompt, !prompt.isEmpty else { throw BuiltInToolError("Say what to do then.") }
+        let what = arguments["what"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let prompt = what, !prompt.isEmpty else { throw BuiltInToolError("Say what to do then.") }
         guard prompt.utf16.count <= promptLength else { throw BuiltInToolError("Keep what to do to \(promptLength) characters.") }
         let delay = arguments["in_minutes"]?.number.map { now.addingTimeInterval($0 * 60) }
         let named = arguments["at"]?.string.flatMap { date($0, timeZone: timeZone) }

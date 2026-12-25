@@ -25,7 +25,7 @@ enum AgentPromptLogic {
 
     /// When and what the bot does by itself, as data in front of the question. The words change only with a schedule, so a chat that
     /// has them already does not get them again.
-    static func schedules(_ all: [(String, String)], heading: String = schedulesHeading) -> String? {
+    static func schedules(_ all: [(String, String)], heading: String = AgentPromptLogic.schedulesHeading) -> String? {
         guard !all.isEmpty else { return nil }
         let lines = all.prefix(schedulesShown).map { AgentMemoryLogic.line("\($0.0): \($0.1.prefix(schedulePromptLength))") }
         return ([heading] + lines).joined(separator: "\n")

@@ -32,7 +32,8 @@ struct UpdateArtifactTool: BuiltInTool {
     let schema = JSONSchema(parsing: ArtifactToolLogic.updateSchema)
 
     func approvalNote(for arguments: JSONValue) async throws -> String? {
-        ownOnly ? try await store.otherChatNote(for: arguments) : nil
+        guard ownOnly else { return nil }
+        return try await store.otherChatNote(for: arguments)
     }
 
     func run(_ arguments: JSONValue) async throws -> String { try await store.update(arguments) }

@@ -992,7 +992,7 @@ final class ChatViewModel {
             let agentHost = agent?.host(
                 over: offeredHost, model: chatModel, reply: assistant, approver: toolContext.approver,
                 startsTasks: !isRun && question?.authorship != .automatic,
-            isScheduled: isScheduledRun)
+                isScheduled: isScheduledRun)
             host = (agentHost ?? offeredHost).map { base -> any ToolHost in
                 hasTools = !base.specs.isEmpty
                 if model.source != .anyrouter, picksAgain, !hasChosenTools, let offeredHost {
