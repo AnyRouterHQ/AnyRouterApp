@@ -47,7 +47,7 @@ struct AgentFollowUpTests {
         #expect(try AgentFollowUpLogic.order(from: named, now: day.addingTimeInterval(-3_600), timeZone: zone).date == day)
     }
 
-    @Test(arguments: [14.0, 30 * 24 * 60 + 1, -5])
+    @Test(arguments: [14, 30 * 24 * 60 + 1, -5] as [Double])
     func aTimeTooSoonOrTooFarIsRefusedAndSaysWhatTimeItIs(minutes: Double) throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let arguments = JSONValue.object(["what": .string("Look"), "in_minutes": .number(minutes)])
