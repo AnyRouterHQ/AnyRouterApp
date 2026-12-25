@@ -55,7 +55,7 @@ struct HeadlessLogicTests {
 
     @Test func everyErrorSaysWhatToDo() {
         let errors: [HeadlessError] = [
-            .noText, .unknownPreset, .noModel, .unavailable("m"), .offline("You are offline."), .appleNotAllowed,
+            .noText, .unknownPreset, .noModel, .unavailable("m"), .offline("You are offline."),
             .failed(model: "M", reason: "busy"), .empty(model: "M"),
         ]
         for error in errors {

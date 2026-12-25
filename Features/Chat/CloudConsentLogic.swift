@@ -25,6 +25,14 @@ enum CloudConsentLogic {
                 """)
             }
         }
+
+        /// The switch in Settings > Privacy with the answer.
+        var switchTitle: String {
+            switch self {
+            case .anyRouter: String(localized: "Send messages to cloud models")
+            case .apple: String(localized: "Send messages to Apple Intelligence (Cloud)")
+            }
+        }
     }
 
     static let title = String(localized: "Send messages to cloud models?")
@@ -33,7 +41,6 @@ enum CloudConsentLogic {
         such as OpenAI, Anthropic or Google, so it can answer. Chats with models on this device stay on it.
         """)
     static let allowTitle = String(localized: "Allow")
-    static let appleSwitchTitle = String(localized: "Send messages to Apple Intelligence (Cloud)")
 
     /// Nil for a model that runs on the device.
     static func receiver(of model: ModelDescriptor) -> Receiver? {
@@ -46,6 +53,17 @@ enum CloudConsentLogic {
     }
 }
 
+/// A request that nobody can be asked about on screen, such as a Shortcut's, stops with this.
+struct CloudNotAllowed: Error, Equatable, LocalizedError, CustomLocalizedStringResourceConvertible {
+    let receiver: CloudConsentLogic.Receiver
+
+    var message: String {
+        String(localized: "Open AnyRouter and turn on \"\(receiver.switchTitle)\" in Settings, Privacy, or choose another model.")
+    }
+    var errorDescription: String? { message }
+    var localizedStringResource: LocalizedStringResource { LocalizedStringResource(stringLiteral: message) }
+}
+
 extension AppSettings {
     /// Who the person has to be asked about before this model gets a message. Nil when nothing is to be asked.
     func consentNeeded(for model: ModelDescriptor?) -> CloudConsentLogic.Receiver? {
@@ -55,6 +73,10 @@ extension AppSettings {
         case .apple: appleCloudAccepted
         }
         return isAllowed ? nil : receiver
+    }
+
+    func cloudRefusal(for model: ModelDescriptor) -> CloudNotAllowed? {
+        consentNeeded(for: model).map { CloudNotAllowed(receiver: $0) }
     }
 
     func allow(_ receiver: CloudConsentLogic.Receiver) {

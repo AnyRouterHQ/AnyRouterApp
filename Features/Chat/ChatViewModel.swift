@@ -792,9 +792,8 @@ final class ChatViewModel {
             errorMessage = OfflineLogic.modelMessage(for: model, suggestion: OfflineLogic.suggestedModel(in: models.models))
             return true
         }
-        // The composer asks about AnyRouter. Apple is asked about here, so a reply again, the queue and a request from
-        // outside the app ask too.
-        guard settings.consentNeeded(for: model) == .apple else { return false }
+        // Here and not only in the composer, so a reply again, the queue and a request from outside the app ask too.
+        guard settings.consentNeeded(for: model) != nil else { return false }
         heldSend = held
         return true
     }

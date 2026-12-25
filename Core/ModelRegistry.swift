@@ -20,6 +20,9 @@ final class ModelRegistry {
     private var engines: [any ModelProvider] = []
     /// How long one engine may take to list its models. A cloud list that hangs must not hold the picker forever.
     private let listTimeout: Duration
+    /// Why this model may not get a request now. The app answers for models that the person has not agreed to send to
+    /// (`CloudNotAllowed`). Every request takes its model from `model(for:)`, so none can skip it.
+    @ObservationIgnored var refusal: @MainActor (ModelDescriptor) -> (any Error)? = { _ in nil }
 
     init(listTimeout: Duration = .seconds(20)) {
         self.listTimeout = listTimeout
@@ -80,9 +83,12 @@ final class ModelRegistry {
         }
     }
 
-    /// The model from its source's engine. With none registered, the returned model fails its stream.
+    /// The model from its source's engine. When it is refused, or no engine is registered, the returned model fails its
+    /// stream and sends nothing.
     func model(for descriptor: ModelDescriptor) -> any ChatModel {
-        engines.first { $0.source == descriptor.source }?.model(for: descriptor) ?? MissingModel(descriptor: descriptor)
+        if let error = refusal(descriptor) { return FailingModel(descriptor: descriptor, error: error) }
+        return engines.first { $0.source == descriptor.source }?.model(for: descriptor)
+            ?? FailingModel(descriptor: descriptor, error: EngineNotRegisteredError(source: descriptor.source))
     }
 }
 
@@ -91,10 +97,11 @@ struct EngineNotRegisteredError: Error, LocalizedError {
     var errorDescription: String? { "No engine registered for \(source.rawValue)." }
 }
 
-private struct MissingModel: ChatModel {
+private struct FailingModel: ChatModel {
     let descriptor: ModelDescriptor
+    let error: any Error
 
     func stream(_ request: ModelRequest) -> AsyncThrowingStream<ModelPart, Error> {
-        AsyncThrowingStream { $0.finish(throwing: EngineNotRegisteredError(source: descriptor.source)) }
+        AsyncThrowingStream { $0.finish(throwing: error) }
     }
 }

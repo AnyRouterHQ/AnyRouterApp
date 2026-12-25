@@ -79,19 +79,18 @@ struct HeadlessIntentTests {
     }
 
     /// A run without a screen cannot ask.
-    @Test func applesCloudAnswersOnlyAfterThePersonAllowedItInTheApp() async throws {
+    @Test(arguments: [(ApplePCCLogic.modelID, .apple), ("anyrouter/auto", .anyrouter)] as [(String, ModelSource)])
+    func aCloudModelAnswersOnlyAfterThePersonAllowedItInTheApp(id: String, source: ModelSource) async throws {
         let calls = Calls()
-        let registry = ModelRegistry()
-        registry.register(engine(.apple, [testModel(id: ApplePCCLogic.modelID)], calls: calls))
-        let models = ModelStore(registry: registry, defaults: testDefaults())
-        await models.refresh()
-        let presets = PresetStore(
-            fileURL: FileManager.default.temporaryDirectory.appending(path: "presets-\(UUID().uuidString).json"), builtIns: [])
-        let refused = HeadlessChat(registry: registry, models: models, presets: presets)
-        await #expect(throws: HeadlessError.appleNotAllowed) { try await refused.ask("Hello", modelID: ApplePCCLogic.modelID) }
+        try await install([engine(source, [testModel(id: id, source: source)], calls: calls)], selected: id)
+        let chat = HeadlessChat.make()
+        let settings = AppSettings(defaults: testDefaults(agreesToCloud: false))
+        chat.registry.refusal = { settings.cloudRefusal(for: $0) }
+        let receiver = try #require(settings.consentNeeded(for: testModel(id: id, source: source)))
+        await #expect(throws: CloudNotAllowed(receiver: receiver)) { try await chat.ask("Hello") }
         #expect(calls.all.isEmpty)
-        let allowed = HeadlessChat(registry: registry, models: models, presets: presets, isAppleCloudAllowed: { true })
-        #expect(try await allowed.ask("Hello", modelID: ApplePCCLogic.modelID) == "Answer.")
+        settings.allow(receiver)
+        #expect(try await chat.ask("Hello") == "Answer.")
     }
 
     @Test func runPresetReturnsTheAnswerAndSendsThePresetWithTheText() async throws {

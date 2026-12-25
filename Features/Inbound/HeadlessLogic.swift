@@ -8,7 +8,6 @@ enum HeadlessError: Error, Equatable, LocalizedError, CustomLocalizedStringResou
     case noModel
     case unavailable(String)
     case offline(String)
-    case appleNotAllowed
     case failed(model: String, reason: String)
     case empty(model: String)
 
@@ -19,8 +18,6 @@ enum HeadlessError: Error, Equatable, LocalizedError, CustomLocalizedStringResou
         case .noModel: "No model is ready. Open AnyRouter and choose one."
         case .unavailable(let id): "The model \(id) is not available. Open AnyRouter to check it."
         case .offline(let message): message
-        case .appleNotAllowed:
-            "Open AnyRouter and turn on \"\(CloudConsentLogic.appleSwitchTitle)\" in Settings, Privacy, or choose another model."
         case .failed(let model, let reason): "\(model) could not answer: \(reason)"
         case .empty(let model): "\(model) returned no text."
         }

@@ -82,6 +82,28 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10), "a chat takes the place of the area")
     }
 
+    /// The fields come only from a run, so they are still there only when the same Extract comes back.
+    func testAnOpenExtractSurvivesAPickedChat() {
+        let app = launch(["-ARDemoExtract", "document"], orientation: .landscapeLeft)
+        let apps = app.buttons["sidebar-apps"]
+        XCTAssertTrue(apps.waitForExistence(timeout: 15))
+        apps.tap()
+        XCTAssertTrue(app.buttons["apps-extract"].waitForExistence(timeout: 10))
+        app.buttons["apps-extract"].tap()
+        let run = app.buttons["extract-run"]
+        XCTAssertTrue(run.waitForExistence(timeout: 10))
+        XCTAssertTrue(wait { run.isEnabled }, "the document is there")
+        run.tap()
+        let total = app.buttons["extract-field-Total"]
+        XCTAssertTrue(total.waitForExistence(timeout: 10))
+
+        app.staticTexts["Explain Swift actors"].firstMatch.tap()
+        XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10))
+        apps.tap()
+        XCTAssertTrue(app.navigationBars["Extract"].waitForExistence(timeout: 10), "Apps comes back on Extract")
+        XCTAssertTrue(total.waitForExistence(timeout: 5), "with what it had read")
+    }
+
     func testCmdFOpensTheSidebarOfAnUprightIPadWithItsSearchField() {
         let app = launch(orientation: .portrait)
         XCTAssertTrue(element(app, "composer.input").waitForExistence(timeout: 15))

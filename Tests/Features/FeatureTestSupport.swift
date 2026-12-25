@@ -117,8 +117,11 @@ func testModel(id: String = "apple/foundation", source: ModelSource = .apple, in
                     capabilities: [.chat], sizeBytes: nil, isInstalled: installed)
 }
 
-func testDefaults() -> UserDefaults {
-    UserDefaults(suiteName: "anyrouter.tests.\(UUID().uuidString)")!
+/// The person has agreed to send messages to AnyRouter's cloud models, because most tests are about what comes after.
+func testDefaults(agreesToCloud: Bool = true) -> UserDefaults {
+    let defaults = UserDefaults(suiteName: "anyrouter.tests.\(UUID().uuidString)")!
+    if agreesToCloud { defaults.set(true, forKey: "settings.cloudSharingAccepted") }
+    return defaults
 }
 
 @MainActor

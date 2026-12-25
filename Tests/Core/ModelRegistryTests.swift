@@ -43,6 +43,16 @@ struct ModelRegistryTests {
         #expect(text == "hi from anyrouter")
     }
 
+    @Test func aRefusedModelSendsNothingAndSaysWhy() async throws {
+        let registry = ModelRegistry()
+        registry.register(FakeEngine(source: .apple))
+        registry.register(FakeEngine(source: .anyrouter))
+        registry.refusal = { $0.source == .anyrouter ? URLError(.dataNotAllowed) : nil }
+        let request = ModelRequest(prompt: ModelPrompt(messages: []))
+        await #expect(throws: URLError(.dataNotAllowed)) { try await registry.model(for: descriptor("anyrouter/x", .anyrouter)).text(for: request) }
+        #expect(try await registry.model(for: descriptor("apple/x", .apple)).text(for: request) == "hi from apple")
+    }
+
     @Test func listingsGrowAsEnginesAnswerSoAFastEngineIsNotHeldBackBySlowOne() async {
         let registry = ModelRegistry()
         registry.register(FakeEngine(source: .anyrouter, models: [descriptor("anyrouter/slow", .anyrouter)], delay: .milliseconds(200)))

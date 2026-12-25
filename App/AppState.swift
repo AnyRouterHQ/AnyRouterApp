@@ -100,6 +100,7 @@ final class AppState {
             telemetry = NoopTelemetry()
             let demo = DemoData.install(registry: registry)
             settings = demo.settings
+            registry.refusal = { [settings] in settings.cloudRefusal(for: $0) }
             models = demo.models
             account = demo.account
             hub = demo.hub
@@ -127,6 +128,7 @@ final class AppState {
         let telemetry = dependencies.makeTelemetry()
         self.telemetry = telemetry
         settings = AppSettings()
+        registry.refusal = { [settings] in settings.cloudRefusal(for: $0) }
         let modelStore = ModelStore(
             registry: registry, telemetry: telemetry, usage: AnyRouterWeeklyUsage(),
             onLoadFailure: { [diagnostics] source, message in

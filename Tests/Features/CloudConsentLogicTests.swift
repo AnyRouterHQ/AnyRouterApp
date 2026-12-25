@@ -23,7 +23,7 @@ struct CloudConsentLogicTests {
     }
 
     @Test func appleIsAskedAboutApartAndByName() {
-        let settings = AppSettings(defaults: testDefaults())
+        let settings = AppSettings(defaults: testDefaults(agreesToCloud: false))
         let pcc = testModel(id: ApplePCCLogic.modelID), cloud = testModel(id: "anyrouter/auto", source: .anyrouter)
         #expect(settings.consentNeeded(for: pcc) == .apple && settings.consentNeeded(for: cloud) == .anyRouter)
         #expect(settings.consentNeeded(for: testModel()) == nil, "it runs on the device")
@@ -38,8 +38,24 @@ struct CloudConsentLogicTests {
         #expect(anyRouter.title == CloudConsentLogic.title && anyRouter.message == CloudConsentLogic.message)
     }
 
-    private func chatWithApplesCloud() async throws -> ChatViewModel {
-        var engine = ScriptedEngine(models: [testModel(id: ApplePCCLogic.modelID)])
+    @Test func aRefusalNamesTheSwitch() {
+        let settings = AppSettings(defaults: testDefaults(agreesToCloud: false))
+        #expect(settings.cloudRefusal(for: testModel()) == nil)
+        for id in [ApplePCCLogic.modelID, "anyrouter/auto"] {
+            let model = testModel(id: id, source: id == ApplePCCLogic.modelID ? .apple : .anyrouter)
+            guard let refusal = settings.cloudRefusal(for: model) else { Issue.record("\(id) is a cloud model"); continue }
+            #expect(refusal.message.contains(refusal.receiver.switchTitle) && refusal.errorDescription == refusal.message)
+            #expect(String(localized: refusal.localizedStringResource) == refusal.message)
+        }
+        #expect(CloudConsentLogic.Receiver.apple.switchTitle != CloudConsentLogic.Receiver.anyRouter.switchTitle)
+    }
+
+    // MARK: - Every way a chat sends
+
+    /// A new chat with a cloud model that the person has not been asked about.
+    private func chat(_ receiver: CloudConsentLogic.Receiver) async throws -> ChatViewModel {
+        let model = receiver == .apple ? testModel(id: ApplePCCLogic.modelID) : testModel(id: "anyrouter/one", source: .anyrouter)
+        var engine = ScriptedEngine(source: model.source, models: [model])
         engine.numberedReplies = true
         let registry = ModelRegistry()
         registry.register(engine)
@@ -47,38 +63,83 @@ struct CloudConsentLogicTests {
         await models.refresh()
         return ChatViewModel(
             thread: nil, context: ModelContext(try ModelContainer.anyRouter(inMemory: true)), registry: registry,
-            settings: AppSettings(defaults: testDefaults()), models: models, isOnline: { true })
+            settings: AppSettings(defaults: testDefaults(agreesToCloud: false)), models: models, isOnline: { true })
     }
 
-    @Test func applesCloudGetsNothingBeforeThePersonAllowedIt() async throws {
-        let vm = try await chatWithApplesCloud()
+    private func takeBack(_ receiver: CloudConsentLogic.Receiver, in vm: ChatViewModel) {
+        if receiver == .apple { vm.settings.appleCloudAccepted = false } else { vm.settings.cloudSharingAccepted = false }
+    }
+
+    /// What the Allow button does.
+    private func allow(_ receiver: CloudConsentLogic.Receiver, in vm: ChatViewModel) throws {
+        let held = try #require(vm.heldSend)
+        vm.heldSend = nil
+        vm.settings.allow(receiver)
+        vm.sendHeld(held)
+    }
+
+    @Test(arguments: [CloudConsentLogic.Receiver.apple, .anyRouter])
+    func aMessageWaitsForTheAnswer(receiver: CloudConsentLogic.Receiver) async throws {
+        let vm = try await chat(receiver)
         vm.input = "Which train?"
         let refused = vm.send()
         #expect(refused == nil && vm.messages.isEmpty && vm.input == "Which train?", "the words stay in the composer")
-        let held = try #require(vm.heldSend)
-        vm.heldSend = nil
-        vm.settings.allow(.apple)
-        vm.sendHeld(held)
+        try allow(receiver, in: vm)
         #expect(await waitUntil { vm.messages.count == 2 && vm.phase == .idle })
         #expect(vm.heldSend == nil && vm.messages.map(\.content) == ["Which train?", "reply 1"])
     }
 
-    @Test func aNewReplyAsksAgainOnceTheAnswerIsTakenBack() async throws {
-        let vm = try await chatWithApplesCloud()
-        vm.settings.allow(.apple)
+    @Test(arguments: [CloudConsentLogic.Receiver.apple, .anyRouter])
+    func aYesIsNotAskedForAgain(receiver: CloudConsentLogic.Receiver) async throws {
+        let vm = try await chat(receiver)
+        vm.settings.allow(receiver)
         vm.input = "Which train?"
         await vm.send()?.value
-        vm.settings.appleCloudAccepted = false
+        await vm.regenerate()?.value
+        #expect(vm.heldSend == nil && vm.messages.count == 2)
+    }
+
+    @Test(arguments: [CloudConsentLogic.Receiver.apple, .anyRouter])
+    func aRequestFromOutsideWaitsForTheAnswer(receiver: CloudConsentLogic.Receiver) async throws {
+        let vm = try await chat(receiver)
+        let refused = vm.start(InboundChat(text: "Which train?", sendNow: true), preset: nil)
+        #expect(refused == nil && vm.messages.isEmpty)
+        try allow(receiver, in: vm)
+        #expect(await waitUntil { vm.messages.count == 2 && vm.phase == .idle })
+    }
+
+    @Test(arguments: [CloudConsentLogic.Receiver.apple, .anyRouter])
+    func aNewReplyWaitsForTheAnswer(receiver: CloudConsentLogic.Receiver) async throws {
+        let vm = try await chat(receiver)
+        vm.settings.allow(receiver)
+        vm.input = "Which train?"
+        await vm.send()?.value
+        takeBack(receiver, in: vm)
         let refused = vm.regenerate()
         #expect(refused == nil && vm.messages.map(\.content) == ["Which train?", "reply 1"], "the reply is still there")
-        let held = try #require(vm.heldSend)
-        vm.settings.allow(.apple)
-        vm.sendHeld(held)
-        #expect(await waitUntil { vm.messages.last?.content == "reply 2" && vm.phase == .idle })
+        try allow(receiver, in: vm)
+        // The title may have asked the model in between, so the number is open.
+        #expect(await waitUntil { vm.messages.count == 2 && vm.messages.last?.content != "reply 1" && vm.phase == .idle })
+    }
+
+    @Test(arguments: [CloudConsentLogic.Receiver.apple, .anyRouter])
+    func aQueuedMessageWaitsForTheAnswer(receiver: CloudConsentLogic.Receiver) async throws {
+        let vm = try await chat(receiver)
+        vm.settings.allow(receiver)
+        vm.input = "one"
+        _ = try #require(vm.send())
+        vm.input = "two"
+        vm.enqueue()
+        takeBack(receiver, in: vm)
+        #expect(await waitUntil { vm.heldSend != nil && vm.phase == .idle })
+        #expect(vm.messages.count == 2 && vm.queue.items.map(\.text) == ["two"], "it stays in the queue")
+        try allow(receiver, in: vm)
+        #expect(await waitUntil { vm.messages.count == 4 && vm.phase == .idle })
+        #expect(vm.messages[2].content == "two" && vm.queue.isEmpty)
     }
 
     @Test func theAnswerIsRememberedAndStartsUnasked() {
-        let defaults = testDefaults()
+        let defaults = testDefaults(agreesToCloud: false)
         #expect(!AppSettings(defaults: defaults).cloudSharingAccepted)
         AppSettings(defaults: defaults).cloudSharingAccepted = true
         #expect(AppSettings(defaults: defaults).cloudSharingAccepted)

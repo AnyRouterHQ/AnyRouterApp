@@ -14,11 +14,11 @@ struct RichAnswerTests {
         let models = ModelStore(registry: registry, defaults: testDefaults())
         await models.refresh()
         let settings = AppSettings(defaults: testDefaults())
-        settings.cloudSharingAccepted = allowsCloud
         let vm = ChatViewModel(thread: nil, context: ModelContext(try ModelContainer.anyRouter(inMemory: true)), registry: registry,
                                settings: settings, models: models, isOnline: { true })
         vm.input = "Which train?"
         await vm.send()?.value
+        settings.cloudSharingAccepted = allowsCloud
         return vm
     }
 

@@ -60,6 +60,20 @@ struct LaunchPathTests {
         #expect(starts.dsns == [dsn])
     }
 
+    /// The gate of `ModelRegistry` is only as good as this wiring.
+    @Test func theAppRefusesACloudModelUntilThePersonAgrees() {
+        let state = AppState(dependencies: LaunchDependencies(
+            tokenStore: SpyTokenStore(tokens: [nil]), hints: testDefaults(), makeTelemetry: { NoopTelemetry() }))
+        let before = state.settings.cloudSharingAccepted
+        defer { state.settings.cloudSharingAccepted = before }
+        let cloud = testModel(id: "anyrouter/auto", source: .anyrouter)
+        state.settings.cloudSharingAccepted = false
+        #expect(state.registry.refusal(cloud) as? CloudNotAllowed == CloudNotAllowed(receiver: .anyRouter))
+        #expect(state.registry.refusal(testModel()) == nil)
+        state.settings.cloudSharingAccepted = true
+        #expect(state.registry.refusal(cloud) == nil)
+    }
+
     @Test func sentryStartsOnceOffMainAfterTheDelay() async {
         let starts = StartSpy()
         _ = Diagnostics.makeTelemetry(dsn: dsn, shares: { true }, startSDK: { dsn, _ in starts.record(dsn) })

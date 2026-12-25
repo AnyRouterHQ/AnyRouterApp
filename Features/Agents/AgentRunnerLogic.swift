@@ -15,8 +15,8 @@ enum AgentModelBlock: Error, Equatable, Sendable {
         case .offline: "The bot's model needs an internet connection."
         case .signedOut: "The bot uses an AnyRouter model. Sign in, or choose a model on this device."
         case .unavailable: "The bot's model is not available. Choose another one in Edit."
-        case .notAllowed: "The bot uses a cloud model. Turn on \"Send messages to cloud models\" in Settings, Privacy first."
-        case .appleNotAllowed: "The bot uses Apple Intelligence (Cloud). Turn on \"\(CloudConsentLogic.appleSwitchTitle)\" in Settings, Privacy first."
+        case .notAllowed: "The bot uses a cloud model. Turn on \"\(CloudConsentLogic.Receiver.anyRouter.switchTitle)\" in Settings, Privacy first."
+        case .appleNotAllowed: "The bot uses Apple Intelligence (Cloud). Turn on \"\(CloudConsentLogic.Receiver.apple.switchTitle)\" in Settings, Privacy first."
         case .needsApp: "The bot's model runs only while AnyRouter is open. Open the app, or choose a fallback model."
         }
     }

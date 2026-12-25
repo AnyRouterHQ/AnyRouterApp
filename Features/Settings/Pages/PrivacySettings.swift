@@ -34,14 +34,14 @@ struct PrivacySettings: View {
                 Text(SettingsLogic.conversationCountText(conversations))
             }
             Section {
-                Toggle("Send messages to cloud models", isOn: $settings.cloudSharingAccepted)
+                Toggle(CloudConsentLogic.Receiver.anyRouter.switchTitle, isOn: $settings.cloudSharingAccepted)
                     .accessibilityIdentifier("privacy.cloudSharing")
             } footer: {
                 Text("Messages to AnyRouter models go to AnyRouter and the company that runs the model. Off, the app asks again before the next one.")
             }
             if showsAppleCloud {
                 Section {
-                    Toggle(CloudConsentLogic.appleSwitchTitle, isOn: $settings.appleCloudAccepted)
+                    Toggle(CloudConsentLogic.Receiver.apple.switchTitle, isOn: $settings.appleCloudAccepted)
                         .accessibilityIdentifier("privacy.appleCloud")
                 } footer: {
                     Text("Messages to this model go to Apple's Private Cloud Compute, not to AnyRouter. Off, the app asks again before the next one.")
