@@ -4,7 +4,7 @@ name: Verify UI
 # in the iOS Simulator, with one build. Uploads evidence: a screenshot at every journey step, accessibility audit
 # findings, an xcresult summary per device, results-<device>.txt and journeys.md.
 # Run it with: gh workflow run verify-ui.yml --ref main -f journeys=theme -f flows=none
-# (see .claude/skills/verify-anyrouter-ios). Nightly it runs everything on iPhone and iPad.
+# (see .claude/skills/verify-anyrouter-ios). Nightly it runs everything on iPhone, and the iPad layout, sidebar and search tests on iPad.
 on:
   workflow_dispatch:
     inputs:
@@ -162,10 +162,16 @@ jobs:
             return $status
           }
           for device in $devices; do
-            # The iPad layout tests run on every iPad leg; an iPhone leg with nothing selected is skipped.
-            extra=()
-            case "$device" in IPAD*) extra=("-only-testing:AnyRouterUITests/PadLayoutTests") ;; esac
-            if [ ${#only[@]} -eq 0 ] && [ ${#extra[@]} -eq 0 ]; then continue; fi
+            # The iPad layout tests run on every iPad leg; an iPhone leg with nothing selected is skipped. At night an iPad
+            # runs only what differs there: with every journey first, both legs ran out of time before the iPad tests
+            # started (run 51525186493).
+            tests=("${only[@]}" "${skip[@]}")
+            case "$device" in
+              IPAD*)
+                [ "$GITHUB_EVENT_NAME" = "schedule" ] && tests=("-only-testing:AnyRouterUITests/SidebarTests" "-only-testing:AnyRouterUITests/SearchTests")
+                tests+=("-only-testing:AnyRouterUITests/PadLayoutTests") ;;
+            esac
+            if [ ${#tests[@]} -eq 0 ]; then continue; fi
             udid_var="${device}_UDID"; name_var="${device}_NAME"
             udid="${!udid_var}"; name="${!name_var}"
             case "$device" in IPHONE) LEG_MINUTES=50 ;; *) LEG_MINUTES=25 ;; esac
@@ -182,7 +188,7 @@ jobs:
                 -test-timeouts-enabled YES \
                 -default-test-execution-time-allowance 600 \
                 -maximum-test-execution-time-allowance 900 \
-                "${only[@]}" "${extra[@]}" "${skip[@]}" \
+                "${tests[@]}" \
                 CODE_SIGNING_ALLOWED=NO > "test-$name.log" 2>&1 && failed_leg=0 || failed_leg=1
               grep -q "leg over" "test-$name.log" && echo "TIMEOUT=$name after $LEG_MINUTES minutes" >> failed.txt
               if grep -q "Unable to find a device" "test-$name.log"; then

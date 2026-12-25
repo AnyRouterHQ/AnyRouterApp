@@ -22,7 +22,7 @@ RUN=$($S/run.sh <journey ids | all | none> [flows: classes | all | none] [ipad: 
 ```
 
 - Journey ids: `theme`, `drawer`, `composer`, `model-picker`, `settings`, `hub`, `response-details`, `apps`, `account`. Flows are test classes, for example `-f flows=ArtifactsFlowTests,DecisionsTests`. Pass `none` for the one you do not want.
-- The run builds once (about 8 minutes cold, less cached), then runs on an iPhone 17 Pro class simulator. `ipad=true` adds iPad Pro 13-inch and iPad mini with `PadLayoutTests`. The nightly run (00:17 UTC) does everything on all three devices.
+- The run builds once (about 8 minutes cold, less cached), then runs on an iPhone 17 Pro class simulator. `ipad=true` adds iPad Pro 13-inch and iPad mini with `PadLayoutTests`. The nightly run (00:17 UTC) does everything on iPhone, and `PadLayoutTests`, `SidebarTests` and `SearchTests` on both iPads.
 - It only runs code that is pushed to main. A local edit is not verified until CI has run it. A build error anywhere in `UITests/` (flows included) fails every run, so read the build step first.
 - Runner budget (AGENTS.md): main only, one run at a time, only when `doctor.sh` shows nothing else in flight. A newer waiting run replaces an older waiting one, so a careless dispatch can cancel someone else's.
 - Sub-agents: record `$RUN` and the `fetch.sh` line in your report and stop. Do not poll. The main session watches: `gh run watch "$RUN" --interval 120 --exit-status` as a background job, never in a loop.
