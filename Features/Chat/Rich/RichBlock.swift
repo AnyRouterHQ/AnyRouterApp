@@ -13,6 +13,8 @@ struct RichReplyContext: Equatable {
 
 extension EnvironmentValues {
     @Entry var richReply = RichReplyContext()
+    /// Sends a choice where no chat is on the screen: the page of a task. False when nothing was sent.
+    @Entry var richAnswer: (@MainActor (String) async -> Bool)?
 }
 
 /// One block of a reply that holds a card (`RichBlocks.isCard`).

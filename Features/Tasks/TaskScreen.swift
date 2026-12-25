@@ -4,13 +4,20 @@ import SwiftUI
 struct TaskScreen: View {
     let id: String
     @Environment(AppState.self) private var app
+    @Environment(ShellModel.self) private var shell
 
     var body: some View {
-        if let task = app.agents.agentTask(id), let thread = app.agents.chat(ofAgentTask: id) {
-            TaskPage(task: task, thread: thread)
-        } else {
-            ContentUnavailableView("Task Deleted", systemImage: RootTab.tasks.systemImage)
+        let task = app.agents.agentTask(id), thread = app.agents.chat(ofAgentTask: id)
+        let isGone = task == nil || thread == nil
+        Group {
+            if let task, let thread {
+                TaskPage(task: task, thread: thread)
+            } else {
+                ContentUnavailableView("Task Deleted", systemImage: RootTab.tasks.systemImage)
+            }
         }
+        // All conversations were deleted while the page was open.
+        .onChange(of: isGone) { if isGone { shell.taskDeleted(id) } }
     }
 }
 
@@ -34,14 +41,17 @@ private struct TaskPage: View {
 
     var body: some View {
         let item = app.agents.item(of: task)
+        let messages = thread.messages.sorted { $0.createdAt < $1.createdAt }
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !item.steps.isEmpty { steps(item.steps) }
-                ForEach(thread.messages.sorted { $0.createdAt < $1.createdAt }) { message in
+                ForEach(messages) { message in
                     MessageRow(
                         message: message, isStreamingThis: LiveReplies.shared.ids.contains(message.id), showsRegenerate: false,
                         onRegenerate: {}, showsDetails: settings.showResponseDetails, onFailureAction: fix)
+                        .environment(\.richAnswer, canAnswer(message, last: messages.last, item) ? answer : nil)
                 }
+                if !item.made.isEmpty { results(item.made) }
                 if item.state == .needsInput, let question = item.detail {
                     Label(question, systemImage: "questionmark.bubble")
                         .padding(12)
@@ -131,6 +141,16 @@ private struct TaskPage: View {
         .accessibilityIdentifier("task.steps")
     }
 
+    private func results(_ made: [AgentTaskItem.Made]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Results").font(.headline).accessibilityAddTraits(.isHeader)
+            ForEach(made, id: \.artifactID) { TaskMadeButton(made: $0) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("task.results")
+    }
+
     @ToolbarContentBuilder private func actions(_ item: AgentTaskItem) -> some ToolbarContent {
         if app.agents.agent(task.agentID) != nil {
             ToolbarItem(placement: .topBarTrailing) {
@@ -158,25 +178,39 @@ private struct TaskPage: View {
 
     private func delete() {
         let id = task.id
-        shell.taskPath.removeAll { $0 == id }
+        shell.taskDeleted(id)
         perform { try app.agents.deleteAgentTask(id) }
     }
 
     /// The words stay in the field until the bot has them.
     private func goOn(_ question: AgentRunner.Question) {
-        guard let runner = app.agents.taskRunner else { return failure = AgentStoreError.cannotRunYet.localizedDescription }
-        let id = task.id
         isStarting = true
         Task {
-            do {
-                try await runner.goOn(withTask: id, asking: question)
-                if case .typed(let sent) = question, text == sent { text = "" }
-            } catch {
-                failure = error.localizedDescription
-            }
-            isStarting = false
+            if await start(question), case .typed(let sent) = question, text == sent { text = "" }
         }
     }
+
+    /// False when the turn did not start.
+    private func start(_ question: AgentRunner.Question) async -> Bool {
+        isStarting = true
+        defer { isStarting = false }
+        do {
+            guard let runner = app.agents.taskRunner else { throw AgentStoreError.cannotRunYet }
+            try await runner.goOn(withTask: task.id, asking: question)
+            return true
+        } catch {
+            failure = error.localizedDescription
+            return false
+        }
+    }
+
+    /// Only the last reply, while no turn is going on.
+    private func canAnswer(_ message: MessageRecord, last: MessageRecord?, _ item: AgentTaskItem) -> Bool {
+        message.id == last?.id && !isStarting && !AgentTaskLogic.canStop(item.state) && app.agents.agent(task.agentID) != nil
+    }
+
+    /// The words on a card are the bot's, so an address in them is not the user's.
+    private func answer(_ text: String) async -> Bool { await start(.offered(text)) }
 
     /// The button on a failed reply.
     private func fix(_ action: ReplyFailure.Action) {

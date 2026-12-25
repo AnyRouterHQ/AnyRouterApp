@@ -190,8 +190,8 @@ private struct TaskAddBar: View {
     }
 }
 
-/// The newest thing a task made. A tap opens it.
-private struct TaskMadeButton: View {
+/// Something a task made. A tap opens it.
+struct TaskMadeButton: View {
     let made: AgentTaskItem.Made
     @Query private var records: [ArtifactRecord]
     @State private var isOpen = false

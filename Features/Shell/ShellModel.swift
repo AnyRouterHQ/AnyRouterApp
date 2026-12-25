@@ -177,6 +177,9 @@ final class ShellModel {
         }
     }
 
+    /// Its page has nothing left to show.
+    func taskDeleted(_ id: String) { taskPath.removeAll { $0 == id } }
+
     /// The page of a task, with Back to the list of Tasks.
     func openTask(_ id: String) {
         taskPath = [id]

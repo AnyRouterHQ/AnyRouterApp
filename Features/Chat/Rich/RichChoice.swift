@@ -8,12 +8,13 @@ struct RichChoice: View {
     let source: String?
     let id: String?
     @Environment(\.richReply) private var reply
+    @Environment(\.richAnswer) private var answerElsewhere
     @Environment(ChatViewModel.self) private var chat: ChatViewModel?
     @State private var ticked: Set<Int> = []
 
     var body: some View {
         let chosen = id.map { RichStateStore.shared.rows(of: $0) } ?? []
-        let canAnswer = id != nil && chat != nil && reply.canAnswer && chosen.isEmpty
+        let canAnswer = id != nil && chosen.isEmpty && (answerElsewhere != nil || chat != nil && reply.canAnswer)
         RichCardFrame(title: title, subtitle: choice.takesMany ? String(localized: "Choose any") : nil, footnote: source) {
             if choice.options.isEmpty { RichPlaceholderRow() }
             RichRows(items: choice.options) { index, option in
@@ -43,9 +44,16 @@ struct RichChoice: View {
     }
 
     private func send(_ rows: Set<Int>) {
-        guard let id, let chat, let messageID = reply.messageID else { return }
+        guard let id else { return }
         let answer = rows.sorted().map { choice.options[$0].title }.joined(separator: ", ")
-        guard chat.answer(answer, to: messageID) else { return }
+        if let answerElsewhere {
+            Task { if await answerElsewhere(answer) { keep(rows, of: id) } }
+        } else if let chat, let messageID = reply.messageID, chat.answer(answer, to: messageID) {
+            keep(rows, of: id)
+        }
+    }
+
+    private func keep(_ rows: Set<Int>, of id: String) {
         RichStateStore.shared.set(rows, of: id)
         ticked = []
     }

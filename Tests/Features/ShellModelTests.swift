@@ -511,6 +511,10 @@ struct ShellModelTests {
         pad.layoutChanged(isRegular: true)
         pad.pick(.area(.tasks))
         #expect(pad.taskPath.isEmpty, "a pick in the sidebar starts on the list")
+        phone.taskDeleted("other")
+        #expect(phone.taskPath == ["t"])
+        phone.taskDeleted("t")
+        #expect(phone.taskPath.isEmpty && phone.selectedTab == .tasks, "the page closes and the list stays")
     }
 
     @Test func everyTabHasATitleAndASymbol() {
