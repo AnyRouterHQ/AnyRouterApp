@@ -255,7 +255,8 @@ struct ClerkSignerTests {
         let api = StubbedAPI { _ in StubRegistry.Reply(status: 401, body: Data("{}".utf8)) }
         _ = try? await auth.makeEngine(config: api.config, session: api.session).availableModels()
         #expect(!auth.isSignedIn && store.token() == nil && store.keyHash() == nil)
-        #expect(keys.mints == 2 && keys.revoked == ["hash-1", "hash-2"], "the late key is given back")
+        // The server refused the first key, so the app has forgotten it already.
+        #expect(keys.mints == 2 && keys.revoked == ["hash-2"], "the late key is given back")
     }
 
     @Test func a401WithALiveSessionMintsANewKeyWithoutSigningOut() async {
