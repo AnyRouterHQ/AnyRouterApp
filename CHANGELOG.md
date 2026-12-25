@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.22](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.21...v0.1.22) (2026-12-25)
+
+
+### Features
+
+* **app:** keep a scheduled bot quiet when there is nothing new ([b335594](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b335594f9d6e707339139697e575535ef7bd76df))
+* **app:** let a bot plan its own one-time follow-ups ([b335594](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b335594f9d6e707339139697e575535ef7bd76df))
+* **app:** let a task you started make its artifacts without asking ([b335594](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b335594f9d6e707339139697e575535ef7bd76df))
+* **app:** make bots shorter, more direct and aware of the open work ([b335594](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b335594f9d6e707339139697e575535ef7bd76df))
+* **tasks:** add a Tasks tab, where bots work on tasks and show their results ([b335594](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b335594f9d6e707339139697e575535ef7bd76df))
+
+
+### Bug Fixes
+
+* **app:** give the iPad detail stacks one path type so a switch does not crash ([a1fce8d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/a1fce8d68de6e166a947f2285639712509011831))
+* **app:** let Command F open Find Chats on iPad ([5d255dc](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5d255dc6e848e3184e368478515f690277b8f7f9))
+* **app:** show a row's whole second line above the default text size ([03a5946](https://github.com/AnyRouterHQ/AnyRouterApp/commit/03a5946607ac58b355c7442a42eed7bcc29d0b11))
+
 ## [0.1.21](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.20...v0.1.21) (2026-12-25)
 
 
