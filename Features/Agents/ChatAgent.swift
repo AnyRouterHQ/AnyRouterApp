@@ -38,6 +38,12 @@ struct ChatAgent {
         return AgentKnowledge(notes: memory.map(\.text), passages: passages)
     }
 
+    /// The user started the task themself, on the Tasks screen. One that a reply of the bot started has that reply.
+    var isUsersTask: Bool {
+        guard let taskID, let task = store.agentTask(taskID) else { return false }
+        return task.startedByMessageID == nil
+    }
+
     private var schedules: String? {
         guard work == nil, taskID == nil else { return nil }
         let coming = store.schedules(for: id).filter { $0.isEnabled && !$0.isSpentFollowUp(at: store.clock()) }

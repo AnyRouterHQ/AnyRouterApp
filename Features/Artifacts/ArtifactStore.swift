@@ -17,8 +17,20 @@ final class ArtifactStore {
 
     var tools: [any BuiltInTool] { tools(asking: false) }
 
-    func tools(asking: Bool) -> [any BuiltInTool] {
-        [CreateArtifactTool(store: self, undoesInsteadOfAsking: !asking), UpdateArtifactTool(store: self, undoesInsteadOfAsking: !asking)]
+    /// With `asking` every call shows a card. With `ownOnly` only a change to an artifact that was made in another chat does.
+    func tools(asking: Bool, ownOnly: Bool = false) -> [any BuiltInTool] {
+        [
+            CreateArtifactTool(store: self, undoesInsteadOfAsking: !asking),
+            UpdateArtifactTool(store: self, undoesInsteadOfAsking: !asking, ownOnly: ownOnly),
+        ]
+    }
+
+    /// Why a change asks, when only this chat's own artifacts change without a card. Nil for one of its own, and for a call
+    /// that changes nothing because it names none.
+    func otherChatNote(for arguments: JSONValue) throws -> String? {
+        guard let change = try? ArtifactToolLogic.change(from: arguments), let record = try record(change.id) else { return nil }
+        if let chat = reply?.thread?.id, record.message?.thread?.id == chat { return nil }
+        return "This changes an artifact that this task did not make."
     }
 
     func create(_ arguments: JSONValue) throws -> String {

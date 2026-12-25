@@ -976,7 +976,7 @@ final class ChatViewModel {
             let notes = model.source == .anyrouter && !hasChosenTools && !isRun ? ChatNotes(context: context, thread: thread) : nil
             toolContext.memoryTools = ownTools(
                 for: model, thread: thread, reply: assistant, skills: offered, notes: notes, isRun: isRun, hasChosenTools: hasChosenTools,
-                isTask: agent?.taskID != nil)
+                isTask: agent?.taskID != nil, isUsersTask: agent?.isUsersTask == true)
             if let agent {
                 toolContext.toolNames = agent.toolNames
                 toolContext.userTexts += agent.userTexts

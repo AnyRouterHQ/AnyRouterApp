@@ -64,7 +64,7 @@ extension ChatViewModel {
     /// The app's own tools of a cloud reply, which are not in Settings: memory, skills, notes and artifacts.
     func ownTools(
         for model: ModelDescriptor, thread: ThreadRecord, reply: MessageRecord, skills: [Skill]?, notes: ChatNotes?, isRun: Bool,
-        hasChosenTools: Bool, isTask: Bool = false
+        hasChosenTools: Bool, isTask: Bool = false, isUsersTask: Bool = false
     ) -> [any BuiltInTool] {
         guard model.source == .anyrouter else { return [] }
         var tools: [any BuiltInTool] = []
@@ -76,8 +76,11 @@ extension ChatViewModel {
             if !isRun { tools.append(ProposeSkillTool(store: SkillProposalStore(context: context, reply: reply))) }
         }
         if let notes { tools.append(NotesTool(notes: notes)) }
-        // Nobody watches a task, so it asks before it makes something.
-        if !hasChosenTools, !isRun || isTask { tools += ArtifactStore(context: context, reply: reply).tools(asking: isRun) }
+        // Nobody watches a task. One that the user started makes and changes its own artifacts, which stay on the device. One
+        // that the bot started asks before it makes something.
+        if !hasChosenTools, !isRun || isTask {
+            tools += ArtifactStore(context: context, reply: reply).tools(asking: isRun && !isUsersTask, ownOnly: isUsersTask)
+        }
         return tools
     }
 

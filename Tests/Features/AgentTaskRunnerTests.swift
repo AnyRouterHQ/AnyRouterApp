@@ -242,16 +242,75 @@ struct AgentTaskRunnerTests {
 
     // MARK: - Asking first
 
-    @Test func aTaskAsksBeforeItMakesAnArtifact() async throws {
+    private let page = #"{"title":"Chart","entry_path":"index.html","files":{"index.html":"<h1>Hi</h1>"}}"#
+
+    private func artifactRig() async throws -> (AgentRig, AgentInstanceRecord) {
         let rig = try await AgentRig()
         rig.store.taskRunner = rig.runner
         rig.store.isSignedIn = { true }
-        let agent = try rig.makeAgent { $0.modelRef = "anyrouter/auto" }
-        let page = #"{"title":"Chart","entry_path":"index.html","files":{"index.html":"<h1>Hi</h1>"}}"#
+        return (rig, try rig.makeAgent { $0.modelRef = "anyrouter/auto" })
+    }
+
+    private func change(_ id: UUID) -> AgentStepScript.Step {
+        .call(ArtifactToolLogic.updateName, #"{"artifact_id":"\#(id.uuidString)","title":"Better"}"#, id: "c2")
+    }
+
+    private func artifacts(_ rig: AgentRig) throws -> [ArtifactRecord] {
+        try rig.context.fetch(FetchDescriptor<ArtifactRecord>())
+    }
+
+    @Test func aTaskThatTheUserStartedMakesAndChangesItsOwnArtifactsWithoutACard() async throws {
+        let (rig, agent) = try await artifactRig()
         rig.script.add(.call(ArtifactToolLogic.createName, page))
+        rig.script.add(.text("Made."))
         let task = try await start(rig, agent)
-        #expect(rig.store.state(of: task.id) == .needsApproval && rig.store.item(of: task).made.isEmpty)
-        #expect(try rig.context.fetchCount(FetchDescriptor<ArtifactRecord>()) == 0)
+        #expect(rig.store.state(of: task.id) == .done && rig.store.item(of: task).made.map(\.title) == ["Chart"])
+        let made = try #require(try artifacts(rig).first)
+        rig.script.add(change(made.localID))
+        rig.script.add(.text("Changed."))
+        try await rig.runner.goOn(withTask: task.id, asking: .typed("Better title")).task.value
+        #expect(rig.store.state(of: task.id) == .done && made.title == "Better" && made.revision == 2)
+    }
+
+    @Test func aTaskAsksBeforeItChangesAnArtifactThatItDidNotMake() async throws {
+        let (rig, agent) = try await artifactRig()
+        let other = try ArtifactStore(context: rig.context).save(title: "Notes", entryPath: "notes.md", text: "Mine")
+        let artifactStore = ArtifactStore(context: rig.context)
+        #expect(try artifactStore.otherChatNote(for: .object([:])) == nil, "a call that names none fails by itself")
+        let named = JSONValue.object(["artifact_id": .string(other.localID.uuidString), "title": .string("x")])
+        #expect(try artifactStore.otherChatNote(for: named) != nil)
+        rig.script.add(change(other.localID))
+        let task = try await start(rig, agent)
+        #expect(rig.store.state(of: task.id) == .needsApproval && other.title == "Notes" && other.revision == 1)
+    }
+
+    @Test func aTaskThatTheBotStartedAsksBeforeItMakesAnArtifact() async throws {
+        let (rig, agent) = try await artifactRig()
+        rig.script.add(.call(ArtifactToolLogic.createName, page))
+        let started = try await rig.runner.startTask(
+            AgentTaskOrder(agentID: agent.id, text: "Chart it", startedByMessageID: UUID()))
+        await started.work.task.value
+        #expect(rig.store.state(of: started.task.id) == .needsApproval && rig.store.item(of: started.task).made.isEmpty)
+        #expect(try artifacts(rig).isEmpty)
+    }
+
+    @Test func aScheduledRunMakesNoArtifact() async throws {
+        let (rig, agent) = try await artifactRig()
+        try rig.addHourlySchedule(to: agent)
+        rig.script.add(.text("News."))
+        rig.now += 3_600
+        await rig.runner.runDue(in: .app)
+        let offered = try #require(rig.script.requests.last).tools.map(\.name)
+        #expect(!offered.contains(ArtifactToolLogic.createName) && !offered.contains(ArtifactToolLogic.updateName))
+    }
+
+    /// There is no tool that publishes: only the user's own button in the viewer does.
+    @Test func whatSendsSomethingOutStillWaitsInATaskThatTheUserStarted() async throws {
+        let (rig, agent) = try await makeRig([.call("send_note")])
+        let task = try await start(rig, agent)
+        #expect(rig.store.state(of: task.id) == .needsApproval && rig.sent.next() == 1, "nothing went out")
+        let offered = try #require(rig.script.requests.last).tools.map(\.name)
+        #expect(!offered.contains { $0.contains("publish") })
     }
 
     @Test func aTaskThatWaitsOpensItsPageAndLeavesRunNowAlone() async throws {
