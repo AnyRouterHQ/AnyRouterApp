@@ -64,6 +64,26 @@ final class AgentRunner {
         let task: Task<Void, Never>
     }
 
+    /// What a run asks in its chat, and whose words they are.
+    enum Question: Equatable, Sendable {
+        /// The app's own words.
+        case automatic(String)
+        case typed(String)
+        /// A model wrote them, so an address in them is not the user's.
+        case offered(String)
+
+        var text: String {
+            switch self {
+            case .automatic(let text), .typed(let text), .offered(let text): text
+            }
+        }
+    }
+
+    private struct Ready {
+        let model: ModelDescriptor
+        let isOnline: Bool
+    }
+
     private struct Going {
         var isLocal: Bool
         var cut: AgentRunCut
@@ -79,7 +99,7 @@ final class AgentRunner {
     let isOnline: @MainActor () async -> Bool
     let isInForeground: @MainActor () -> Bool
     let now: () -> Date
-    /// Agents between the first check of a run and its first word, when the chat does not show it as busy yet.
+    /// Agents and tasks between the first check of a run and its first word, when the chat does not show it as busy yet.
     private var starting: Set<String> = []
     private var pass: Task<Bool, Never>?
     /// The runs that are writing, by id.
@@ -122,6 +142,13 @@ final class AgentRunner {
     func start(_ id: String) async throws -> Work {
         guard starting.insert(id).inserted else { throw AgentStoreError.busy }
         defer { starting.remove(id) }
+        let checked = try await ready(id) { self.store.occupation(of: id) }
+        let run = AgentInstanceRun(agentID: id, trigger: .manual, now: now())
+        return try begin(run, asking: .automatic(AgentRunnerLogic.manualPrompt), model: checked.model, online: checked.isOnline, in: .app)
+    }
+
+    /// Throws why the agent cannot work now. `occupation` looks at the chat that it would write in.
+    private func ready(_ id: String, unless occupation: @MainActor () -> AgentStoreError?) async throws -> Ready {
         let online = await isOnline()
         await loadModels()
         let missing = await waitForTools(of: id, online: online)
@@ -131,7 +158,7 @@ final class AgentRunner {
         if let block = store.accountBlock(id) { throw block }
         guard agent.status == .active else { throw AgentStoreError.paused }
         store.settleRuns(now: now())
-        if let occupation = store.occupation(of: id) { throw occupation }
+        if let reason = occupation() { throw reason }
         let model: ModelDescriptor
         switch pick(for: agent, online: online, inBackground: !isInForeground()) {
         case .success(let found): model = found
@@ -139,8 +166,46 @@ final class AgentRunner {
         }
         if !missing.isEmpty { throw AgentStoreError.toolsMissing(missing) }
         if let limit = store.reachedLimit(of: agent, now: now()) { throw AgentStoreError.dailyLimit(limit) }
-        let run = AgentInstanceRun(agentID: id, trigger: .manual, now: now())
-        return try begin(run, asking: AgentRunnerLogic.manualPrompt, model: model, online: online, in: .app)
+        return Ready(model: model, isOnline: online)
+    }
+
+    // MARK: - Tasks
+
+    /// Makes the task and starts its first run. A task that cannot start is not made. Tasks of one agent can go on side by side,
+    /// and its own chat stays free.
+    @discardableResult
+    func startTask(_ order: AgentTaskOrder) async throws -> (task: AgentTaskRecord, work: Work) {
+        var order = order
+        order.text = order.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !order.text.isEmpty else { throw AgentStoreError.promptMissing }
+        let checked = try await ready(order.agentID) { nil }
+        let (task, thread) = try store.addAgentTask(order, now: now())
+        do {
+            let question = order.startedByMessageID == nil ? Question.typed(order.text) : .offered(order.text)
+            return (task, try takeTurn(question, of: task, in: thread, checked))
+        } catch {
+            try? store.deleteAgentTask(task.id, now: now())
+            throw error
+        }
+    }
+
+    /// The next turn of a task: what the user writes to it, or `AgentTaskLogic.continuePrompt`.
+    @discardableResult
+    func goOn(withTask id: String, asking question: Question) async throws -> Work {
+        guard !question.text.isEmpty else { throw AgentStoreError.promptMissing }
+        guard starting.insert(id).inserted else { throw AgentStoreError.busy }
+        defer { starting.remove(id) }
+        guard let agentID = store.agentTask(id)?.agentID else { throw AgentStoreError.notFound }
+        let checked = try await ready(agentID) { self.store.occupation(ofTask: id) }
+        guard let task = store.agentTask(id), let thread = store.chat(ofAgentTask: id) else { throw AgentStoreError.notFound }
+        return try takeTurn(question, of: task, in: thread, checked)
+    }
+
+    private func takeTurn(_ question: Question, of task: AgentTaskRecord, in thread: ThreadRecord, _ ready: Ready) throws -> Work {
+        try store.prepareTurn(of: task, in: thread, now: now())
+        let run = AgentInstanceRun(agentID: task.agentID, trigger: .manual, now: now())
+        run.agentTaskID = task.id
+        return try begin(run, asking: question, model: ready.model, online: ready.isOnline, in: .app, thread: thread)
     }
 
     // MARK: - Schedules
@@ -263,7 +328,7 @@ final class AgentRunner {
         else { return nil }
         run = kept
         do {
-            return try begin(run, asking: due.prompt, model: model, online: online, in: place)
+            return try begin(run, asking: .automatic(due.prompt), model: model, online: online, in: place)
         } catch {
             fail(due, .other)
             return nil
@@ -345,12 +410,13 @@ final class AgentRunner {
                 isAppleCloudAllowed: settings.appleCloudAccepted, isInBackground: inBackground))
     }
 
-    /// Asks in the agent's chat, with nothing awaited, so nobody else can write there first.
+    /// Asks in the agent's chat, or in the one of a task, with nothing awaited, so nobody else can write there first.
     private func begin(
-        _ run: AgentInstanceRun, asking prompt: String, model: ModelDescriptor, online: Bool, in place: Place
+        _ run: AgentInstanceRun, asking prompt: Question, model: ModelDescriptor, online: Bool, in place: Place,
+        thread taskChat: ThreadRecord? = nil
     ) throws -> Work {
         if let block = store.accountBlock(run.agentID) { throw block }
-        let threadID = try store.openThread(for: run.agentID, now: now())
+        let threadID = try taskChat?.id ?? store.openThread(for: run.agentID, now: now())
         guard let context = store.context, let thread = store.thread(threadID) else { throw AgentStoreError.notFound }
         // The chat keeps the model the user chose for it, also when this run needs the fallback.
         let chosenModelID = thread.modelID
@@ -361,13 +427,14 @@ final class AgentRunner {
         chat.isUnattended = true
         chat.isForeground = false
         chat.subagentsEnabled = { false }
-        chat.input = prompt
+        if case .offered(let text) = prompt { chat.fillOffered(text) } else { chat.input = prompt.text }
         let sent = chat.send()
         thread.modelID = chosenModelID
-        guard sent != nil, let question = ChatViewModel.newestQuestion(in: thread)?.id,
+        guard sent != nil, let asked = ChatViewModel.newestQuestion(in: thread),
             let reply = chat.messages.last(where: { $0.role == .assistant })?.id
         else { throw AgentStoreError.couldNotStart(chat.errorMessage ?? "Try again.") }
-        let cut = AgentRunCut(question: question, lastRunAt: run.scheduleID.flatMap(store.schedule)?.lastRunAt)
+        if case .typed = prompt { asked.authorship = .typed }
+        let cut = AgentRunCut(question: asked.id, lastRunAt: run.scheduleID.flatMap(store.schedule)?.lastRunAt)
         run.modelRef = model.id
         if run.deviceID == nil { sign(run) }
         do {

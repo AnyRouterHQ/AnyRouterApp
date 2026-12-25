@@ -15,7 +15,11 @@ final class ArtifactStore {
         self.now = now
     }
 
-    var tools: [any BuiltInTool] { [CreateArtifactTool(store: self), UpdateArtifactTool(store: self)] }
+    var tools: [any BuiltInTool] { tools(asking: false) }
+
+    func tools(asking: Bool) -> [any BuiltInTool] {
+        [CreateArtifactTool(store: self, undoesInsteadOfAsking: !asking), UpdateArtifactTool(store: self, undoesInsteadOfAsking: !asking)]
+    }
 
     func create(_ arguments: JSONValue) throws -> String {
         let draft = try ArtifactToolLogic.draft(from: arguments)

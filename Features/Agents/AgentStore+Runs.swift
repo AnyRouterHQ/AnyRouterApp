@@ -86,7 +86,7 @@ extension AgentStore {
     /// What the agent of a chat adds to its replies, nil for a plain chat.
     func chatAgent(for thread: ThreadRecord) -> ChatAgent? {
         guard let id = thread.agentID, let record = agent(id) else { return nil }
-        guard let taskID = thread.taskID else { return ChatAgent(store: self, id: id, setup: record.setup) }
+        guard let taskID = thread.taskID else { return ChatAgent(store: self, id: id, setup: record.setup, taskID: thread.agentTaskID) }
         guard let task = self.task(taskID) else { return nil }
         var setup = record.setup
         setup.maxToolRounds = min(setup.maxToolRounds, ChannelLimits.toolRounds)

@@ -1,6 +1,6 @@
 import Foundation
 
-// Both tools are writes that run without asking. A local artifact is app content, like the reply's own text: nothing leaves
+// Both tools are writes that run without asking, except in a task (`ArtifactStore.tools(asking:)`). A local artifact is app content, like the reply's own text: nothing leaves
 // the device, the reply shows it on a card and the user can delete it. Publishing is the user's own button in the viewer.
 // They stay `.write`, not a read, so a relaunch never runs a finished call again and saves a second copy
 // (`AgentRunLogic.settled`), and the agent never batches them with reads.
@@ -8,7 +8,7 @@ import Foundation
 struct CreateArtifactTool: BuiltInTool {
     let store: ArtifactStore
     let sideEffect = ToolSideEffect.write
-    let undoesInsteadOfAsking = true
+    var undoesInsteadOfAsking = true
     let name = ArtifactToolLogic.createName
     let title = "Create artifact"
     let summary = "Make a page or document you open in the app"
@@ -21,7 +21,7 @@ struct CreateArtifactTool: BuiltInTool {
 struct UpdateArtifactTool: BuiltInTool {
     let store: ArtifactStore
     let sideEffect = ToolSideEffect.write
-    let undoesInsteadOfAsking = true
+    var undoesInsteadOfAsking = true
     let name = ArtifactToolLogic.updateName
     let title = "Update artifact"
     let summary = "Change an artifact made in the chat"

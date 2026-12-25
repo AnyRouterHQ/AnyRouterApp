@@ -971,7 +971,8 @@ final class ChatViewModel {
             toolContext.isOffline = !isOnline()
             let notes = model.source == .anyrouter && !hasChosenTools && !isRun ? ChatNotes(context: context, thread: thread) : nil
             toolContext.memoryTools = ownTools(
-                for: model, thread: thread, reply: assistant, skills: offered, notes: notes, isRun: isRun, hasChosenTools: hasChosenTools)
+                for: model, thread: thread, reply: assistant, skills: offered, notes: notes, isRun: isRun, hasChosenTools: hasChosenTools,
+                isTask: agent?.taskID != nil)
             if let agent {
                 toolContext.toolNames = agent.toolNames
                 toolContext.userTexts += agent.userTexts
@@ -985,7 +986,8 @@ final class ChatViewModel {
             let subagent = model.source == .anyrouter && toolsEnabled && mayDelegate ? subagentRunner(chatModel, thread: thread, runID: runID) : nil
             let offeredHost = toolHost(toolContext)
             let agentHost = agent?.host(
-                over: offeredHost, model: chatModel, reply: assistant, approver: toolContext.approver)
+                over: offeredHost, model: chatModel, reply: assistant, approver: toolContext.approver,
+                startsTasks: !isRun && question?.authorship != .automatic)
             host = (agentHost ?? offeredHost).map { base -> any ToolHost in
                 hasTools = !base.specs.isEmpty
                 if model.source != .anyrouter, picksAgain, !hasChosenTools, let offeredHost {

@@ -7,7 +7,7 @@ import SwiftData
 enum OutsideText {
     /// Their answers hold only the app's words and what the same reply gave them. A tool that is not here counts as outside.
     private static let ownTools: Set<String> = [
-        "current_date_time", "calculator", "alarm_set", "alarm_cancel", "remember", "forget", NotesLogic.name,
+        "current_date_time", "calculator", "alarm_set", "alarm_cancel", "remember", "forget", NotesLogic.name, AgentTaskLogic.startName, AgentTaskLogic.updateName,
         AppControlTool.change, AppControlTool.read, AppControlTool.bot, AppControlTool.open,
     ]
 
@@ -56,6 +56,8 @@ enum OutsideText {
     /// was given.
     private static func isInMemory(of thread: ThreadRecord) -> Bool {
         guard let context = thread.modelContext else { return true }
+        // The titles and steps of tasks are a model's words, and it may have read a page before it wrote them.
+        if thread.messages.contains(where: { $0.injectedContext?.contains(AgentTaskLogic.noteHeading) == true }) { return true }
         if let id = thread.agentID {
             var usesOwnMemory = true
             if let taskID = thread.taskID {

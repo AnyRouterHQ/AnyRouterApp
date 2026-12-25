@@ -296,7 +296,7 @@ enum AgentParts {
         return try context.fetch(FetchDescriptor(predicate: #Predicate<ThreadRecord> { $0.agentID == owner }))
     }
 
-    /// The chats that the user has with the agent, without those of a task in a channel.
+    /// The chats that the user has with the agent, without those of a channel and of its tasks.
     static func chats(of id: String, in context: ModelContext) throws -> [ThreadRecord] {
         try threads(of: id, in: context).filter(\.isListed)
     }
@@ -335,7 +335,7 @@ enum AgentParts {
         }
     }
 
-    /// Removes an agent's memory, runs, schedules and files. Its chat stays as a plain chat, and an item it shared with the
+    /// Removes an agent's memory, runs, schedules and files. Its chat and those of its tasks stay as plain chats, and an item it shared with the
     /// other agents stays theirs. AnyRouter drops its own copies when the agent is deleted there.
     static func remove(of id: String, in context: ModelContext) throws {
         for item in try memory(of: id, in: context) {
@@ -343,7 +343,8 @@ enum AgentParts {
         }
         for run in try runs(of: id, in: context) { context.delete(run) }
         for schedule in try schedules(of: id, in: context) { context.delete(schedule) }
-        for thread in try threads(of: id, in: context) { thread.agentID = nil }
+        for thread in try threads(of: id, in: context) { (thread.agentID, thread.agentTaskID) = (nil, nil) }
+        for task in try context.fetch(FetchDescriptor(predicate: #Predicate<AgentTaskRecord> { $0.agentID == id })) { context.delete(task) }
         for channel in try context.fetch(FetchDescriptor<ChannelRecord>()) where channel.setup.members[id] != nil {
             channel.setup.members[id] = nil
             if channel.leadID == id { channel.status = .paused }

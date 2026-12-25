@@ -9,6 +9,8 @@ struct ChatAgent {
     let setup: AgentConfig
     /// The task of a channel that is done in this chat. Nil in the agent's own chat.
     var work: ChannelWork?
+    /// The task that is done in this chat (`AgentTaskRecord`). Nil in the agent's own chat.
+    var taskID: String?
 
     var toolNames: [String]? { setup.toolNames }
     /// The user's own words outside the chat: an address in them may be opened without asking.
@@ -32,30 +34,39 @@ struct ChatAgent {
     }
 
     private var schedules: String? {
-        guard work == nil else { return nil }
+        guard work == nil, taskID == nil else { return nil }
         return AgentPromptLogic.schedules(store.schedules(for: id).filter(\.isEnabled).compactMap { schedule in
             schedule.rule.map { (AgentScheduleTextLogic.text($0, timeZoneID: schedule.timeZoneID), schedule.prompt) }
         })
     }
 
     /// The newest memory that fits the model and the schedules, as notes in front of the question. Nil when the model reads
-    /// the same notes with an earlier question already. For a task, what the channel says about it follows.
+    /// the same notes with an earlier question already. How its tasks go always comes, because the newest state may be one that an
+    /// earlier question had too. For work in a channel, what the channel says about it follows.
     func memoryBlock(for model: ModelDescriptor, besides earlier: [String]) -> String? {
         let block = AgentMemoryLogic.block(memory.map(\.text), budget: PromptBudget.forModel(model).memoryHits)
         func new(_ note: String?) -> String? { note.flatMap { note in earlier.contains { $0.contains(note) } ? nil : note } }
-        return PromptAssembler.injectedContext(new(block), new(schedules), work?.note(for: model))
+        let tasks = work == nil && taskID == nil ? store.taskNote(for: id) : nil
+        return PromptAssembler.injectedContext(new(block), new(schedules), tasks, work?.note(for: model))
     }
 
     /// The chat's tools with the agent's memory tools. They stand beside a small model's few slots, not in them, and such a
     /// model gets only `remember`: what it knows is in front of its question. In a channel nothing is saved to the agent's memory,
     /// and an agent whose tools the user did not choose only reads.
+    /// `startsTasks` is true for a reply to words that the user sent by hand. A run or a task starts no task, so none can go on
+    /// making more.
     func host(
-        over base: (any ToolHost)?, model: any ChatModel, reply: MessageRecord, approver: (any ToolApproving)?
+        over base: (any ToolHost)?, model: any ChatModel, reply: MessageRecord, approver: (any ToolApproving)?, startsTasks: Bool = false
     ) -> any ToolHost {
         let memory = AgentMemoryTools(store: store, agentID: id, reply: reply)
         let isSmall = ToolProfile.forModel(model.descriptor.source, contextLength: model.descriptor.contextLength).maxTools <= 4
         var tools = isSmall ? [memory.tools[0]] : memory.tools
         if let work { tools = work.usesOwnMemory && !isSmall ? [memory.tools[1]] : [] }
+        if let taskID {
+            tools.append(UpdateTaskTool(store: store, taskID: taskID, replyID: reply.id))
+        } else if work == nil, startsTasks, store.taskRunner != nil {
+            tools.append(StartTaskTool(store: store, agentID: id, replyID: reply.id))
+        }
         var base = base
         if work != nil, toolNames == nil, let all = base { base = ReadOnlyToolHost(base: all) }
         // With `knowledge` the guard only looks at what leaves the device, which nothing here does.

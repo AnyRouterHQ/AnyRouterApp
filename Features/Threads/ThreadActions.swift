@@ -51,6 +51,7 @@ enum ThreadActions {
         for thread in (try? context.fetch(FetchDescriptor<ThreadRecord>())) ?? [] { delete(thread, withRunsIn: context) }
         for request in (try? context.fetch(FetchDescriptor<ChannelRequestRecord>())) ?? [] { context.delete(request) }
         for task in (try? context.fetch(FetchDescriptor<ChannelTaskRecord>())) ?? [] { context.delete(task) }
+        for task in (try? context.fetch(FetchDescriptor<AgentTaskRecord>())) ?? [] { context.delete(task) }
     }
 
     /// A reply that waits for an answer has a run that is kept apart from its chat. Left behind, it would wait forever.

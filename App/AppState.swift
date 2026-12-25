@@ -268,6 +268,7 @@ final class AppState {
             channels.watchApp()
             channelRunner = channels
         }
+        agentStore.taskRunner = runner
         agentStore.startRun = { [weak runner] id in _ = try await runner?.start(id) }
         if AgentsEntry.isShown {
             agentWakeUps = AgentWakeUps(

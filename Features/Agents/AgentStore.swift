@@ -26,7 +26,7 @@ struct AgentBadge: Equatable, Sendable {
 final class AgentStore {
     /// Name and icon by agent id, kept ready so a chat row does not ask the database.
     private(set) var badges: [String: AgentBadge] = [:]
-    /// Agents with a run that waits for the user's answer.
+    /// Agents with a run in their own chat that waits for the user's answer. A task asks on its own page.
     private(set) var waitingAgentIDs: Set<String> = []
     private var exchange = AgentSyncState.idle(last: nil)
     /// The id of the signed-in account, nil until a session told it. Kept for the next launch, so what belongs to which
@@ -38,6 +38,8 @@ final class AgentStore {
     @ObservationIgnored var isSignedIn: @MainActor () -> Bool = { false }
     /// Starts a run for "Run now". Nil where nothing can run: previews and demo data.
     @ObservationIgnored var startRun: (@MainActor (String) async throws -> Void)?
+    /// Starts and goes on with tasks. Nil where nothing can run.
+    @ObservationIgnored weak var taskRunner: AgentRunner?
     /// Told after every change, so notifications and wake-ups follow the schedules and runs.
     @ObservationIgnored var onChange: (@MainActor () -> Void)?
     /// The user made a schedule or switched one on here: the moment to ask for notifications.
@@ -196,11 +198,17 @@ final class AgentStore {
         }
     }
 
-    /// What it does for a channel ends. Its own chat goes on: the user is in it, or can stop its run.
+    /// What it does for a channel and its tasks end. Its own chat goes on: the user is in it, or can stop its run.
     func pause(_ id: String, now: Date = Date()) throws {
         try setStatus(.paused, on: id, now: now)
+        stopWorkOutsideChat(of: id)
+    }
+
+    private func stopWorkOutsideChat(of id: String) {
+        for task in agentTasks(of: id) { try? stopAgentTask(task.id) }
         stopReplies(of: id, inChannels: true)
     }
+
     func resume(_ id: String, now: Date = Date()) throws { try setStatus(.active, on: id, now: now) }
 
     private func setStatus(_ status: AgentStatus, on id: String, now: Date) throws {
@@ -211,7 +219,8 @@ final class AgentStore {
         }
     }
 
-    /// Deletes the agent with its memory, runs and schedules, here and on AnyRouter. Its chat stays as a plain chat.
+    /// Deletes the agent with its memory, runs and schedules, here and on AnyRouter. Its chat and those of its tasks stay as
+    /// plain chats.
     func delete(_ id: String, now: Date = Date()) throws {
         let record = try owned(id)
         stopReplies(of: id)
@@ -315,7 +324,7 @@ final class AgentStore {
                 claim(for: account)
                 try await AgentSyncer(client: client, tokens: tokens, context: context, account: account).run(now: now)
                 // Paused on another device.
-                for agent in agents where agent.status == .paused { stopReplies(of: agent.id, inChannels: true) }
+                for agent in agents where agent.status == .paused { stopWorkOutsideChat(of: agent.id) }
             }
             exchange = .idle(last: now)
         } catch {
@@ -577,7 +586,7 @@ final class AgentStore {
         badges = agents.reduce(into: [:]) { $0[$1.id] = AgentBadge(name: $1.name, icon: $1.icon) }
         let waiting = AgentInstanceRunStatus.waitingApproval.rawValue
         let runs = fetch(#Predicate<AgentInstanceRun> { $0.statusRaw == waiting }, by: SortDescriptor(\.startedAt))
-        waitingAgentIDs = Set(runs.filter { $0.channelRequestID == nil }.map(\.agentID))
+        waitingAgentIDs = Set(runs.filter { $0.channelRequestID == nil && $0.agentTaskID == nil }.map(\.agentID))
         onChange?()
     }
 

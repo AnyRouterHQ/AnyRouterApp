@@ -322,7 +322,11 @@ struct AgentStoreFixtureTests {
         (work.channelID, work.taskID) = (channel.id, "t")
         context.insert(work)
         thread.messages.first?.authorID = agent.id
+        let task = AgentTaskRecord(agentID: agent.id, title: "Lunch")
+        context.insert(task)
+        thread.agentTaskID = task.id
         try context.save()
+        #expect(store.chat(ofAgentTask: task.id)?.id == threadID && !thread.isListed)
         #expect(store.channels.map(\.name) == ["Trip"] && store.chat(ofTask: "t")?.title == "Work")
     }
 
@@ -372,7 +376,8 @@ struct AgentStoreFixtureTests {
         let run = try #require(try context.fetch(FetchDescriptor<AgentInstanceRun>()).first)
         #expect(run.scheduleID == "s" && run.dueAt == date && run.endedAt == later && run.messageID == messageID && run.isDirty)
         #expect(run.inputTokens == 90 && run.costUSD == 0.5 && run.summary == "All well." && run.status == .done)
-        #expect(run.cutShort == 0 && !run.isTooLarge && run.channelRequestID == nil)
+        #expect(run.cutShort == 0 && !run.isTooLarge && run.channelRequestID == nil && run.agentTaskID == nil)
+        #expect(AgentStore(context: context).taskItems.map(\.id) == ["r"], "an old run is in Tasks")
         let schedule = try #require(try context.fetch(FetchDescriptor<AgentScheduleRecord>()).first)
         #expect(schedule.rule == .interval(minutes: 60) && schedule.lastRunAt == later && schedule.activeFrom == date)
         #expect(schedule.prompt == "Look for news" && schedule.isEnabled && schedule.isDirty)
@@ -382,6 +387,7 @@ struct AgentStoreFixtureTests {
         // The new fields can be written to the old rows.
         (agent.memoryDeletes, agent.tidiedAt, agent.tooLargeEdit) = (3, later, later)
         (item.tooLargeEdit, run.cutShort, run.tooLargeEdit, run.channelRequestID) = (later, 1, later, "q")
+        run.agentTaskID = "k"
         (schedule.heldSlot, schedule.heldTools, schedule.tooLargeEdit) = (later, "look_up", later)
         try context.save()
         let kept = try ModelContext(outcome.container).fetch(FetchDescriptor<AgentInstanceRecord>())
