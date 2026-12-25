@@ -15,8 +15,9 @@ enum AgentPromptLogic {
 
     /// In front of the question of a run that a schedule started.
     static let scheduledRunNote = "This message is a scheduled run and the user is away. "
-        + "Report only what is new since your last report, or what needs the user. "
-        + "If there is neither, call nothing_new and write nothing."
+        + "Report only what is new since your last report, or what needs the user."
+    /// After it, only where the run has the tool that it names.
+    static let nothingNewNote = "If there is neither, call nothing_new and write nothing."
 
     static let schedulesHeading = "Your schedules, which start by themselves:"
     /// What the bot planned for itself. Its words are a model's, which may have read a page before it wrote them (`OutsideText`).

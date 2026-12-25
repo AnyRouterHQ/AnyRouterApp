@@ -73,6 +73,7 @@ struct AgentRunnerTests {
         await rig.runner.runDue(in: .app)
         let first = try #require(rig.script.requests.last?.prompt.messages.last?.content)
         #expect(first.contains(AgentPromptLogic.scheduledRunNote) && first.hasSuffix("Look for news"))
+        #expect(first.contains(AgentPromptLogic.nothingNewNote), "it has the tool")
         rig.now += hour
         await rig.runner.runDue(in: .app)
         let second = try #require(rig.script.requests.last?.prompt.messages.last?.content)
@@ -96,6 +97,20 @@ struct AgentRunnerTests {
         let news = try newestRun(of: agent, in: rig)
         #expect(news.status == .done && !news.isNothingNew && rig.store.runs(for: agent.id).count == 3)
         #expect(AgentRunTextLogic.rowState(of: news) == AgentRunTextLogic.state(.done))
+    }
+
+    @Test func aScheduledRunWithoutToolsIsNotToldToCallOne() async throws {
+        let rig = try await AgentRig([.text("News.")])
+        let agent = try rig.makeAgent()
+        try rig.addHourlySchedule(to: agent)
+        let thread = try #require(rig.store.thread(try rig.store.openThread(for: agent.id)))
+        thread.toolsDisabled = true
+        rig.now += hour
+        await rig.runner.runDue(in: .app)
+        let request = try #require(rig.script.requests.last)
+        let sent = try #require(request.prompt.messages.last?.content)
+        #expect(request.tools.isEmpty && sent.contains(AgentPromptLogic.scheduledRunNote))
+        #expect(!sent.contains("nothing_new"))
     }
 
     @Test(arguments: [("Should I send it?", ""), ("", "Should I send it?")])

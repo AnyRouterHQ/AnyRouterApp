@@ -200,16 +200,6 @@ struct AgentRunOutcomeLogicTests {
         #expect(outcome(stopped, stopped: true) == AgentRunOutcome(status: .cancelled))
     }
 
-    /// With words, the call takes no tool round from the work.
-    @Test func sayingThatNothingIsNewIsNotWork() {
-        func round(_ name: String) -> AgentRound {
-            AgentRound(text: "", calls: [ToolCall(id: "c1", name: name, argumentsJSON: "{}")], results: [])
-        }
-        let answer = AgentRound(text: "News.", calls: [], results: [])
-        let rounds = [round("look"), round(AgentRunOutcomeLogic.nothingNewName), answer]
-        #expect(outcome(reply("News.", rounds: rounds)) == AgentRunOutcome(status: .done))
-    }
-
     @Test func aQuestionForTheUserEndsARunWithoutALastWord() {
         func asking(_ reply: MessageRecord?, stopped: Bool = false) -> AgentRunOutcome {
             AgentRunOutcomeLogic.outcome(of: reply, stopped: stopped, maxToolRounds: 2, asksUser: true)

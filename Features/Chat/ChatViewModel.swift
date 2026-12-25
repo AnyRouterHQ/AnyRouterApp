@@ -919,10 +919,11 @@ final class ChatViewModel {
         let deviceSkill = presetSteps == nil && model.source != .anyrouter && toolsEnabled && mentions.isEmpty
             ? deviceSkillSteps(for: thread, model: model) : nil
         let question = Self.newestQuestion(in: thread)
+        let givesTools = (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains(.tools)
         if resuming == nil {
             let remembered = agent?.memoryBlock(
                 for: model, besides: sentQuestions(in: thread, for: model, before: question, writing: replyID), isRun: isRun,
-                isScheduled: isScheduledRun)
+                isScheduled: isScheduledRun, hasTools: givesTools)
             question?.injectedContext = PromptAssembler.injectedContext(
                 remembered, recallBlock, presetSteps ?? deviceSkill, ComposerMention.hint(for: mentions))
         }
@@ -967,7 +968,7 @@ final class ChatViewModel {
         }
         offlineToolNote = nil
         let chatModel = registry.model(for: model).using(CloudCacheMiddleware(sessionID: thread.id))
-        if (toolsEnabled || !mentions.isEmpty) && model.capabilities.contains(.tools) {
+        if givesTools {
             var toolContext = Self.toolContext(for: thread, modelSource: model.source)
             toolContext.contextLength = model.contextLength
             toolContext.forcedSourceIDs = ComposerMention.forcedSourceIDs(of: mentions)

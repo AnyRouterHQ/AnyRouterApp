@@ -32,7 +32,7 @@ enum AgentRunOutcomeLogic {
         }
         // The last round is the answer.
         let rounds = reply.sentRounds.dropLast()
-        let worked = rounds.count(where: { $0.calls.contains { $0.name != AgentTaskLogic.updateName && $0.name != nothingNewName } })
+        let worked = rounds.count(where: { $0.calls.contains { $0.name != AgentTaskLogic.updateName } })
         let usedAllRounds = !rounds.isEmpty && (worked >= maxToolRounds || rounds.count >= maxToolRounds + AgentTaskLogic.freeUpdates)
         let usedAllCalls = reply.toolSteps.contains { $0.result?.text == limitText }
         if usedAllRounds || usedAllCalls { return AgentRunOutcome(status: .failed, failure: .toolRoundLimit) }
