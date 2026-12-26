@@ -432,6 +432,16 @@ struct ShellModelTests {
         #expect(shell.selectedTab == .bots && shell.agentPath == [.chat("a")], "a launch opens it there too")
     }
 
+    @Test func aBotsChatFoundBySearchOpensOnceTheSearchHasClosed() async throws {
+        let (shell, chat) = shellWithBot()
+        shell.isChatOpen = false
+        shell.isSearchPresented = true
+        shell.openFromSearch(threadID: chat)
+        #expect(!shell.isSearchPresented && shell.selectedTab == .chats, "the search closes first")
+        for _ in 0..<50 where shell.selectedTab != .bots { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(shell.selectedTab == .bots && shell.agentPath == [.chat("a")])
+    }
+
     @Test func aChatOpenedFromABotsPageGoesBackToThatPage() {
         let (shell, chat) = shellWithBot()
         shell.openAgents([.agent("a")])

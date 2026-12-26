@@ -357,9 +357,15 @@ final class ShellModel {
             isSearchPresented = false
             return
         }
-        // The chat of a bot is in another tab. On iOS 27 its page came out blank when the search closed in the same turn.
+        // The chat of a bot is in another tab. On iOS 27 its page stays blank when the tab changes while the search is
+        // still closing, and nothing reports the end of that animation (screen run 51875638172).
         isSearchPresented = false
-        Task { select(threadID: threadID) }
+        Task {
+            try? await Task.sleep(for: .milliseconds(500))
+            // The user went elsewhere in the meantime.
+            guard selectedTab == .chats, !isChatOpen, !isSearchPresented else { return }
+            select(threadID: threadID)
+        }
     }
 
     /// Archiving the open chat from the list must not push a new chat over that list.
