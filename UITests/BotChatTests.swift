@@ -19,6 +19,25 @@ final class BotChatTests: XCTestCase {
         XCTAssertTrue(app.element("agent.page").waitForExistence(timeout: 10), "a tap opens the page of the bot")
     }
 
+    func testABotsChatOpensAgainFromTheListAndFromTheTab() {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let app = XCUIApplication.launchedOnDemoData()
+        app.showAgents()
+        for visit in 1...2 {
+            app.element("agents.row.demo-agent-news").tap()
+            XCTAssertTrue(app.element("chat.bot").waitForExistence(timeout: 10), "visit \(visit) from the list")
+            app.navigationBars.buttons["BackButton"].firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["Bots"].waitForExistence(timeout: 5))
+        }
+        app.tabBars.buttons["Chats"].tap()
+        XCTAssertTrue(app.navigationBars["Chats"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Bots"].press(forDuration: 1.2)
+        let news = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning news")).firstMatch
+        XCTAssertTrue(news.waitForExistence(timeout: 5), "the list opens over the tab")
+        news.tap()
+        XCTAssertTrue(app.element("chat.bot").waitForExistence(timeout: 10), "a visit from another tab")
+    }
+
     func testABotsChatIsNotInTheChatsListButSearchFindsIt() {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let app = XCUIApplication.launchedOnDemoData()
