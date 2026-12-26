@@ -714,6 +714,8 @@ final class ScreenshotTests: XCTestCase {
                     sleep(1)
                 }
                 let row = app.buttons["model-picker.not-available"]
+                // iOS 27 makes the row only when it comes near the screen.
+                for _ in 0..<8 where !row.exists { app.swipeUp() }
                 // The models on the device list only real blockers (MLX in the Simulator), often none.
                 guard row.waitForExistence(timeout: 10) else {
                     XCTAssertNotEqual(tab, "Cloud", "\(tab) has a Not available row")

@@ -362,7 +362,6 @@ struct ModelPickerSheet: View {
             list.rest, sort: sort, searching: !debouncedQuery.isEmpty, isShort: list.isShort)
         if !split.free.isEmpty {
             Section("Free") { ForEach(split.free) { modelButton($0) } }
-                .accessibilityIdentifier("model-picker.free")
         }
         if !split.others.isEmpty {
             Section {
