@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.1.23](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.22...v0.1.23) (2026-12-26)
+
+
+### Features
+
+* **ui:** a face for Bots instead of the magic wand ([#112](https://github.com/AnyRouterHQ/AnyRouterApp/issues/112)) ([4cc97bb](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4cc97bbe3af69891aa0a3bd35a014692ead6dad4))
+* **ui:** choose models as Cloud or On Device ([#114](https://github.com/AnyRouterHQ/AnyRouterApp/issues/114)) ([6c1c5a4](https://github.com/AnyRouterHQ/AnyRouterApp/commit/6c1c5a4354a9d902a33632c59efe56a1ca25f307))
+* **ui:** press and hold the Bots tab to open a bot ([#112](https://github.com/AnyRouterHQ/AnyRouterApp/issues/112)) ([4a174f4](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4a174f4230481cc923fc50a8caf2658777d9fe1a))
+* **ui:** see one calm line while tools work, details on a tap ([#113](https://github.com/AnyRouterHQ/AnyRouterApp/issues/113)) ([9db19a2](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9db19a292016cde5b5ba3f372815823459160578))
+
+
+### Bug Fixes
+
+* **app:** keep Find Chats when the system Find menu is removed ([00e67a4](https://github.com/AnyRouterHQ/AnyRouterApp/commit/00e67a46b66ab85fb560e8a79545a1a2386d8388))
+* **chat:** close the duration function ([8283808](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8283808f5203c9a93446c1d66f9427ea912e62c7))
+* **mcp:** search the web instead of guessing addresses ([#113](https://github.com/AnyRouterHQ/AnyRouterApp/issues/113)) ([440d18f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/440d18f2e4403ef28965340f4711145bf6c8ca65))
+* **ui:** the permission card stays above the message field ([#113](https://github.com/AnyRouterHQ/AnyRouterApp/issues/113)) ([d93226e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d93226e6782642774b1d8baa1809a21de5375b5a))
+
 ## [0.1.22](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.21...v0.1.22) (2026-12-25)
 
 
