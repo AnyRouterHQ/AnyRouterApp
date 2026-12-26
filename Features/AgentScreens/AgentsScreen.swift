@@ -46,21 +46,9 @@ struct AgentsSheet: View {
     @State private var createdChannelID: String?
     @State private var editingChannel: ChannelRecord?
     @State private var failure: String?
-    /// The pages on the stack: `shell.agentPath`, once Bots is on screen. On iOS 27 a page pushed in the turn that
-    /// switches to this tab comes out blank (a bot's chat opened from search, screen run 51843188183).
-    @State private var pages: [DetailRoute] = []
-    @State private var isOnScreen = false
 
     private var path: Binding<[DetailRoute]> {
-        Binding(get: { pages }, set: {
-            pages = $0
-            shell.agentPath = $0.compactMap(\.agentRoute)
-        })
-    }
-
-    private func showPages() {
-        let next = shell.agentPath.map(DetailRoute.bots)
-        if isOnScreen || pages.starts(with: next) { pages = next }
+        Binding(get: { shell.agentPath.map(DetailRoute.bots) }, set: { shell.agentPath = $0.compactMap(\.agentRoute) })
     }
 
     var body: some View {
@@ -86,12 +74,6 @@ struct AgentsSheet: View {
         }
         .sheet(item: $editingChannel) { ChannelFormSheet(channel: $0).presentationSizing(.form) }
         .failureAlert($failure)
-        .task {
-            isOnScreen = true
-            showPages()
-        }
-        .onDisappear { isOnScreen = false }
-        .onChange(of: shell.agentPath) { showPages() }
         .onChange(of: shell.wantsNewBot, initial: true) {
             if shell.takeNewBotRequest() { isCreating = true }
         }
