@@ -43,6 +43,9 @@ final class ReplyPartsTests: XCTestCase {
         let app = openPartsChat()
         let divider = app.buttons["compaction.divider"].firstMatch
         bringIntoView(divider, in: app)
+        // It counts as reachable while it is still under the download banner, and the banner takes the tap.
+        let banner = app.element("download.banner")
+        if banner.exists, divider.frame.minY < banner.frame.maxY { app.swipeDown() }
         divider.tap()
         XCTAssertTrue(app.element("compaction.summary").waitForExistence(timeout: 5), "the divider opens to the summary")
     }

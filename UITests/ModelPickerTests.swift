@@ -70,9 +70,9 @@ final class ModelPickerTests: XCTestCase {
         XCTAssertFalse(app.buttons["model-row.anyrouter/x-ai/grok-4"].exists, "a model that needs a key is not in the list")
         // The row ends the list, so on a short sheet it sits under the home indicator (run 47155288149: y=850 of 874).
         let notAvailable = app.buttons["model-picker.not-available"]
-        XCTAssertTrue(notAvailable.waitForExistence(timeout: 10), "the Cloud scope has a Not available row")
+        // iOS 27 makes the row only when it comes near the screen.
         var swipes = 0
-        while !notAvailable.isHittable && swipes < 8 {
+        while !(notAvailable.exists && notAvailable.isHittable) && swipes < 8 {
             app.swipeUp()
             swipes += 1
         }
