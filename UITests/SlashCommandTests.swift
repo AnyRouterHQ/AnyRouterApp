@@ -41,7 +41,7 @@ final class SlashCommandTests: XCTestCase {
         row("chat", in: app).tap()
         XCTAssertTrue(app.element(UITestIDs.mentionPanel).waitForNonExistence(timeout: 5), "a choice closes the list")
         XCTAssertTrue(app.openPlusMenu())
-        XCTAssertFalse(app.element("composer.tools").exists, "the chat is in Chat mode")
+        XCTAssertFalse(app.menuRow("composer.tools").exists, "the chat is in Chat mode")
     }
 
     func testContextOpensTheSheetFromItsRow() {

@@ -12,7 +12,7 @@ final class ExtractTests: XCTestCase {
 
     private func openFromPlusMenu(_ app: XCUIApplication) {
         XCTAssertTrue(app.openPlusMore(), "+ has More")
-        let item = app.buttons["composer.extract"]
+        let item = app.menuRow("composer.extract")
         XCTAssertTrue(item.waitForExistence(timeout: 5), "Extract fields is in + › More")
         item.tap()
         XCTAssertTrue(app.navigationBars["Extract"].waitForExistence(timeout: 10))

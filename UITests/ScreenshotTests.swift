@@ -256,7 +256,7 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(more.frame.height, 44, "More is at least 44 pt tall")
             more.tap()
             // The menu lists every preset, so it scrolls and its rows are drawn lazily: swipe it until Edit Presets shows.
-            let edit = app.element(UITestIDs.suggestionEdit)
+            let edit = app.menuRow(UITestIDs.suggestionEdit)
             for direction in 0..<8 where !edit.exists {
                 let menu = app.menus.firstMatch
                 let surface = menu.exists ? menu : app
@@ -272,18 +272,18 @@ final class ScreenshotTests: XCTestCase {
         forEachAppearance { app, appearance in
             XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
             app.buttons["Add"].tap()
-            XCTAssertTrue(app.buttons["composer.add-camera"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.menuRow("composer.add-camera").waitForExistence(timeout: 5))
             capture("plus-menu", appearance)
-            let tools = app.descendants(matching: .any)["composer.tools"]
+            let tools = app.menuRow("composer.tools")
             guard tools.exists else { return XCTFail("a chat in Task mode has Tools in the + menu") }
             tools.tap()
-            waitUntilHittable(app.descendants(matching: .any)["composer.tool-group.device"])
+            waitUntilHittable(app.menuRow("composer.tool-group.device"))
             capture("plus-menu-tools", appearance)
-            let device = app.descendants(matching: .any)["composer.tool-group.device"]
+            let device = app.menuRow("composer.tool-group.device")
             XCTAssertTrue(device.waitForExistence(timeout: 5))
             device.tap()
-            XCTAssertTrue(app.descendants(matching: .any)["composer.tool-source.device"].waitForExistence(timeout: 5))
-            waitUntilHittable(app.descendants(matching: .any)["composer.tool-source.device"])
+            XCTAssertTrue(app.menuRow("composer.tool-source.device").waitForExistence(timeout: 5))
+            waitUntilHittable(app.menuRow("composer.tool-source.device"))
             capture("plus-menu-tools-device", appearance)
         }
     }
@@ -1006,7 +1006,7 @@ final class ScreenshotTests: XCTestCase {
             XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 15), "the empty chat is up")
             XCTAssertTrue(app.openPlusMore(), "+ has More")
             // More lists Read text (opens Paper) above Extract fields: take the item by its own id.
-            let item = app.element("composer.extract")
+            let item = app.menuRow("composer.extract")
             XCTAssertTrue(item.waitForExistence(timeout: 5), "Extract fields is in + › More")
             waitUntilHittable(item)
             item.tap()

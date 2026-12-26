@@ -41,7 +41,7 @@ final class MenuToggleTests: XCTestCase {
         app.dismissMenu()
         XCTAssertTrue(app.openPlusMenu())
         expectNoBlankRows(app, before: before, "+ menu")
-        let tools = app.buttons["composer.tools"]
+        let tools = app.menuRow("composer.tools")
         XCTAssertTrue(tools.waitForExistence(timeout: 5), "+ has Tools")
         tools.tap()
         expectNoBlankRows(app, before: before, "+ menu › Tools")

@@ -17,6 +17,16 @@ enum UITestIDs {
     static let suggestionPresetPrefix = "composer.suggestion.preset."
     static let suggestionMore = "composer.suggestion.more"
     static let suggestionEdit = "composer.suggestion.edit"
+
+    /// The titles of menu rows. iOS 27 does not pass a menu row's identifier on, so `menuRow` finds it by its title there.
+    static let menuTitles = [
+        "composer.add-photos": "Photos", "composer.add-camera": "Camera", "composer.add-files": "Files",
+        "composer.tools": "Tools", "composer.more": "More", "composer.presets": "Presets", "composer.plugins": "Plugins",
+        "composer.read-text": "Read text", "composer.extract": "Extract fields", "composer.decide": "Decide about this",
+        "composer.tool-group.device": "On device", "composer.tool-source.device": "Use tools on this device",
+        suggestionEdit: "Edit Presets…", chatContext: "Context",
+        chatMode: "Mode", "\(chatMode).chat": "Chat", "\(chatMode).task": "Task",
+    ]
 }
 
 
@@ -24,6 +34,14 @@ extension XCUIApplication {
     /// Any element with this identifier, whatever its type.
     func element(_ id: String) -> XCUIElement {
         descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    /// A row of an open menu, by its identifier or, on iOS 27, its title. A second line follows the title after a comma.
+    func menuRow(_ id: String) -> XCUIElement {
+        guard let title = UITestIDs.menuTitles[id] else { return element(id) }
+        return descendants(matching: .any).matching(NSPredicate(
+            format: "identifier == %@ OR (identifier == '' AND elementType == %d AND (label == %@ OR label BEGINSWITH %@))",
+            id, Int(XCUIElement.ElementType.button.rawValue), title, title + ",")).firstMatch
     }
 
     /// Launches on demo data, with extra launch arguments.
@@ -63,7 +81,7 @@ extension XCUIApplication {
         let more = buttons[UITestIDs.chatMore]
         guard more.waitForExistence(timeout: 20) else { return false }
         more.tap()
-        let context = element(UITestIDs.chatContext)
+        let context = menuRow(UITestIDs.chatContext)
         guard context.waitForExistence(timeout: 5) else { return false }
         context.tap()
         return element("context.heading").waitForExistence(timeout: 10)
@@ -73,7 +91,7 @@ extension XCUIApplication {
     func openPlusMenu() -> Bool {
         guard buttons["Add"].waitForExistence(timeout: 15) else { return false }
         buttons["Add"].tap()
-        return buttons["composer.add-photos"].waitForExistence(timeout: 5)
+        return menuRow("composer.add-photos").waitForExistence(timeout: 5)
     }
 
     /// Closes an open menu with a tap beside it: left of the chat's menus at the top and above the + menu at the bottom.
@@ -85,8 +103,8 @@ extension XCUIApplication {
     /// Opens + › More, where Presets, Plugins, Read text, Extract fields and Decide about this are.
     func openPlusMore() -> Bool {
         guard openPlusMenu() else { return false }
-        element("composer.more").tap()
-        return element("composer.read-text").waitForExistence(timeout: 5)
+        menuRow("composer.more").tap()
+        return menuRow("composer.read-text").waitForExistence(timeout: 5)
     }
 
     /// Opens the Mode menu of the chat (… › Mode).
@@ -94,16 +112,16 @@ extension XCUIApplication {
         let more = buttons[UITestIDs.chatMore]
         guard more.waitForExistence(timeout: 10) else { return false }
         more.tap()
-        let mode = element(UITestIDs.chatMode)
+        let mode = menuRow(UITestIDs.chatMode)
         guard mode.waitForExistence(timeout: 5) else { return false }
         mode.tap()
-        return element("\(UITestIDs.chatMode).chat").waitForExistence(timeout: 5)
+        return menuRow("\(UITestIDs.chatMode).chat").waitForExistence(timeout: 5)
     }
 
     /// Chooses "Chat" or "Task" in the Mode menu, which closes it.
     func selectMode(_ title: String) -> Bool {
         guard openModeMenu() else { return false }
-        let item = element("\(UITestIDs.chatMode).\(title.lowercased())")
+        let item = menuRow("\(UITestIDs.chatMode).\(title.lowercased())")
         item.tap()
         return item.waitForNonExistence(timeout: 5)
     }
