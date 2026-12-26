@@ -83,7 +83,7 @@ final class PaperTests: XCTestCase {
     func testReadTextInThePlusMenuOpensPaperOnThisDevice() {
         let app = launch()
         XCTAssertTrue(app.openPlusMore(), "+ has More")
-        let item = app.buttons["composer.read-text"]
+        let item = app.menuRow("composer.read-text")
         XCTAssertTrue(item.waitForExistence(timeout: 5), "Read text is in + › More")
         item.tap()
         XCTAssertTrue(app.navigationBars["Paper"].waitForExistence(timeout: 10))

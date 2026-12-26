@@ -29,15 +29,15 @@ final class ChatMenuTests: XCTestCase {
         XCTAssertTrue(app.element(UITestIDs.homeGreeting).waitForExistence(timeout: 20))
         XCTAssertFalse(app.segmentedControls.firstMatch.exists, "the start page has no Chat / Task switch")
         XCTAssertTrue(app.openPlusMenu())
-        XCTAssertTrue(app.element("composer.tools").exists, "a chat in Task mode has its tools in the + menu")
+        XCTAssertTrue(app.menuRow("composer.tools").exists, "a chat in Task mode has its tools in the + menu")
         app.dismissMenu()
         XCTAssertTrue(app.selectMode("Chat"), "More has Mode")
 
         XCTAssertTrue(app.openPlusMenu())
-        XCTAssertFalse(app.element("composer.tools").exists, "a chat in Chat mode has no tools")
+        XCTAssertFalse(app.menuRow("composer.tools").exists, "a chat in Chat mode has no tools")
         app.dismissMenu()
         XCTAssertTrue(app.selectMode("Task"))
         XCTAssertTrue(app.openPlusMenu())
-        XCTAssertTrue(app.element("composer.tools").exists, "Task brings them back")
+        XCTAssertTrue(app.menuRow("composer.tools").exists, "Task brings them back")
     }
 }
