@@ -48,8 +48,9 @@ final class AgentsTests: XCTestCase {
     func testAPressOnTheBotsTabListsTheBotsAndOpensOne() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPad has no tab bar in this layout")
         let app = XCUIApplication.launchedOnDemoData()
+        // A launch lands in a chat, which hides the tab bar.
+        app.revealSidebar(whenVisible: app.tabBars.buttons["Bots"])
         let tab = app.tabBars.buttons["Bots"]
-        XCTAssertTrue(tab.waitForExistence(timeout: 15))
         tab.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["New Bot"].firstMatch.waitForExistence(timeout: 5), "the list opens over the tab")
         let news = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning news")).firstMatch
