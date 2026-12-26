@@ -352,8 +352,14 @@ final class ShellModel {
     }
 
     func openFromSearch(threadID: UUID) {
-        select(threadID: threadID)
+        guard isSearchPresented, hasSettingsTab, agentOfChat(threadID) != nil else {
+            select(threadID: threadID)
+            isSearchPresented = false
+            return
+        }
+        // The chat of a bot is in another tab. On iOS 27 its page came out blank when the search closed in the same turn.
         isSearchPresented = false
+        Task { select(threadID: threadID) }
     }
 
     /// Archiving the open chat from the list must not push a new chat over that list.
