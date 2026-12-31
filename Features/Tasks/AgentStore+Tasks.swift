@@ -230,7 +230,7 @@ extension AgentStore {
         let runs = waitingRuns.filter { $0.agentTaskID == nil && $0.channelRequestID == nil && $0.messageID != nil }
         let tasks = agentTasks().filter { task in
             let state = self.state(of: task, run: self.runs(ofTask: task.id).first, waiting: waiting)
-            return AgentTaskLogic.group(state) == .needsYou
+            return AgentTaskLogic.group(state).needsAttention
         }
         return tasks.count + runs.count
     }

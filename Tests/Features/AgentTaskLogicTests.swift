@@ -40,10 +40,11 @@ struct AgentTaskLogicTests {
         let states: [AgentTaskState] = [.working, .needsApproval, .needsInput, .review, .stopped, .appClosed, .failed, .done]
         #expect(Set(states.map(AgentTaskLogic.title)).count == states.count)
         #expect(states.allSatisfy { !AgentTaskLogic.symbol($0).isEmpty })
-        #expect(states.map(AgentTaskLogic.group) == [.running, .needsYou, .needsYou, .needsYou, .done, .needsYou, .done, .done])
+        #expect(states.map(AgentTaskLogic.group) == [.running, .needsYou, .needsYou, .review, .done, .needsYou, .done, .done])
         #expect(states.filter(AgentTaskLogic.canContinue) == [.stopped, .appClosed, .failed])
         #expect(states.filter(AgentTaskLogic.canStop) == [.working, .needsApproval])
-        #expect(AgentTaskGroup.allCases.map(\.title) == ["Needs You", "Running", "Done"])
+        #expect(AgentTaskGroup.allCases.map(\.title) == ["Ready for review", "Needs input", "Working", "Resolved"])
+        #expect(AgentTaskGroup.allCases.filter(\.needsAttention) == [.review, .needsYou])
     }
 
     @Test func aLineSaysTheStateAndWhatComesNext() {

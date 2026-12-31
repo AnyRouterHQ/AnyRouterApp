@@ -21,22 +21,27 @@ struct ArtifactsSheet: View {
 }
 
 struct ArtifactsScreen: View {
+    private enum Sort: String, CaseIterable { case recent = "Recent", name = "Name" }
+
     /// "Make" in the compact root's Make tab, "Artifacts" in the sheet and on iPad.
     var title = "Artifacts"
 
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
+    @Environment(ShellModel.self) private var shell
     @Environment(\.modelContext) private var context
     @Query(sort: \ArtifactRecord.updatedAt, order: .reverse) private var records: [ArtifactRecord]
     @State private var remote = ArtifactListLogic.RemoteState.loading
     @State private var query = ""
+    @State private var sort: Sort = .recent
     @State private var signInError: String?
     @State private var deleting: ArtifactListItem?
 
     var body: some View {
         let signedIn = app.account.state.isSignedIn
         let items = ArtifactListLogic.items(local: records, remote: ArtifactListLogic.remoteItems(signedIn: signedIn, state: remote))
-        let sections = ArtifactListLogic.sections(items, query: query)
+        let ordered = sort == .recent ? items : items.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        let sections = ArtifactListLogic.sections(ordered, query: query)
         List {
             Section("On this device") {
                 if sections.onDevice.isEmpty {
@@ -59,6 +64,19 @@ struct ArtifactsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("artifacts.list")
         .searchable(text: $query, prompt: "Search artifacts")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Menu {
+                    Picker("Sort", selection: $sort) {
+                        ForEach(Sort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    }
+                    Button("Make something new", systemImage: "plus") { shell.open(.apps) }
+                } label: {
+                    Label("Sort", systemImage: "ellipsis.circle")
+                }
+                .accessibilityIdentifier("artifacts.sort")
+            }
+        }
         .refreshable { await load() }
         .task(id: signedIn) { await load() }
         .task(id: ArtifactListLogic.prefetchIDs(items)) {

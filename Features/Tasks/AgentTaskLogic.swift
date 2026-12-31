@@ -10,15 +10,19 @@ enum AgentTaskState: Equatable, Sendable {
 }
 
 enum AgentTaskGroup: String, CaseIterable, Sendable {
-    case needsYou, running, done
+    case review, needsYou, running, done
 
     var title: String {
         switch self {
-        case .needsYou: "Needs You"
-        case .running: "Running"
-        case .done: "Done"
+        case .review: "Ready for review"
+        case .needsYou: "Needs input"
+        case .running: "Working"
+        case .done: "Resolved"
         }
     }
+
+    /// The two groups the user has to act on, and what the badge of Tasks counts.
+    var needsAttention: Bool { self == .review || self == .needsYou }
 }
 
 /// What the state of a task is read from: its newest reply, and the run that wrote it.
@@ -103,7 +107,8 @@ enum AgentTaskLogic {
 
     static func group(_ state: AgentTaskState) -> AgentTaskGroup {
         switch state {
-        case .needsApproval, .needsInput, .review, .appClosed: .needsYou
+        case .review: .review
+        case .needsApproval, .needsInput, .appClosed: .needsYou
         case .working: .running
         case .stopped, .failed, .done: .done
         }

@@ -57,7 +57,7 @@ struct TaskRow: View {
                 }
                 Text(AgentTaskLogic.line(item))
                     .font(.subheadline)
-                    .foregroundStyle(item.group == .needsYou ? .primary : .secondary)
+                    .foregroundStyle(item.group.needsAttention ? .primary : .secondary)
                     .lineLimit(typeSize.isAccessibilitySize ? 6 : 3)
                 if showsBot, item.title != item.botName { Text(item.botName).font(.footnote).foregroundStyle(.secondary) }
                 if typeSize.isAccessibilitySize { age }

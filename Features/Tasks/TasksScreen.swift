@@ -103,7 +103,7 @@ struct TasksScreen: View {
     private func header(_ section: AgentTaskLogic.Section) -> some View {
         HStack {
             Text(section.group.title)
-            if section.group == .needsYou { Text(section.items.count, format: .number).foregroundStyle(.secondary) }
+            if section.group.needsAttention { Text(section.items.count, format: .number).foregroundStyle(.secondary) }
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
