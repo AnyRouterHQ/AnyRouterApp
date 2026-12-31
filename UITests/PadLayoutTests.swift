@@ -153,10 +153,10 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(back.waitForExistence(timeout: 15), "compact width shows the chat as a page")
         back.tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), "compact width takes the tab bar")
-        XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "the phone's tabs are on screen")
+        XCTAssertTrue(app.tabBars.buttons["Make"].exists, "the phone's tabs are on screen")
         XCTAssertFalse(app.navigationBars["AnyRouter"].exists, "no split view column")
-        app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 8), "the Settings tab opens")
+        app.buttons["topbar.settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 8), "Settings opens from the top bar")
     }
 
     func testChatColumnIsCappedAndCentered() {

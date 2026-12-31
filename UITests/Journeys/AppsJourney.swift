@@ -7,10 +7,15 @@ final class AppsJourney: JourneyCase {
         runPasses { app, _ in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             openSidebar(app)
-            // appsEntry lives in SidebarSupport.swift, which the journeys target does not compile.
-            let row = UIDevice.current.userInterfaceIdiom == .phone ? app.tabBars.buttons["Apps"] : app.buttons["sidebar-apps"]
-            reveal(row, in: app)
-            row.tap()
+            // SidebarSupport.swift is not compiled in the journeys target.
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                app.buttons["topbar.menu"].tap()
+                app.buttons["menu.apps"].tap()
+            } else {
+                let row = app.buttons["sidebar-apps"]
+                reveal(row, in: app)
+                row.tap()
+            }
             XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10), "Apps opens")
             step("apps-list")
             audit(app, "apps")

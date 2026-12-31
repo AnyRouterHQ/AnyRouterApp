@@ -41,7 +41,7 @@ struct VisitTests {
     }
 
     @Test func aVisitOpensAtOnceWhenNothingIsInTheWay() {
-        shell.selectedTab = .settings
+        shell.selectedTab = .make
         shell.isSettingsPresented = true
         opener(FakeWindow()).open(visit)
         #expect(isOpen && !shell.isSettingsPresented)

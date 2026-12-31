@@ -167,7 +167,7 @@ struct AgentsScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 if ChannelsEntry.isShown {
                     Menu {
-                        Button("New Bot", systemImage: RootTab.bots.systemImage, action: onCreate)
+                        Button("New Bot", systemImage: ShellSymbol.bots, action: onCreate)
                             .accessibilityIdentifier("agents.new.bot")
                         Button("New Channel", systemImage: ChannelFormLogic.symbol, action: onCreateChannel)
                             .accessibilityIdentifier("agents.new.channel")
@@ -202,7 +202,7 @@ struct AgentsScreen: View {
 
     private var empty: some View {
         ContentUnavailableView {
-            Label("No bots yet", systemImage: RootTab.bots.systemImage)
+            Label("No bots yet", systemImage: ShellSymbol.bots)
         } description: {
             Text("A bot does one thing for you, such as finding the news you care about every morning.")
         } actions: {

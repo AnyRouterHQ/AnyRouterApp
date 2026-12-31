@@ -38,14 +38,20 @@ struct ChatListScreen: View {
             }
         }
         .navigationTitle("Chats")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(
             text: $query, isPresented: Bindable(shell).isSearchPresented,
             placement: .navigationBarDrawer(displayMode: .always), prompt: "Search chats")
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { shell.isMenuPresented = true } label: { Label("Menu", systemImage: "line.3.horizontal") }
+                    .accessibilityIdentifier("topbar.menu")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button { shell.newChat() } label: { Label("New chat", systemImage: "square.and.pencil") }
                     .accessibilityIdentifier("sidebar.compose")
             }
+            ToolbarItem(placement: .topBarTrailing) { AccountAvatarButton() }
         }
         .threadEditingDialogs($editing)
         .onAppear { now = .now }

@@ -13,9 +13,10 @@ final class SidebarTests: XCTestCase {
         let app = launch()
         let list = app.buttons["sidebar.compose"]
         app.revealSidebar(whenVisible: list)
-        for tab in ["Chats", "Bots", "Apps", "Tasks", "Settings"] {
+        for tab in ["Chat", "Tasks", "Make", "Search"] {
             XCTAssertTrue(app.tabBars.buttons[tab].exists, "the \(tab) tab is in the tab bar")
         }
+        XCTAssertTrue(app.buttons["topbar.menu"].exists, "the root menu is in the top bar")
         XCTAssertTrue(app.searchFields["Search chats"].exists, "the search field is in the list")
     }
 
@@ -27,15 +28,14 @@ final class SidebarTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
     }
 
-    func testOpeningSettingsFromTheTabLeavesNoSheetOnTop() throws {
-        try XCTSkipUnless(isPhone, "the Settings tab is the iPhone path")
+    func testRootMenuListsBotsAppsAndSettings() throws {
+        try XCTSkipUnless(isPhone, "iPad uses the sidebar")
         let app = launch()
-        let entry = app.settingsEntry
-        app.revealSidebar(whenVisible: entry)
-        entry.tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.navigationBars.matching(identifier: "Settings").count, 1, "one Settings page, not a sheet over the tab")
-        XCTAssertTrue(app.tabBars.buttons["Settings"].isHittable, "the tab bar is still the root")
+        app.revealSidebar(whenVisible: app.buttons["topbar.menu"])
+        app.buttons["topbar.menu"].tap()
+        for row in ["menu.bots", "menu.apps", "menu.make", "menu.settings"] {
+            XCTAssertTrue(app.buttons[row].waitForExistence(timeout: 5), "the root menu has \(row)")
+        }
     }
 
     func testNewChatCreatesAThreadOnFirstSend() {

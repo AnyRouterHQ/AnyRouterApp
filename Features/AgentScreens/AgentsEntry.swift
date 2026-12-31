@@ -17,7 +17,7 @@ struct AgentsEntry: View {
         let waiting = app.agents.waitingCountWithChannels
         Button { shell.pick(.area(.bots)) } label: {
             // Words only at accessibility sizes, as the other areas of the sidebar.
-            if typeSize.isAccessibilitySize { Text("Bots") } else { Label("Bots", systemImage: RootTab.bots.systemImage) }
+            if typeSize.isAccessibilitySize { Text("Bots") } else { Label("Bots", systemImage: ShellSymbol.bots) }
         }
         .foregroundStyle(.primary)
         .badge(waiting)

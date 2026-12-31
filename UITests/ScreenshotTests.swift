@@ -109,7 +109,7 @@ final class ScreenshotTests: XCTestCase {
     /// Scrolls the chat list until the whole row is above what floats at its end: the tab bar, or on iPad the gear and New
     /// chat. A row under them takes no tap, and the list builds a row further down only when it is scrolled to.
     private func scrollListTo(_ row: XCUIElement, in app: XCUIApplication) {
-        let floor = app.buttons["Settings"].firstMatch
+        let floor = UIDevice.current.userInterfaceIdiom == .phone ? app.tabBars.firstMatch : app.buttons["Settings"].firstMatch
         let isClear = { row.exists && row.frame.maxY <= floor.frame.minY }
         var tries = 0
         while !isClear() && tries < 8 {
@@ -919,6 +919,7 @@ final class ScreenshotTests: XCTestCase {
 
     private func openApps(_ app: XCUIApplication) {
         showSidebar(app)
+        if UIDevice.current.userInterfaceIdiom == .phone { tapRow(app.buttons["topbar.menu"]) }
         tapRow(app.appsEntry)
         XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["apps-tile-email-triage"].waitForExistence(timeout: 5))

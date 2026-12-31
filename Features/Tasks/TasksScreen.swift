@@ -39,10 +39,15 @@ struct TasksTab: View {
 
 /// What the bots do, and a field to give them more.
 struct TasksScreen: View {
+    /// Like other proactive agent apps: Today's work, or all of it.
+    private enum Scope: String, CaseIterable { case today = "Today", all = "All" }
+
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
     /// Nil shows every bot.
     @State private var filter: String?
+    @State private var scope: Scope = .today
+    @State private var query = ""
     @State private var failure: String?
 
     var body: some View {
@@ -50,7 +55,13 @@ struct TasksScreen: View {
         let bots = store.agents
         // A bot that is deleted meanwhile filters nothing.
         let shownBot = filter.flatMap { id in bots.contains { $0.id == id } ? id : nil }
-        let sections = AgentTaskLogic.sections(store.taskItems, of: shownBot)
+        let needle = ThreadSearchLogic.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        let shown = store.taskItems.filter { item in
+            guard scope == .all || Calendar.current.isDateInToday(item.date) else { return false }
+            guard !needle.isEmpty else { return true }
+            return ThreadSearchLogic.fold("\(item.title) \(item.detail ?? "") \(item.botName)").contains(needle)
+        }
+        let sections = AgentTaskLogic.sections(shown, of: shownBot)
         TimelineView(.everyMinute) { timeline in
             List {
                 ForEach(sections) { section in
@@ -67,12 +78,22 @@ struct TasksScreen: View {
         }
         .overlay { if sections.isEmpty { empty(hasBots: !bots.isEmpty) } }
         .navigationTitle("Tasks")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $query, prompt: "Search tasks")
         .toolbar {
             if bots.count > 1 {
                 ToolbarItem(placement: .primaryAction) { filterMenu(bots, shownBot) }
             }
         }
         .scrollDismissesKeyboard(.interactively)
+        .safeAreaBar(edge: .top, spacing: 8) {
+            Picker("When", selection: $scope) {
+                ForEach(Scope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .accessibilityIdentifier("tasks.scope")
+        }
         .safeAreaBar(edge: .bottom, spacing: 0) {
             if !bots.isEmpty { TaskAddBar(bots: bots, failure: $failure) }
         }

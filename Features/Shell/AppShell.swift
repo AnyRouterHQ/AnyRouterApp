@@ -16,6 +16,7 @@ struct AppShell: View {
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         // Form and page sizes only apply in a regular-width window. On iPhone and in a compact iPad window these are the usual sheets.
+        .sheet(isPresented: Bindable(shell).isMenuPresented) { RootMenu().presentationSizing(.form) }
         .sheet(isPresented: Bindable(shell).isSettingsPresented) { SettingsScreen().presentationSizing(.form) }
         .sheet(isPresented: Bindable(shell).isAgentsPresented) { AgentsSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isAppsPresented) { AppsSheet().presentationSizing(.page) }
@@ -32,7 +33,7 @@ struct AppShell: View {
     /// could run first, forget the time away, and then this restore reopened the old thread.
     private func restoreSelection() {
         shell.agentOfChat = { [context] in Self.agentID(ofChat: $0, in: context) }
-        // Whichever comes first, this or `onChange`: a bot's chat has to know whether there is a Bots tab.
+        // Whichever comes first, this or `onChange`: a bot's chat has to know whether its sheet or the chat area is in use.
         shell.layoutChanged(isRegular: isRegular)
         shell.launched(restoring: storedThreadIfItExists(), backgroundedAt: settings.lastBackgroundedAt,
                        now: .now, delay: settings.newChatDelay)
@@ -90,54 +91,30 @@ private struct PadShell: View {
     }
 }
 
-/// The compact root: tabs, as in Messages and Settings. A chat hides the tab bar and Back returns to the list.
+/// The compact root, in the shape of a proactive agent app: Chat, Tasks, Make and Search along the bottom,
+/// with channels, bots, apps and account in the top menu.
 private struct PhoneShell: View {
     @Environment(ShellModel.self) private var shell
     @Environment(AppState.self) private var app
-    /// Nil shows the gear.
-    @State private var accountIcon: UIImage?
 
     var body: some View {
         TabView(selection: Bindable(shell).selectedTab) {
             Tab(RootTab.chats.title, systemImage: RootTab.chats.systemImage, value: RootTab.chats) { ChatsTab() }
             if AgentsEntry.isShown {
-                Tab(RootTab.bots.title, systemImage: RootTab.bots.systemImage, value: RootTab.bots) { AgentsSheet(isTab: true) }
-                    .badge(app.agents.waitingCountWithChannels)
-            }
-            Tab(RootTab.apps.title, systemImage: RootTab.apps.systemImage, value: RootTab.apps) { AppsSheet(isTab: true) }
-            if AgentsEntry.isShown {
                 Tab(RootTab.tasks.title, systemImage: RootTab.tasks.systemImage, value: RootTab.tasks) { TasksTab() }
                     .badge(app.agents.tasksThatNeedTheUser)
             }
-            Tab(value: RootTab.settings) {
-                SettingsScreen(showsClose: false)
-            } label: {
-                Label {
-                    Text(RootTab.settings.title)
-                } icon: {
-                    if let accountIcon { Image(uiImage: accountIcon) } else { Image(systemName: RootTab.settings.systemImage) }
-                }
-            }
+            Tab(RootTab.make.title, systemImage: RootTab.make.systemImage, value: RootTab.make) { MakeTab() }
+            Tab(RootTab.search.title, systemImage: RootTab.search.systemImage, value: RootTab.search) { SearchTab() }
         }
-        .background { if AgentsEntry.isShown { BotsTabMenuHost() } }
         .onChange(of: shell.sidebarToggleRequest) { shell.toggleChatAndList() }
         .task(id: app.account.state) {
             if app.account.state.isSignedIn, app.account.summary == nil { await app.account.refreshSummary() }
         }
-        .task(id: icon) { await drawAccountIcon() }
-    }
-
-    private var icon: AccountTabIconLogic.Icon { AccountTabIconLogic.icon(app.account.state, app.account.summary) }
-
-    private func drawAccountIcon() async {
-        guard case .person(let initials, let picture) = icon else { return accountIcon = nil }
-        accountIcon = AccountTabIcon.initials(initials)
-        guard let picture, let image = await AccountTabIcon.picture(picture), !Task.isCancelled else { return }
-        accountIcon = image
     }
 }
 
-/// The pages of the Chats tab: Archived chats over the list, and a chat over either.
+/// The pages of the Chat tab: Archived chats over the list, and a chat over either.
 enum ChatRoute: Hashable { case archived, chat }
 
 private struct ChatsTab: View {
@@ -163,6 +140,13 @@ private struct ChatsTab: View {
                     }
                 }
         }
+    }
+}
+
+/// The Make tab: everything the chats and bots made, on this device and on AnyRouter.
+private struct MakeTab: View {
+    var body: some View {
+        NavigationStack { ArtifactsScreen(title: "Make") }
     }
 }
 

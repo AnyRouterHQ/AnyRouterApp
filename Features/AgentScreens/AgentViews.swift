@@ -22,7 +22,7 @@ struct AgentIcon: View {
 
     /// A name this iOS version does not have (typed on another device) shows the default one.
     private var symbol: String {
-        guard let icon, icon != AgentFormLogic.defaultSymbol, UIImage(systemName: icon) != nil else { return RootTab.bots.systemImage }
+        guard let icon, icon != AgentFormLogic.defaultSymbol, UIImage(systemName: icon) != nil else { return ShellSymbol.bots }
         return icon
     }
 

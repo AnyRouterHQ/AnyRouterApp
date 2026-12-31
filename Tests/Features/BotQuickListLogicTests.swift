@@ -25,6 +25,6 @@ struct BotQuickListLogicTests {
 
     /// A name that iOS does not have would leave the tab without a picture.
     @Test func theBotSymbolExists() {
-        #expect(UIImage(systemName: RootTab.bots.systemImage) != nil)
+        #expect(UIImage(systemName: ShellSymbol.bots) != nil)
     }
 }

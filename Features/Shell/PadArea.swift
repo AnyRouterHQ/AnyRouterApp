@@ -1,24 +1,25 @@
 import Foundation
 
-/// The areas an iPad window shows beside its sidebar, in place of the chat. On iPhone they are tabs, and Artifacts is a row
-/// of Apps.
+/// The areas an iPad window shows beside its sidebar, in place of the chat. On iPhone they are in the root menu,
+/// except Tasks and Make (Artifacts), which are tabs.
 enum PadArea: Hashable, Sendable {
     case bots, tasks, apps, artifacts
 
     init?(tab: RootTab) {
         switch tab {
-        case .bots: self = .bots
         case .tasks: self = .tasks
-        case .apps: self = .apps
-        case .chats, .settings: return nil
+        case .make: self = .artifacts
+        case .chats, .search: return nil
         }
     }
 
+    /// The compact tab that takes over when a wide window gets narrow. Bots and Apps have no tab there,
+    /// so the sheet that was beside the sidebar stays open over the chat.
     var tab: RootTab {
         switch self {
-        case .bots: .bots
+        case .bots, .apps: .chats
         case .tasks: .tasks
-        case .apps, .artifacts: .apps
+        case .artifacts: .make
         }
     }
 }

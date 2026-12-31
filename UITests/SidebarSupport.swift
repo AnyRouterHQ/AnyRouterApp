@@ -7,14 +7,21 @@ extension XCUIApplication {
         buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "sidebar")).firstMatch
     }
 
-    /// Where Apps is opened. iPhone: the Apps tab. iPad: the sidebar row.
+    /// Where Apps is opened. iPhone: the root menu. iPad: the sidebar row.
     var appsEntry: XCUIElement {
-        UIDevice.current.userInterfaceIdiom == .phone ? tabBars.buttons["Apps"] : buttons["sidebar-apps"]
+        UIDevice.current.userInterfaceIdiom == .phone ? buttons["menu.apps"] : buttons["sidebar-apps"]
     }
 
-    /// Where Settings is opened. iPhone: the Settings tab. iPad: the account at the bottom of the sidebar.
+    /// Where Settings is opened. iPhone: the account in the top bar. iPad: the account at the bottom of the sidebar.
     var settingsEntry: XCUIElement {
-        UIDevice.current.userInterfaceIdiom == .phone ? tabBars.buttons["Settings"] : buttons["sidebar.settings"]
+        UIDevice.current.userInterfaceIdiom == .phone ? buttons["topbar.settings"] : buttons["sidebar.settings"]
+    }
+
+    /// Opens the top-left root menu on iPhone.
+    func openRootMenu() {
+        let menu = buttons["topbar.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10), "the root menu is on screen")
+        menu.tap()
     }
 
     /// Whether the thread list is on screen. iPhone: the Chats tab shows the list, with its compose button. iPad: the
@@ -31,10 +38,20 @@ extension XCUIApplication {
     /// landscape and tucked away in portrait, so it may need the toolbar toggle. `visible` is something only the sidebar
     /// shows; it is awaited once the sidebar reports open.
     func revealSidebar(whenVisible visible: XCUIElement) {
+        if visible.identifier.hasPrefix("menu.") {
+            if !visible.isHittable { openRootMenu() }
+            XCTAssertTrue(visible.waitForExistence(timeout: 5), "the menu did not show what the test needs")
+            return
+        }
         if sidebarIsOpen, visible.exists { return }
         if !sidebarIsOpen {
             if navigationBars.buttons["Chats"].waitForExistence(timeout: 3) {
                 navigationBars.buttons["Chats"].tap()
+            } else if tabBars.buttons["Chat"].exists, !tabBars.buttons["Chat"].isSelected {
+                tabBars.buttons["Chat"].tap()
+                if navigationBars.buttons["Chats"].waitForExistence(timeout: 3) {
+                    navigationBars.buttons["Chats"].tap()
+                }
             } else {
                 XCTAssertTrue(sidebarToggle.waitForExistence(timeout: 10), "no way to open the sidebar")
                 sidebarToggle.tap()

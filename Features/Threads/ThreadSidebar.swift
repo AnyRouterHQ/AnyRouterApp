@@ -71,7 +71,7 @@ struct ThreadSidebar: View {
         Section {
             if AgentsEntry.isShown { AgentsEntry().tag(SidebarItem.area(.bots)) }
             if AgentsEntry.isShown { TasksEntry().tag(SidebarItem.area(.tasks)) }
-            area(.apps, "Apps", symbol: RootTab.apps.systemImage, id: "sidebar-apps")
+            area(.apps, "Apps", symbol: ShellSymbol.apps, id: "sidebar-apps")
             area(.artifacts, "Artifacts", symbol: "square.stack.3d.up", id: "sidebar-artifacts")
         }
     }

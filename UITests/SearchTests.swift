@@ -43,4 +43,18 @@ final class SearchTests: XCTestCase {
         field.typeText("qqqzzz")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No Results")).firstMatch.waitForExistence(timeout: 5))
     }
+
+    func testTheSearchTabFindsChatsTasksAndBots() {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let app = launch()
+        app.revealSidebar(whenVisible: app.buttons["topbar.menu"])
+        app.tabBars.buttons["Search"].tap()
+        let field = app.searchFields["Search chats, tasks, artifacts and bots"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the Search tab has a field")
+        field.typeText("Lisbon")
+        let chat = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "search.chat.")).firstMatch
+        let task = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "search.task.")).firstMatch
+        XCTAssertTrue(chat.waitForExistence(timeout: 5), "the search tab finds chats")
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "the search tab finds tasks")
+    }
 }

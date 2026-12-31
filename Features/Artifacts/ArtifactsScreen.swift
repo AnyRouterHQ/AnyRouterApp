@@ -21,6 +21,9 @@ struct ArtifactsSheet: View {
 }
 
 struct ArtifactsScreen: View {
+    /// "Make" in the compact root's Make tab, "Artifacts" in the sheet and on iPad.
+    var title = "Artifacts"
+
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var context
@@ -52,8 +55,9 @@ struct ArtifactsScreen: View {
             }
         }
         .readableList()
-        .navigationTitle("Artifacts")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("artifacts.list")
         .searchable(text: $query, prompt: "Search artifacts")
         .refreshable { await load() }
         .task(id: signedIn) { await load() }

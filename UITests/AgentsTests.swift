@@ -2,11 +2,18 @@ import UIKit
 import XCTest
 
 extension XCUIApplication {
-    /// iPhone: the Bots tab. iPad: the row above Apps in the sidebar.
+    /// iPhone: the Bots row of the root menu. iPad: the row above Apps in the sidebar.
     func showAgents() {
-        let entry = UIDevice.current.userInterfaceIdiom == .phone ? tabBars.buttons["Bots"] : buttons["sidebar-agents"]
-        revealSidebar(whenVisible: entry)
-        entry.tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            openRootMenu()
+            let entry = buttons["menu.bots"]
+            XCTAssertTrue(entry.waitForExistence(timeout: 10), "the menu lists Bots")
+            entry.tap()
+        } else {
+            let entry = buttons["sidebar-agents"]
+            revealSidebar(whenVisible: entry)
+            entry.tap()
+        }
         XCTAssertTrue(navigationBars["Bots"].waitForExistence(timeout: 10), "Bots opens")
     }
 
@@ -45,14 +52,14 @@ final class AgentsTests: XCTestCase {
         return element
     }
 
-    func testAPressOnTheBotsTabListsTheBotsAndOpensOne() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPad has no tab bar in this layout")
+    func testAPressOnTheBotsMenuRowListsTheBotsAndOpensOne() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPad has the quick list on the sidebar row")
         let app = XCUIApplication.launchedOnDemoData()
-        // A launch lands in a chat, which hides the tab bar.
-        app.revealSidebar(whenVisible: app.tabBars.buttons["Bots"])
-        let tab = app.tabBars.buttons["Bots"]
-        tab.press(forDuration: 1.2)
-        XCTAssertTrue(app.buttons["New Bot"].firstMatch.waitForExistence(timeout: 5), "the list opens over the tab")
+        app.openRootMenu()
+        let row = app.buttons["menu.bots"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the menu lists Bots")
+        row.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["New Bot"].firstMatch.waitForExistence(timeout: 5), "the quick list opens")
         let news = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning news")).firstMatch
         XCTAssertTrue(news.exists, "it lists the bots")
         news.tap()

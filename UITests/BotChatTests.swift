@@ -29,9 +29,10 @@ final class BotChatTests: XCTestCase {
             app.navigationBars.buttons["BackButton"].firstMatch.tap()
             XCTAssertTrue(app.navigationBars["Bots"].waitForExistence(timeout: 5))
         }
-        app.tabBars.buttons["Chats"].tap()
+        app.tabBars.buttons["Chat"].tap()
         XCTAssertTrue(app.navigationBars["Chats"].waitForExistence(timeout: 10))
-        app.tabBars.buttons["Bots"].press(forDuration: 1.2)
+        app.openRootMenu()
+        app.buttons["menu.bots"].press(forDuration: 1.2)
         let news = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning news")).firstMatch
         XCTAssertTrue(news.waitForExistence(timeout: 5), "the list opens over the tab")
         news.tap()
@@ -46,7 +47,7 @@ final class BotChatTests: XCTestCase {
         XCTAssertTrue(app.element("chat.bot").waitForExistence(timeout: 10), "the chat is made on the first visit")
         app.navigationBars.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Bots"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Chats"].tap()
+        app.tabBars.buttons["Chat"].tap()
         XCTAssertTrue(app.navigationBars["Chats"].waitForExistence(timeout: 10))
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Morning news")).firstMatch
         XCTAssertFalse(row.waitForExistence(timeout: 2), "the Bots tab lists it already")
