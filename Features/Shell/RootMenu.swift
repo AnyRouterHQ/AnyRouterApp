@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// The top-left menu of the compact root, in the shape of a proactive agent app's channel panel:
@@ -5,22 +6,29 @@ import SwiftUI
 struct RootMenu: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
+    @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
     @State private var failure: String?
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
+                    // Everything is the latest chat, not one endless thread; with no chat yet it is a new one.
+                    Button {
+                        if let latest = ThreadListLogic.latestChat(from: threads) {
+                            shell.isMenuPresented = false
+                            shell.selectedTab = .chats
+                            shell.select(threadID: latest.id)
+                        } else {
+                            shell.newChat()
+                        }
+                    } label: {
+                        Label("Everything", systemImage: ShellSymbol.everything)
+                    }
+                    .accessibilityHint("Ask anything, any model. Opens your latest chat.")
+                    .accessibilityIdentifier("menu.everything")
                     Button { shell.newChat() } label: { Label("New chat", systemImage: "square.and.pencil") }
                         .accessibilityIdentifier("menu.new-chat")
-                    Button {
-                        shell.isMenuPresented = false
-                        shell.selectedTab = .chats
-                        shell.isChatOpen = false
-                    } label: {
-                        Label("All chats", systemImage: ShellSymbol.chat)
-                    }
-                    .accessibilityIdentifier("menu.chats")
                 }
                 if ChannelsEntry.isShown, !app.agents.channels.isEmpty {
                     Section("Channels") {
@@ -31,6 +39,26 @@ struct RootMenu: View {
                             .accessibilityIdentifier("menu.channel.\(channel.id)")
                         }
                     }
+                }
+                Section("Chats") {
+                    ForEach(ThreadListLogic.menuChats(from: threads)) { thread in
+                        Button {
+                            shell.isMenuPresented = false
+                            shell.selectedTab = .chats
+                            shell.select(threadID: thread.id)
+                        } label: {
+                            Text(thread.title).lineLimit(1)
+                        }
+                        .accessibilityIdentifier("menu.chat.\(thread.id)")
+                    }
+                    Button {
+                        shell.isMenuPresented = false
+                        shell.selectedTab = .chats
+                        shell.isChatOpen = false
+                    } label: {
+                        Label("All chats and archive", systemImage: ShellSymbol.chat)
+                    }
+                    .accessibilityIdentifier("menu.chats")
                 }
                 Section("Your work") {
                     if AgentsEntry.isShown {

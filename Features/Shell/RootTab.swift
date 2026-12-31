@@ -3,6 +3,7 @@ import Foundation
 /// The symbols of the places that used to be tabs and now live in the root menu or the iPad sidebar.
 enum ShellSymbol {
     static let chat = "bubble.left.and.bubble.right"
+    static let everything = "bubbles.and.sparkles"
     static let tasks = "checklist"
     static let make = "sparkles"
     static let search = "magnifyingglass"

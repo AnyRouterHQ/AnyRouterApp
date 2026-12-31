@@ -141,4 +141,19 @@ struct ThreadListLogicTests {
         #expect(Set(groups.map(\.id)).count == groups.count, "the list draws each header once")
         #expect(ThreadListLogic.dateGroups(of: [], now: day(calendar, 10), calendar: calendar).isEmpty)
     }
+
+    @Test func everythingOpensTheNewestChatThatIsNotABotsOrArchived() throws {
+        let c = try makeContext()
+        let old = thread(c, "old", age: 300)
+        let pinned = thread(c, "pinned", pinned: true, age: 200)
+        let bot = thread(c, "bot", age: 10)
+        bot.agentID = "bot-1"
+        let archived = thread(c, "archived", age: 20)
+        archived.isArchived = true
+        let all = [old, pinned, bot, archived]
+        #expect(ThreadListLogic.latestChat(from: all)?.title == "pinned")
+        #expect(ThreadListLogic.menuChats(from: all, limit: 1).map(\.title) == ["pinned"])
+        #expect(ThreadListLogic.menuChats(from: all).map(\.title) == ["pinned", "old"])
+        #expect(ThreadListLogic.latestChat(from: []) == nil)
+    }
 }

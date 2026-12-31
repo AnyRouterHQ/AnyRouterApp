@@ -14,6 +14,18 @@ enum ThreadListLogic {
         return Sections(pinned: sorted.filter(\.isPinned), recent: sorted.filter { !$0.isPinned })
     }
 
+    /// The newest chat the menu's "Everything" opens: not a bot's, not archived, pinned or not.
+    static func latestChat(from threads: [ThreadRecord]) -> ThreadRecord? {
+        let all = sections(from: threads, includesBots: false)
+        return (all.pinned + all.recent).max { $0.updatedAt < $1.updatedAt }
+    }
+
+    /// The few chats the menu lists under Everything: the newest unpinned and pinned alike, newest first.
+    static func menuChats(from threads: [ThreadRecord], limit: Int = 3) -> [ThreadRecord] {
+        let all = sections(from: threads, includesBots: false)
+        return Array((all.pinned + all.recent).sorted { $0.updatedAt > $1.updatedAt }.prefix(limit))
+    }
+
     /// Chats under one date header.
     struct DateGroup: Identifiable {
         let title: String
