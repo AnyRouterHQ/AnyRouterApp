@@ -56,6 +56,8 @@ struct SettingsLogicTests {
         #expect(names.contains("Clerk iOS SDK"))
         #expect(names.contains("Nuke"))
         #expect(names.contains("PhoneNumberKit"))
+        #expect(names.contains("tinyasr"))
+        #expect(names.contains("Silero VAD"))
         #expect(LicenseNotice.all.allSatisfy { !$0.copyright.isEmpty && !$0.license.isEmpty })
     }
 

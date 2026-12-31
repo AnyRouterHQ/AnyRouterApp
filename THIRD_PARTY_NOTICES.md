@@ -34,6 +34,10 @@ Tokenizers come from swift-transformers (https://github.com/huggingface/swift-tr
 
 Speech to text with a downloaded Whisper model uses WhisperKit from argmax-oss-swift (https://github.com/argmaxinc/argmax-oss-swift), MIT License, Copyright (c) 2024 argmax, inc. The Whisper models are OpenAI's (https://github.com/openai/whisper), MIT License, converted to Core ML by argmax (https://huggingface.co/argmaxinc/whisperkit-coreml).
 
+## tinyasr
+
+Speech to text with a downloaded TinyASR language pack uses tinyasr (https://github.com/dkaraush/tinyasr), Telegram's on-device speech recognition library, Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). It is built from a pinned commit by `scripts/tinyasr-build.sh`. The language packs (https://huggingface.co/TelegramMessenger/TinyASR), Apache License 2.0, are downloaded on request and not bundled; they were trained mainly on YODAS v3 (ESPnet, CC BY 3.0, https://huggingface.co/datasets/espnet/yodas3). Each pack comes with Silero VAD (https://github.com/snakers4/silero-vad), MIT License, Copyright (c) 2020-present Silero Team.
+
 ## TTSKit and Qwen3-TTS
 
 Spoken replies with a downloaded neural voice use TTSKit from argmax-oss-swift (https://github.com/argmaxinc/argmax-oss-swift), MIT License, Copyright (c) 2024 argmax, inc. The voices are Qwen3-TTS-12Hz-0.6B-CustomVoice (https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice) from the Qwen team, Apache License 2.0, converted to Core ML by argmax (https://huggingface.co/argmaxinc/ttskit-coreml). The tokenizer files come from Qwen/Qwen3-0.6B (https://huggingface.co/Qwen/Qwen3-0.6B), Apache License 2.0.

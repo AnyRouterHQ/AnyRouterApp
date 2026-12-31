@@ -10,6 +10,7 @@ struct VoiceModelsScreen: View {
     var body: some View {
         List {
             modelSection(.stt, title: "Speech to text", footer: VoiceModelsRules.speechFooter)
+            tinyASRSection
             dictationSection
             modelSection(.tts, title: "Text to speech", footer: VoiceModelsRules.voiceFooter)
             speakingSection
@@ -24,13 +25,42 @@ struct VoiceModelsScreen: View {
     private func modelSection(_ kind: VoiceModelKind, title: String, footer: String) -> some View {
         let recommended = hub.recommended(kind)
         return Section {
-            ForEach(hub.models(kind)) { model in
+            ForEach(hub.models(kind).filter { $0.engine != .tinyASR }) { model in
                 VoiceModelRow(model: model, hub: hub, wanted: wanted, isRecommended: model.id == recommended?.id)
             }
         } header: {
             Text(title)
         } footer: {
             Text(footer)
+        }
+    }
+
+    /// The tinyasr packs for the person's languages, and the ones they have. The rest are a page away: there is one
+    /// per language group.
+    private var tinyASRSection: some View {
+        let recommended = hub.recommended(.stt)
+        let packs = hub.models(.stt).filter { $0.engine == .tinyASR }
+        let shown = VoiceModelsRules.shownPacks(packs, wanted: wanted) {
+            hub.isSelected($0) || hub.downloader.state(for: $0) != .notInstalled
+        }
+        return Section {
+            ForEach(shown) { model in
+                VoiceModelRow(model: model, hub: hub, wanted: wanted, isRecommended: model.id == recommended?.id)
+            }
+            NavigationLink("All language packs") {
+                List(packs) { model in
+                    VoiceModelRow(model: model, hub: hub, wanted: wanted, isRecommended: false)
+                }
+                .listStyle(.insetGrouped)
+                .navigationTitle("TinyASR")
+                .navigationBarTitleDisplayMode(.inline)
+                .accessibilityIdentifier("voice.tinyasr.list")
+            }
+            .accessibilityIdentifier("voice.tinyasr.all")
+        } header: {
+            Text("TinyASR")
+        } footer: {
+            Text(VoiceModelsRules.tinyASRFooter)
         }
     }
 

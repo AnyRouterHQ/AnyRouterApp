@@ -42,6 +42,9 @@ Controls/Info.plist
 Share/Info.plist
 Share/AnyRouterShare.entitlements
 
+# Built by scripts/tinyasr-build.sh
+Packages/TinyASRBinary/CTinyASR.xcframework/
+
 .venv/
 __pycache__/
 

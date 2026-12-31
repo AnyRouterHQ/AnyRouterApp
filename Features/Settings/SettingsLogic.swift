@@ -112,6 +112,18 @@ struct LicenseNotice: Identifiable, Equatable {
             url: "https://github.com/ggml-org/llama.cpp"
         ),
         LicenseNotice(
+            name: "tinyasr",
+            copyright: ["Telegram Messenger and the tinyasr authors"],
+            license: "Apache License 2.0 (code and speech models). Models trained mainly on YODAS v3 (ESPnet, CC BY 3.0).",
+            url: "https://github.com/dkaraush/tinyasr"
+        ),
+        LicenseNotice(
+            name: "Silero VAD",
+            copyright: ["Copyright (c) 2020-present Silero Team"],
+            license: "MIT License",
+            url: "https://github.com/snakers4/silero-vad"
+        ),
+        LicenseNotice(
             name: "lobe-icons",
             copyright: ["Copyright (c) 2023 LobeHub"],
             license: "MIT License. Logos are trademarks of their owners.",
