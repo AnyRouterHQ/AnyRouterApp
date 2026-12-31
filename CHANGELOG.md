@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.24](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.23...v0.1.24) (2026-12-31)
+
+
+### Features
+
+* **ui:** add Everything and recent chats to the root menu ([#109](https://github.com/AnyRouterHQ/AnyRouterApp/issues/109)) ([8d145b8](https://github.com/AnyRouterHQ/AnyRouterApp/commit/8d145b8d5394c708dc176d74ca32f04fafcaed64))
+* **ui:** give Tasks and Make the status groups, search and sort of a proactive agent app ([#109](https://github.com/AnyRouterHQ/AnyRouterApp/issues/109)) ([9a0a2d4](https://github.com/AnyRouterHQ/AnyRouterApp/commit/9a0a2d4c44e86b78b244d11c6c832c13416cd5be))
+
+
+### Bug Fixes
+
+* **ui:** align shell state with the new tabs, menu and search ([34a269a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/34a269ac9cecedac9865cab7232bd02d5130f38f))
+* **ui:** defer sheets after the root menu closes and wire Search tab focus ([d9c3911](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d9c3911cc18a0413820584729bc08e2689a57cbd))
+* **ui:** use a typed closure for unified search matching ([5f95663](https://github.com/AnyRouterHQ/AnyRouterApp/commit/5f956637b3e41f650e8722da1f560850918bceae))
+
+
+### Refactoring
+
+* **ui:** reshape the compact root into Chat, Tasks, Make and Search ([#109](https://github.com/AnyRouterHQ/AnyRouterApp/issues/109), [#117](https://github.com/AnyRouterHQ/AnyRouterApp/issues/117)) ([d4571d3](https://github.com/AnyRouterHQ/AnyRouterApp/commit/d4571d3e104e4fbd1eb8303c2a82eb40983d09c4))
+
 ## [0.1.23](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.22...v0.1.23) (2026-12-31)
 
 
