@@ -20,11 +20,13 @@ enum SearchTabLogic {
     ) -> Results {
         let needle = ThreadSearchLogic.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !needle.isEmpty else { return Results() }
-        let hits = (text: String?) -> Bool { $0.map { ThreadSearchLogic.fold($0).contains(needle) } ?? false }
+        let matches: (String?) -> Bool = { text in
+            text.map { ThreadSearchLogic.fold($0).contains(needle) } ?? false
+        }
         return Results(
             chats: chats.map(\.thread.id),
-            tasks: tasks.filter { hits($0.title) || hits($0.detail) || hits($0.botName) }.map(\.id),
-            artifacts: artifacts.filter { hits($0.title) }.map(\.id),
-            bots: bots.filter { hits($0.name) }.map(\.id))
+            tasks: tasks.filter { matches($0.title) || matches($0.detail) || matches($0.botName) }.map(\.id),
+            artifacts: artifacts.filter { matches($0.title) }.map(\.id),
+            bots: bots.filter { matches($0.name) }.map(\.id))
     }
 }
