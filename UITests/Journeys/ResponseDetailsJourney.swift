@@ -33,7 +33,7 @@ final class ResponseDetailsJourney: JourneyCase {
         if close.waitForExistence(timeout: 3) {
             close.tap()
         } else {
-            app.tabBars.buttons["Chats"].tap()
+            app.tabBars.buttons["Chat"].tap()
             let chatRow = app.collectionViews.staticTexts.matching(
                 NSPredicate(format: "label == %@ OR label BEGINSWITH %@", chat, "This is a demo reply")).firstMatch
             XCTAssertTrue(chatRow.waitForExistence(timeout: 10), "the chat is listed")

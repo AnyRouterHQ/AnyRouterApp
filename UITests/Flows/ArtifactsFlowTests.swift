@@ -156,7 +156,7 @@ final class ArtifactsFlowTests: XCTestCase {
         let confirm = app.alerts.buttons["Delete from This Device"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "deleting files asks first")
         confirm.tap()
-        XCTAssertTrue(app.navigationBars["Artifacts"].waitForExistence(timeout: 5), "back on the list")
+        XCTAssertTrue(app.navigationBars[UIDevice.current.userInterfaceIdiom == .phone ? "Make" : "Artifacts"].waitForExistence(timeout: 5), "back on the list")
         XCTAssertTrue(app.element(notesRow).waitForNonExistence(timeout: 5), "the artifact is gone")
     }
 
