@@ -244,8 +244,9 @@ final class ShellModel {
         if isRegular {
             let showsBotChat = isAgentsPresented && agentPath.contains(where: \.isChat)
             padArea = showsBotChat ? nil : PadArea(tab: selectedTab)
-            if padArea == nil, routeSheet == .agents { padArea = .bots }
-            if padArea == nil, routeSheet == .apps { padArea = .apps }
+            if !showsBotChat, padArea == nil, routeSheet == .agents { padArea = .bots }
+            if !showsBotChat, padArea == nil, routeSheet == .apps { padArea = .apps }
+            routeSheet = nil
             selectedTab = .chats
             leaveBotChat()
         } else {
@@ -291,7 +292,8 @@ final class ShellModel {
     /// The keyboard command that chooses a model. The picker hangs on the chat, so a chat that is not shown comes back
     /// first and presents the picker when it is on screen. Under a sheet there is nothing to hang it on.
     func chooseModel() {
-        guard routeSheet == nil, !isSettingsPresented else { return }
+        guard !isSettingsPresented,
+              routeSheet == nil || (routeSheet == .agents && agentPath.last?.isChat == true) else { return }
         if isChatShown {
             isModelPickerPresented = true
         } else {
@@ -334,6 +336,7 @@ final class ShellModel {
         leaveBotChat()
         routeSheet = nil
         isMenuPresented = false
+        isChatOpen = false
         selectedTab = .search
         isSearchPresented = true
     }

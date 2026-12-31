@@ -33,7 +33,7 @@ struct OpenAppsTests {
 
         shell.layoutChanged(isRegular: false)
         shell.setAppsPath([.paper])
-        #expect(shell.openApps.path == [.paper], "the Apps tab of a compact window always writes")
+        #expect(shell.openApps.path.isEmpty, "a compact Apps sheet keeps its own stack")
     }
 
     @Test func eachOpeningStartsNewAndLeavesTheOtherAppAlone() {
