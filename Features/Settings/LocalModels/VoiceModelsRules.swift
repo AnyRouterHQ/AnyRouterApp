@@ -13,6 +13,12 @@ enum VoiceModelsRules {
     }
 
     static let speechFooter = "Dictation uses the System engine unless you pick a model here. With a Whisper model the language is found from the audio itself; with the System engine AnyRouter tries your device languages and English, so pick a language in the composer if it guesses wrong."
+    static let tinyASRFooter = "Telegram's small speech models. They run on this device and show words as you speak. A pack hears only its own languages and does not detect them: with Detect it uses your device language, so pick the language in the composer if that is wrong."
+
+    static func shownPacks(_ packs: [VoiceModel], wanted: [VoiceLanguage], isKept: (VoiceModel) -> Bool) -> [VoiceModel] {
+        packs.filter { pack in isKept(pack) || wanted.contains { pack.supports($0) } }
+    }
+
     static let voiceFooter = "A model reads only the languages it lists; every other language uses the System voice. Better System voices are in Settings, Accessibility, Spoken Content, Voices."
 
     static func row(

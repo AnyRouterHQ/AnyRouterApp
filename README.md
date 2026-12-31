@@ -63,6 +63,7 @@ TestFlight. Setup and install steps are in [docs/testflight.md](./docs/testfligh
 ```bash
 # Xcode 26 required
 brew install xcodegen
+# tinyasr is built from source by scripts/tinyasr-build.sh, which needs rustup (https://rustup.rs)
 xcodegen generate
 open AnyRouter.xcodeproj
 ```

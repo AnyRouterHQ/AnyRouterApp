@@ -22,7 +22,8 @@ enum VoiceRouting {
         }
         guard installed.contains(model.id) else { return .system(.notInstalled) }
         guard let language else {
-            return model.detectsLanguage ? .model(model) : .system(.cannotDetectLanguage)
+            // tinyasr never guesses the language; its engine takes one from the request's candidates.
+            return model.detectsLanguage || model.engine == .tinyASR ? .model(model) : .system(.cannotDetectLanguage)
         }
         guard model.supports(language) else { return .system(.languageNotCovered(language)) }
         guard !model.isWeak(for: language) else { return .system(.weakForLanguage(language)) }

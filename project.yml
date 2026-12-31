@@ -4,6 +4,8 @@ options:
   deploymentTarget:
     iOS: "26.0"
   createIntermediateGroups: true
+  # tinyasr is built from source at a pinned commit (needs rustup). A build of that commit is reused.
+  preGenCommand: scripts/tinyasr-build.sh
   generateEmptyDirectories: false
 configFiles:
   Debug: Config/Base.xcconfig
@@ -22,6 +24,9 @@ settings:
       ENABLE_TESTABILITY: NO
 # Add SPM packages here (lane B/C). Say so in the PR.
 packages:
+  # tinyasr speech to text (Apache-2.0), an optional dictation engine. See scripts/tinyasr-build.sh.
+  TinyASRBinary:
+    path: Packages/TinyASRBinary
   MarkdownUI:
     url: https://github.com/gonzalezreal/swift-markdown-ui
     from: 2.4.1
@@ -105,6 +110,8 @@ targets:
         product: MarkdownUI
       - package: LlamaBinary
         product: llama
+      - package: TinyASRBinary
+        product: CTinyASR
       - package: mlx-swift-lm
         product: MLXLLM
       - package: mlx-swift-lm

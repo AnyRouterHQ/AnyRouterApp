@@ -3,7 +3,7 @@
 
 Each downloadable voice model is a folder of files. This script pins the repo revision and writes every file with
 its absolute URL, size and sha256 (the LFS oid), so the app downloads exactly these bytes and verifies them.
-Run: python3 -I scripts/voice-catalog-add.py [whisper] [ttskit]   (needs network). With no argument it rewrites every
+Run: python3 -I scripts/voice-catalog-add.py [whisper] [ttskit] [tinyasr]   (needs network). With no argument it rewrites every
 group; with names it rewrites only those groups and keeps the other entries as they are. A group follows the head of
 its Hugging Face repo, so rewrite only the one you are changing: the others stay on their pinned commit.
 """
@@ -164,8 +164,69 @@ def whisper_entries():
     return entries
 
 
+# tinyasr (https://huggingface.co/TelegramMessenger/TinyASR): one gzipped model per language group, plus the Silero VAD
+# that every group loads with it. The languages are the codes inside each file (TinyASRLanguages maps them in the app).
+TINYASR_REPO = "TelegramMessenger/TinyASR"
+TINYASR_VAD = "silero_vad.onnx.gz"
+TINYASR_PACKS = [
+    ("en-es-it-pt", "en es it pt"), ("en-ru-uk", "en ru uk"), ("fr-de", "fr de"), ("zh", "zh"), ("hi-mr-ur", "hi mr ur"),
+    ("ar", "ar"), ("vi", "vi"), ("ja", "ja"), ("ko", "ko"), ("yue", "yue"), ("id-ms", "id ms"), ("th-lo", "th lo"),
+    ("tr-az", "tr az"), ("pl-cs-sk", "pl cs sk"), ("nl-sv-no-da-is-af", "nl sv nb nn da is af"), ("bn", "bn"),
+    ("gu-bn-pa-si-or-as", "gu bn pa si or as"), ("ta-te-kn-ml", "ta te kn ml"), ("am", "am"), ("be", "be"),
+    ("bg-sr-hr-bs-sl-mk", "bg sr hr bs sl mk"), ("el", "el"), ("en-fa", "en fa"), ("en-km", "en km"), ("fa", "fa"),
+    ("he", "he"), ("hu-fi-et", "hu fi et"), ("ka-hy", "ka hy"), ("kk-ky", "kk ky"), ("ku", "ku"), ("lt-lv", "lt lv"),
+    ("mn", "mn"), ("my", "my"), ("ro-sq", "ro sq"), ("tg", "tg"), ("tk", "tk"), ("tt-ba", "tt ba"), ("uz", "en uz"),
+]
+LANGUAGE_NAMES = dict(pair.split(":") for pair in (
+    "af:Afrikaans am:Amharic ar:Arabic as:Assamese az:Azerbaijani ba:Bashkir be:Belarusian bg:Bulgarian bn:Bengali "
+    "bs:Bosnian cs:Czech da:Danish de:German el:Greek en:English es:Spanish et:Estonian fa:Persian fi:Finnish "
+    "fr:French gu:Gujarati he:Hebrew hi:Hindi hr:Croatian hu:Hungarian hy:Armenian id:Indonesian is:Icelandic "
+    "it:Italian ja:Japanese ka:Georgian kk:Kazakh km:Khmer kn:Kannada ko:Korean ku:Kurdish ky:Kyrgyz lo:Lao "
+    "lt:Lithuanian lv:Latvian mk:Macedonian ml:Malayalam mn:Mongolian mr:Marathi ms:Malay my:Burmese nb:Norwegian "
+    "nl:Dutch nn:Nynorsk or:Odia pa:Punjabi pl:Polish pt:Portuguese ro:Romanian ru:Russian si:Sinhala sk:Slovak "
+    "sl:Slovenian sq:Albanian sr:Serbian sv:Swedish ta:Tamil te:Telugu tg:Tajik th:Thai tk:Turkmen tr:Turkish "
+    "tt:Tatar uk:Ukrainian ur:Urdu uz:Uzbek vi:Vietnamese yue:Cantonese zh:Chinese").split())
+
+
+def tinyasr_entries():
+    revision = get(API + TINYASR_REPO)["sha"]
+    tree = {item["path"]: item for item in get(f"{API}{TINYASR_REPO}/tree/{revision}/models")}
+    listed = {path[len("models/"):-len(".tzf.gz")] for path in tree if path.endswith(".tzf.gz")}
+    known = {stem for stem, _ in TINYASR_PACKS}
+    assert listed == known, f"language packs changed: new {listed - known}, gone {known - listed}"
+
+    def file(name):
+        return hf_file(TINYASR_REPO, revision, f"models/{name}", name, tree[f"models/{name}"])
+
+    vad = file(TINYASR_VAD)
+    entries = []
+    for order, (stem, codes) in enumerate(TINYASR_PACKS, start=100):
+        languages = codes.split()
+        names = [LANGUAGE_NAMES[code] for code in languages]
+        title = ", ".join(names) if len(names) <= 3 else f"{names[0]}, {names[1]} +{len(names) - 2}"
+        files = [file(f"{stem}.tzf.gz"), vad]
+        entries.append({
+            "id": f"tinyasr-{stem}",
+            "kind": "stt",
+            "engine": "tinyASR",
+            "title": f"TinyASR {title}",
+            "summary": "Telegram's small speech model for " + ", ".join(names) + ". Runs on this device.",
+            "languages": languages,
+            "detectsLanguage": False,
+            "license": "Apache-2.0",
+            "sourceURL": f"https://huggingface.co/{TINYASR_REPO}/tree/{revision}/models",
+            "order": order,
+            "sizeBytes": sum(f["sizeBytes"] for f in files),
+            # tinyasr gives about 120 MB for a loaded model; the packed download size says nothing about it.
+            "residentBytes": 130_000_000,
+            "files": files,
+        })
+    return entries
+
+
 # Entry order in the file: each group, then everything else.
-GROUPS = [("whisper", "whisperKit", whisper_entries), ("ttskit", "ttsKit", ttskit_entries)]
+GROUPS = [("whisper", "whisperKit", whisper_entries), ("ttskit", "ttsKit", ttskit_entries),
+          ("tinyasr", "tinyASR", tinyasr_entries)]
 
 
 def main():

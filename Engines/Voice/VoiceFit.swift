@@ -39,7 +39,8 @@ enum VoiceFit {
 
     static func recommended(_ models: [VoiceModel], kind: VoiceModelKind, memory: DeviceMemory) -> VoiceModel? {
         models
-            .filter { $0.kind == kind && !$0.isSystem && verdict($0, memory: memory) == .runsWell }
+            // tinyasr packs are one per language group and opt in, so they are never the recommendation.
+            .filter { $0.kind == kind && !$0.isSystem && $0.engine != .tinyASR && verdict($0, memory: memory) == .runsWell }
             .max { ($0.order ?? 0) < ($1.order ?? 0) }
     }
 }

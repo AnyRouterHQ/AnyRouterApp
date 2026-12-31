@@ -10,6 +10,7 @@ enum VoiceEngineKind: String, Codable, Sendable {
     case whisperKit
     case ttsKit
     case moonshine
+    case tinyASR
 }
 
 struct VoiceModelFile: Codable, Hashable, Sendable {

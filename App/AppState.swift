@@ -254,6 +254,8 @@ final class AppState {
         voice.register(
             speechToText: { model, folder in WhisperKitSpeechToText.installed(model: model, folder: folder) }, for: .whisperKit)
         voice.register(
+            speechToText: { model, folder in TinyASRSpeechToText.installed(model: model, folder: folder) }, for: .tinyASR)
+        voice.register(
             textToSpeech: { model, folder in TTSKitTextToSpeech.installed(model: model, folder: folder) }, for: .ttsKit)
         let runner = AgentRunner(
             store: agentStore, registry: registry, settings: settings, models: modelStore,

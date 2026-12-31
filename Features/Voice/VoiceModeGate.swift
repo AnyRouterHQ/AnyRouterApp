@@ -25,7 +25,9 @@ enum VoiceModeGateLogic {
     /// The speech models to pick from: the downloads of Settings › On-Device Models › Voice (`models` is that list, System row
     /// included) that can run on this device, in the same order.
     static func options(_ models: [VoiceModel], memory: DeviceMemory) -> [VoiceModel] {
-        models.filter { !$0.isSystem && $0.kind == .stt && VoiceFit.verdict($0, memory: memory) != .wontFit }
+        models.filter {
+            !$0.isSystem && $0.kind == .stt && $0.engine != .tinyASR && VoiceFit.verdict($0, memory: memory) != .wontFit
+        }
     }
 
     static func optionTitle(_ model: VoiceModel, recommended: VoiceModel?, memory: DeviceMemory) -> String {
