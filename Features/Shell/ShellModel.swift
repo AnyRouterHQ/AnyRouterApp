@@ -85,6 +85,13 @@ final class ShellModel {
         isSettingsPresented = true
     }
 
+    /// A second sheet started in the same turn as dismissing the menu sheet can be dropped.
+    @discardableResult
+    func closeMenuThen(_ work: @escaping @MainActor () -> Void) -> Task<Void, Never> {
+        isMenuPresented = false
+        return Task { @MainActor in work() }
+    }
+
     /// On-Device Models, in Settings. A sheet over the chat would cover it.
     func openModels() {
         routeSheet = nil

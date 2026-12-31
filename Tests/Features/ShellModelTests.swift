@@ -536,6 +536,13 @@ struct ShellModelTests {
         #expect(phone.taskPath.isEmpty && phone.selectedTab == .tasks, "the page closes and the list stays")
     }
 
+    @Test func closingTheMenuBeforePresentingAnotherSheet() async {
+        let shell = ShellModel()
+        shell.isMenuPresented = true
+        await shell.closeMenuThen { shell.presentSettings() }.value
+        #expect(!shell.isMenuPresented && shell.isSettingsPresented)
+    }
+
     @Test func everyTabHasATitleAndASymbol() {
         let titles = RootTab.allCases.map(\.title)
         #expect(titles == ["Chat", "Tasks", "Make", "Search"])

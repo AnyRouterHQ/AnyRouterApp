@@ -70,7 +70,11 @@ struct SearchTab: View {
         .readableList()
         .navigationTitle("Search")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Search chats, tasks, artifacts and bots")
+        .searchable(
+            text: $query, isPresented: Bindable(shell).isSearchPresented,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search chats, tasks, artifacts and bots")
+        .onChange(of: shell.isSearchPresented) { _, presented in if !presented { query = "" } }
         .overlay {
             if isSearching, results.isEmpty { ContentUnavailableView.search(text: query) }
             else if !isSearching {

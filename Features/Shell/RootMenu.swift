@@ -25,7 +25,7 @@ struct RootMenu: View {
                 if ChannelsEntry.isShown, !app.agents.channels.isEmpty {
                     Section("Channels") {
                         ForEach(app.agents.channels) { channel in
-                            Button { shell.openAgents([.channel(channel.id)]) } label: {
+                            Button { shell.closeMenuThen { shell.openAgents([.channel(channel.id)]) } } label: {
                                 Label(channel.name, systemImage: ChannelFormLogic.symbol)
                             }
                             .accessibilityIdentifier("menu.channel.\(channel.id)")
@@ -34,7 +34,7 @@ struct RootMenu: View {
                 }
                 Section("Your work") {
                     if AgentsEntry.isShown {
-                        Button { shell.openAgents([]) } label: {
+                        Button { shell.closeMenuThen { shell.openAgents([]) } } label: {
                             Label("Bots", systemImage: ShellSymbol.bots)
                         }
                         .badge(app.agents.waitingCountWithChannels)
@@ -60,7 +60,7 @@ struct RootMenu: View {
                         Label("Make", systemImage: ShellSymbol.make)
                     }
                     .accessibilityIdentifier("menu.make")
-                    Button { shell.open(.apps) } label: { Label("Apps", systemImage: ShellSymbol.apps) }
+                    Button { shell.closeMenuThen { shell.open(.apps) } } label: { Label("Apps", systemImage: ShellSymbol.apps) }
                         .accessibilityIdentifier("menu.apps")
                     Button {
                         shell.isMenuPresented = false
@@ -71,7 +71,7 @@ struct RootMenu: View {
                     .accessibilityIdentifier("menu.search")
                 }
                 Section {
-                    Button { shell.presentSettings() } label: {
+                    Button { shell.closeMenuThen { shell.presentSettings() } } label: {
                         if let summary = app.account.state.isSignedIn ? app.account.summary : nil {
                             AccountHeader(summary: summary, subtitle: summary.usageLine)
                         } else {
@@ -95,7 +95,7 @@ struct RootMenu: View {
     private var quickList: some View {
         BotQuickListButtons(
             entries: app.agents.quickList,
-            open: { shell.openChat(of: $0, in: app, failure: $failure) },
-            create: { shell.requestNewBot() })
+            open: { id in shell.closeMenuThen { shell.openChat(of: id, in: app, failure: $failure) } },
+            create: { shell.closeMenuThen { shell.requestNewBot() } })
     }
 }
