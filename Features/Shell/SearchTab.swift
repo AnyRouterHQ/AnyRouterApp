@@ -5,7 +5,6 @@ import SwiftUI
 struct SearchTab: View {
     @Environment(AppState.self) private var app
     @Environment(ShellModel.self) private var shell
-    @Environment(\.modelContext) private var context
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
     @Query(sort: \ArtifactRecord.updatedAt, order: .reverse) private var records: [ArtifactRecord]
 

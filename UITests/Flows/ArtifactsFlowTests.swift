@@ -14,14 +14,17 @@ final class ArtifactsFlowTests: XCTestCase {
     }
 
     private func openArtifacts(_ app: XCUIApplication) {
-        // iPhone lists Artifacts at the top of the Apps tab; iPad has its own sidebar row.
-        let apps = app.appsEntry
-        app.revealSidebar(whenVisible: apps)
-        if UIDevice.current.userInterfaceIdiom == .phone { apps.tap() }
-        let row = app.buttons["sidebar-artifacts"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the Artifacts row is listed")
-        row.tap()
-        XCTAssertTrue(app.navigationBars["Artifacts"].waitForExistence(timeout: 10), "Artifacts opens from the sidebar")
+        // iPhone has the Make tab; iPad has its own sidebar row.
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            app.revealSidebar(whenVisible: app.buttons["topbar.menu"])
+            app.tabBars.buttons["Make"].tap()
+            XCTAssertTrue(app.navigationBars["Make"].waitForExistence(timeout: 10), "Make opens")
+        } else {
+            let row = app.buttons["sidebar-artifacts"]
+            app.revealSidebar(whenVisible: row)
+            row.tap()
+            XCTAssertTrue(app.navigationBars["Artifacts"].waitForExistence(timeout: 10), "Artifacts opens from the sidebar")
+        }
     }
 
     private func shot(_ name: String) {
