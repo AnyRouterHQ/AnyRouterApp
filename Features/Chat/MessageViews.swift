@@ -38,10 +38,24 @@ struct MessageRow: View {
 
     var body: some View {
         switch message.role {
-        case .user: userRow
+        case .user:
+            if message.attachments.isEmpty,
+               let title = AutomaticPromptLogic.title(of: message.content, authorship: message.authorship) {
+                runRow(title)
+            } else {
+                userRow
+            }
         case .assistant: assistantRow
         case .system: EmptyView()
         }
+    }
+
+    private func runRow(_ title: String) -> some View {
+        Label(title, systemImage: "clock")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("chat.event.run")
     }
 
     private var userRow: some View {
