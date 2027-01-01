@@ -52,6 +52,10 @@ enum AnyRouterError: LocalizedError, Equatable {
 
     /// Pulls `error.message` (or OAuth `error_description`) out of an error body.
     static func message(from data: Data, status: Int) -> String {
+        ServerMessage.withoutPurchaseSteps(rawMessage(from: data, status: status))
+    }
+
+    private static func rawMessage(from data: Data, status: Int) -> String {
         if let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             if let error = json["error"] as? [String: Any], let text = error["message"] as? String, !text.isEmpty {
                 return text

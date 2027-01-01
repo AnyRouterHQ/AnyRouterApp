@@ -86,9 +86,9 @@ struct ChatChunkDecoder {
 
         if let error = json["error"] {
             if let object = error as? [String: Any], let text = object["message"] as? String {
-                throw AnyRouterError.stream(text)
+                throw AnyRouterError.stream(ServerMessage.withoutPurchaseSteps(text))
             }
-            throw AnyRouterError.stream((error as? String) ?? "The model stopped with an error.")
+            throw AnyRouterError.stream(ServerMessage.withoutPurchaseSteps((error as? String) ?? "The model stopped with an error."))
         }
 
         var deltas: [ModelPart] = []
