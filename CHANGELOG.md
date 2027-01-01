@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.25](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.24...v0.1.25) (2027-01-01)
+
+
+### Bug Fixes
+
+* **remote:** show no purchase link in server error messages ([357828a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/357828a0d38736be967b1e7bc8d825f2043b0142))
+* **ui:** search the speech language packs, your languages first ([#121](https://github.com/AnyRouterHQ/AnyRouterApp/issues/121)) ([86bef35](https://github.com/AnyRouterHQ/AnyRouterApp/commit/86bef352f4f0ef8afcd9b14f231d35584a68bad8))
+* **ui:** show a bot's scheduled run as one quiet line ([#120](https://github.com/AnyRouterHQ/AnyRouterApp/issues/120)) ([17a842e](https://github.com/AnyRouterHQ/AnyRouterApp/commit/17a842e1d97e05ee843e18df6b1f14dfe528132e))
+
 ## [0.1.24](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.23...v0.1.24) (2026-12-31)
 
 
