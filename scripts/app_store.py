@@ -101,6 +101,13 @@ def pick_screens(names: list, order: list, kind: str) -> list:
     return picked
 
 
+def check_screens(names: list, order: list):
+    """Every screen of the listing, for both devices: a partial set would replace the complete one in App Store Connect."""
+    missing = [f"{kind} {screen}" for kind in DISPLAYS for screen in order if not pick_screens(names, [screen], kind)]
+    if missing:
+        raise SystemExit(f"BLOCKED: screenshots missing: {', '.join(missing)}; run screenshots.yml with app_store=true")
+
+
 def check_text(text: dict) -> dict:
     limits = {"name": 30, "subtitle": 30, "description": 4000, "keywords": 100, "promotionalText": 170}
     for key, limit in limits.items():
@@ -570,6 +577,9 @@ def main() -> int:
     version = marketing_version((ROOT / "Config" / "Base.xcconfig").read_text(encoding="utf-8"))
     cfg = json.loads((STORE / "app.json").read_text(encoding="utf-8"))
     text = listing_text()
+    folder = os.environ.get("SCREENSHOTS_DIR")
+    if folder:
+        check_screens([p.name for p in Path(folder).glob("*.png")], screen_order())
     auth = client.token(os.environ["ASC_KEY_PATH"], os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"])
     store = Store(client, auth, apply)
     print(f"{'Applying' if apply else 'Dry run'} for version {version}")

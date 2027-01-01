@@ -9,7 +9,7 @@ on `0.1.x` (D36, D37); the script refuses anything else.
 1. Screenshots (once per visible UI change): `gh workflow run screenshots.yml -f app_store=true`. It captures the screens
    in `AppStore/screenshots.txt` on a 6.9-inch iPhone Pro Max (1320×2868) and a 13-inch iPad Pro (2064×2752).
 2. Dry run: `gh workflow run app-store.yml -f screenshots_run=<run id from step 1>`. The job summary lists every field it
-   would change and what is still missing.
+   would change and what is still missing. It stops before any write when a listed screen is missing for either device.
 3. Apply: `gh workflow run app-store.yml -f apply=true -f screenshots_run=<run id>`.
 
 It fills: content rights, categories (Productivity, Developer Tools), name, subtitle, privacy policy URL, age rating,

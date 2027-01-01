@@ -39,6 +39,15 @@ class AppStoreTests(unittest.TestCase):
                          ["iPhone-17-Pro-Max-light-empty-chat.png", "iPhone-17-Pro-Max-light-hub.png"])
         self.assertEqual(store.pick_screens(names, ["empty-chat"], "ipad"), ["iPad-Pro-13-inch-(M5)-light-empty-chat.png"])
 
+    def test_a_missing_screen_of_either_device_fails(self):
+        order = ["empty-chat", "hub"]
+        names = [f"{device}-light-{screen}.png" for device in ("iPhone-17-Pro-Max", "iPad-Pro-13-inch-(M5)") for screen in order]
+        store.check_screens(names, order)
+        with self.assertRaises(SystemExit) as failed:
+            store.check_screens([n for n in names if n != "iPad-Pro-13-inch-(M5)-light-hub.png"], order)
+        self.assertIn("ipad hub", str(failed.exception))
+        self.assertNotIn("iphone", str(failed.exception))
+
     def test_png_size_reads_the_header(self):
         header = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (1320).to_bytes(4, "big") + (2868).to_bytes(4, "big")
         self.assertEqual(store.png_size(header), (1320, 2868))
