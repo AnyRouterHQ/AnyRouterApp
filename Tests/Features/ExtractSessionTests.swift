@@ -242,13 +242,14 @@ struct ExtractSessionTests {
     }
 
     @Test func tappingAFieldSelectsItsSourceOnlyWhenItHasOne() async throws {
-        let (session, _) = try await make()
-        session.applyDemo(stage: "fields")
+        let (session, _) = try await make(reply: [reply])
+        session.applyDemo(stage: "document")
+        await session.extract()
         session.select("Total")
         #expect(session.selectedFieldID == "Total")
-        #expect(session.selectedRange == 40..<52)
+        #expect(session.selectedRange == 67..<79)
         session.select("Tax")
-        #expect(session.selectedFieldID == nil, "Not found in the text: nothing to mark")
+        #expect(session.selectedFieldID == nil, "no quote: nothing to mark")
         session.select("Nope")
         #expect(session.selectedFieldID == nil)
     }
@@ -307,8 +308,7 @@ struct ExtractSessionTests {
         #expect(session.text == ExtractSession.demoText && session.fields.isEmpty)
         session.applyDemo(stage: "fields")
         #expect(session.fields.count == 5 && session.selectedFieldID == nil)
-        #expect(ExtractLogic.note(for: try #require(session.fields.first { $0.name == "Tax" })) == "Not found in the text")
-        #expect(ExtractLogic.note(for: try #require(session.fields.first { $0.name == "Date" })) == "No value in the text")
+        #expect(session.fields.allSatisfy { ExtractLogic.note(for: $0) == nil }, "the text backs every field the demo shows")
         session.applyDemo(stage: "selected")
         #expect(session.selectedFieldID == "Total")
         #expect(ExtractSession.demoStage == nil, "outside a demo run there is no stage")

@@ -1020,6 +1020,17 @@ final class ScreenshotTests: XCTestCase {
                 XCTAssertTrue(app.buttons["extract-field-Total"].waitForExistence(timeout: 5), "the demo fields list Total")
             }
             if let tapsField { app.buttons["extract-field-\(tapsField)"].tap() }
+            if stage == "fields" {
+                // iPhone: the last fields start below the Extract button, and the picture is of all of them.
+                let last = app.buttons["extract-field-Payment method"]
+                let bar = app.buttons["extract-run"]
+                var swipes = 0
+                while !(last.exists && last.frame.maxY <= bar.frame.minY) && swipes < 4 {
+                    app.swipeUp()
+                    swipes += 1
+                }
+                XCTAssertTrue(last.exists && last.frame.maxY <= bar.frame.minY, "every field is above the Extract button")
+            }
             capture(name, appearance)
         }
     }

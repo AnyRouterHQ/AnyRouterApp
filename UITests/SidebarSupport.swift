@@ -36,13 +36,9 @@ extension XCUIApplication {
 
     /// Brings the thread list on screen. iPhone: the Back button of the chat. iPad: a column that is open in
     /// landscape and tucked away in portrait, so it may need the toolbar toggle. `visible` is something only the sidebar
-    /// shows; it is awaited once the sidebar reports open.
+    /// shows, or on iPhone a row of the list's root menu; it is awaited once the sidebar reports open.
+    /// Only `exists` may be read from it before it is on screen: any other property of a missing element fails the test.
     func revealSidebar(whenVisible visible: XCUIElement) {
-        if visible.identifier.hasPrefix("menu.") {
-            if !visible.isHittable { openRootMenu() }
-            XCTAssertTrue(visible.waitForExistence(timeout: 5), "the menu did not show what the test needs")
-            return
-        }
         if sidebarIsOpen, visible.exists { return }
         if !sidebarIsOpen {
             if navigationBars.buttons["Chats"].waitForExistence(timeout: 3) {
@@ -60,6 +56,8 @@ extension XCUIApplication {
         let end = Date().addingTimeInterval(5)
         while Date() < end, !sidebarIsOpen { usleep(200_000) }
         XCTAssertTrue(sidebarIsOpen, "the sidebar did not open")
+        // iPhone: Apps, Bots and the other areas are rows of the root menu, which only the list's top bar has.
+        if !visible.waitForExistence(timeout: 2), buttons["topbar.menu"].exists { openRootMenu() }
         XCTAssertTrue(visible.waitForExistence(timeout: 5), "the sidebar did not show what the test needs")
         sleep(1)
     }

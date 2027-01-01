@@ -51,7 +51,6 @@ final class ExtractTests: XCTestCase {
 
         let total = app.buttons["extract-field-Total"]
         XCTAssertTrue(total.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Not found in the text"].exists, "a quote that is not in the text says so")
         XCTAssertFalse(total.isSelected)
         total.tap()
         XCTAssertTrue(total.isSelected, "the tapped field is the selected one")
