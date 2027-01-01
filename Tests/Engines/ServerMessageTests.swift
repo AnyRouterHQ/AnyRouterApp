@@ -23,9 +23,9 @@ struct ServerMessageTests {
     @Test func errorBodiesAndStreamsAreCleaned() throws {
         let body = Data(#"{"error":{"message":"Insufficient credits. Add credits at /dashboard/credits, then retry."}}"#.utf8)
         #expect(AnyRouterError.message(from: body, status: 402) == "Insufficient credits.")
-        var parser = SSEParser()
+        var decoder = ChatChunkDecoder()
         #expect(throws: AnyRouterError.stream("Out of credits.")) {
-            _ = try parser.decode(#"{"error":{"message":"Out of credits. Top up to continue."}}"#)
+            _ = try decoder.decode(#"{"error":{"message":"Out of credits. Top up to continue."}}"#)
         }
     }
 }
