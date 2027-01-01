@@ -48,13 +48,7 @@ struct VoiceModelsScreen: View {
                 VoiceModelRow(model: model, hub: hub, wanted: wanted, isRecommended: model.id == recommended?.id)
             }
             NavigationLink("All language packs") {
-                List(packs) { model in
-                    VoiceModelRow(model: model, hub: hub, wanted: wanted, isRecommended: false)
-                }
-                .listStyle(.insetGrouped)
-                .navigationTitle("TinyASR")
-                .navigationBarTitleDisplayMode(.inline)
-                .accessibilityIdentifier("voice.tinyasr.list")
+                VoicePackList(packs: packs, hub: hub, wanted: wanted)
             }
             .accessibilityIdentifier("voice.tinyasr.all")
         } header: {
@@ -119,6 +113,25 @@ struct VoiceModelsScreen: View {
                 speaker.setNotice(error.localizedDescription)
             }
         }
+    }
+}
+
+/// Every pack, the ones for the person's languages first, searchable by language (TestFlight #121).
+private struct VoicePackList: View {
+    let packs: [VoiceModel]
+    let hub: VoiceHub
+    let wanted: [VoiceLanguage]
+    @State private var query = ""
+
+    var body: some View {
+        List(VoiceModelsRules.listedPacks(packs, wanted: wanted, query: query)) { model in
+            VoiceModelRow(model: model, hub: hub, wanted: wanted, isRecommended: false)
+        }
+        .listStyle(.insetGrouped)
+        .searchable(text: $query, prompt: "Language")
+        .navigationTitle("TinyASR")
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("voice.tinyasr.list")
     }
 }
 

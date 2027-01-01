@@ -19,6 +19,15 @@ enum VoiceModelsRules {
         packs.filter { pack in isKept(pack) || wanted.contains { pack.supports($0) } }
     }
 
+    /// Every pack, the ones that hear a wanted language first, cut to those whose title or languages hold `query`.
+    static func listedPacks(_ packs: [VoiceModel], wanted: [VoiceLanguage], query: String) -> [VoiceModel] {
+        let found = query.isEmpty ? packs : packs.filter { pack in
+            "\(pack.title) \(pack.languageSummary)".localizedStandardContains(query)
+        }
+        let mine = { (pack: VoiceModel) in wanted.contains { pack.supports($0) } }
+        return found.filter(mine) + found.filter { !mine($0) }
+    }
+
     static let voiceFooter = "A model reads only the languages it lists; every other language uses the System voice. Better System voices are in Settings, Accessibility, Spoken Content, Voices."
 
     static func row(

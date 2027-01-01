@@ -72,4 +72,10 @@ struct VoiceModelsRulesTests {
         #expect(!ModelDownloadState.installed.canStart && !ModelDownloadState.verifying.canStart)
         #expect(ModelDownloadState.failed("x").isFailed && !ModelDownloadState.installed.isFailed)
     }
+
+    @Test func theFullListPutsWantedLanguagesFirstAndCanBeSearched() {
+        let packs = [VoiceFixtures.model("ar", languages: ["ar"]), VoiceFixtures.model("vi", languages: ["vi"])]
+        #expect(VoiceModelsRules.listedPacks(packs, wanted: wanted, query: "").map(\.id) == ["vi", "ar"])
+        #expect(VoiceModelsRules.listedPacks(packs, wanted: wanted, query: "arab").map(\.id) == ["ar"])
+    }
 }
