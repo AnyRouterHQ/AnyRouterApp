@@ -7,10 +7,14 @@ struct DictationBar: View {
     var body: some View {
         HStack(spacing: 8) {
             languageMenu
-            Image(systemName: "waveform", variableValue: Double(dictation.level))
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
+            if dictation.phase == .preparing {
+                LaunchingRocket()
+            } else {
+                Image(systemName: "waveform", variableValue: Double(dictation.level))
+                    .imageScale(.large)
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+            }
             Text(DictationRules.statusText(dictation.phase))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
