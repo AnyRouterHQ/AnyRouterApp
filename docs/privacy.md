@@ -4,7 +4,7 @@ What the AnyRouter app collects, where it goes, and how to turn it off.
 
 ## What never leaves your device
 
-- Chats, prompts and replies. Local models (Apple's on-device model, GGUF, MLX) run on the device. A message leaves it only when you pick a cloud model: see below.
+- Chats, prompts and replies. Local models (Apple's on-device model, GGUF, MLX) run on the device. Messages go to a cloud model only when you pick one. Web search, web tools and saved bots also send data: see below.
 - Your AnyRouter sign-in key. It lives in the Keychain.
 - Prompts, keys, tokens and email addresses are never written to logs, events, crash reports or breadcrumbs.
 

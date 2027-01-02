@@ -119,9 +119,18 @@ struct AccountClientTests {
         #expect(ReplyReport.make(modelID: "m", metadata: metadata, reason: .other) == ReplyReport(modelID: "m", generationID: nil, reason: .other))
     }
 
+    @Test func theReportMailNamesTheModelReasonAndRequestAndGoesToSupport() throws {
+        let report = ReplyReport(modelID: "acme/served", generationID: "gen_9", reason: .hateful)
+        let url = try #require(AccountClient.reportMail(report))
+        let mail = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
+        #expect(mail.scheme == "mailto")
+        #expect(mail.path == AccountClient.supportEmail)
+        #expect(mail.queryItems?.first { $0.name == "body" }?.value == "Model: acme/served\nReason: Hateful or harassing\nRequest: gen_9")
+    }
+
     @Test func everyReasonHasATitleAndSignedOutPointsToSupport() {
         #expect(ReportReason.allCases.allSatisfy { !$0.title.isEmpty })
-        #expect(AccountClient.failureText(AnyRouterError.signedOut, action: "send a report").contains("Settings > About"))
+        #expect(AccountClient.failureText(AnyRouterError.signedOut, action: "send a report").contains(AccountClient.supportEmail))
         #expect(AccountClient.failureText(AnyRouterError.badResponse, action: "x") == AnyRouterError.badResponse.localizedDescription)
     }
 }

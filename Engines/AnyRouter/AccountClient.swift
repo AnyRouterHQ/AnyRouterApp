@@ -78,10 +78,26 @@ struct AccountClient: Sendable {
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }
 
+    static let supportEmail = "support@anyrouter.dev"
+
+    /// A report as an email to support, for a device that is not signed in. Like the server report, it has no chat text.
+    static func reportMail(_ report: ReplyReport) -> URL? {
+        var lines = ["Model: \(report.modelID)", "Reason: \(report.reason.title)"]
+        if let id = report.generationID { lines.append("Request: \(id)") }
+        var mail = URLComponents()
+        mail.scheme = "mailto"
+        mail.path = supportEmail
+        mail.queryItems = [
+            URLQueryItem(name: "subject", value: "Report a reply"),
+            URLQueryItem(name: "body", value: lines.joined(separator: "\n")),
+        ]
+        return mail.url
+    }
+
     /// Plain words for a failed report or deletion. A signed-out device is told where else to reach support.
     static func failureText(_ error: any Error, action: String) -> String {
         if let known = error as? AnyRouterError, known == .signedOut {
-            return "Sign in with AnyRouter to \(action), or contact support from Settings > About."
+            return "Sign in with AnyRouter to \(action), or email \(supportEmail)."
         }
         if error is SessionNeeded {
             return "Sign out, then sign in again to \(action)."
