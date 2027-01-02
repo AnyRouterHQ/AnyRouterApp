@@ -16,7 +16,11 @@ enum ScrollFollow {
         }
     }
 
-    static func showsJumpButton(following: Bool, atBottom: Bool) -> Bool { !following && !atBottom }
+    /// `lastWordsShown`: the end of the newest message is on screen. A short last turn is filled up to one view (D27), and
+    /// below its words there is only that empty room, which is nothing to jump to (TestFlight #120).
+    static func showsJumpButton(following: Bool, atBottom: Bool, lastWordsShown: Bool) -> Bool {
+        !following && !atBottom && !lastWordsShown
+    }
 
     /// The jump to the end moves there when the end is near, and is there at once when it is far: a long ride past text
     /// nobody can read says nothing.
