@@ -114,25 +114,6 @@ struct ModelStoreRefreshTests {
         #expect(store.kindLoadFailure == nil)
     }
 
-    @Test func theCloudListIsWrittenOnlyWhenItChangesAndAgainAfterSignOut() async {
-        let defaults = testDefaults()
-        let registry = ModelRegistry()
-        registry.register(ScriptedListingEngine(source: .anyrouter, models: [cloud], script: ListingScript()))
-        let store = ModelStore(registry: registry, defaults: defaults)
-        await store.refresh()
-        #expect(ModelStore(registry: registry, defaults: defaults).models == [cloud], "the next launch shows it at once")
-
-        let mark = Data("mark".utf8)
-        defaults.set(mark, forKey: ModelStore.cloudListKey)
-        await store.refresh()
-        #expect(defaults.data(forKey: ModelStore.cloudListKey) == mark, "the same list is not written again")
-
-        store.forgetCloudList()
-        #expect(defaults.data(forKey: ModelStore.cloudListKey) == nil)
-        await store.refresh()
-        #expect(ModelStore(registry: registry, defaults: defaults).models == [cloud])
-    }
-
     @Test func aFirstLoadThatFailsLeavesNoCloudModelsAndTheReason() async {
         let script = ListingScript()
         script.fails = true

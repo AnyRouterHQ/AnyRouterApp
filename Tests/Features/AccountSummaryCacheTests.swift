@@ -97,50 +97,82 @@ struct AccountSummaryCacheTests {
     }
 }
 
+/// The engine keeps the last catalog answer; the store shows it at the next launch.
 @MainActor
 struct CloudListCacheTests {
-    private func cloud(_ id: String) -> ModelDescriptor {
-        ModelDescriptor(id: id, source: .anyrouter, displayName: id, contextLength: nil, capabilities: [.chat], sizeBytes: nil, isInstalled: true)
+    private let file = makeTempDirectory().appending(path: "catalog")
+    private let body = CatalogSample.list(CatalogSample.chat, CatalogSample.decision)
+
+    private func launch(_ api: StubbedAPI, tokens: FakeTokens = FakeTokens("sk-ar-1")) -> ModelStore {
+        let engine = AnyRouterEngine(tokens: tokens, config: api.config, session: api.session, catalog: ModelCatalogCache(file: file))
+        let registry = ModelRegistry()
+        registry.register(ScriptedEngine(source: .apple))
+        registry.register(engine)
+        let store = ModelStore(registry: registry, defaults: testDefaults())
+        store.catalogSource = engine
+        store.showSavedCloudList()
+        return store
     }
 
-    private func store(_ defaults: UserDefaults, cloud models: [ModelDescriptor], fails: Bool = false) -> ModelStore {
-        let registry = ModelRegistry()
-        let script = ListingScript()
-        script.fails = fails
-        registry.register(ScriptedListingEngine(source: .anyrouter, models: models, script: script))
-        return ModelStore(registry: registry, defaults: defaults)
-    }
+    private var up: StubbedAPI { StubbedAPI { [body] _ in StubRegistry.Reply(body: body) } }
+    private var down: StubbedAPI { StubbedAPI { _ in StubRegistry.Reply(status: 503) } }
 
     @Test func theNextLaunchShowsTheLastCloudListBeforeAnyRefresh() async {
-        let defaults = testDefaults()
-        await store(defaults, cloud: [cloud("a/one"), cloud("b/two")]).refresh()
-        let next = store(defaults, cloud: [], fails: true)
-        #expect(next.models.map(\.id) == ["a/one", "b/two"])
+        await launch(up).refresh()
+        let next = launch(down)
+        #expect(await waitUntil { !next.models.isEmpty })
+        #expect(next.models.map(\.wireID) == ["anyrouter/byok"])
+        #expect(next.models(of: .decision).map(\.wireID) == ["anyrouter/decision"])
+        #expect(!next.hasLoaded)
     }
 
-    @Test func aRefreshReplacesTheCachedList() async {
-        let defaults = testDefaults()
-        await store(defaults, cloud: [cloud("a/one")]).refresh()
-        let next = store(defaults, cloud: [cloud("c/three")])
+    /// Offline, the request fails at once. Whoever waits for the refresh must still find the saved models.
+    @Test func aFailedRefreshEndsWithTheSavedList() async {
+        await launch(up).refresh()
+        let next = launch(down)
         await next.refresh()
-        #expect(next.models.map(\.id) == ["c/three"])
-        #expect(store(defaults, cloud: []).models.map(\.id) == ["c/three"])
+        #expect(next.models.map(\.id) == ["apple/foundation", "anyrouter/anyrouter/byok"])
+        #expect(next.loadFailures[.anyrouter] != nil)
     }
 
-    @Test func aFailedRefreshKeepsTheCachedList() async {
-        let defaults = testDefaults()
-        await store(defaults, cloud: [cloud("a/one")]).refresh()
-        let next = store(defaults, cloud: [], fails: true)
+    @Test func aFreshListIsNotReplacedByTheSavedOne() async {
+        await launch(up).refresh()
+        let fresh = CatalogSample.list(CatalogSample.decision)
+        let next = launch(StubbedAPI { _ in StubRegistry.Reply(body: fresh) })
         await next.refresh()
-        #expect(next.models.map(\.id) == ["a/one"])
+        #expect(next.models.map(\.id) == ["apple/foundation"])
     }
 
     @Test func forgettingTheListClearsItNowAndOnTheNextLaunch() async {
+        let store = launch(up)
+        await store.refresh()
+        store.forgetCloudList()
+        #expect(store.models.map(\.id) == ["apple/foundation"])
+        #expect(await waitUntil { !FileManager.default.fileExists(atPath: file.path) })
+        let next = launch(down)
+        await next.refresh()
+        #expect(next.models.map(\.id) == ["apple/foundation"])
+    }
+
+    @Test func aSignOutBeforeTheSavedListIsReadKeepsItAway() async {
+        await launch(up).refresh()
+        let next = launch(down)
+        next.forgetCloudList()
+        await next.refresh()
+        #expect(next.models.map(\.id) == ["apple/foundation"])
+    }
+
+    @Test func aStoreWithoutACatalogHasNothingToShow() async {
+        let store = ModelStore(registry: ModelRegistry(), defaults: testDefaults())
+        store.showSavedCloudList()
+        await store.refresh()
+        #expect(store.models.isEmpty)
+    }
+
+    @Test func theListOfAnEarlierBuildLeavesTheDefaults() {
         let defaults = testDefaults()
-        let models = store(defaults, cloud: [cloud("a/one")])
-        await models.refresh()
-        models.forgetCloudList()
-        #expect(models.models.isEmpty)
-        #expect(store(defaults, cloud: []).models.isEmpty)
+        defaults.set(Data("[]".utf8), forKey: "models.cloudListCache")
+        _ = ModelStore(registry: ModelRegistry(), defaults: defaults)
+        #expect(defaults.data(forKey: "models.cloudListCache") == nil)
     }
 }

@@ -1,6 +1,23 @@
 import Foundation
 
 struct ModelsResponse: Decodable {
+    /// What the app reads. The catalog then leaves out the rest, which is three quarters of it. Every key of `Item` is
+    /// here, or it would read as absent (`id` always comes).
+    static let fields = [
+        "architecture", "can_route", "can_route_reason", "capabilities", "category", "context_length", "created",
+        "description", "knowledge_cutoff", "members", "name", "pricing", "provider", "providers", "reasoning",
+        "supported_parameters", "top_provider", "logos",
+    ]
+
+    static func url(_ base: URL) -> URL {
+        base.appending(path: "models").appending(queryItems: [URLQueryItem(name: "fields", value: fields.joined(separator: ","))])
+    }
+
+    /// The models in a catalog body, by kind. Nil when it is not a catalog.
+    static func models(in body: Data, usable: Bool) -> [ModelKind: [ModelDescriptor]]? {
+        try? JSONDecoder().decode(ModelsResponse.self, from: body).descriptorsByKind(usable: usable)
+    }
+
     struct Item: Decodable {
         var id: String
         var name: String?
@@ -87,7 +104,7 @@ struct ModelsResponse: Decodable {
             }
         }
 
-        enum CodingKeys: String, CodingKey {
+        enum CodingKeys: String, CodingKey, CaseIterable {
             case id, name, category, description, capabilities, architecture, created, providers, members, pricing, logos, provider, reasoning
             case contextLength = "context_length"
             case knowledgeCutoff = "knowledge_cutoff"

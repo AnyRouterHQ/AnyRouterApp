@@ -14,6 +14,7 @@ struct AnyRouterEngine: ModelProvider {
     let config: AnyRouterConfig
     let onUnauthorized: @Sendable () async -> Void
     let attachments: AttachmentStore
+    let catalog: ModelCatalogCache
     /// The last real prompt tokens over the estimate, per model (agent v2 U19). Shared by every model this engine makes.
     let calibration = TokenCalibration()
 
@@ -22,9 +23,11 @@ struct AnyRouterEngine: ModelProvider {
         config: AnyRouterConfig = .standard,
         session: URLSession = .shared,
         attachments: AttachmentStore = .shared,
+        catalog: ModelCatalogCache = ModelCatalogCache(),
         onUnauthorized: @escaping @Sendable () async -> Void = {}
     ) {
         self.attachments = attachments
+        self.catalog = catalog
         self.tokens = tokens
         self.config = config
         self.session = session
@@ -32,33 +35,45 @@ struct AnyRouterEngine: ModelProvider {
     }
 
     func availableModels() async throws -> [ModelDescriptor] {
-        let (models, usable) = try await fetchCatalog()
-        return models.descriptors(usable: usable)
+        guard let chat = try await modelsByKind()[.chat] else { return [] }
+        return chat
     }
 
     /// Every listed model by kind, from one catalog request. Only `.chat` is in `availableModels()`.
+    /// The request names the saved answer, so an unchanged catalog costs a 304 with no body and no decoding.
     func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] {
-        let (models, usable) = try await fetchCatalog()
-        return models.descriptorsByKind(usable: usable)
-    }
-
-    private func fetchCatalog() async throws -> (models: ModelsResponse, usable: Bool) {
         let key = tokens.token()
-        var request = URLRequest(url: config.baseURL.appending(path: "models"))
+        let asked = ModelCatalogCache.Stamp(url: ModelsResponse.url(config.baseURL), key: key)
+        let (latest, epoch) = await catalog.open()
+        let saved = latest?.stamp.answers(asked) == true ? latest : nil
         // The picker waits for this list; do not let a dead connection hold it for a minute.
-        request.timeoutInterval = 15
+        // The app keeps the answer itself: the web cache would serve an old list for minutes.
+        var request = URLRequest(url: asked.url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
         config.applyHeaders(&request, key: key)
+        if let etag = saved?.stamp.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         let (data, response) = try await session.data(for: request)
         let status = AnyRouterError.status(of: response)
+        if status == 304, let saved {
+            if let models = await saved.models.value { return models }
+            // The saved body no longer reads, so ask for it whole.
+            await catalog.forget()
+            return try await modelsByKind()
+        }
         if status == 401, key != nil {
             tokens.clear()
             await onUnauthorized()
         }
         try AnyRouterError.requireSuccess(data, status: status)
         // Entries that do not read are skipped inside `ModelsResponse`; only a body that is not a catalog fails here.
-        guard let decoded = try? JSONDecoder().decode(ModelsResponse.self, from: data) else { throw AnyRouterError.badResponse }
-        return (decoded, key != nil && status != 401)
+        guard let models = ModelsResponse.models(in: data, usable: key != nil) else { throw AnyRouterError.badResponse }
+        let etag = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "ETag")
+        await catalog.save(data, models: models, stamp: asked.with(etag: etag), epoch: epoch)
+        return models
     }
+
+    func savedModelsByKind() async -> [ModelKind: [ModelDescriptor]]? { await catalog.open().saved?.models.value }
+
+    func forgetSavedModels() async { await catalog.forget() }
 
     func model(for descriptor: ModelDescriptor) -> any ChatModel {
         AnyRouterModel(engine: self, descriptor: descriptor)

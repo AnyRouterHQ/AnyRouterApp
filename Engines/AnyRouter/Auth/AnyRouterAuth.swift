@@ -217,8 +217,10 @@ final class AnyRouterAuth {
         renewal = nil
     }
 
-    func makeEngine(config: AnyRouterConfig = .standard, session: URLSession = .shared) -> AnyRouterEngine {
-        AnyRouterEngine(tokens: store, config: config, session: session) { [weak self] in
+    func makeEngine(
+        config: AnyRouterConfig = .standard, session: URLSession = .shared, catalog: ModelCatalogCache = ModelCatalogCache()
+    ) -> AnyRouterEngine {
+        AnyRouterEngine(tokens: store, config: config, session: session, catalog: catalog) { [weak self] in
             await self?.handleUnauthorized()
         }
     }

@@ -34,6 +34,14 @@ struct AnyRouterDecisionsAdapter: DecisionsService {
 
 protocol ModelCatalogSource: Sendable {
     func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]]
+    /// The lists of the last answer, from the device. Nil when none is kept.
+    func savedModelsByKind() async -> [ModelKind: [ModelDescriptor]]?
+    func forgetSavedModels() async
+}
+
+extension ModelCatalogSource {
+    func savedModelsByKind() async -> [ModelKind: [ModelDescriptor]]? { nil }
+    func forgetSavedModels() async {}
 }
 
 extension AnyRouterEngine: ModelCatalogSource {}

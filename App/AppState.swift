@@ -220,9 +220,10 @@ final class AppState {
             Task { await modelStore.refresh() }
         }
         if auth.isSignedIn { _ = integrations.accountChanged(signedIn: true) }
-        let anyRouter = auth.makeEngine()
+        let anyRouter = auth.makeEngine(catalog: ModelCatalogCache(file: ModelCatalogCache.standardFile))
         registry.register(anyRouter)
         modelStore.catalogSource = anyRouter
+        modelStore.showSavedCloudList()
         let decisionsService = ConsentedDecisions(base: AnyRouterDecisionsAdapter(engine: anyRouter), settings: settings)
         decisions = DecisionsStore(service: decisionsService, models: modelStore)
         tools.decisions = decisionsService

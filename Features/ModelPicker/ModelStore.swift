@@ -4,7 +4,6 @@ import Observation
 @MainActor @Observable
 final class ModelStore {
     private static let selectedKey = "models.selectedID"
-    static let cloudListKey = "models.cloudListCache"
 
     @ObservationIgnored private let registry: ModelRegistry
     @ObservationIgnored private let defaults: UserDefaults
@@ -21,8 +20,7 @@ final class ModelStore {
     /// The models it listed before stay in `models`, so a failed refresh never empties a list that was fine.
     private(set) var loadFailures: [ModelSource: String] = [:]
     @ObservationIgnored private var listsBySource: [ModelSource: [ModelDescriptor]] = [:]
-    /// What the defaults hold. The list seldom changes, so most refreshes write nothing.
-    @ObservationIgnored private var savedCloudList: [ModelDescriptor]?
+    @ObservationIgnored private var savedListLoad: Task<Void, Never>?
     @ObservationIgnored private let onLoadFailure: ((ModelSource, String) -> Void)?
     private(set) var hasLoaded = false
     private(set) var weeklyUsage: [String: ModelUsage] = [:]
@@ -45,14 +43,24 @@ final class ModelStore {
         self.selectedID = defaults.string(forKey: Self.selectedKey)
         self.cloudPrefs = CloudModelPrefs.load(from: defaults)
         apply(usageCache.load())
-        // Stale while revalidating: the last cloud list shows at once, the first refresh replaces it.
-        if let data = defaults.data(forKey: Self.cloudListKey),
-           let cloud = try? JSONDecoder().decode([ModelDescriptor].self, from: data) {
-            listsBySource[.anyrouter] = cloud
-            savedCloudList = cloud
-            models = cloud
-        }
+        // Builds up to 0.1.26 kept the cloud list here, and the defaults are read whole at every launch.
+        defaults.removeObject(forKey: "models.cloudListCache")
         Perf.beginModels()
+    }
+
+    /// Stale while revalidating: the cloud list of the last answer shows at launch, and the first refresh replaces it.
+    /// It is read and decoded off the main thread, while the rest of the app starts.
+    func showSavedCloudList() {
+        guard let catalogSource else { return }
+        let load = Task.detached(priority: .userInitiated) { await catalogSource.savedModelsByKind() }
+        savedListLoad = Task {
+            // A fresh answer or a sign-out may have come first.
+            guard let saved = await load.value, !Task.isCancelled, listsBySource[.anyrouter] == nil else { return }
+            show(saved)
+            guard let chat = saved[.chat] else { return }
+            listsBySource[.anyrouter] = chat
+            models += chat
+        }
     }
 
     struct Resolution: Equatable {
@@ -91,24 +99,15 @@ final class ModelStore {
             if models != listed { models = listed }
             if models.contains(where: \.isInstalled) { Perf.endModels() }
         }
+        // Offline, every engine has answered before the saved list is decoded.
+        await savedListLoad?.value
         isLoading = false
         hasLoaded = true
-        await saveCloudList()
         await refreshWeeklyUsage()
     }
 
     private func show(_ kinds: [ModelKind: [ModelDescriptor]]) {
         if listsByKind != kinds { listsByKind = kinds }
-    }
-
-    /// Hundreds of models take longer to encode than a frame lasts, so that is not done on the main actor.
-    private func saveCloudList() async {
-        guard let cloud = listsBySource[.anyrouter], cloud != savedCloudList else { return }
-        let data = await Task.detached { try? JSONEncoder().encode(cloud) }.value
-        // Signed out meanwhile: the list of that account must not come back.
-        guard listsBySource[.anyrouter] == cloud else { return }
-        defaults.set(data, forKey: Self.cloudListKey)
-        savedCloudList = cloud
     }
 
     /// The kinds without a whole refresh, for a screen that opens before one has answered.
@@ -128,11 +127,11 @@ final class ModelStore {
         return []
     }
 
-    /// Signed out or refused (401): the cached cloud list goes, and the next refresh lists what a signed-out person sees.
+    /// Signed out or refused (401): the saved cloud list goes, and the next refresh lists what a signed-out person sees.
     func forgetCloudList() {
-        defaults.removeObject(forKey: Self.cloudListKey)
+        savedListLoad?.cancel()
+        if let catalogSource { Task { await catalogSource.forgetSavedModels() } }
         listsBySource[.anyrouter] = nil
-        savedCloudList = nil
         models.removeAll { $0.source == .anyrouter }
         listsByKind = [:]
     }
