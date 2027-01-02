@@ -1,4 +1,4 @@
-AnyRouter is a chat app for iPhone and iPad that runs AI models on your device or in the cloud, in one place.
+Chat with AI on your iPhone or iPad, even with no signal. AnyRouter runs open models on your device, and reaches many cloud models when you sign in. One app, one list of models, no ads.
 
 ON YOUR DEVICE
 • Apple Intelligence: chat with Apple's on-device model, no account needed.

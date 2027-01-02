@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / ".github" / "scripts" / "testflight-distribute.py"
 STORE = ROOT / "AppStore"
-LOCALE = "en-US"
+LOCALE = "en-US"  # the main language: it comes first and holds the screenshots
 # Apple's required sizes: a 6.9-inch iPhone and a 13-inch iPad (portrait).
 DISPLAYS = {
     "iphone": ("APP_IPHONE_67", {(1320, 2868), (1290, 2796), (1260, 2736)}),
@@ -118,9 +118,14 @@ def check_text(text: dict) -> dict:
     return text
 
 
-def listing_text() -> dict:
+def locales() -> list:
+    """Every language folder in AppStore/, the main one first."""
+    return sorted((path.parent.name for path in STORE.glob("*/name.txt")), key=lambda name: (name != LOCALE, name))
+
+
+def listing_text(locale: str) -> dict:
     def read(name):
-        return (STORE / LOCALE / name).read_text(encoding="utf-8").strip()
+        return (STORE / locale / name).read_text(encoding="utf-8").strip()
     return check_text({
         "name": read("name.txt"),
         "subtitle": read("subtitle.txt"),
@@ -181,7 +186,7 @@ def fill_app(store: Store, cfg: dict):
     store.patch("apps", app, {"contentRightsDeclaration": cfg["contentRightsDeclaration"]}, "content rights")
 
 
-def fill_app_info(store: Store, cfg: dict, text: dict):
+def fill_app_info(store: Store, cfg: dict, texts: dict):
     infos = store.get(f"/v1/apps/{store.app}/appInfos") or []
     info = next((i for i in infos if (i["attributes"].get("appStoreState") or i["attributes"].get("state")) in EDITABLE), None)
     info = info or (infos[0] if infos else None)
@@ -197,15 +202,17 @@ def fill_app_info(store: Store, cfg: dict, text: dict):
             key: {"data": {"type": "appCategories", "id": value}} for key, value in change.items()}}}, f"categories: {change}")
     else:
         print("categories: already set")
-    wanted = {"name": text["name"], "subtitle": text["subtitle"], "privacyPolicyUrl": cfg["privacyPolicyUrl"]}
     locs = store.get(f"/v1/appInfos/{info['id']}/appInfoLocalizations") or []
-    loc = next((l for l in locs if l["attributes"].get("locale") == LOCALE), None)
-    if loc:
-        store.patch("appInfoLocalizations", loc, wanted, "name, subtitle and privacy policy")
-    else:
-        store.send("POST", "/v1/appInfoLocalizations", {"data": {"type": "appInfoLocalizations",
-            "attributes": {"locale": LOCALE, **wanted},
-            "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}}, "name, subtitle and privacy policy")
+    for locale, text in texts.items():
+        wanted = {"name": text["name"], "subtitle": text["subtitle"], "privacyPolicyUrl": cfg["privacyPolicyUrl"]}
+        what = f"{locale} name, subtitle and privacy policy"
+        loc = next((l for l in locs if l["attributes"].get("locale") == locale), None)
+        if loc:
+            store.patch("appInfoLocalizations", loc, wanted, what)
+        else:
+            store.send("POST", "/v1/appInfoLocalizations", {"data": {"type": "appInfoLocalizations",
+                "attributes": {"locale": locale, **wanted},
+                "relationships": {"appInfo": {"data": {"type": "appInfos", "id": info["id"]}}}}}, what)
     rating = store.get(f"/v1/appInfos/{info['id']}/ageRatingDeclaration")
     if rating:
         fill_age_rating(store, rating, cfg["ageRating"])
@@ -247,20 +254,26 @@ def find_version(store: Store, version: str):
         "relationships": {"app": {"data": {"type": "apps", "id": store.app}}}}}, f"create version {version}") or None
 
 
-def fill_version(store: Store, version_row: dict, cfg: dict, text: dict):
+def fill_version(store: Store, version_row: dict, cfg: dict, texts: dict):
+    """Returns the main language's localization, which holds the screenshots; the others show the same ones."""
     store.patch("appStoreVersions", version_row, {"copyright": cfg["copyright"], "releaseType": cfg["releaseType"]},
                 "copyright and release type")
-    wanted = {"description": text["description"], "keywords": text["keywords"], "promotionalText": text["promotionalText"],
-              "supportUrl": cfg["supportUrl"], "marketingUrl": cfg["marketingUrl"]}
     locs = store.get(f"/v1/appStoreVersions/{version_row['id']}/appStoreVersionLocalizations") or []
-    loc = next((l for l in locs if l["attributes"].get("locale") == LOCALE), None)
-    if loc:
-        store.patch("appStoreVersionLocalizations", loc, wanted, "description, keywords, promo text and URLs")
-        return loc
-    return store.send("POST", "/v1/appStoreVersionLocalizations", {"data": {"type": "appStoreVersionLocalizations",
-        "attributes": {"locale": LOCALE, **wanted},
-        "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_row["id"]}}}}},
-        "description, keywords, promo text and URLs")
+    main = None
+    for locale, text in texts.items():
+        wanted = {"description": text["description"], "keywords": text["keywords"], "promotionalText": text["promotionalText"],
+                  "supportUrl": cfg["supportUrl"], "marketingUrl": cfg["marketingUrl"]}
+        what = f"{locale} description, keywords, promo text and URLs"
+        loc = next((l for l in locs if l["attributes"].get("locale") == locale), None)
+        if loc:
+            store.patch("appStoreVersionLocalizations", loc, wanted, what)
+        else:
+            loc = store.send("POST", "/v1/appStoreVersionLocalizations", {"data": {"type": "appStoreVersionLocalizations",
+                "attributes": {"locale": locale, **wanted},
+                "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version_row["id"]}}}}}, what)
+        if locale == LOCALE:
+            main = loc
+    return main
 
 
 def newest_valid_build(store: Store, version: str):
@@ -576,7 +589,7 @@ def main() -> int:
     submitting = os.environ.get("SUBMIT") == "1"
     version = marketing_version((ROOT / "Config" / "Base.xcconfig").read_text(encoding="utf-8"))
     cfg = json.loads((STORE / "app.json").read_text(encoding="utf-8"))
-    text = listing_text()
+    texts = {locale: listing_text(locale) for locale in locales()}
     folder = os.environ.get("SCREENSHOTS_DIR")
     if folder:
         check_screens([p.name for p in Path(folder).glob("*.png")], screen_order())
@@ -596,12 +609,12 @@ def main() -> int:
         if status == "blocked":
             return blocked(line)
     fill_app(store, cfg)
-    fill_app_info(store, cfg, text)
+    fill_app_info(store, cfg, texts)
     fill_price(store)
     fill_availability(store, frozenset(cfg.get("excludedTerritories", [])))
     version_row = find_version(store, version)
     if version_row:
-        loc = fill_version(store, version_row, cfg, text)
+        loc = fill_version(store, version_row, cfg, texts)
         attach_build(store, version_row, version)
         fill_review(store, version_row)
         if loc:

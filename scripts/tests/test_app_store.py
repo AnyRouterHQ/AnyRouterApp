@@ -63,8 +63,9 @@ class AppStoreTests(unittest.TestCase):
             store.check_text({**good, "keywords": "a" * 101})
 
     def test_the_committed_listing_passes_its_own_checks(self):
-        text = store.listing_text()
-        self.assertEqual(text["name"], "AnyRouter")
+        self.assertEqual(store.locales(), ["en-US", "vi"])
+        for locale in store.locales():
+            self.assertTrue(store.listing_text(locale)["name"].startswith("AnyRouter: "))
         self.assertTrue(store.screen_order())
         self.assertNotIn("model-picker", store.screen_order(), "the picker shows prices and the word Free (2.3.7)")
 
@@ -392,6 +393,35 @@ class AvailabilityTests(unittest.TestCase):
         available = {item["relationships"]["territory"]["data"]["id"]: item["attributes"]["available"]
                      for item in body["included"]}
         self.assertEqual(available, {"CHN": False, "USA": True})
+
+
+class LanguageTests(unittest.TestCase):
+    CFG = {"copyright": "c", "releaseType": "MANUAL", "supportUrl": "s", "marketingUrl": "m"}
+
+    def fill(self, apply):
+        client = FakeClient({
+            ("GET", "/v1/appStoreVersions/v1/appStoreVersionLocalizations"): ok([{"id": "en", "attributes": {"locale": "en-US"}}]),
+            ("PATCH", "/v1/"): ok({}),
+            ("POST", "/v1/appStoreVersionLocalizations"): (201, {"data": {"id": "vi"}}),
+        })
+        texts = {locale: store.listing_text(locale) for locale in store.locales()}
+        with contextlib.redirect_stdout(io.StringIO()):
+            main = store.fill_version(store.Store(client, "token", apply), version_row(), self.CFG, texts)
+        return main, client.writes
+
+    def test_each_language_gets_its_own_text_and_screenshots_stay_on_the_main_one(self):
+        main, writes = self.fill(apply=True)
+        self.assertEqual(main["id"], "en")
+        english, vietnamese = (w for w in writes if "Localizations" in w[1])
+        self.assertEqual(english[:2], ("PATCH", "/v1/appStoreVersionLocalizations/en"))
+        self.assertEqual(english[2]["data"]["attributes"]["keywords"], store.listing_text("en-US")["keywords"])
+        self.assertEqual(vietnamese[0], "POST")
+        self.assertEqual(vietnamese[2]["data"]["attributes"]["locale"], "vi")
+        self.assertEqual(vietnamese[2]["data"]["attributes"]["keywords"], store.listing_text("vi")["keywords"])
+
+    def test_a_dry_run_adds_no_language(self):
+        self.assertEqual(self.fill(apply=False)[1], [])
+
 
 class PriceTests(unittest.TestCase):
     """A schedule with no price in it still blocks review (APP_PRICING_REQUIRED), so only a schedule with a price counts."""

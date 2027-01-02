@@ -1,0 +1,25 @@
+Chat với AI trên iPhone và iPad, không có mạng vẫn dùng được. AnyRouter chạy model mở ngay trên máy bạn, và mở thêm nhiều model đám mây khi bạn đăng nhập. Một app, một danh sách model, không quảng cáo.
+
+CHẠY TRÊN MÁY
+• Apple Intelligence: chat với model có sẵn trên máy, không cần tài khoản.
+• Model mở: tải model GGUF hoặc MLX về rồi chat offline. App cho biết model nào hợp với máy bạn trước khi tải.
+• Khi dùng các model này, nội dung chat ở lại trên máy.
+
+TRÊN ĐÁM MÂY (KHÔNG BẮT BUỘC)
+• Đăng nhập AnyRouter để dùng model của nhiều hãng với một tài khoản.
+• App hỏi bạn trước khi gửi tin nhắn đầu tiên lên model đám mây. Bạn đổi lựa chọn này trong phần cài đặt.
+
+LÀM VIỆC HẰNG NGÀY
+• Câu trả lời trình bày rõ, có code và nguồn.
+• Tìm trên web và đọc trang web để có thông tin mới.
+• Apps: hỏi có hay không, chọn hoặc chấm điểm từ chữ và ảnh. Extract lấy thông tin từ hóa đơn, biên lai và tài liệu.
+• Đọc chữ trong ảnh, nói thay cho gõ, và nghe câu trả lời.
+• Mẫu có sẵn để viết lại, tóm tắt và dịch.
+• Có Phím tắt, nút trong Trung tâm điều khiển và tiện ích Chia sẻ.
+
+GỌN VÀ RIÊNG TƯ
+• Viết riêng cho iPhone và iPad, có nền tối và hỗ trợ bàn phím.
+• Không quảng cáo, không theo dõi.
+• Mã nguồn mở, giấy phép Apache 2.0.
+
+Model đám mây cần tài khoản AnyRouter, và một số model dùng credit AnyRouter. Model trên máy cần đủ bộ nhớ và dung lượng trống; model lớn có thể không chạy được trên mọi máy. Model nhỏ trả lời tiếng Việt chưa tốt bằng model lớn. Giao diện hiện dùng tiếng Anh.

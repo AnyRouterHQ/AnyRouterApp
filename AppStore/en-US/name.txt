@@ -1,1 +1,1 @@
-AnyRouter
+AnyRouter: Local AI Chat

@@ -1,6 +1,6 @@
 # App Store listing
 
-The listing text lives in `AppStore/`. `scripts/app_store.py` writes it to App Store Connect through the API key the
+The listing text lives in `AppStore/`, one folder per store language (`en-US`, `vi`). `scripts/app_store.py` writes it to App Store Connect through the API key the
 TestFlight workflow already uses. It stops at "ready to submit" unless the `submit` input is ticked. The version stays
 on `0.1.x` (D36, D37); the script refuses anything else.
 
