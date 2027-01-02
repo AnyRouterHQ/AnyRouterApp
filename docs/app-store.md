@@ -17,6 +17,44 @@ price (no charge), availability (every territory except those in `excludedTerrit
 marketing URLs, copyright, manual release, review contact and notes, demo account, the newest valid build of the version
 (the app icon in App Store Connect comes from that build), and the screenshots.
 
+## While a version is with Apple
+
+Apple locks the version's text, screenshots and app info. Two things stay open, and the `waiting` input does both:
+
+```bash
+gh workflow run app-store.yml -f waiting=true                 # report what App Store Connect holds
+gh workflow run app-store.yml -f waiting=true -f apply=true   # also write promo text, upload AppStore/art
+```
+
+It never submits. Everything else goes in with the next version.
+
+## Launch checklist
+
+For this app and the next ones. "Script" is `app-store.yml`; "owner" has no API or is the owner's to answer.
+
+| Item | Rule | Who |
+|---|---|---|
+| Name, subtitle | 30 characters each; no "free" or prices | repo, script |
+| Promotional text | 170 characters; editable at any time | repo, script |
+| Description, keywords | 4000 characters; 100 bytes; locked during review | repo, script |
+| Support, marketing, privacy URL | each returns 200; support page has a way to reach us | repo, script |
+| Copyright, categories, age rating, price, availability | `AppStore/app.json` | script |
+| Review contact, notes, demo account | secrets and `AppStore/review_notes.txt`; notes match the build | script, owner (secrets) |
+| Screenshots | 6.9" iPhone 1320×2868, 13" iPad 2064×2752; look at each, demo data only | `screenshots.yml`, script |
+| App previews | optional video, up to 3 per device size; none yet | repo |
+| Header and search art | universal 16:9 PNG 5244×2950, no alpha, safe area 1402×962 at (1921, 660); or header 3840×1646 and search 3:2 (1920×1280 to 3840×2560). Shown on iOS 27 and later | `AppStore/art`, script uploads |
+| Submit art and put it on the product page | App Store Connect › Asset Library › submit; then version page › Header and Search Results › Browse Assets. A live version takes approved art without a new version | owner |
+| App Privacy, agreements, DSA trader status, export compliance, paid items | answered in App Store Connect | owner |
+| Submit the version, release it | `submit` input or the website | owner, or an agent the owner told to |
+
+Apple's rules: [creative asset sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications/),
+[asset best practices](https://developer.apple.com/app-store/asset-best-practices/) (no prices, URLs or unproven claims; art suits age 4+),
+[screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/),
+[version fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
+
+`AppStore/art/universal.png` is drawn by `duyet/art-engine` in the art-engine style (one chat: a question, and a reply that holds several doors):
+`node AppStore/art/art.mjs <art-engine clone> AppStore/art/universal.png`.
+
 ## Secrets
 
 Repository secrets, never committed. The review contact falls back to the TestFlight beta review contact.

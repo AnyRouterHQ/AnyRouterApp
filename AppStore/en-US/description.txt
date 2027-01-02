@@ -1,9 +1,9 @@
 Chat with AI on your iPhone or iPad, even with no signal. AnyRouter runs open models on your device, and reaches many cloud models when you sign in. One app, one list of models, no ads.
 
 ON YOUR DEVICE
-• Apple Intelligence: chat with Apple's on-device model, no account needed.
+• Apple Intelligence: chat with Apple's on-device model. No account needed; it requires a supported device with Apple Intelligence turned on.
 • Open models: download open-weight models (GGUF and MLX) and chat with them offline. The app shows which models fit your device before you download.
-• Your chats stay on your device when you use these models.
+• These models write their replies on your device. Web search is on by default: when a question needs fresh information, up to 300 characters of your message, or search words the model writes, go to Exa (exa.ai). The app asks your permission before the first search, and you can turn web search off.
 
 IN THE CLOUD (OPTIONAL)
 • Sign in with your AnyRouter account to use cloud models from many providers with one account.
@@ -12,9 +12,11 @@ IN THE CLOUD (OPTIONAL)
 MADE FOR GETTING THINGS DONE
 • Clear answers with formatting, code and sources.
 • Web search and page reading for up-to-date answers.
-• Apps: quick yes/no, choice and score decisions about text or photos, and Extract to pull fields from receipts, bills and documents.
+• Apps (sign-in required): quick yes/no, choice and score decisions about text or photos, and Extract to pull fields from receipts, bills and documents.
 • Read text from photos, dictate with your voice, and listen to replies.
 • Presets for everyday tasks like rewriting, summarizing and translating.
+• Bots: give a helper its own instructions and a schedule. iOS picks the exact time it runs.
+• Make: ask a cloud model for a page, document or table and keep it with your files in the app.
 • Shortcuts, Control Center controls and a Share extension.
 
 NATIVE AND PRIVATE
