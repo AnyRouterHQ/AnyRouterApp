@@ -6,10 +6,15 @@ struct ArtifactsSheet: View {
     var showsClose = true
 
     @Environment(\.dismiss) private var dismiss
-    @State private var path: [DetailRoute] = []
+    @State private var items: [ArtifactListItem] = []
+
+    /// Only artifacts: the iPad column also hands over the pages of the area that leaves it.
+    private var path: Binding<[DetailRoute]> {
+        Binding(get: { items.map(DetailRoute.artifact) }, set: { items = $0.compactMap(\.artifactItem) })
+    }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack(path: path) {
             ArtifactsScreen()
                 .toolbar {
                     if showsClose {

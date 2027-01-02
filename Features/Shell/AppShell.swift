@@ -152,8 +152,9 @@ private struct MakeTab: View {
 
 private struct Detail: View {
     @Environment(ShellModel.self) private var shell
-    /// Nothing is pushed on a chat. It has a path so that its stack has the element type of the others.
-    @State private var chatPath: [DetailRoute] = []
+    /// Nothing is pushed on a chat. It has a path so that its stack has the element type of the others, and the path
+    /// takes nothing: the column hands it the pages of the area that leaves, which stood blank over the chat.
+    private let chatPath = Binding<[DetailRoute]>(get: { [] }, set: { _ in })
 
     var body: some View {
         switch shell.padArea {
@@ -161,7 +162,7 @@ private struct Detail: View {
         case .tasks: TasksTab()
         case .apps: AppsSheet(isTab: true, listsArtifacts: false)
         case .artifacts: ArtifactsSheet(showsClose: false)
-        case nil: NavigationStack(path: $chatPath) { ChatDestination() }
+        case nil: NavigationStack(path: chatPath) { ChatDestination() }
         }
     }
 }
