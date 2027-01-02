@@ -17,9 +17,11 @@ extension XCUIApplication {
         UIDevice.current.userInterfaceIdiom == .phone ? buttons["topbar.settings"] : buttons["sidebar.settings"]
     }
 
-    /// Opens the top-left root menu on iPhone.
+    /// Opens the top-left root menu on iPhone. Only the chat list has it, and a launch starts in a chat.
     func openRootMenu() {
         let menu = buttons["topbar.menu"]
+        let chats = navigationBars.buttons["Chats"]
+        if !menu.waitForExistence(timeout: 3), chats.exists { chats.tap() }
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the root menu is on screen")
         menu.tap()
     }

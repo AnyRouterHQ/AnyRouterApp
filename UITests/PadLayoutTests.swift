@@ -193,7 +193,9 @@ final class PadLayoutTests: XCTestCase {
     func testCmdKOpensTheModelPicker() {
         let app = launch(orientation: .landscapeLeft)
         XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
+        // A key press right after launch can land before the scene is the key window, so one retry.
         app.typeKey("k", modifierFlags: .command)
+        if !app.popovers.firstMatch.waitForExistence(timeout: 4) { app.typeKey("k", modifierFlags: .command) }
         XCTAssertTrue(app.popovers.firstMatch.waitForExistence(timeout: 5), "Cmd K opens the picker")
 
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
