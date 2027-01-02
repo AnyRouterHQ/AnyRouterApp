@@ -75,7 +75,7 @@ struct MessageRow: View {
                         .textSelection(.enabled)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 10)
-                        .background(ARPalette.bubble, in: .rect(cornerRadius: ARTheme.radiusBubble))
+                        .background(bubbleFill, in: .rect(cornerRadius: ARTheme.radiusBubble))
                 }
             }
         }

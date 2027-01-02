@@ -16,7 +16,6 @@ struct AppShell: View {
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         // Form and page sizes only apply in a regular-width window. On iPhone and in a compact iPad window these are the usual sheets.
-        .sheet(isPresented: Bindable(shell).isMenuPresented) { RootMenu().presentationSizing(.form) }
         .sheet(isPresented: Bindable(shell).isSettingsPresented) { SettingsScreen().presentationSizing(.form) }
         .sheet(isPresented: Bindable(shell).isAgentsPresented) { AgentsSheet().presentationSizing(.page) }
         .sheet(isPresented: Bindable(shell).isAppsPresented) { AppsSheet().presentationSizing(.page) }
@@ -26,15 +25,16 @@ struct AppShell: View {
         .onChange(of: isRegular, initial: true) { shell.layoutChanged(isRegular: isRegular) }
         .onAppear { restoreSelection() }
         .onChange(of: shell.selectedThreadID) { _, id in storedThread = id?.uuidString ?? "" }
+        // Another window can start Everything again.
+        .onChange(of: shell.everythingID) { _, id in settings.everythingID = id }
+        .onChange(of: settings.everythingID) { _, id in if let id { shell.everythingID = id } }
     }
 
     /// Reopens the thread this scene showed before it was closed, unless the app was away longer than
     /// "Start a new chat after". The time away is read here, in the same step as the restore: a separate launch check
     /// could run first, forget the time away, and then this restore reopened the old thread.
     private func restoreSelection() {
-        shell.agentOfChat = { [context] in Self.agentID(ofChat: $0, in: context) }
-        // Whichever comes first, this or `onChange`: a bot's chat has to know whether its sheet or the chat area is in use.
-        shell.layoutChanged(isRegular: isRegular)
+        if let id = settings.everythingID { shell.everythingID = id } else { settings.everythingID = shell.everythingID }
         shell.launched(restoring: storedThreadIfItExists(), backgroundedAt: settings.lastBackgroundedAt,
                        now: .now, delay: settings.newChatDelay)
         settings.lastBackgroundedAt = nil
@@ -45,12 +45,6 @@ struct AppShell: View {
         var descriptor = FetchDescriptor<ThreadRecord>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
         return ((try? context.fetchCount(descriptor)) ?? 0) > 0 ? id : nil
-    }
-
-    private static func agentID(ofChat id: UUID, in context: ModelContext) -> String? {
-        var descriptor = FetchDescriptor<ThreadRecord>(predicate: #Predicate { $0.id == id })
-        descriptor.fetchLimit = 1
-        return AgentsEntry.isShown ? (try? context.fetch(descriptor))?.first?.agentID : nil
     }
 }
 
@@ -91,85 +85,146 @@ private struct PadShell: View {
     }
 }
 
-/// The compact root, in the shape of a proactive agent app: Chat, Tasks, Make and Search along the bottom,
-/// with channels, bots, apps and account in the top menu.
+/// The compact root: Chat, Tasks, Make and Running along the bottom. The menu button of Chat moves it aside for the channels.
 private struct PhoneShell: View {
     @Environment(ShellModel.self) private var shell
     @Environment(AppState.self) private var app
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var width: CGFloat = 0
+
+    private var motion: Animation? { reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.92) }
 
     var body: some View {
+        let isOpen = shell.isPanelOpen
+        let panel = ChannelPanelLogic.width(in: width)
+        // By hand: the system has no panel beside a tab bar. `NavigationSplitView` on iPhone pushes the chat over its list,
+        // and the chat has to be the first thing there.
+        ZStack(alignment: .leading) {
+            if isOpen {
+                ChannelPanel()
+                    .frame(width: panel)
+                    .transition(reduceMotion ? .identity : .move(edge: .leading).animation(motion))
+            }
+            tabs
+                .accessibilityHidden(isOpen)
+                .overlay(alignment: .leading) { if isOpen { closeButton.frame(width: max(0, width - panel)) } }
+                // Only the offset moves: an animation around the tabs would also animate the chat that a pick opens.
+                .animation(motion) { $0.offset(x: isOpen ? panel : 0) }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: shell.sidebarToggleRequest) { shell.isPanelOpen.toggle() }
+        .onChange(of: shell.sidebarOpenRequest) {
+            guard !shell.isPanelOpen else { return shell.isSearchPresented = true }
+            withAnimation(motion) { shell.isPanelOpen = true } completion: { shell.isSearchPresented = true }
+        }
+        .task(id: app.account.state) {
+            if app.account.state.isSignedIn, app.account.summary == nil { await app.account.refreshSummary() }
+        }
+    }
+
+    private var tabs: some View {
         TabView(selection: Bindable(shell).selectedTab) {
-            Tab(RootTab.chats.title, systemImage: RootTab.chats.systemImage, value: RootTab.chats) { ChatsTab() }
+            Tab(RootTab.chats.title, systemImage: RootTab.chats.systemImage, value: RootTab.chats) {
+                NavigationStack { ChatDestination() }
+            }
             if AgentsEntry.isShown {
                 Tab(RootTab.tasks.title, systemImage: RootTab.tasks.systemImage, value: RootTab.tasks) { TasksTab() }
                     .badge(app.agents.tasksThatNeedTheUser)
             }
             Tab(RootTab.make.title, systemImage: RootTab.make.systemImage, value: RootTab.make) { MakeTab() }
-            Tab(RootTab.search.title, systemImage: RootTab.search.systemImage, value: RootTab.search) { SearchTab() }
+            Tab(RootTab.running.title, systemImage: RootTab.running.systemImage, value: RootTab.running) {
+                NavigationStack { RunningScreen() }
+            }
         }
-        .onChange(of: shell.sidebarToggleRequest) { shell.toggleChatAndList() }
-        .task(id: app.account.state) {
-            if app.account.state.isSignedIn, app.account.summary == nil { await app.account.refreshSummary() }
-        }
+    }
+
+    /// The edge of the screen that stays in sight.
+    private var closeButton: some View {
+        Button { shell.isPanelOpen = false } label: { Color.primary.opacity(0.08).ignoresSafeArea().contentShape(.rect) }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.cancelAction)
+            .accessibilityLabel("Close channels")
+            .accessibilityIdentifier("panel.close")
     }
 }
 
-/// The pages of the Chat tab: Archived chats over the list, and a chat over either.
-enum ChatRoute: Hashable { case archived, chat }
+/// The page that opens from the list of chats.
+enum ChatRoute: Hashable { case archived }
 
-private struct ChatsTab: View {
+/// The Make tab: everything the chats and bots made, on this device and on AnyRouter.
+private struct MakeTab: View {
     @Environment(ShellModel.self) private var shell
 
-    /// The chat is pushed while `isChatOpen`, so a launch lands in the chat and Back lands on the list.
-    private var path: Binding<[ChatRoute]> {
-        Binding(
-            get: { (shell.isArchiveOpen ? [.archived] : []) + (shell.isChatOpen ? [.chat] : []) },
-            set: {
-                shell.isArchiveOpen = $0.contains(.archived)
-                shell.isChatOpen = $0.contains(.chat)
-            })
+    private var path: Binding<[DetailRoute]> {
+        Binding(get: { shell.artifactPath.map(DetailRoute.artifact) }, set: { shell.artifactPath = $0.compactMap(\.artifactItem) })
     }
 
     var body: some View {
         NavigationStack(path: path) {
-            ChatListScreen()
-                .navigationDestination(for: ChatRoute.self) { route in
-                    switch route {
-                    case .archived: ArchivedChatsScreen()
-                    case .chat: ChatDestination().toolbar(.hidden, for: .tabBar)
-                    }
+            ArtifactsScreen(title: "Make")
+                .scrollDismissesKeyboard(.interactively)
+                .safeAreaBar(edge: .bottom, spacing: 0) { MakeField() }
+                .navigationDestination(for: DetailRoute.self) { destination in
+                    if let item = destination.artifactItem { ArtifactPage(item: item) }
                 }
         }
     }
 }
 
-/// The Make tab: everything the chats and bots made, on this device and on AnyRouter.
-private struct MakeTab: View {
+/// Starts a chat with the words, whose answer makes the artifact.
+private struct MakeField: View {
+    @Environment(ShellModel.self) private var shell
+    @State private var text = ""
+
     var body: some View {
-        NavigationStack { ArtifactsScreen(title: "Make") }
+        TaskField(text: $text, prompt: "Describe what to make", canSend: true) {
+            shell.start(InboundChat(text: text, sendNow: true))
+            text = ""
+        } accessory: {
+            EmptyView()
+        }
     }
 }
 
+/// The column beside the sidebar. One stack for the chat and every area, whose root and pages follow the area: with a stack
+/// for each, the column handed the pages of the one that left to the next.
 private struct Detail: View {
     @Environment(ShellModel.self) private var shell
-    /// Nothing is pushed on a chat. It has a path so that its stack has the element type of the others, and the path
-    /// takes nothing: the column hands it the pages of the area that leaves, which stood blank over the chat.
-    private let chatPath = Binding<[DetailRoute]>(get: { [] }, set: { _ in })
+    @State private var botForms = BotForms()
+    @State private var showsRecentDecisions = false
 
     var body: some View {
+        NavigationStack(path: Bindable(shell).detailPath) {
+            root.navigationDestination(for: DetailRoute.self) { page($0) }
+        }
+        .modifier(BotFormSheets(forms: $botForms, isOpen: shell.padArea == .bots))
+        .modifier(AppsWork(apps: shell.openApps, showsRecent: $showsRecentDecisions, isOpen: shell.padArea == .apps))
+    }
+
+    @ViewBuilder private var root: some View {
         switch shell.padArea {
-        case .bots: AgentsSheet(isTab: true)
-        case .tasks: TasksTab()
-        case .apps: AppsSheet(isTab: true, listsArtifacts: false)
-        case .artifacts: ArtifactsSheet(showsClose: false)
-        case nil: NavigationStack(path: chatPath) { ChatDestination() }
+        case .bots: AgentsScreen(forms: $botForms)
+        case .tasks: TasksScreen()
+        case .running: RunningScreen()
+        case .apps: AppsScreen(showsRecent: $showsRecentDecisions) { shell.openApps.path.append($0) }
+        case .artifacts: ArtifactsScreen()
+        case nil: ChatDestination()
+        }
+    }
+
+    @ViewBuilder private func page(_ route: DetailRoute) -> some View {
+        switch route {
+        case .bots(let route): BotsPage(route: route, forms: $botForms)
+        case .task(let id): TaskScreen(id: id).id(id)
+        case .apps(let route): AppsPage(route: route, apps: shell.openApps, showsRecent: $showsRecentDecisions)
+        case .artifact(let item): ArtifactPage(item: item)
         }
     }
 }
 
 struct ChatDestination: View {
     var body: some View {
-        // A bar under the navigation bar. An inset draws in the bar's space and covers Back, the title and New chat.
+        // A bar under the navigation bar. An inset draws in the bar's space and covers the menu, the title and the model.
         ChatScreen()
             .safeAreaBar(edge: .top, spacing: 0) { DownloadProgressBanner() }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

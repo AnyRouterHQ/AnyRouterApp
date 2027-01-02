@@ -1,8 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// The sidebar of a regular-width window: search, the areas, then every chat as in the Chats tab, and the account at the
-/// bottom. The iPhone has tabs for the areas (`ChatListScreen` lists its chats).
+/// The sidebar of a regular-width window: search, Everything and the areas, then every chat, and the account at the bottom.
+/// The iPhone has `ChannelPanel` in its place.
 struct ThreadSidebar: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.scenePhase) private var scenePhase
@@ -69,18 +69,29 @@ struct ThreadSidebar: View {
 
     private var areas: some View {
         Section {
+            Button { shell.pick(.chat(shell.everythingID)) } label: {
+                if typeSize.isAccessibilitySize {
+                    Text("Everything")
+                } else {
+                    Label { Text("Everything") } icon: { EverythingFace(size: 24) }
+                }
+            }
+            .foregroundStyle(.primary)
+            .tag(SidebarItem.chat(shell.everythingID))
+            .accessibilityIdentifier("menu.everything")
             if AgentsEntry.isShown { AgentsEntry().tag(SidebarItem.area(.bots)) }
             if AgentsEntry.isShown { TasksEntry().tag(SidebarItem.area(.tasks)) }
+            area(.running, "Running", symbol: ShellSymbol.running, id: "sidebar-running")
             area(.apps, "Apps", symbol: ShellSymbol.apps, id: "sidebar-apps")
-            area(.artifacts, "Artifacts", symbol: "square.stack.3d.up", id: "sidebar-artifacts")
+            area(.artifacts, "Artifacts", symbol: ShellSymbol.artifacts, id: "sidebar-artifacts")
         }
     }
 
     @ViewBuilder private var chats: some View {
-        let sections = ThreadListLogic.sections(from: threads, includesBots: !AgentsEntry.isShown)
+        let sections = ThreadListLogic.sections(from: threads, includesBots: !AgentsEntry.isShown, except: shell.everythingID)
         let archivedCount = ThreadListLogic.archived(from: threads).count
         if archivedCount > 0 {
-            Button { shell.isArchiveOpen = true } label: { areaLabel("Archived chats", symbol: "archivebox") }
+            Button { shell.isArchiveOpen = true } label: { areaLabel("Archived chats", symbol: ShellSymbol.archived) }
                 .foregroundStyle(.primary)
                 .badge(archivedCount)
                 .accessibilityIdentifier("chats.archived")

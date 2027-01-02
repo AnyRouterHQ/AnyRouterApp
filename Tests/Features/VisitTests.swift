@@ -32,7 +32,7 @@ struct VisitTests {
         return sheet
     }
 
-    private var isOpen: Bool { shell.selectedThreadID != nil && shell.isChatOpen && shell.selectedTab == .chats }
+    private var isOpen: Bool { shell.selectedThreadID != nil && shell.selectedTab == .chats }
 
     private func field(_ text: String) -> UITextField {
         let field = UITextField()

@@ -147,7 +147,9 @@ private struct AgentWork: ViewModifier {
 extension RootView {
     private func openNewChatAfterTimeAway() {
         let settings = appState.settings
-        shell.returned(backgroundedAt: settings.lastBackgroundedAt, now: .now, delay: settings.newChatDelay)
+        shell.returned(
+            backgroundedAt: settings.lastBackgroundedAt, now: .now, delay: settings.newChatDelay,
+            isCovered: !FrontWindow().sheets.isEmpty)
         settings.lastBackgroundedAt = nil
     }
 

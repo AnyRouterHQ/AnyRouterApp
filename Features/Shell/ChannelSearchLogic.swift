@@ -1,7 +1,7 @@
 import Foundation
 
-/// The unified search of the Search tab: chats, tasks, artifacts and bots, with the same fold as chat search.
-enum SearchTabLogic {
+/// The search of the channels panel: chats, tasks, artifacts and bots, with the same fold as chat search.
+enum ChannelSearchLogic {
     struct Results: Equatable, Sendable {
         var chats: [UUID] = []
         var tasks: [String] = []

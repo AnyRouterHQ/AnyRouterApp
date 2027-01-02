@@ -20,7 +20,7 @@ struct ChatScreen: View {
     @State private var renameText = ""
     @State private var isShown = false
 
-    /// A bot of a channel or a task asks, and this chat is behind another tab or the Bots sheet. A dialog of a hidden screen can
+    /// A bot of a channel or a task asks, and this chat is behind the Tasks tab or the Bots sheet. A dialog of a hidden screen can
     /// go away without a choice, which counts as a no. The question waits in its channel or on the page of its task.
     private var isAskedElsewhere: Bool {
         if !isShown, shell.selectedTab == .tasks { return true }
@@ -37,66 +37,9 @@ struct ChatScreen: View {
                 Color.clear
             }
         }
-        .toolbar {
-            // The principal slot is the whole space between the back or sidebar button and the right group. A chat with a title
-            // fills it from the leading edge, so the title and model name cut only where New chat or More begins. As a
-            // leading item the bar sized it once from its first layout and cut it to "Vi" (operator, device).
-            // The start screen has only the model name; it sits at the leading edge too (issue 79).
-            ToolbarItem(placement: .principal) {
-                header.frame(maxWidth: .infinity, alignment: .leading)
-            }
-                .sharedBackgroundVisibility(.hidden)
-            // The plus is taken by the composer's attach menu, so New chat uses the system compose symbol.
-        // Outside the shared glass, with a 44 pt hit target. A bare plus was on screen and not tappable: its
-            // accessibility frame reached the download capsule, so the hit center was covered (verify-ui 46599393298).
-            if showsNewChat {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { shell.newChat() } label: { Image(systemName: "square.and.pencil") }
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                        .foregroundStyle(.primary)
-                        .accessibilityLabel("New chat")
-                        .accessibilityIdentifier("chat.new")
-                }
-                .sharedBackgroundVisibility(.hidden)
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                        if bot != nil {
-                            Button("Choose Model", systemImage: "cpu") { shell.isModelPickerPresented = true }
-                                .accessibilityIdentifier("chat.choose-model")
-                        }
-                        if let chat, chat.supportsTools || chat.supportsThinking { ChatModeMenu(chat: chat) }
-                        if let chat, let use = chat.contextUse {
-                            let meter = use.fraction.map(CompactionLogic.meter)
-                            Button { chat.showsContext = true } label: {
-                                Label("Context", systemImage: meter?.symbol ?? "chart.bar")
-                                if let meter { Text(meter.text) }
-                            }
-                            .accessibilityIdentifier("chat.context")
-                        }
-                        Button("Rename", systemImage: "pencil") {
-                            renameText = chat?.thread?.title ?? ""
-                            showsRename = true
-                        }
-                        .disabled(chat?.thread == nil)
-                        .accessibilityIdentifier("chat.rename")
-                        Button("Instructions for this chat", systemImage: "text.badge.star") { showsInstructions = true }
-                            .accessibilityIdentifier("chat.instructions")
-                        if settings.useMemory, let chat {
-                            Toggle(isOn: Binding(get: { chat.memoryOff }, set: { chat.setMemoryOff($0) })) {
-                                Label("Don't use memory in this chat", systemImage: "brain")
-                            }
-                            .accessibilityIdentifier("chat.memoryOff")
-                        }
-                    } label: {
-                        Image(systemName: "ellipsis")
-                    }
-                    .accessibilityLabel("More")
-                    .accessibilityIdentifier("chat.more")
-                    .fixedSize()
-            }
-        }
+        .background(botColor.map { ARPalette.wash($0) }, ignoresSafeAreaEdges: .all)
+        .environment(\.bubbleFill, botColor.map { ARPalette.bubble($0) } ?? ARPalette.bubble)
+        .toolbar { bar }
         .navigationBarTitleDisplayMode(.inline)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: chat?.messages.isEmpty)
         .task(id: shell.selectedThreadID) {
@@ -139,55 +82,146 @@ struct ChatScreen: View {
         }
     }
 
+    // MARK: - Header
+
     private var showsNewChat: Bool {
         chat?.messages.contains(where: { $0.role == .user || $0.role == .assistant }) == true
     }
 
-    private var headerTitle: String? {
-        ChatHeaderLogic.title(chat?.thread?.title, hasReply: chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false)
-    }
+    private var isEverything: Bool { chat?.id == shell.everythingID }
 
     /// The bot this chat belongs to. Nil in a plain chat, and once the bot is deleted.
     private var bot: AgentInstanceRecord? { chat?.thread?.agentID.flatMap { app.agents.agent($0) } }
 
-    @ViewBuilder
-    private var title: some View {
-        // No tag for instructions: every bot's chat has them, they are its goal.
-        if let bot {
-            BotChatHeader(
-                name: bot.name, state: AgentListLogic.text(app.agents.status(of: bot), now: .now),
-                place: (chat?.model?.source).map(ChatHeaderLogic.ModelPlace.init),
-                action: { shell.openBotPage(bot.id) }
-            ) {
-                AgentFace(agent: bot, size: 32).accessibilityHidden(true)
+    private var botColor: (light: UInt32, dark: UInt32)? { bot.map { app.agents.avatar(of: $0).color.values } }
+
+    @ToolbarContentBuilder private var bar: some ToolbarContent {
+        let waiting = app.agents.waitingCountWithChannels
+        // Beside the iPad's sidebar the system has a button of its own here.
+        if sizeClass == .compact {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { shell.isPanelOpen = true } label: { Label("Channels", systemImage: "line.3.horizontal") }
+                    .badge(waiting)
+                    .accessibilityValue(waiting == 0 ? "" : ChannelPanelLogic.everythingLine(waiting: waiting))
+                    .accessibilityIdentifier("topbar.menu")
             }
-        } else {
-            ModelTitle(
-                name: chat?.model?.shortName, title: headerTitle,
-                tag: InstructionsLogic.headerTag(chat: chat?.chatInstructions), isLoading: models.isLoading, isLeading: true
-            ) { shell.isModelPickerPresented = true }
         }
+        // The principal slot is the whole space between the leading button and the right group, which the head fills from its
+        // leading edge. As a leading item the bar sized it once from its first layout and cut it to "Vi" (operator, device).
+        ToolbarItem(placement: .principal) { header.frame(maxWidth: .infinity, alignment: .leading) }
+            .sharedBackgroundVisibility(.hidden)
+        if showsNewChat, sizeClass != .compact {
+            ToolbarItem(placement: .topBarTrailing) { newChatButton }
+        }
+        ToolbarItem(placement: .topBarTrailing) { modelPill }
+    }
+
+    private var newChatButton: some View {
+        Button("New chat", systemImage: "square.and.pencil") { shell.newChat() }.accessibilityIdentifier("chat.new")
     }
 
     private var header: some View {
-        title
-            // A popover under the title on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
-            .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
-                ModelPickerSheet(currentID: chat?.model?.id, showsClose: sizeClass != .regular) { chat?.choose($0) }
-                    .frame(minWidth: sizeClass == .regular ? 400 : nil, idealWidth: sizeClass == .regular ? 440 : nil,
-                           minHeight: sizeClass == .regular ? 520 : nil, idealHeight: sizeClass == .regular ? 640 : nil)
+        let (name, line, place) = head
+        return Menu { headerMenu } label: {
+            ChatHeaderLabel(name: name, line: line, place: bot == nil ? nil : place) { face }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityValue([line, bot == nil ? nil : place?.text].compactMap(\.self).joined(separator: ", "))
+        .accessibilityHint("Opens the options of this chat")
+        .accessibilityIdentifier("chat.more")
+    }
+
+    private var head: (name: String, line: String?, place: ChatHeaderLogic.ModelPlace?) {
+        let place = (chat?.model?.source).map(ChatHeaderLogic.ModelPlace.init)
+        // No tag for the instructions of a bot: every bot's chat has them, they are its goal.
+        if let bot { return (bot.name, AgentListLogic.text(app.agents.status(of: bot), now: .now), place) }
+        let tag = InstructionsLogic.headerTag(chat: chat?.chatInstructions)
+        if isEverything {
+            let waiting = app.agents.waitingCountWithChannels
+            let line = waiting == 0 ? tag : nil
+            return (String(localized: "Everything"), line ?? ChannelPanelLogic.everythingLine(waiting: waiting), nil)
+        }
+        let hasReply = chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false
+        return (ChatHeaderLogic.title(chat?.thread?.title, hasReply: hasReply) ?? String(localized: "New chat"), tag ?? place?.text, nil)
+    }
+
+    @ViewBuilder private var face: some View {
+        if let bot {
+            AgentFace(agent: bot, size: 36)
+        } else if isEverything {
+            EverythingFace(size: 36)
+        } else if let model = chat?.model {
+            ModelLogo(brand: ModelBrand.resolve(model), size: 28)
+        }
+    }
+
+    @ViewBuilder private var headerMenu: some View {
+        if let bot {
+            Button("Bot Page", systemImage: "info.circle") { shell.openBotPage(bot.id) }.accessibilityIdentifier("chat.bot-page")
+        }
+        if showsNewChat, sizeClass == .compact { newChatButton }
+        if let chat, chat.supportsTools || chat.supportsThinking { ChatModeMenu(chat: chat) }
+        if let chat, let use = chat.contextUse {
+            let meter = use.fraction.map(CompactionLogic.meter)
+            Button { chat.showsContext = true } label: {
+                Label("Context", systemImage: meter?.symbol ?? "chart.bar")
+                if let meter { Text(meter.text) }
             }
-            // A popover has no onDismiss. Opening the hub in this same turn drops the sheet.
-            .onChange(of: shell.isModelPickerPresented) { _, shown in
-                guard !shown, shell.openHubAfterPicker else { return }
-                Task { @MainActor in shell.openHubAfterPickerDismissed() }
+            .accessibilityIdentifier("chat.context")
+        }
+        if !isEverything {
+            Button("Rename", systemImage: "pencil") {
+                renameText = chat?.thread?.title ?? ""
+                showsRename = true
             }
+            .disabled(chat?.thread == nil)
+            .accessibilityIdentifier("chat.rename")
+        }
+        Button("Instructions for this chat", systemImage: "text.badge.star") { showsInstructions = true }
+            .accessibilityIdentifier("chat.instructions")
+        if settings.useMemory, let chat {
+            Toggle(isOn: Binding(get: { chat.memoryOff }, set: { chat.setMemoryOff($0) })) {
+                Label("Don't use memory in this chat", systemImage: "brain")
+            }
+            .accessibilityIdentifier("chat.memoryOff")
+        }
+    }
+
+    private var modelPill: some View {
+        Button { shell.isModelPickerPresented = true } label: {
+            HStack(spacing: 4) {
+                Text(chat?.model.map(ModelShortLabel.pill) ?? (models.isLoading ? "Loading…" : "Choose model"))
+                    .font(.subheadline.weight(.medium))
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(ARPalette.quiet)
+            }
+            .lineLimit(1)
+            // The name of the chat gives way, not the model.
+            .fixedSize()
+        }
+        .accessibilityLabel("Model")
+        .accessibilityValue(AccessibilityLogic.modelPillValue(name: chat?.model?.shortName, isLoading: models.isLoading))
+        .accessibilityHint("Choose a model")
+        .accessibilityIdentifier("chat.model-title")
+        // A popover under the pill on iPad. On iPhone and in a compact iPad window the system turns it into the sheet.
+        .popover(isPresented: Bindable(shell).isModelPickerPresented, attachmentAnchor: .point(.bottom), arrowEdge: .top) {
+            ModelPickerSheet(currentID: chat?.model?.id, showsClose: sizeClass != .regular) { chat?.choose($0) }
+                .frame(minWidth: sizeClass == .regular ? 400 : nil, idealWidth: sizeClass == .regular ? 440 : nil,
+                       minHeight: sizeClass == .regular ? 520 : nil, idealHeight: sizeClass == .regular ? 640 : nil)
+        }
+        // A popover has no onDismiss. Opening the hub in this same turn drops the sheet.
+        .onChange(of: shell.isModelPickerPresented) { _, shown in
+            guard !shown, shell.openHubAfterPicker else { return }
+            Task { @MainActor in shell.openHubAfterPickerDismissed() }
+        }
     }
 
     /// Keeps the current model when it already shows the selected thread (a first send creates the thread itself).
     private func prepare() {
-        if let chat, !chat.isDiscarded, chat.thread?.id == shell.selectedThreadID { return open(chat.id) }
-        open(shell.selectedThreadID ?? ChatDraftStore.shared.unsentNewChat(except: OpenChatsStore.shared.shown) ?? UUID())
+        let wanted = shell.selectedThreadID
+        if let chat, !chat.isDiscarded, !isEverything || wanted != nil, chat.thread?.id == wanted { return open(chat.id) }
+        // Everything is not a new chat, also while nothing is in it.
+        open(wanted ?? ChatDraftStore.shared.unsentNewChat(except: OpenChatsStore.shared.shown.union([shell.everythingID])) ?? UUID())
     }
 
     private func open(_ id: UUID) {
@@ -249,7 +283,7 @@ struct ChatScreen: View {
     /// An outside request lands in a fresh chat only. While the old thread is still showing, the task above applies
     /// it once `prepare()` has swapped the chat.
     private func applyInbound() {
-        guard chat?.thread == nil, chat != nil, let request = shell.takeInbound() else { return }
+        guard chat?.thread == nil, chat != nil, !isEverything, let request = shell.takeInbound() else { return }
         // What the user wrote in the new chat stays there as its draft; the request gets a new chat of its own.
         if chat?.hasDraft == true, InboundChatLogic.bringsContent(request) { open(UUID()) }
         chat?.start(request, preset: request.presetID.flatMap { app.presets.preset(id: $0) })
@@ -307,7 +341,7 @@ private struct ChatContent: View {
         }
         .background { ReplyWatcher(message: chat.messages.last) { followReply() } }
         .onAppear { shell.isReplyStreaming = chat.isStreaming }
-        // Leaving the chat mid-stream (Back to the list) must not leave the flag set: it would keep ResumeLogic from starting a new chat.
+        // Leaving the chat mid-stream (for another tab) must not leave the flag set: it would keep ResumeLogic from starting a new chat.
         .onDisappear {
             app.speaker.stop()
             shell.isReplyStreaming = false
@@ -376,7 +410,7 @@ private struct ChatContent: View {
             .accessibilityValue(tip ?? subtitle)
             .accessibilityHint("Shows a tip")
             .accessibilityIdentifier("home.greeting")
-            // The model is named once, in the title pill; this line says where the reply runs and shows no second logo.
+            // The model is named once, in the pill of the bar; this line says where the reply runs and shows no second logo.
             Text(tip ?? subtitle)
                 .font(.subheadline)
                 .multilineTextAlignment(.center)

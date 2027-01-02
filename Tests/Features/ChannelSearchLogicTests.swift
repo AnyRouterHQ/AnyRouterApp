@@ -2,11 +2,11 @@ import Foundation
 import Testing
 @testable import AnyRouter
 
-struct SearchTabLogicTests {
+struct ChannelSearchLogicTests {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
     @Test func aBlankQueryFindsNothing() {
-        let results = SearchTabLogic.results(query: "  ", chats: [], tasks: [], artifacts: [], bots: [])
+        let results = ChannelSearchLogic.results(query: "  ", chats: [], tasks: [], artifacts: [], bots: [])
         #expect(results.isEmpty)
     }
 
@@ -22,7 +22,7 @@ struct SearchTabLogicTests {
         let bot = AgentInstanceRecord(id: "a", name: "Lisbon guide")
         let otherBot = AgentInstanceRecord(id: "b", name: "Morning news")
 
-        let results = SearchTabLogic.results(
+        let results = ChannelSearchLogic.results(
             query: "lisbon", chats: [chat], tasks: [task, other], artifacts: [artifact], bots: [bot, otherBot])
         #expect(results.chats == [thread.id])
         #expect(results.tasks == ["t"])
@@ -34,7 +34,7 @@ struct SearchTabLogicTests {
     @Test func matchingFoldsCaseAndDiacriticsAndLooksAtTheBotName() {
         let task = AgentTaskItem(
             id: "t", target: .task("t"), agentID: "a", botName: "Đà Nẵng", title: "Packing", state: .done, date: now)
-        let results = SearchTabLogic.results(query: "da nang", chats: [], tasks: [task], artifacts: [], bots: [])
+        let results = ChannelSearchLogic.results(query: "da nang", chats: [], tasks: [task], artifacts: [], bots: [])
         #expect(results.tasks == ["t"])
     }
 }

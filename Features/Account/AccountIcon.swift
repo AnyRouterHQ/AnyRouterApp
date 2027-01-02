@@ -1,25 +1,16 @@
 import SwiftUI
 
-/// The account initials in the top bar, like other proactive agent apps: a tap opens Settings.
-struct AccountAvatarButton: View {
+/// The picture or the initials of the account, and the gear while nobody is signed in.
+struct AccountIcon: View {
     @Environment(AppState.self) private var app
-    @Environment(ShellModel.self) private var shell
     @State private var image: UIImage?
 
     private var icon: AccountTabIconLogic.Icon { AccountTabIconLogic.icon(app.account.state, app.account.summary) }
 
     var body: some View {
-        Button { shell.presentSettings() } label: {
-            if let image {
-                Image(uiImage: image)
-            } else {
-                Image(systemName: ShellSymbol.settings)
-            }
+        Group {
+            if let image { Image(uiImage: image) } else { Image(systemName: ShellSymbol.settings) }
         }
-        .frame(minWidth: 44, minHeight: 44)
-        .contentShape(Rectangle())
-        .accessibilityLabel("Settings")
-        .accessibilityIdentifier("topbar.settings")
         .task(id: icon) { await draw() }
     }
 

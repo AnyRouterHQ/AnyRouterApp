@@ -29,6 +29,8 @@ struct ModelShortLabelTests {
         var auto = testModel(id: ModelDescriptor.autoRouterID, source: .anyrouter)
         auto.displayName = "AnyRouter Auto"
         #expect(ModelShortLabel.name(of: auto) == "AnyRouter")
+        #expect(ModelShortLabel.pill(auto) == "Auto")
+        #expect(ModelShortLabel.pill(cloudModel("anthropic/claude-sonnet-4.6", name: "Claude Sonnet 4.6")) == "Sonnet 4.6")
         let cloud = cloudModel("anthropic/claude-sonnet", name: "Claude Sonnet (thinking)")
         #expect(ModelShortLabel.name(of: cloud) == "Claude Sonnet (thinking)", "cloud names stay as AnyRouter writes them")
     }

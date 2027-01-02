@@ -1,14 +1,11 @@
 import SwiftData
 import SwiftUI
 
+/// Artifacts over a chat. On iPhone they are the Make tab, and on iPad an area in the detail column.
 struct ArtifactsSheet: View {
-    /// The sheet has a close button; beside the iPad sidebar there is nothing to close.
-    var showsClose = true
-
     @Environment(\.dismiss) private var dismiss
     @State private var items: [ArtifactListItem] = []
 
-    /// Only artifacts: the iPad column also hands over the pages of the area that leaves it.
     private var path: Binding<[DetailRoute]> {
         Binding(get: { items.map(DetailRoute.artifact) }, set: { items = $0.compactMap(\.artifactItem) })
     }
@@ -17,11 +14,27 @@ struct ArtifactsSheet: View {
         NavigationStack(path: path) {
             ArtifactsScreen()
                 .toolbar {
-                    if showsClose {
-                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
-                    }
+                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
+                }
+                .navigationDestination(for: DetailRoute.self) { destination in
+                    if let item = destination.artifactItem { ArtifactPage(item: item) }
                 }
         }
+    }
+}
+
+/// The page of an artifact that is pushed on a list.
+struct ArtifactPage: View {
+    let item: ArtifactListItem
+    @Query private var records: [ArtifactRecord]
+
+    var body: some View { ArtifactViewer(item: item, record: records.first) }
+
+    init(item: ArtifactListItem) {
+        self.item = item
+        // An artifact that is only on AnyRouter has no record here.
+        let id = item.localID ?? UUID()
+        _records = Query(filter: #Predicate<ArtifactRecord> { $0.localID == id })
     }
 }
 
@@ -86,11 +99,6 @@ struct ArtifactsScreen: View {
         .task(id: signedIn) { await load() }
         .task(id: ArtifactListLogic.prefetchIDs(items)) {
             for id in ArtifactListLogic.prefetchIDs(items) { _ = try? await app.loadArtifactPreview(id) }
-        }
-        .navigationDestination(for: DetailRoute.self) { destination in
-            if let item = destination.artifactItem {
-                ArtifactViewer(item: item, record: records.first { $0.localID == item.localID })
-            }
         }
         .confirmationDialog(
             "Delete “\(deleting?.title ?? "artifact")”?",

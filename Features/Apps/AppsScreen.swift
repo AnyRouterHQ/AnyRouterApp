@@ -1,61 +1,67 @@
 import SwiftData
 import SwiftUI
 
+/// Apps over a chat. It ends with what is open in it. On iPad the Apps area is in the detail column.
 struct AppsSheet: View {
-    /// The sheet has a close button; the Apps tab does not, and lists Artifacts.
-    var isTab = false
-    /// The iPad sidebar has an Artifacts row of its own.
-    var listsArtifacts = true
-
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var context
-    @Environment(AppState.self) private var app
-    @Environment(ShellModel.self) private var shell
-    /// For the sheet, which ends with what is open in it.
-    @State private var sheetApps = OpenApps()
+    @State private var apps = OpenApps()
     @State private var showsRecent = false
 
-    private var apps: OpenApps { isTab ? shell.openApps : sheetApps }
-
     private var path: Binding<[DetailRoute]> {
-        let apps = self.apps
-        return Binding(
-            get: { apps.path.map(DetailRoute.apps) },
-            set: {
-                let routes = $0.compactMap(\.appsRoute)
-                if isTab { shell.setAppsPath(routes) } else { apps.path = routes }
-            })
+        Binding(get: { apps.path.map(DetailRoute.apps) }, set: { apps.path = $0.compactMap(\.appsRoute) })
     }
 
     var body: some View {
         NavigationStack(path: path) {
-            AppsScreen(showsRecent: $showsRecent, listsArtifacts: isTab && listsArtifacts) { apps.path.append($0) }
+            AppsScreen(showsRecent: $showsRecent) { apps.path.append($0) }
                 .toolbar {
-                    if !isTab {
-                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
-                    }
+                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                 }
                 .navigationDestination(for: DetailRoute.self) { destination in
-                    if let route = destination.appsRoute { page(route) }
+                    if let route = destination.appsRoute { AppsPage(route: route, apps: apps, showsRecent: $showsRecent) }
                 }
         }
-        .sheet(isPresented: $showsRecent) {
-            DecisionRecentList { apps.path = [.inProgress] }
-        }
-        .onChange(of: app.account.state.isSignedIn, initial: true) { _, signedIn in app.decisions.isSignedIn = signedIn }
-        .task {
-            let store = app.decisions
-            store.attach(context)
-            store.loadApps()
-            if let text = shell.takeDecisionDraft() {
-                store.startCustom(state: text)
-                self.apps.path = [.inProgress]
-            }
-            await store.loadModels()
-        }
+        .modifier(AppsWork(apps: apps, showsRecent: $showsRecent))
     }
+}
 
-    @ViewBuilder private func page(_ route: AppsRoute) -> some View {
+/// What the stack with Apps in it loads and presents, whatever page of it is open.
+struct AppsWork: ViewModifier {
+    let apps: OpenApps
+    @Binding var showsRecent: Bool
+    /// Off while the detail column shows something else.
+    var isOpen = true
+
+    @Environment(\.modelContext) private var context
+    @Environment(AppState.self) private var app
+    @Environment(ShellModel.self) private var shell
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $showsRecent) {
+                DecisionRecentList { apps.path = [.inProgress] }
+            }
+            .onChange(of: app.account.state.isSignedIn, initial: true) { _, signedIn in app.decisions.isSignedIn = signedIn }
+            .task(id: isOpen) {
+                guard isOpen else { return }
+                let store = app.decisions
+                store.attach(context)
+                store.loadApps()
+                if let text = shell.takeDecisionDraft() {
+                    store.startCustom(state: text)
+                    apps.path = [.inProgress]
+                }
+                await store.loadModels()
+            }
+    }
+}
+
+struct AppsPage: View {
+    let route: AppsRoute
+    let apps: OpenApps
+    @Binding var showsRecent: Bool
+
+    var body: some View {
         switch route {
         case .extract: ExtractScreen(session: apps.extract)
         case .paper: PaperScreen(session: apps.paper)
@@ -104,10 +110,7 @@ struct AppRunnerEntry: View {
 struct AppsScreen: View {
     @Environment(AppState.self) private var app
     @Query(sort: \SavedDecisionApp.createdAt, order: .reverse) private var saved: [SavedDecisionApp]
-    @Environment(ShellModel.self) private var shell
     @Binding var showsRecent: Bool
-    /// The Apps tab carries the Artifacts row the chat drawer used to have.
-    var listsArtifacts = false
     let open: (AppsRoute) -> Void
 
     var body: some View {
@@ -116,15 +119,6 @@ struct AppsScreen: View {
         List {
             if let error = store.appsError {
                 Section { ErrorLabel(error) }
-            }
-            if listsArtifacts {
-                Section {
-                    Button { shell.open(.artifacts) } label: {
-                        Label("Artifacts", systemImage: "square.stack.3d.up").frame(minHeight: 44)
-                    }
-                    .foregroundStyle(.primary)
-                    .accessibilityIdentifier("sidebar-artifacts")
-                }
             }
             ForEach(AppsLogic.sections(bundled: store.apps, saved: saved.compactMap { $0.app })) { section in
                 Section(section.title) {

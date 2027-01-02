@@ -8,32 +8,55 @@ final class ShellModel {
     var selectedThreadID: UUID?
     /// The area beside the sidebar of a regular-width window. Nil shows the chat, and a compact window keeps it nil.
     private(set) var padArea: PadArea?
-    /// What is open in the Apps tab or area. It outlives the screen, which goes when the iPad shows a chat in its place.
+    /// What is open in the Apps area. It outlives the area, which goes when a chat is picked. The Apps sheet has its own.
     let openApps = OpenApps()
-    /// The stack of Apps writes its path through here. Only the iPad area needs to keep it: a sheet has its own path.
-    func setAppsPath(_ path: [AppsRoute]) {
-        guard padArea == .apps else { return }
-        openApps.path = path
+    /// The artifact whose page is open in Make.
+    var artifactPath: [ArtifactListItem] = []
+
+    /// The pages of the detail column, which has one stack for the chat and every area. A stack that leaves the column hands
+    /// its pages to the next one there, and they stood blank over the chat. Here an area can only read and write pages of its own.
+    var detailPath: [DetailRoute] {
+        get {
+            switch padArea {
+            case .bots: agentPath.map(DetailRoute.bots)
+            case .tasks: taskPath.map(DetailRoute.task)
+            case .apps: openApps.path.map(DetailRoute.apps)
+            case .artifacts: artifactPath.map(DetailRoute.artifact)
+            case .running, nil: []
+            }
+        }
+        set {
+            switch padArea {
+            case .bots: agentPath = newValue.compactMap(\.agentRoute)
+            case .tasks: taskPath = newValue.compactMap(\.taskID)
+            case .apps: openApps.path = newValue.compactMap(\.appsRoute)
+            case .artifacts: artifactPath = newValue.compactMap(\.artifactItem)
+            case .running, nil: break
+            }
+        }
     }
     /// Goes up with each pick, also of what is open already, so a sidebar that floats over the window can close.
     private(set) var pickCount = 0
     /// The compact root's selected tab. Choosing a chat, a new chat or a share brings the Chat tab back.
     var selectedTab = RootTab.chats
-    /// The top-left menu of the compact root: channels, bots, apps and account.
-    var isMenuPresented = false
-    /// The Chats tab shows the chat (true) or the chat list (false). It starts on the chat, so a launch and a return after
-    /// time away still open the restored or the fresh chat; Back goes to the list.
-    var isChatOpen = true
-    /// Archived chats stand on the chat list. A chat opened from there goes back to them.
+    /// The channels panel of the compact root, which moves the screen aside.
+    var isPanelOpen = false {
+        didSet {
+            // A search that waits in a closed panel would be there again on the next look at the channels.
+            if oldValue, !isPanelOpen { isSearchPresented = false }
+        }
+    }
+    /// The chat that is always there, first in the list of channels. It is a chat like any other, whose id is known before
+    /// its first message. The window keeps the id in the settings.
+    var everythingID = UUID()
+    var isEverythingOpen: Bool { selectedThreadID == everythingID }
+    /// Archived chats stand on the list of chats, and it is still there when the list is opened again.
     var isArchiveOpen = false
-    /// The pages of the Bots tab. In a regular-width window, of Bots beside the sidebar or of the sheet over a chat.
-    /// A bot's chat is one of them, only in the tab. The chat screen shows `selectedThreadID`, so it is open in the Chats tab or here, never in both.
+    /// The pages of Bots, beside the sidebar or in its sheet.
     var agentPath: [AgentRoute] = []
     /// The task whose page is open in Tasks, by its id.
     var taskPath: [String] = []
-    /// The bot a chat belongs to, nil for a plain chat. The window sets it, because it has the store.
-    @ObservationIgnored var agentOfChat: @MainActor (UUID) -> String? = { _ in nil }
-    /// Settings is a sheet on both layouts: the compact root opens it from its menu, iPad from its sidebar.
+    /// Settings is a sheet on both layouts, opened from the foot of the channels panel or the sidebar.
     var isSettingsPresented = false
     /// True for the compact root (iPhone, or an iPad window narrow enough to take its layout).
     var isCompact = false
@@ -81,15 +104,8 @@ final class ShellModel {
 
     func presentSettings(destination: SettingsDestination? = nil) {
         settingsDestination = destination
-        isMenuPresented = false
+        isPanelOpen = false
         isSettingsPresented = true
-    }
-
-    /// A second sheet started in the same turn as dismissing the menu sheet can be dropped.
-    @discardableResult
-    func closeMenuThen(_ work: @escaping @MainActor () -> Void) -> Task<Void, Never> {
-        isMenuPresented = false
-        return Task { @MainActor in work() }
     }
 
     /// On-Device Models, in Settings. A sheet over the chat would cover it.
@@ -112,42 +128,47 @@ final class ShellModel {
 
     func requestSidebarToggle() { sidebarToggleRequest += 1 }
 
+    /// `isCovered` is true while a sheet is open: what is written in it belongs to the chat behind it, so that one stays.
     @discardableResult
-    func returned(backgroundedAt: Date?, now: Date, delay: NewChatDelay) -> Bool {
-        let decision = ResumeLogic.decide(backgroundedAt: backgroundedAt, now: now, delay: delay, isStreaming: isReplyStreaming)
-        guard decision == .fresh else { return false }
-        newChat()
+    func returned(backgroundedAt: Date?, now: Date, delay: NewChatDelay, isCovered: Bool = false) -> Bool {
+        switch ResumeLogic.decide(backgroundedAt: backgroundedAt, now: now, delay: delay, isStreaming: isReplyStreaming) {
+        case .everything where !isCovered: openEverything()
+        case .resume, .everything: return false
+        case .fresh: newChat()
+        }
         return true
     }
 
     func launched(restoring threadID: UUID?, backgroundedAt: Date?, now: Date, delay: NewChatDelay) {
-        let decision = ResumeLogic.decide(backgroundedAt: backgroundedAt, now: now, delay: delay, isStreaming: isReplyStreaming)
-        selectedThreadID = decision == .resume ? selectedThreadID ?? threadID : nil
-        if let id = selectedThreadID, let agentID = agentOfChat(id) { showBotChat(agentID) }
+        switch ResumeLogic.decide(backgroundedAt: backgroundedAt, now: now, delay: delay, isStreaming: isReplyStreaming) {
+        case .resume: selectedThreadID = selectedThreadID ?? threadID ?? everythingID
+        case .everything: selectedThreadID = everythingID
+        case .fresh: selectedThreadID = nil
+        }
+    }
+
+    func openEverything() {
+        isArchiveOpen = false
+        select(threadID: everythingID)
     }
 
     func newChat() {
         selectedThreadID = nil
         isArchiveOpen = false
-        isMenuPresented = false
         showChat()
         routeSheet = nil
     }
 
     func select(threadID: UUID) {
         selectedThreadID = threadID
-        if let agentID = agentOfChat(threadID) {
-            showBotChat(agentID)
-        } else {
-            showChat()
-            routeSheet = nil
-        }
+        showChat()
+        routeSheet = nil
     }
 
     func useTheApp() {
         routeSheet = nil
         isSettingsPresented = false
-        isMenuPresented = false
+        isPanelOpen = false
         isModelPickerPresented = false
         isSearchPresented = false
         openHubAfterPicker = false
@@ -177,13 +198,14 @@ final class ShellModel {
             routeSheet = nil
             agentPath = []
             taskPath = []
+            artifactPath = []
             padArea = area
             pickCount += 1
         }
     }
 
     func open(_ route: Route) {
-        isMenuPresented = false
+        isPanelOpen = false
         if route == .agents { openAgents([]) } else { routeSheet = route == .chat ? nil : route }
     }
 
@@ -204,7 +226,7 @@ final class ShellModel {
     /// beside the sidebar, in which case the page goes into that column.
     func openAgents(_ path: [AgentRoute]) {
         agentPath = path
-        isMenuPresented = false
+        isPanelOpen = false
         if !isCompact, padArea == .bots {
             routeSheet = nil
         } else {
@@ -219,6 +241,7 @@ final class ShellModel {
     func openTask(_ id: String) {
         taskPath = [id]
         routeSheet = nil
+        isPanelOpen = false
         if isCompact {
             selectedTab = .tasks
         } else {
@@ -227,92 +250,54 @@ final class ShellModel {
         }
     }
 
-    /// The page of the bot whose chat is open. In the Bots sheet it stands on the chat, so Back leads to the chat again;
-    /// a chat that was opened from the page goes back to it.
-    func openBotPage(_ agentID: String) {
-        let page = AgentRoute.agent(agentID)
-        openAgents(Array(agentPath.prefix(while: { $0 != page })) + [page])
-    }
+    /// The page of the bot whose chat is open, over that chat.
+    func openBotPage(_ agentID: String) { openAgents([.agent(agentID)]) }
 
-    /// The window took the other layout, and what is open stays open: an area becomes a tab or a sheet, Settings stays a
-    /// sheet, and a bot's chat a page of the Bots sheet or the one chat of a regular-width window.
+    /// The window took the other layout, and what is open stays open: an area becomes a tab or a sheet, and a tab or the
+    /// sheet of an area becomes that area.
     func layoutChanged(isRegular: Bool) {
         guard isCompact == isRegular else { return }
         isCompact = !isRegular
         // Each layout has a field of its own, and the text typed in one is not in the other.
         isSearchPresented = false
+        isPanelOpen = false
         if isRegular {
-            let showsBotChat = isAgentsPresented && agentPath.contains(where: \.isChat)
-            padArea = showsBotChat ? nil : PadArea(tab: selectedTab)
-            if !showsBotChat, padArea == nil, routeSheet == .agents { padArea = .bots }
-            if !showsBotChat, padArea == nil, routeSheet == .apps { padArea = .apps }
+            padArea = PadArea(tab: selectedTab)
+            if padArea == nil, routeSheet == .agents { padArea = .bots }
+            if padArea == nil, routeSheet == .apps { padArea = .apps }
             routeSheet = nil
             selectedTab = .chats
-            leaveBotChat()
-        } else {
-            showInTabs()
-        }
-    }
-
-    private func showInTabs() {
-        if routeSheet == .agents {
-            // A bot's page or chat stays in the sheet it was in.
-        } else if let padArea {
-            selectedTab = padArea.tab
-            switch padArea {
+        } else if let area = padArea {
+            padArea = nil
+            selectedTab = area.tab
+            // A bot's page that is open over the area stays.
+            guard routeSheet == nil else { return }
+            switch area {
             case .bots: routeSheet = .agents
             case .apps: routeSheet = .apps
-            case .tasks, .artifacts: break
+            case .tasks, .artifacts, .running: break
             }
-        } else if let selectedThreadID, let agentID = agentOfChat(selectedThreadID) {
-            showBotChat(agentID)
-        } else {
-            isChatOpen = true
-        }
-        self.padArea = nil
-    }
-
-    /// The keyboard command that toggles the sidebar flips between the chat and the list.
-    func toggleChatAndList() {
-        if selectedTab == .chats, isChatOpen {
-            isChatOpen = false
-        } else if isAgentsPresented, agentPath.contains(where: \.isChat) {
-            leaveBotChat()
-            routeSheet = nil
-        } else {
-            showOpenChat()
         }
     }
 
-    private var isChatShown: Bool {
-        guard isCompact else { return padArea == nil }
-        return (selectedTab == .chats && isChatOpen) || (isAgentsPresented && agentPath.last?.isChat == true)
-    }
+    private var isChatShown: Bool { isCompact ? selectedTab == .chats : padArea == nil }
 
     /// The keyboard command that chooses a model. The picker hangs on the chat, so a chat that is not shown comes back
     /// first and presents the picker when it is on screen. Under a sheet there is nothing to hang it on.
     func chooseModel() {
-        guard !isSettingsPresented,
-              routeSheet == nil || (routeSheet == .agents && agentPath.last?.isChat == true) else { return }
+        guard !isSettingsPresented, routeSheet == nil else { return }
         if isChatShown {
+            isPanelOpen = false
             isModelPickerPresented = true
         } else {
             choosesModelOnAppear = true
-            showOpenChat()
+            showChat()
         }
     }
 
     func takeChooseModelRequest() -> Bool {
         defer { choosesModelOnAppear = false }
         return choosesModelOnAppear
-    }
-
-    private func showOpenChat() {
-        if let selectedThreadID {
-            select(threadID: selectedThreadID)
-        } else {
-            showChat()
-        }
     }
 
     func decide(about text: String) {
@@ -325,20 +310,11 @@ final class ShellModel {
         return decisionDraft
     }
 
-    /// The Search tab on the compact root, or the sidebar's search field on iPad.
+    /// The search field is in the list of channels, which opens first: a field that is not on screen takes no focus.
     func presentSearch() {
         isArchiveOpen = false
-        guard isCompact else {
-            // The window presents the search once its sidebar is open: a field that is not on screen takes no focus.
-            sidebarOpenRequest += 1
-            return
-        }
-        leaveBotChat()
-        routeSheet = nil
-        isMenuPresented = false
-        isChatOpen = false
-        selectedTab = .search
-        isSearchPresented = true
+        if isCompact { routeSheet = nil }
+        sidebarOpenRequest += 1
     }
 
     func presentExtract(seed: ExtractSeed?) {
@@ -364,7 +340,6 @@ final class ShellModel {
     func start(_ request: InboundChat) {
         newChat()
         isSettingsPresented = false
-        isMenuPresented = false
         isSearchPresented = false
         isModelPickerPresented = false
         inbound = request
@@ -380,52 +355,30 @@ final class ShellModel {
         isSearchPresented = false
     }
 
-    /// Archiving the open chat from the list must not push a new chat over that list.
+    /// Archiving the open chat from the list must not close that list.
     func threadArchived(_ id: UUID) {
+        renewEverything(after: id)
         guard selectedThreadID == id else { return }
-        let wasOpen = isChatOpen, area = padArea
+        let (isListed, area) = (isPanelOpen, padArea)
         newChat()
-        isChatOpen = wasOpen
+        isPanelOpen = isListed
         padArea = area
     }
 
+    func threadDeleted(_ id: UUID) {
+        renewEverything(after: id)
+        if selectedThreadID == id { selectedThreadID = nil }
+    }
+
+    /// The chat is gone or put away, so Everything starts again as an empty one.
+    private func renewEverything(after id: UUID) {
+        if id == everythingID { everythingID = UUID() }
+    }
+
     private func showChat() {
-        leaveBotChat()
         padArea = nil
         pickCount += 1
         selectedTab = .chats
-        isChatOpen = true
-    }
-
-    private func leaveBotChat() {
-        agentPath.removeAll(where: \.isChat)
-    }
-
-    /// A bot's chat stands in the Bots sheet on the compact root, or in the main chat area on iPad. Back goes to the page
-    /// of that bot it was opened from, else to the list. Presenting a sheet instead of switching tabs keeps a chat opened
-    /// from search from landing on a blank page (TestFlight #117).
-    private func showBotChat(_ agentID: String) {
-        let page = AgentRoute.chat(agentID)
-        if isCompact {
-            isChatOpen = false
-            isMenuPresented = false
-            routeSheet = .agents
-        } else {
-            padArea = nil
-            isChatOpen = false
-            selectedTab = .chats
-        }
-        if let index = agentPath.firstIndex(of: page) {
-            agentPath.removeSubrange((index + 1)...)
-        } else {
-            leaveBotChat()
-            agentPath = agentPath.filter { $0.agentID == agentID } + [page]
-        }
-    }
-
-    func threadDeleted(_ id: UUID) {
-        guard selectedThreadID == id else { return }
-        selectedThreadID = nil
-        leaveBotChat()
+        isPanelOpen = false
     }
 }

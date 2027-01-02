@@ -28,6 +28,11 @@ enum ModelShortLabel {
         return PickerRow.format(model)
     }
 
+    /// The model of the chat, in the pill at the top.
+    static func pill(_ model: ModelDescriptor) -> String {
+        model.id == ModelDescriptor.autoRouterID ? String(localized: "Auto") : make(name(of: model))
+    }
+
     static func make(_ name: String) -> String {
         var text = name
         if let bracket = text.range(of: " (") { text = String(text[..<bracket.lowerBound]) }

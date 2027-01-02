@@ -1,30 +1,29 @@
 import Foundation
 
-/// The symbols of the places that used to be tabs and now live in the root menu or the iPad sidebar.
+/// The symbols of the places in the tab bar, the channels panel and the iPad sidebar.
 enum ShellSymbol {
-    static let chat = "bubble.left.and.bubble.right"
-    static let everything = "bubbles.and.sparkles"
+    static let chat = "bubble.left"
     static let tasks = "checklist"
     static let make = "sparkles"
-    static let search = "magnifyingglass"
+    static let running = "waveform.path.ecg"
     static let bots = "face.smiling"
     static let apps = "square.grid.2x2"
+    static let archived = "archivebox"
     static let settings = "gearshape"
     static let artifacts = "square.stack.3d.up"
 }
 
 /// The tabs of the compact root: the iPhone, and an iPad window narrow enough to take its layout.
-/// Like a proactive agent app: Chat, Tasks and Make along the bottom, with Search beside them, and
-/// Bots, Apps and Settings in the top menu.
+/// Search, Bots, Apps and Settings are in the channels panel, which opens from the top left of Chat.
 enum RootTab: String, CaseIterable, Hashable, Sendable {
-    case chats, tasks, make, search
+    case chats, tasks, make, running
 
     var title: String {
         switch self {
         case .chats: "Chat"
         case .tasks: "Tasks"
         case .make: "Make"
-        case .search: "Search"
+        case .running: "Running"
         }
     }
 
@@ -33,7 +32,7 @@ enum RootTab: String, CaseIterable, Hashable, Sendable {
         case .chats: ShellSymbol.chat
         case .tasks: ShellSymbol.tasks
         case .make: ShellSymbol.make
-        case .search: ShellSymbol.search
+        case .running: ShellSymbol.running
         }
     }
 }

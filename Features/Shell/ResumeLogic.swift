@@ -33,15 +33,22 @@ enum NewChatDelay: String, CaseIterable, Identifiable, Sendable {
 enum ResumeDecision: Equatable, Sendable {
     case resume
     case fresh
+    case everything
 }
 
 enum ResumeLogic {
+    /// A break this long is a new visit, which starts on Everything.
+    static let newVisit: TimeInterval = 3600
+
     /// What to show when the app becomes active again. A new chat starts once the app has been away for the whole
-    /// delay (exactly 60 seconds counts for "1 minute"); a reply that is still streaming always stays on screen;
-    /// no recorded time (first launch) or a clock that went backwards keeps the conversation.
+    /// delay the user chose (exactly 60 seconds counts for "1 minute"), and without one an hour away leads to Everything.
+    /// A reply that is still streaming always stays on screen; no recorded time (first launch) or a clock that went
+    /// backwards keeps the conversation.
     static func decide(backgroundedAt: Date?, now: Date, delay: NewChatDelay, isStreaming: Bool) -> ResumeDecision {
-        guard !isStreaming, let backgroundedAt, let limit = delay.seconds else { return .resume }
+        guard !isStreaming, let backgroundedAt else { return .resume }
         let away = now.timeIntervalSince(backgroundedAt)
-        return away >= 0 && away >= limit ? .fresh : .resume
+        guard away >= 0 else { return .resume }
+        if let limit = delay.seconds, away >= limit { return .fresh }
+        return away >= newVisit ? .everything : .resume
     }
 }

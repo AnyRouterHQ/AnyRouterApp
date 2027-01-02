@@ -31,14 +31,17 @@ struct ResumeLogicTests {
         #expect(decide(away: 2, .immediately) == .fresh)
     }
 
-    @Test func neverAlwaysKeepsTheConversation() {
-        #expect(decide(away: 86_400 * 30, .never) == .resume)
+    @Test func withoutADelayAnHourAwayLeadsToEverything() {
         #expect(NewChatDelay.never.seconds == nil)
+        #expect(decide(away: 3599, .never) == .resume)
+        #expect(decide(away: 3600, .never) == .everything)
+        #expect(decide(away: 86_400 * 30, .never) == .everything)
     }
 
     @Test func aReplyStillStreamingKeepsTheConversationWhateverTheDelay() {
         #expect(decide(away: 7200, .oneMinute, streaming: true) == .resume)
         #expect(decide(away: 7200, .immediately, streaming: true) == .resume)
+        #expect(decide(away: 7200, .never, streaming: true) == .resume)
     }
 
     @Test func noRecordedTimeOrAClockThatWentBackwardsKeepsTheConversation() {
@@ -63,19 +66,35 @@ struct ReturnToAppTests {
         #expect(shell.selectedThreadID == nil, "no thread is created, the first send does that")
     }
 
-    @Test func withTheDefaultAnyBreakKeepsTheConversation() {
+    @Test func withTheDefaultAShortBreakKeepsTheConversationAndANewVisitStartsOnEverything() {
         let id = UUID()
         let shell = ShellModel(selectedThreadID: id)
         #expect(!shell.returned(backgroundedAt: t0, now: t0.addingTimeInterval(10), delay: .standard))
-        #expect(!shell.returned(backgroundedAt: t0, now: t0.addingTimeInterval(86_400), delay: .standard))
         #expect(shell.selectedThreadID == id)
+        #expect(!shell.returned(backgroundedAt: t0, now: t0.addingTimeInterval(86_400), delay: .standard, isCovered: true))
+        #expect(shell.selectedThreadID == id, "a sheet over the chat can hold something for it")
+        #expect(shell.returned(backgroundedAt: t0, now: t0.addingTimeInterval(86_400), delay: .standard))
+        #expect(shell.isEverythingOpen)
     }
 
-    @Test func withTheDefaultAColdLaunchAfterALongBreakReopensTheLastThread() {
+    @Test func withTheDefaultAColdLaunchReopensTheLastThreadForAnHour() {
         let id = UUID()
-        let shell = ShellModel()
-        shell.launched(restoring: id, backgroundedAt: t0, now: t0.addingTimeInterval(86_400), delay: .standard)
-        #expect(shell.selectedThreadID == id)
+        let soon = ShellModel()
+        soon.launched(restoring: id, backgroundedAt: t0, now: t0.addingTimeInterval(600), delay: .standard)
+        #expect(soon.selectedThreadID == id)
+        let later = ShellModel()
+        later.launched(restoring: id, backgroundedAt: t0, now: t0.addingTimeInterval(86_400), delay: .standard)
+        #expect(later.isEverythingOpen)
+        let first = ShellModel()
+        first.launched(restoring: nil, backgroundedAt: nil, now: t0, delay: .standard)
+        #expect(first.isEverythingOpen, "the first launch has nothing to go back to")
+    }
+
+    @Test func everythingIsTheSameChatAfterARelaunch() {
+        let defaults = testDefaults(), id = UUID()
+        #expect(AppSettings(defaults: defaults).everythingID == nil)
+        AppSettings(defaults: defaults).everythingID = id
+        #expect(AppSettings(defaults: defaults).everythingID == id)
     }
 
     @Test func aShortBreakKeepsTheConversation() {

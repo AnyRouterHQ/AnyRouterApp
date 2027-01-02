@@ -19,7 +19,7 @@ struct TasksEntry: View {
     }
 }
 
-/// The Tasks tab on iPhone, and Tasks beside the sidebar on iPad.
+/// The Tasks tab on iPhone. On iPad the Tasks area is in the detail column.
 struct TasksTab: View {
     @Environment(ShellModel.self) private var shell
 
@@ -175,9 +175,10 @@ struct TasksScreen: View {
     }
 }
 
-/// Its own view, so a typed letter does not read the list again.
-private struct TaskAddBar: View {
+/// The field that gives a bot a task, in Tasks and in Running. Its own view, so a typed letter does not read the list again.
+struct TaskAddBar: View {
     let bots: [AgentInstanceRecord]
+    var prompt = "Add a task"
     @Binding var failure: String?
 
     @Environment(AppState.self) private var app
@@ -189,7 +190,7 @@ private struct TaskAddBar: View {
     var body: some View {
         if let bot = AgentTaskLogic.bot(for: chosenBot, among: bots) {
             let (id, name) = (bot.id, bot.name)
-            TaskField(text: $text, prompt: "Add a task", canSend: !isStarting, send: { add(for: id) }) {
+            TaskField(text: $text, prompt: prompt, canSend: !isStarting, send: { add(for: id) }) {
                 Menu {
                     Picker("Bot", selection: Binding(get: { id }, set: { chosenBot = $0 })) {
                         ForEach(bots) { Text($0.name).tag($0.id) }

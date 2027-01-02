@@ -36,6 +36,7 @@ final class AppSettings {
         static let newChatDelay = "settings.newChatDelay"
         static let newChatDelayMigrated = "settings.newChatDelayMigrated"
         static let backgroundedAt = "settings.backgroundedAt"
+        static let everythingID = "settings.everythingID"
         static let useMemory = "settings.useMemory"
         static let saveMemoriesAutomatically = "settings.saveMemoriesAutomatically"
         static let deviceMemoriesInCloudChats = "settings.deviceMemoriesInCloudChats"
@@ -183,6 +184,12 @@ final class AppSettings {
     var lastBackgroundedAt: Date? {
         get { access(keyPath: \.lastBackgroundedAt); return defaults.object(forKey: Key.backgroundedAt) as? Date }
         set { withMutation(keyPath: \.lastBackgroundedAt) { defaults.set(newValue, forKey: Key.backgroundedAt) } }
+    }
+
+    /// The chat that Everything is. Every window has the same one.
+    var everythingID: UUID? {
+        get { access(keyPath: \.everythingID); return defaults.string(forKey: Key.everythingID).flatMap(UUID.init(uuidString:)) }
+        set { withMutation(keyPath: \.everythingID) { defaults.set(newValue?.uuidString, forKey: Key.everythingID) } }
     }
 
     var useMemory: Bool {

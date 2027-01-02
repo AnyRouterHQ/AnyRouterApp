@@ -48,7 +48,7 @@ struct ShellModelTests {
         let chat = UUID()
         shell.selectedThreadID = chat
         shell.useTheApp()
-        #expect(shell.selectedTab == .chats && shell.isChatOpen && shell.selectedThreadID == chat, "Use the app leads back to the chat")
+        #expect(shell.selectedTab == .chats && shell.selectedThreadID == chat, "Use the app leads back to the chat")
     }
 
     @Test func dismissingThePickerWithoutBrowseLeavesTheHubClosed() {
@@ -149,27 +149,31 @@ struct ShellModelTests {
         #expect(!shell.isSearchPresented, "a field that is not on screen yet takes no focus")
     }
 
-    @Test func findChatsGoesToTheSearchTabWhereThereIsOne() {
+    /// The field is in the channels panel, which opens first and then focuses it.
+    @Test func findChatsOpensTheChannelsOfANarrowWindow() {
         let shell = ShellModel()
         shell.layoutChanged(isRegular: false)
-        shell.selectedTab = .make
+        shell.open(.apps)
         shell.isArchiveOpen = true
         shell.presentSearch()
-        #expect(shell.selectedTab == .search)
-        #expect(!shell.isChatOpen && !shell.isArchiveOpen, "the search tab, not a page over a chat")
+        #expect(shell.sidebarOpenRequest == 1 && shell.routeSheet == nil && !shell.isArchiveOpen)
+        shell.isPanelOpen = true
+        shell.isSearchPresented = true
+        shell.isPanelOpen = false
+        #expect(!shell.isSearchPresented, "a closed panel does not keep its search")
+        shell.isSearchPresented = true
         shell.layoutChanged(isRegular: true)
         #expect(!shell.isSearchPresented, "the wide window has a field of its own")
     }
 
-    @Test func aChatOfTheArchiveGoesBackToItAndANewChatDoesNot() {
+    @Test func theArchiveIsStillOpenAfterOneOfItsChatsAndNotAfterANewChat() {
         let shell = ShellModel()
-        shell.layoutChanged(isRegular: false)
-        shell.isChatOpen = false
+        shell.isPanelOpen = true
         shell.isArchiveOpen = true
         shell.openFromSearch(threadID: UUID())
-        #expect(shell.isChatOpen && shell.isArchiveOpen)
+        #expect(!shell.isPanelOpen && shell.isArchiveOpen)
         shell.newChat()
-        #expect(shell.isChatOpen && !shell.isArchiveOpen)
+        #expect(!shell.isArchiveOpen)
     }
 
     @Test func openingAThreadFromSearchClosesTheSearch() {
@@ -206,13 +210,15 @@ struct ShellModelTests {
         #expect(!shell.isArtifactsPresented)
     }
 
-    @Test func settingsInTheCompactRootOpensASheetFromTheMenu() {
+    @Test func whatOpensFromTheChannelsClosesThem() {
         let shell = ShellModel()
         shell.isCompact = true
-        shell.isMenuPresented = true
-        shell.presentSettings(destination: .presets)
-        #expect(shell.isSettingsPresented && !shell.isMenuPresented)
-        #expect(shell.settingsDestination == .presets)
+        for open in [{ shell.presentSettings(destination: .presets) }, { shell.open(.apps) }, { shell.openAgents([]) }, { shell.newChat() }] {
+            shell.isPanelOpen = true
+            open()
+            #expect(!shell.isPanelOpen)
+        }
+        #expect(shell.isSettingsPresented && shell.settingsDestination == .presets)
     }
 
     @Test func useTheAppClosesTheSheetsOverTheChat() {
@@ -244,32 +250,48 @@ struct ShellModelTests {
         #expect(shell.selectedThreadID == nil)
     }
 
-    @Test func theCompactRootOpensOnTheChatsTabWithTheChatShown() {
+    @Test func choosingAChatOrANewChatBringsTheChatBackFromAnotherTab() {
         let shell = ShellModel()
         #expect(shell.selectedTab == .chats)
-        #expect(shell.isChatOpen)
-    }
-
-    @Test func choosingAChatOrANewChatBringsTheChatBackFromAnotherTabOrTheList() {
-        let shell = ShellModel()
-        shell.selectedTab = .search
-        shell.isChatOpen = false
+        shell.selectedTab = .running
         shell.select(threadID: UUID())
-        #expect(shell.selectedTab == .chats && shell.isChatOpen)
+        #expect(shell.selectedTab == .chats)
         shell.selectedTab = .make
-        shell.isChatOpen = false
         shell.newChat()
-        #expect(shell.selectedTab == .chats && shell.isChatOpen)
+        #expect(shell.selectedTab == .chats)
     }
 
-    @Test func archivingTheOpenChatFromTheListLeavesTheListShown() {
+    @Test func archivingTheOpenChatFromTheChannelsLeavesThemOpen() {
         let shell = ShellModel()
         let id = UUID()
         shell.select(threadID: id)
-        shell.isChatOpen = false
+        shell.isPanelOpen = true
         shell.threadArchived(id)
-        #expect(shell.selectedThreadID == nil)
-        #expect(!shell.isChatOpen)
+        #expect(shell.selectedThreadID == nil && shell.isPanelOpen)
+    }
+
+    // MARK: - Everything
+
+    @Test func everythingIsAChatWithARowOfItsOwn() {
+        let shell = ShellModel()
+        shell.selectedTab = .tasks
+        shell.openEverything()
+        #expect(shell.isEverythingOpen && shell.selectedTab == .chats)
+        #expect(shell.sidebarItem == .chat(shell.everythingID))
+        shell.newChat()
+        #expect(!shell.isEverythingOpen)
+    }
+
+    /// Its chat can be archived or deleted like any other, and Everything is still there, empty.
+    @Test(arguments: [true, false])
+    func everythingStartsAgainWhenItsChatGoes(isDeleted: Bool) {
+        let shell = ShellModel()
+        let old = shell.everythingID
+        shell.openEverything()
+        if isDeleted { shell.threadDeleted(UUID()) } else { shell.threadArchived(UUID()) }
+        #expect(shell.everythingID == old && shell.isEverythingOpen)
+        if isDeleted { shell.threadDeleted(old) } else { shell.threadArchived(old) }
+        #expect(shell.everythingID != old && shell.selectedThreadID == nil)
     }
 
     // MARK: - iPad window
@@ -334,26 +356,16 @@ struct ShellModelTests {
     }
 
     @Test func chooseModelInTheTabs() {
-        let (shell, chat) = shellWithBot()
-        shell.selectedTab = .make
-        shell.chooseModel()
-        let asked = shell.takeChooseModelRequest()
-        #expect(asked && shell.selectedTab == .chats && shell.isChatOpen)
-        shell.select(threadID: chat)
-        shell.chooseModel()
-        #expect(shell.isModelPickerPresented, "a bot's chat is a chat too")
-    }
-
-    @Test(arguments: [true, false])
-    func chooseModelOnTheChatsTab(isChatOpen: Bool) {
         let shell = ShellModel()
         shell.isCompact = true
-        shell.selectedTab = .chats
-        shell.isChatOpen = isChatOpen
+        shell.selectedTab = .make
         shell.chooseModel()
-        #expect(shell.isModelPickerPresented == isChatOpen, "the picker hangs on the chat, so the list opens the chat first")
+        #expect(!shell.isModelPickerPresented, "the picker hangs on the chat")
         let asked = shell.takeChooseModelRequest()
-        #expect(asked == !isChatOpen && shell.selectedTab == .chats && shell.isChatOpen)
+        #expect(asked && shell.selectedTab == .chats)
+        shell.isPanelOpen = true
+        shell.chooseModel()
+        #expect(shell.isModelPickerPresented && !shell.isPanelOpen)
     }
 
     @Test func chooseModelWaitsForNoSheet() {
@@ -367,7 +379,7 @@ struct ShellModelTests {
         #expect(!shell.isModelPickerPresented)
     }
 
-    @Test(arguments: [(.bots, .chats), (.tasks, .tasks), (.apps, .chats), (.artifacts, .make)] as [(PadArea, RootTab)])
+    @Test(arguments: [(.bots, .chats), (.tasks, .tasks), (.running, .running), (.apps, .chats), (.artifacts, .make)] as [(PadArea, RootTab)])
     func aWindowThatGetsNarrowKeepsItsArea(area: PadArea, tab: RootTab) {
         let shell = ShellModel()
         shell.pick(.area(area))
@@ -388,13 +400,30 @@ struct ShellModelTests {
         #expect(shell.isSettingsPresented && shell.padArea == nil)
     }
 
-    @Test func aWindowThatGetsNarrowShowsTheChatThatWasOpen() {
+    /// One stack shows the chat and every area. The pages it reports while the areas change places are not the new one's.
+    @Test func eachAreaHasPagesOfItsOwn() {
         let shell = ShellModel()
-        shell.layoutChanged(isRegular: false)
-        shell.isChatOpen = false
-        shell.layoutChanged(isRegular: true)
-        shell.layoutChanged(isRegular: false)
-        #expect(shell.selectedTab == .chats && shell.isChatOpen, "the wide window showed the chat, not only the list")
+        let artifact = ArtifactListItem(origin: .local(UUID()), title: "Plan", kind: .page, updatedAt: .now, visibility: nil)
+        let pages: [(PadArea, DetailRoute)] = [
+            (.bots, .bots(.agent("a"))), (.tasks, .task("t")), (.apps, .apps(.extract)), (.artifacts, .artifact(artifact)),
+        ]
+        for (area, page) in pages {
+            shell.pick(.area(area))
+            #expect(shell.detailPath.isEmpty, "an area starts on its first page")
+            shell.detailPath = [page]
+            #expect(shell.detailPath == [page])
+            shell.select(threadID: UUID())
+            #expect(shell.detailPath.isEmpty, "nothing covers a picked chat")
+            shell.detailPath = [page]
+            #expect(shell.detailPath.isEmpty)
+        }
+        #expect(shell.agentPath == [.agent("a")] && shell.taskPath == ["t"] && shell.openApps.path == [.extract] && shell.artifactPath == [artifact])
+        shell.pick(.area(.tasks))
+        shell.detailPath = [.bots(.agent("b")), .apps(.paper), .artifact(artifact)]
+        #expect(shell.detailPath.isEmpty && shell.openApps.path == [.extract], "pages that are left over from another area")
+        shell.pick(.area(.running))
+        shell.detailPath = [.task("t")]
+        #expect(shell.detailPath.isEmpty)
     }
 
     @Test func anUprightOrSmallWindowIsNarrow() {
@@ -405,115 +434,32 @@ struct ShellModelTests {
 
     // MARK: - Bots
 
-    /// A compact window whose bot "a" has the chat that is returned.
-    private func shellWithBot() -> (shell: ShellModel, chat: UUID) {
-        let shell = ShellModel(), chat = UUID()
-        shell.agentOfChat = { $0 == chat ? "a" : nil }
+    @Test func botsIsASheetOnTheCompactRootAndTheirChatsAreNot() {
+        let shell = ShellModel()
         shell.layoutChanged(isRegular: false)
-        return (shell, chat)
-    }
-
-    @Test func botsIsASheetOnTheCompactRoot() {
-        let (shell, _) = shellWithBot()
         shell.open(.apps)
-        shell.open(.agents)
-        #expect(shell.isAgentsPresented && !shell.isAppsPresented)
-    }
-
-    /// Whatever opens it: the list, a notification, a search. Opening a sheet avoids a tab switch during search (#117).
-    @Test func aBotsChatOpensInTheBotsSheetWithBackToTheList() {
-        let (shell, chat) = shellWithBot()
-        shell.selectedTab = .search
-        shell.select(threadID: chat)
-        #expect(shell.isAgentsPresented && shell.agentPath == [.chat("a")])
-        #expect(shell.selectedThreadID == chat && !shell.isChatOpen)
+        shell.openBotPage("a")
+        #expect(shell.isAgentsPresented && !shell.isAppsPresented && shell.agentPath == [.agent("a")])
+        shell.selectedTab = .running
         shell.select(threadID: UUID())
-        #expect(shell.selectedTab == .chats && shell.isChatOpen && !shell.isAgentsPresented && shell.agentPath.isEmpty,
-                "a plain chat takes the chat screen back")
-        shell.launched(restoring: nil, backgroundedAt: nil, now: Date(), delay: .never)
-        shell.selectedThreadID = nil
-        shell.launched(restoring: chat, backgroundedAt: nil, now: Date(), delay: .never)
-        #expect(shell.isAgentsPresented && shell.agentPath == [.chat("a")], "a launch opens it there too")
+        #expect(shell.selectedTab == .chats && !shell.isAgentsPresented)
     }
 
-    @Test func aChatOpenedFromABotsPageGoesBackToThatPage() {
-        let (shell, chat) = shellWithBot()
-        shell.openAgents([.agent("a")])
-        shell.select(threadID: chat)
-        #expect(shell.agentPath == [.agent("a"), .chat("a")])
-        shell.agentPath.append(.agent("a"))
-        shell.select(threadID: chat)
-        #expect(shell.agentPath == [.agent("a"), .chat("a")], "the chat that is open already is not opened twice")
-        shell.openAgents([.agent("b"), .memory("b"), .runs("b"), .run(agentID: "b", runID: "r")])
-        shell.select(threadID: chat)
-        #expect(shell.agentPath == [.chat("a")], "the pages of another bot are not behind it")
-    }
-
-    @Test func thePagesOfAChannelAreNotBehindTheChatOfABot() {
-        let (shell, chat) = shellWithBot()
-        shell.openAgents([
-            .channel("c"), .channelPage("c"), .channelMember(channelID: "c", botID: "a"), .channelLimits("c"), .channelRequest("r"),
-            .channelWork("t"), .agent("a"),
-        ])
-        shell.select(threadID: chat)
-        #expect(shell.agentPath == [.agent("a"), .chat("a")])
-    }
-
-    @Test func theHeaderOfABotsChatOpensItsPageWithBackToTheChat() {
-        let (shell, chat) = shellWithBot()
-        shell.select(threadID: chat)
-        shell.openBotPage("a")
-        #expect(shell.agentPath == [.chat("a"), .agent("a")])
-        shell.openAgents([.agent("a")])
-        shell.select(threadID: chat)
-        shell.openBotPage("a")
-        #expect(shell.agentPath == [.agent("a")], "a chat opened from the page goes back to it, not to a second one")
-        shell.select(threadID: chat)
-        shell.layoutChanged(isRegular: true)
-        shell.openBotPage("a")
-        #expect(shell.isAgentsPresented && shell.agentPath == [.agent("a")], "a wide window shows the page over the chat")
-    }
-
-    @Test func aWideWindowShowsBotsAsASheetAndTheirChatsBesideTheSidebar() {
-        let (shell, chat) = shellWithBot()
-        shell.openAgents([.agent("a")])
-        shell.select(threadID: chat)
-        shell.layoutChanged(isRegular: true)
-        #expect(shell.agentPath == [.agent("a")], "the wide window has the chat in its detail")
-        shell.select(threadID: chat)
-        #expect(!shell.isChatOpen && shell.agentPath == [.agent("a"), .chat("a")])
+    @Test func theBotsSheetStaysWhenTheWindowChanges() {
+        let shell = ShellModel()
         shell.layoutChanged(isRegular: false)
-        #expect(shell.isAgentsPresented && shell.agentPath == [.agent("a"), .chat("a")], "a narrow window has it in the Bots sheet again")
+        shell.openAgents([.agent("a")])
         shell.layoutChanged(isRegular: true)
-        #expect(shell.padArea == nil, "the chat, not the list of bots")
-        shell.openAgents([])
+        #expect(shell.padArea == .bots && !shell.isAgentsPresented && shell.agentPath == [.agent("a")])
+        shell.openBotPage("b")
+        shell.layoutChanged(isRegular: false)
+        #expect(shell.isAgentsPresented && shell.agentPath == [.agent("b")])
+        shell.select(threadID: UUID())
+        shell.layoutChanged(isRegular: true)
+        shell.openBotPage("a")
+        #expect(shell.isAgentsPresented && shell.padArea == nil, "over its chat")
+        shell.layoutChanged(isRegular: false)
         #expect(shell.isAgentsPresented)
-        shell.layoutChanged(isRegular: false)
-        #expect(shell.isAgentsPresented, "the Bots sheet stays a sheet")
-    }
-
-    /// The Bots tab must not keep an empty chat screen where the deleted chat was.
-    @Test func deletingTheOpenChatOfABotGoesBackToItsPage() {
-        let (shell, chat) = shellWithBot()
-        shell.openAgents([.agent("a")])
-        shell.select(threadID: chat)
-        shell.threadDeleted(UUID())
-        #expect(shell.agentPath == [.agent("a"), .chat("a")])
-        shell.threadDeleted(chat)
-        #expect(shell.selectedThreadID == nil && shell.agentPath == [.agent("a")])
-    }
-
-    @Test func theSidebarCommandFlipsBetweenTheChatAndItsList() {
-        let (shell, chat) = shellWithBot()
-        shell.toggleChatAndList()
-        #expect(!shell.isChatOpen)
-        shell.toggleChatAndList()
-        #expect(shell.isChatOpen)
-        shell.select(threadID: chat)
-        shell.toggleChatAndList()
-        #expect(!shell.isAgentsPresented && shell.agentPath.isEmpty)
-        shell.toggleChatAndList()
-        #expect(shell.isAgentsPresented && shell.agentPath == [.chat("a")])
     }
 
     @Test func aTaskOpensInItsTabOrBesideTheSidebar() {
@@ -536,16 +482,9 @@ struct ShellModelTests {
         #expect(phone.taskPath.isEmpty && phone.selectedTab == .tasks, "the page closes and the list stays")
     }
 
-    @Test func closingTheMenuBeforePresentingAnotherSheet() async {
-        let shell = ShellModel()
-        shell.isMenuPresented = true
-        await shell.closeMenuThen { shell.presentSettings() }.value
-        #expect(!shell.isMenuPresented && shell.isSettingsPresented)
-    }
-
     @Test func everyTabHasATitleAndASymbol() {
         let titles = RootTab.allCases.map(\.title)
-        #expect(titles == ["Chat", "Tasks", "Make", "Search"])
+        #expect(titles == ["Chat", "Tasks", "Make", "Running"])
         #expect(RootTab.allCases.allSatisfy { !$0.systemImage.isEmpty })
     }
 }

@@ -18,7 +18,7 @@ struct ChatBehaviorSettings: View {
                 }
                 .accessibilityIdentifier("settings-new-chat-after")
             } footer: {
-                Text("The keyboard opens when you start the app. Leave the app for the time above and it opens on a new chat; a shorter break keeps your conversation.")
+                Text("The keyboard opens when you start the app. Leave the app for the time above and it opens on a new chat; a shorter break keeps your conversation. With Never, an hour away opens it on Everything.")
             }
             Section {
                 Button {

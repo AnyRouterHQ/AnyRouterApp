@@ -12,6 +12,18 @@ enum ARPalette {
     /// The bubble of what the user wrote: a light wash of the tint, so body text and a selection stay readable on it.
     static let bubble = tint.opacity(0.12)
 
+    /// Behind the chat of a bot, in the color of its face: enough to tell the chats apart, too little to change how text reads.
+    static func wash(_ color: (light: UInt32, dark: UInt32)) -> Color { adaptive(color, light: 0.07, dark: 0.11) }
+
+    /// What the user wrote in the chat of a bot, on `wash`.
+    static func bubble(_ color: (light: UInt32, dark: UInt32)) -> Color { adaptive(color, light: 0.15, dark: 0.3) }
+
+    private static func adaptive(_ color: (light: UInt32, dark: UInt32), light: CGFloat, dark: CGFloat) -> Color {
+        let inLight = UIColor(rgb(color.light)).withAlphaComponent(light)
+        let inDark = UIColor(rgb(color.dark)).withAlphaComponent(dark)
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? inDark : inLight })
+    }
+
     /// Quiet text and symbols that carry meaning, such as a trace row or the chevron that says a row opens. System secondary
     /// is 3.4:1 on white and tertiary 1.7:1; this is 5.7:1 on white and 7.4:1 on black, still clearly below primary.
     static let quiet = Color.primary.opacity(0.6)
@@ -25,6 +37,11 @@ enum ARPalette {
         Color(
             .sRGB, red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
     }
+}
+
+extension EnvironmentValues {
+    /// The bubble of what the user wrote. The chat of a bot sets the color of its face.
+    @Entry var bubbleFill = ARPalette.bubble
 }
 
 extension ContextUse.Part {

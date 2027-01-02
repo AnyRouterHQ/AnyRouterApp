@@ -38,13 +38,16 @@ struct ChannelScreen: View {
 
     private func header(_ channel: ChannelRecord) -> some View {
         let members = channel.memberIDs
-        return BotChatHeader(
-            name: channel.name, state: ChannelListLogic.line(app.agents.facts(of: channel)),
-            place: members.contains { app.agents.isInCloud($0) } ? .cloud : .device, isChannel: true,
-            action: { shell.agentPath.append(.channelPage(id)) }
-        ) {
-            ChannelFaces(ids: members, size: 32)
+        let place: ChatHeaderLogic.ModelPlace = members.contains { app.agents.isInCloud($0) } ? .cloud : .device
+        let line = ChannelListLogic.line(app.agents.facts(of: channel))
+        return Button { shell.agentPath.append(.channelPage(id)) } label: {
+            ChatHeaderLabel(name: channel.name, line: line, place: place, symbol: "chevron.right") { ChannelFaces(ids: members, size: 36) }
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(channel.name)
+        .accessibilityValue("\(line), \(place.text)")
+        .accessibilityHint("Opens the page of this channel")
+        .accessibilityIdentifier("chat.channel")
     }
 
     private func open() {

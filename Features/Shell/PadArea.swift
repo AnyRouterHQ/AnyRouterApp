@@ -1,15 +1,16 @@
 import Foundation
 
-/// The areas an iPad window shows beside its sidebar, in place of the chat. On iPhone they are in the root menu,
-/// except Tasks and Make (Artifacts), which are tabs.
+/// The areas an iPad window shows beside its sidebar, in place of the chat. On iPhone Tasks, Make (Artifacts) and Running
+/// are tabs, and the other two open from the channels panel.
 enum PadArea: Hashable, Sendable {
-    case bots, tasks, apps, artifacts
+    case bots, tasks, running, apps, artifacts
 
     init?(tab: RootTab) {
         switch tab {
         case .tasks: self = .tasks
         case .make: self = .artifacts
-        case .chats, .search: return nil
+        case .running: self = .running
+        case .chats: return nil
         }
     }
 
@@ -19,6 +20,7 @@ enum PadArea: Hashable, Sendable {
         switch self {
         case .bots, .apps: .chats
         case .tasks: .tasks
+        case .running: .running
         case .artifacts: .make
         }
     }

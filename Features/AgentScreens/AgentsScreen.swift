@@ -1,8 +1,6 @@
 import SwiftUI
 
 enum AgentRoute: Hashable {
-    /// Only in the Bots tab. A regular-width window shows the chat beside the sidebar.
-    case chat(String)
     case agent(String)
     case schedules(String)
     case memory(String)
@@ -17,35 +15,27 @@ enum AgentRoute: Hashable {
     case channelRequest(String)
     /// The work of one bot, by the id of its task.
     case channelWork(String)
-
-    /// The bot whose page or chat this is, nil for the pages of a channel.
-    var agentID: String? {
-        switch self {
-        case .chat(let id), .agent(let id), .schedules(let id), .memory(let id), .runs(let id), .run(let id, _), .setup(let id): id
-        case .channel, .channelPage, .channelMember, .channelLimits, .channelRequest, .channelWork: nil
-        }
-    }
-
-    var isChat: Bool { if case .chat = self { true } else { false } }
 }
 
-/// The Bots tab on iPhone. On iPad, Bots beside the sidebar, or the sheet with a bot's page over its chat. The forms are presented from here and not
-/// from a page, so a page that goes away, such as for a tapped notification, does not take unsaved changes with it.
-struct AgentsSheet: View {
-    var isTab = false
+/// The forms of Bots that are open. They are presented over the stack and not from a page, so a page that goes away, such as
+/// for a tapped notification, does not take unsaved changes with it.
+struct BotForms {
+    var isCreating = false
+    /// The bot that was just made. Its chat opens once the form is gone.
+    var createdID: String?
+    var editing: AgentInstanceRecord?
+    var isCreatingChannel = false
+    /// The channel that was just made, as `createdID`.
+    var createdChannelID: String?
+    var editingChannel: ChannelRecord?
+    var failure: String?
+}
 
-    @Environment(AppState.self) private var app
+/// Bots over a chat. On iPad the Bots area is in the detail column.
+struct AgentsSheet: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.dismiss) private var dismiss
-    @State private var isCreating = false
-    /// The bot that was just made. Its chat opens once the form is gone.
-    @State private var createdID: String?
-    @State private var editing: AgentInstanceRecord?
-    @State private var isCreatingChannel = false
-    /// The channel that was just made, as `createdID`.
-    @State private var createdChannelID: String?
-    @State private var editingChannel: ChannelRecord?
-    @State private var failure: String?
+    @State private var forms = BotForms()
 
     private var path: Binding<[DetailRoute]> {
         Binding(get: { shell.agentPath.map(DetailRoute.bots) }, set: { shell.agentPath = $0.compactMap(\.agentRoute) })
@@ -53,71 +43,82 @@ struct AgentsSheet: View {
 
     var body: some View {
         NavigationStack(path: path) {
-            AgentsScreen(
-                onCreate: { isCreating = true }, onEdit: { editing = $0 }, onCreateChannel: { isCreatingChannel = true },
-                onEditChannel: { editingChannel = $0 })
+            AgentsScreen(forms: $forms)
                 .toolbar {
-                    if !isTab {
-                        ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
-                    }
+                    ToolbarItem(placement: .cancellationAction) { Button(role: .close) { dismiss() } }
                 }
                 .navigationDestination(for: DetailRoute.self) { destination in
-                    if let route = destination.agentRoute { page(route) }
+                    if let route = destination.agentRoute { BotsPage(route: route, forms: $forms) }
                 }
         }
-        .sheet(isPresented: $isCreating, onDismiss: openCreated) {
-            NewBotSheet(draft: app.agents.newBotDraft()) { createdID = $0 }.presentationSizing(.form)
-        }
-        .sheet(item: $editing) { AgentFormSheet(agent: $0).presentationSizing(.form) }
-        .sheet(isPresented: $isCreatingChannel, onDismiss: openCreatedChannel) {
-            NewChannelSheet { createdChannelID = $0 }.presentationSizing(.form)
-        }
-        .sheet(item: $editingChannel) { ChannelFormSheet(channel: $0).presentationSizing(.form) }
-        .failureAlert($failure)
-        .onChange(of: shell.wantsNewBot, initial: true) {
-            if shell.takeNewBotRequest() { isCreating = true }
-        }
+        .modifier(BotFormSheets(forms: $forms))
+    }
+}
+
+struct BotFormSheets: ViewModifier {
+    @Binding var forms: BotForms
+    /// Off while the detail column shows something else.
+    var isOpen = true
+
+    @Environment(AppState.self) private var app
+    @Environment(ShellModel.self) private var shell
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $forms.isCreating, onDismiss: openCreated) {
+                NewBotSheet(draft: app.agents.newBotDraft()) { forms.createdID = $0 }.presentationSizing(.form)
+            }
+            .sheet(item: $forms.editing) { AgentFormSheet(agent: $0).presentationSizing(.form) }
+            .sheet(isPresented: $forms.isCreatingChannel, onDismiss: openCreatedChannel) {
+                NewChannelSheet { forms.createdChannelID = $0 }.presentationSizing(.form)
+            }
+            .sheet(item: $forms.editingChannel) { ChannelFormSheet(channel: $0).presentationSizing(.form) }
+            .failureAlert($forms.failure)
+            .onChange(of: isOpen && shell.wantsNewBot, initial: true) { _, isAsked in
+                if isAsked, shell.takeNewBotRequest() { forms.isCreating = true }
+            }
     }
 
-    @ViewBuilder private func page(_ route: AgentRoute) -> some View {
+    /// The schedules turn on here and not in the form, because that is when iOS asks about notifications.
+    private func openCreated() {
+        guard let id = forms.createdID else { return }
+        forms.createdID = nil
+        shell.openChat(of: id, in: app, failure: $forms.failure)
+        do { try app.agents.turnOnSchedules(of: id) } catch { forms.failure = error.localizedDescription }
+    }
+
+    private func openCreatedChannel() {
+        guard let id = forms.createdChannelID else { return }
+        forms.createdChannelID = nil
+        shell.agentPath = [.channel(id)]
+    }
+}
+
+struct BotsPage: View {
+    let route: AgentRoute
+    @Binding var forms: BotForms
+
+    var body: some View {
         switch route {
-        case .chat: ChatDestination().toolbar(.hidden, for: .tabBar)
-        case .agent(let id): AgentScreen(id: id) { editing = $0 }
+        case .agent(let id): AgentScreen(id: id) { forms.editing = $0 }
         case .schedules(let id): AgentSchedulesScreen(agentID: id)
         case .memory(let id): AgentMemoryScreen(agentID: id)
         case .runs(let id): AgentRunsScreen(agentID: id)
         case .run(let agentID, let runID): AgentRunScreen(agentID: agentID, runID: runID)
-        case .setup(let id): AgentSetupScreen(id: id) { editing = $0 }
-        case .channel(let id): ChannelScreen(id: id).id(id).toolbar(.hidden, for: .tabBar)
-        case .channelPage(let id): ChannelPage(id: id) { editingChannel = $0 }
+        case .setup(let id): AgentSetupScreen(id: id) { forms.editing = $0 }
+        case .channel(let id): ChannelScreen(id: id).id(id)
+        case .channelPage(let id): ChannelPage(id: id) { forms.editingChannel = $0 }
         case .channelMember(let channelID, let botID): ChannelMemberScreen(channelID: channelID, botID: botID)
         case .channelLimits(let id): ChannelLimitsScreen(id: id)
         case .channelRequest(let id): ChannelRequestScreen(id: id)
         case .channelWork(let taskID): ChannelWorkScreen(taskID: taskID)
         }
     }
-
-    /// The schedules turn on here and not in the form, because that is when iOS asks about notifications.
-    private func openCreated() {
-        guard let id = createdID else { return }
-        createdID = nil
-        shell.openChat(of: id, in: app, failure: $failure)
-        do { try app.agents.turnOnSchedules(of: id) } catch { failure = error.localizedDescription }
-    }
-
-    private func openCreatedChannel() {
-        guard let id = createdChannelID else { return }
-        createdChannelID = nil
-        shell.agentPath = [.channel(id)]
-    }
 }
 
 /// The user's bots and channels in one list. A tap on a row opens the chat, a tap on the face the page.
 struct AgentsScreen: View {
-    let onCreate: () -> Void
-    let onEdit: (AgentInstanceRecord) -> Void
-    let onCreateChannel: () -> Void
-    let onEditChannel: (ChannelRecord) -> Void
+    @Binding var forms: BotForms
 
     /// More moving faces than this make a list restless.
     private static let movingFaces = 3
@@ -167,16 +168,16 @@ struct AgentsScreen: View {
             ToolbarItem(placement: .primaryAction) {
                 if ChannelsEntry.isShown {
                     Menu {
-                        Button("New Bot", systemImage: ShellSymbol.bots, action: onCreate)
+                        Button("New Bot", systemImage: ShellSymbol.bots, action: create)
                             .accessibilityIdentifier("agents.new.bot")
-                        Button("New Channel", systemImage: ChannelFormLogic.symbol, action: onCreateChannel)
+                        Button("New Channel", systemImage: ChannelFormLogic.symbol) { forms.isCreatingChannel = true }
                             .accessibilityIdentifier("agents.new.channel")
                     } label: {
                         Label("New", systemImage: "plus")
                     }
                     .accessibilityIdentifier("agents.new")
                 } else {
-                    Button("New Bot", systemImage: "plus", action: onCreate).accessibilityIdentifier("agents.new")
+                    Button("New Bot", systemImage: "plus", action: create).accessibilityIdentifier("agents.new")
                 }
             }
         }
@@ -187,6 +188,8 @@ struct AgentsScreen: View {
         .channelDeletion($deletingChannelID, failure: $failure)
         .failureAlert($failure)
     }
+
+    private func create() { forms.isCreating = true }
 
     private var syncNote: AgentListLogic.SyncNote? {
         AgentListLogic.syncNote(app.agents.syncState, isOnline: app.network.isOnline, mayRetry: app.agents.mayAsk(at: .now))
@@ -206,7 +209,7 @@ struct AgentsScreen: View {
         } description: {
             Text("A bot does one thing for you, such as finding the news you care about every morning.")
         } actions: {
-            Button("New Bot", action: onCreate)
+            Button("New Bot", action: create)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("agents.empty.new")
         }
@@ -269,11 +272,12 @@ struct AgentsScreen: View {
     }
 
     private func actions(_ agent: AgentInstanceRecord) -> AgentActions {
-        AgentActions(app: app, shell: shell, agent: agent, onEdit: onEdit, deletingID: $deletingID, failure: $failure)
+        AgentActions(app: app, shell: shell, agent: agent, onEdit: { forms.editing = $0 }, deletingID: $deletingID, failure: $failure)
     }
 
     private func actions(_ channel: ChannelRecord) -> ChannelActions {
         ChannelActions(
-            app: app, shell: shell, channel: channel, onEdit: onEditChannel, deletingID: $deletingChannelID, failure: $failure)
+            app: app, shell: shell, channel: channel, onEdit: { forms.editingChannel = $0 }, deletingID: $deletingChannelID,
+            failure: $failure)
     }
 }

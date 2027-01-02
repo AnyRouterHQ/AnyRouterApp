@@ -21,19 +21,15 @@ struct OpenAppsTests {
     @Test func aStackThatLeavesTheWindowDoesNotCloseWhatIsOpen() {
         let shell = ShellModel()
         shell.pick(.area(.apps))
-        shell.setAppsPath([.extract])
+        shell.detailPath = [.apps(.extract)]
         let work = shell.openApps.extract
         shell.pick(.chat(UUID()))
-        shell.setAppsPath([])
+        shell.detailPath = []
         #expect(shell.openApps.path == [.extract] && shell.openApps.extract === work)
 
         shell.pick(.area(.apps))
-        shell.setAppsPath([])
+        shell.detailPath = []
         #expect(shell.openApps.path.isEmpty, "Back in the area closes it")
-
-        shell.layoutChanged(isRegular: false)
-        shell.setAppsPath([.paper])
-        #expect(shell.openApps.path.isEmpty, "a compact Apps sheet keeps its own stack")
     }
 
     @Test func eachOpeningStartsNewAndLeavesTheOtherAppAlone() {

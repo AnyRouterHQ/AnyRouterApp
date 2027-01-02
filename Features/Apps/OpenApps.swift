@@ -1,6 +1,6 @@
 import Observation
 
-/// What is open in Apps. The window holds it for the Apps tab and the iPad's Apps area, so a chat that is picked, or
+/// What is open in Apps. The window holds it for the iPad's Apps area, so a chat that is picked, or
 /// opened by a notification, does not drop an unfinished Extract or Paper. Going back out of an app drops it,
 /// and each opening starts new, with the reader and the model that were chosen last.
 @MainActor @Observable
