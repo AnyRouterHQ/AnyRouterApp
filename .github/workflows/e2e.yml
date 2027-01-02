@@ -34,19 +34,6 @@ jobs:
       - uses: ./.github/actions/select-xcode
         if: env.HAS_KEY == 'true'
 
-      - name: Cache SwiftPM and DerivedData
-        if: env.HAS_KEY == 'true'
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            .build
-            SourcePackages
-            DerivedData
-          key: spm-dd-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            spm-dd-${{ runner.os }}-
-
       - name: Install XcodeGen
         if: env.HAS_KEY == 'true'
         run: brew install xcodegen && xcodegen generate

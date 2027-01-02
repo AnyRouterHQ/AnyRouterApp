@@ -204,18 +204,6 @@ jobs:
               urllib.request.urlretrieve(f"https://huggingface.co/{repo}/resolve/{rev}/{name}", os.path.join(out, name))
           PY
 
-      - name: Cache SwiftPM and DerivedData
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            .build
-            SourcePackages
-            DerivedData
-          key: spm-dd-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            spm-dd-${{ runner.os }}-
-
       - name: Install XcodeGen
         run: brew install xcodegen
 

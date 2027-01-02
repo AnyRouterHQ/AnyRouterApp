@@ -36,18 +36,6 @@ jobs:
 
       - uses: ./.github/actions/select-xcode
 
-      - name: Cache SwiftPM and DerivedData
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            .build
-            SourcePackages
-            DerivedData
-          key: perf-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            perf-${{ runner.os }}-
-
       - name: Install XcodeGen
         run: brew install xcodegen
 

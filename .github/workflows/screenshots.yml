@@ -41,18 +41,6 @@ jobs:
 
       - uses: ./.github/actions/select-xcode
 
-      - name: Cache SwiftPM and DerivedData
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            .build
-            SourcePackages
-            DerivedData
-          key: spm-dd-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            spm-dd-${{ runner.os }}-
-
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -151,7 +139,7 @@ jobs:
             only=()
             for t in $(echo "$TESTS" | tr ',' ' '); do only+=(-only-testing:"AnyRouterUITests/ScreenshotTests/$t"); done
           fi
-          # A restored DerivedData cache can hold xctestrun files of other schemes; take this scheme's.
+          # Take this scheme's xctestrun file.
           XCTESTRUN=$(ls DerivedData/Build/Products/AnyRouterScreenshots_*.xctestrun | head -1)
           echo "using $XCTESTRUN"
           mkdir -p raw
