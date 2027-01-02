@@ -1,6 +1,6 @@
 import XCTest
 
-/// The chat chrome: a bare model title between two system buttons, and one round button at the end of the composer.
+/// The chat chrome: the channels, the chat and its model at the top, and one round button at the end of the composer.
 /// Uses demo data; the stream is slow enough to see the stop state.
 @MainActor
 final class ChromeTests: XCTestCase {
@@ -11,12 +11,12 @@ final class ChromeTests: XCTestCase {
         return app
     }
 
-    func testTitleNamesTheModelAndOpensThePicker() {
+    func testThePillNamesTheModelAndOpensThePicker() {
         let app = launch()
         let title = app.buttons["Model"]
         XCTAssertTrue(title.waitForExistence(timeout: 15))
         let name = title.value as? String ?? ""
-        XCTAssertFalse(name.isEmpty, "the title says which model is selected")
+        XCTAssertFalse(name.isEmpty, "the pill says which model is selected")
         title.tap()
         XCTAssertTrue(app.tabsControl.waitForExistence(timeout: 5), "the picker opens")
     }
@@ -31,40 +31,33 @@ final class ChromeTests: XCTestCase {
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5)).tap()
         let opened = app.textViews.matching(NSPredicate(format: "value CONTAINS %@", "Key points")).firstMatch
         XCTAssertTrue(opened.waitForExistence(timeout: 10), "the seeded thread did not open")
-        let newChat = app.buttons["chat.new"]
-        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND isHittable == true"), object: newChat)
-        XCTAssertEqual(
-            XCTWaiter().wait(for: [ready], timeout: 10), .completed,
-            "New chat never became tappable exists=\(newChat.exists) frame=\(newChat.frame)")
+        sleep(1)
     }
 
-    func testTopBarHoldsOnlyBackTitleMoreAndNewChat() throws {
+    func testTopBarHoldsChannelsTheChatAndItsModel() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPad layout: the system adds its own sidebar toggle")
         let app = launch()
-        try XCTSkipIf(!app.navigationBars.buttons["Chats"].waitForExistence(timeout: 15), "iPad layout: the system adds its own sidebar toggle")
         openSeededConversation(app)
         let bar = app.navigationBars.firstMatch
-        XCTAssertTrue(bar.buttons["Model"].exists)
-        // The glass group around "More" and "New chat" shows up as one unlabeled button; it is not a control of its own.
+        // A glass group shows up as an unlabeled button; it is not a control of its own.
         let labels = bar.buttons.allElementsBoundByIndex.map(\.label).filter { !$0.isEmpty }.sorted()
-        XCTAssertEqual(labels, ["Chats", "Model", "More", "New chat"], "back to the list, the title, the more menu and new chat; nothing else")
+        XCTAssertEqual(labels, ["Channels", "Explain Swift actors", "Model"], "the channels, the chat and its model; nothing else")
     }
 
-    func testStartScreenHidesNewChatButKeepsMore() {
+    func testStartScreenOffersNoNewChatAndKeepsTheMenu() {
         let app = launch()
         openSeededConversation(app)
-        let newChat = app.descendants(matching: .any)["chat.new"]
-        XCTAssertTrue(newChat.waitForExistence(timeout: 15), "a conversation offers New chat at the top right")
         let banner = app.descendants(matching: .any)["download.banner"]
         XCTAssertTrue(banner.waitForExistence(timeout: 5), "demo keeps a download on screen")
-        let back = app.navigationBars.buttons["Chats"]
-        if back.exists {
-            XCTAssertGreaterThan(banner.frame.minY, back.frame.maxY - 1, "the download sits under the top bar")
-        }
-        XCTAssertTrue(newChat.isHittable, "New chat is tappable while a download shows")
-        newChat.tap()
+        let header = app.buttons["chat.more"]
+        XCTAssertGreaterThan(banner.frame.minY, header.frame.maxY - 1, "the download sits under the top bar")
+        XCTAssertTrue(header.isHittable, "the header is tappable while a download shows")
+        app.startNewChat()
         XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 10), "New chat opens the start screen")
-        XCTAssertFalse(newChat.exists, "the start screen has no conversation to leave")
-        XCTAssertTrue(app.descendants(matching: .any)["chat.more"].exists, "the conversation's More stays on the start screen")
+        XCTAssertFalse(app.buttons["chat.new"].exists, "the start screen has no conversation to leave")
+        header.tap()
+        XCTAssertTrue(app.buttons["Instructions for this chat"].waitForExistence(timeout: 5), "the chat's menu stays on the start screen")
+        XCTAssertFalse(app.buttons["New chat"].exists && UIDevice.current.userInterfaceIdiom == .phone, "without New chat")
     }
 
     func testRoundButtonGoesVoiceThenSendThenStop() {

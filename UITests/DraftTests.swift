@@ -36,7 +36,7 @@ final class DraftTests: XCTestCase {
         openThread(app)
         XCTAssertNotEqual(app.element(UITestIDs.composerInput).value as? String, "Buy bread", "the draft belongs to the other chat")
         type("More salt", in: app)
-        app.buttons["chat.new"].firstMatch.tap()
+        app.startNewChat()
         XCTAssertTrue(composerShows("Buy bread", in: app), "the new chat still has its draft")
         app.terminate()
 

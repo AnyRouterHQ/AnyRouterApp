@@ -67,7 +67,6 @@ final class SettingsJourney: JourneyCase {
 
             let off = launch(pass.launchArguments, keepSettings: true)
             XCTAssertTrue(off.keyboards.element.waitForExistence(timeout: 15))
-            openSidebar(off)
             setKeyboardToggle(false, off)
             off.terminate()
             let relaunchedOff = launch(pass.launchArguments, keepSettings: true)

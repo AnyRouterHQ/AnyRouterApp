@@ -58,7 +58,7 @@ final class ScreenshotTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// iPhone: the Chats tab list, reached with Back from a chat. iPad: a column, open in landscape only.
+    /// iPhone: the channels panel. iPad: a column, open in landscape only.
     private func showSidebar(_ app: XCUIApplication) {
         app.revealSidebar(whenVisible: app.buttons["Settings"].firstMatch)
         logFrames(app)
@@ -94,6 +94,12 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    private func openChat(_ title: String, _ app: XCUIApplication) {
+        let row = app.staticTexts[title]
+        app.revealSidebar(whenVisible: row)
+        tapRow(row)
+    }
+
     private func open(_ app: XCUIApplication, footer title: String) {
         showSidebar(app)
         tapRow(button(app, containing: title))
@@ -104,21 +110,6 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 10), "row \(element)")
         XCTAssertTrue(element.isHittable, "row is reachable through the accessibility tree: \(element)")
         element.tap()
-    }
-
-    /// Scrolls the chat list until the whole row is above what floats at its end: the tab bar, or on iPad the gear and New
-    /// chat. A row under them takes no tap, and the list builds a row further down only when it is scrolled to.
-    private func scrollListTo(_ row: XCUIElement, in app: XCUIApplication) {
-        let floor = UIDevice.current.userInterfaceIdiom == .phone ? app.tabBars.firstMatch : app.buttons["Settings"].firstMatch
-        let isClear = { row.exists && row.frame.maxY <= floor.frame.minY }
-        var tries = 0
-        while !isClear() && tries < 8 {
-            let start = floor.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -60))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -250)))
-            sleep(1)
-            tries += 1
-        }
-        XCTAssertTrue(isClear(), "the row is above the bar at the end of the list: \(row)")
     }
 
     private func scrollTo(_ element: XCUIElement, in app: XCUIApplication) {
@@ -353,6 +344,44 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// The start of the app: Everything with the field, then each other tab. iPad: the same areas beside the sidebar.
+    func testRootTabs() {
+        forEachAppearance { app, appearance in
+            XCTAssertTrue(app.descendants(matching: .any)["home.greeting"].waitForExistence(timeout: 15))
+            capture("everything", appearance)
+            let isPhone = UIDevice.current.userInterfaceIdiom == .phone
+            for (tab, row) in [("Tasks", "sidebar-tasks"), ("Make", "sidebar-artifacts"), ("Running", "sidebar-running")] {
+                if isPhone {
+                    app.openTab(tab)
+                } else {
+                    app.revealSidebar(whenVisible: app.buttons[row])
+                    app.buttons[row].tap()
+                }
+                sleep(1)
+                capture("tab-\(tab.lowercased())", appearance)
+            }
+        }
+    }
+
+    /// The chat of a bot before and after its first message, in the bot's tint, and the menu of its name.
+    func testBotChat() {
+        forEachAppearance { app, appearance in
+            app.showAgents()
+            app.element("agents.row.demo-agent-news").tap()
+            XCTAssertTrue(app.element("bot-hello").waitForExistence(timeout: 10))
+            capture("bot-chat-empty", appearance)
+            let input = app.element(UITestIDs.composerInput)
+            input.tap()
+            input.typeText("What is new today?")
+            app.buttons["Send"].tap()
+            XCTAssertTrue(app.buttons["reply.more"].firstMatch.waitForExistence(timeout: 20))
+            capture("bot-chat", appearance)
+            app.buttons["chat.more"].tap()
+            waitUntilHittable(app.buttons["Bot Page"])
+            capture("bot-chat-menu", appearance)
+        }
+    }
+
     func testThreadList() {
         forEachAppearance { app, appearance in
             showSidebar(app)
@@ -375,14 +404,13 @@ final class ScreenshotTests: XCTestCase {
 
     func testChatWithMarkdown() {
         forEachAppearance { app, appearance in
-            showSidebar(app)
-            tapRow(app.staticTexts["Explain Swift actors"])
+            openChat("Explain Swift actors", app)
             XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10))
             capture("chat-markdown", appearance)
         }
     }
 
-    /// A chat given its own instructions from its menu: the "Instructions" tag in the header.
+    /// A chat given its own instructions from its menu: the line under its name says so.
     func testChatInstructionsTag() {
         forEachAppearance { app, appearance in
             let more = app.buttons["chat.more"]
@@ -405,8 +433,7 @@ final class ScreenshotTests: XCTestCase {
     /// The photo opens full screen and a double tap zooms it; the reasoning row opens to its text.
     func testReplyParts() {
         forEachAppearance(extra: ["-ARDemoParts", "YES"]) { app, appearance in
-            showSidebar(app)
-            tapRow(app.staticTexts["Reply parts"])
+            openChat("Reply parts", app)
             let reasoning = app.buttons["reply.activity"].firstMatch
             XCTAssertTrue(reasoning.waitForExistence(timeout: 10), "the reasoning row is there")
             XCTAssertTrue(reasoning.label.contains("· 12s"), "it says how long the work took: \(reasoning.label)")
@@ -458,8 +485,7 @@ final class ScreenshotTests: XCTestCase {
     /// A chat with one card of each kind, from its end to its start.
     func testReplyCards() {
         forEachAppearance(extra: ["-ARDemoCards", "YES"]) { app, appearance in
-            showSidebar(app)
-            tapRow(app.staticTexts["Four days in Lisbon"])
+            openChat("Four days in Lisbon", app)
             XCTAssertTrue(app.descendants(matching: .any)["reply.card.choice"].waitForExistence(timeout: 10), "the last reply is a card")
             for page in 1...6 {
                 capture("reply-cards-\(page)", appearance)
@@ -472,8 +498,7 @@ final class ScreenshotTests: XCTestCase {
     func testReplyCardsLargestText() {
         let size = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         forEachAppearance(extra: ["-ARDemoCards", "YES"] + size) { app, appearance in
-            showSidebar(app)
-            scrollListTo(app.staticTexts["Four days in Lisbon"], in: app)
+            app.revealSidebar(whenVisible: app.staticTexts["Four days in Lisbon"])
             tapRow(app.staticTexts["Four days in Lisbon"])
             XCTAssertTrue(app.descendants(matching: .any)["reply.card.choice"].waitForExistence(timeout: 10), "the last reply is a card")
             for page in 1...4 {
@@ -486,8 +511,7 @@ final class ScreenshotTests: XCTestCase {
     /// A markdown reply that cites pages: the footer row with its favicon chain and "5 sources", then the list behind it.
     func testReplyWithSources() {
         forEachAppearance(extra: ["-ARDemoSources", "YES"]) { app, appearance in
-            showSidebar(app)
-            tapRow(app.staticTexts["Swift actors with sources"])
+            openChat("Swift actors with sources", app)
             XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10))
             let sources = app.buttons["reply.sources"].firstMatch
             XCTAssertTrue(sources.waitForExistence(timeout: 5))
@@ -528,8 +552,7 @@ final class ScreenshotTests: XCTestCase {
             capture("reply-text-settings", appearance)
         }
         forEachAppearance(extra: ["-ARReplyTextStep", "3", "-ARReplyFont", "serif"]) { app, appearance in
-            showSidebar(app)
-            tapRow(app.staticTexts["Explain Swift actors"])
+            openChat("Explain Swift actors", app)
             XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10))
             capture("chat-markdown-large-serif", appearance)
         }
@@ -537,8 +560,7 @@ final class ScreenshotTests: XCTestCase {
 
     func testResponseDetailsAndSwitchNote() {
         forEachAppearance { app, appearance in
-            showSidebar(app)
-            tapRow(app.staticTexts["Switch models in a chat"])
+            openChat("Switch models in a chat", app)
             XCTAssertTrue(app.staticTexts["chat.event.model"].waitForExistence(timeout: 10), "the switch note sits between the replies")
             // A free cloud reply, a paid one and a local one, each with its own footer.
             let menus = app.buttons.matching(identifier: "reply.more")
@@ -918,8 +940,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     private func openApps(_ app: XCUIApplication) {
-        showSidebar(app)
-        if UIDevice.current.userInterfaceIdiom == .phone { tapRow(app.buttons["topbar.menu"]) }
+        app.revealSidebar(whenVisible: app.appsEntry)
         tapRow(app.appsEntry)
         XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["apps-tile-email-triage"].waitForExistence(timeout: 5))

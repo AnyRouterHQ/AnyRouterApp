@@ -20,7 +20,7 @@ final class SearchTests: XCTestCase {
         let app = launch()
         let field = openSearch(app)
         let focused = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
-        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 10), .completed, "the field has focus without a tap")
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 10), .completed, "the field has focus")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard is up")
 
         // Only the rows of this screen: the chat list that it covers is in the tree too, with the same chats (verify-ui 51218726776).
@@ -44,17 +44,20 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No Results")).firstMatch.waitForExistence(timeout: 5))
     }
 
-    func testTheSearchTabFindsChatsTasksAndBots() {
+    func testTheSearchOfThePanelFindsChatsTasksAndBots() {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let app = launch()
-        app.revealSidebar(whenVisible: app.buttons["topbar.menu"])
-        app.tabBars.buttons["Search"].tap()
-        let field = app.searchFields["Search chats, tasks, artifacts and bots"]
-        XCTAssertTrue(field.waitForExistence(timeout: 10), "the Search tab has a field")
+        let field = openSearch(app)
         field.typeText("Lisbon")
-        let chat = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "search.chat.")).firstMatch
+        let chat = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Trip ideas for Lisbon")).firstMatch
         let task = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "search.task.")).firstMatch
-        XCTAssertTrue(chat.waitForExistence(timeout: 5), "the search tab finds chats")
-        XCTAssertTrue(task.waitForExistence(timeout: 5), "the search tab finds tasks")
+        XCTAssertTrue(chat.waitForExistence(timeout: 5), "it finds chats")
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "it finds tasks")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "Trip planner")
+        let bot = app.buttons["search.bot.demo-agent-trip"]
+        XCTAssertTrue(bot.waitForExistence(timeout: 5), "it finds bots")
+        bot.tap()
+        let header = app.element("chat.more")
+        XCTAssertTrue(FlowWait.until(10) { header.exists && header.label.contains("Trip planner") }, "a bot opens its chat")
     }
 }

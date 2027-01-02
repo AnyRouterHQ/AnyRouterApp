@@ -139,8 +139,9 @@ struct ChatScreen: View {
         let tag = InstructionsLogic.headerTag(chat: chat?.chatInstructions)
         if isEverything {
             let waiting = app.agents.waitingCountWithChannels
-            let line = waiting == 0 ? tag : nil
-            return (String(localized: "Everything"), line ?? ChannelPanelLogic.everythingLine(waiting: waiting), nil)
+            // Who waits goes first, and the tag takes the place of the plain line.
+            let line = waiting == 0 && tag != nil ? nil : ChannelPanelLogic.everythingLine(waiting: waiting)
+            return (String(localized: "Everything"), [line, tag].compactMap(\.self).joined(separator: " · "), nil)
         }
         let hasReply = chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false
         return (ChatHeaderLogic.title(chat?.thread?.title, hasReply: hasReply) ?? String(localized: "New chat"), tag ?? place?.text, nil)
@@ -346,6 +347,8 @@ private struct ChatContent: View {
             app.speaker.stop()
             shell.isReplyStreaming = false
         }
+        // The channels come in over the keyboard's place, and their own search needs it.
+        .onChange(of: shell.isPanelOpen) { _, isOpen in if isOpen { composerFocused = false } }
         .confirmationDialog(EscalationLogic.noticeTitle, isPresented: $showsCloudNotice, titleVisibility: .visible) {
             if let cloud = chat.escalationModel {
                 Button(EscalationLogic.confirmTitle(for: cloud)) { chat.askCloudModel() }

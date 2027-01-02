@@ -16,8 +16,7 @@ final class ArtifactsFlowTests: XCTestCase {
     private func openArtifacts(_ app: XCUIApplication) {
         // iPhone has the Make tab; iPad has its own sidebar row.
         if UIDevice.current.userInterfaceIdiom == .phone {
-            app.revealSidebar(whenVisible: app.buttons["topbar.menu"])
-            app.tabBars.buttons["Make"].tap()
+            app.openTab("Make")
             XCTAssertTrue(app.navigationBars["Make"].waitForExistence(timeout: 10), "Make opens")
         } else {
             let row = app.buttons["sidebar-artifacts"]

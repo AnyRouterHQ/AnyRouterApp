@@ -147,29 +147,10 @@ class JourneyCase: XCTestCase {
         return isOnScreen(app, element)
     }
 
-    /// Whether the thread list is on screen. iPhone: the Chats tab shows the list, with its compose button. iPad: the
-    /// column's compose button is on screen.
-    func sidebarIsOpen(_ app: XCUIApplication) -> Bool {
-        let compose = app.buttons["sidebar.compose"]
-        return compose.exists && isOnScreen(app, compose)
-    }
-
+    /// Opens the channels panel (iPhone) or the sidebar (iPad).
     func openSidebar(_ app: XCUIApplication) {
-        if sidebarIsOpen(app) { return }
-        let back = app.navigationBars.buttons["Chats"]
-        if back.waitForExistence(timeout: 10) {
-            back.tap()
-        } else {
-            button(app, containing: "Sidebar").tap()
-        }
-        let end = Date().addingTimeInterval(5)
-        while Date() < end, !sidebarIsOpen(app) { usleep(200_000) }
-        if !sidebarIsOpen(app) {
-            logSidebarFrames(app, "did-not-open")
-            fail(app, "sidebar-did-not-open", "sidebar did not open")
-        }
-        // The list slides in; a tap while it moves lands on the old position.
-        sleep(1)
+        if app.sidebarIsOpen { return }
+        app.revealSidebar(whenVisible: app.buttons["sidebar.compose"])
         logSidebarFrames(app, "list-open")
     }
 
@@ -179,9 +160,9 @@ class JourneyCase: XCTestCase {
         }
         let parts = [
             "window=" + NSCoder.string(for: app.windows.firstMatch.frame),
-            "gear=" + frame(app.buttons["Settings"].firstMatch),
+            "gear=" + frame(app.settingsEntry),
             "compose=" + frame(app.buttons["sidebar.compose"]),
-            "search=" + frame(app.searchFields["Search chats"]),
+            "search=" + frame(app.searchFields.firstMatch),
             "chatPlus=" + frame(app.buttons["Add"]),
             "chat=" + frame(app.descendants(matching: .any)["chat.detail"]),
         ]
@@ -193,18 +174,13 @@ class JourneyCase: XCTestCase {
         add(attachment)
     }
 
-    /// A button that is on screen. The buttons of a closed iPad column stay in the tree, so plain label lookups can pick them.
-    func visibleButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
-        let matches = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
-        return matches.first(where: { $0.identifier != "sidebar.compose" && isOnScreen(app, $0) }) ?? app.buttons[label].firstMatch
-    }
-
     func openSettings(_ app: XCUIApplication) {
-        openSidebar(app)
+        let entry = app.settingsEntry
+        app.revealSidebar(whenVisible: entry)
         for attempt in 1...2 {
-            app.buttons["Settings"].firstMatch.tap()
-            if app.navigationBars["Settings"].waitForExistence(timeout: 5) || app.staticTexts["Settings"].exists { return }
-            if attempt == 1 { step("settings-first-tap-no-sheet"); openSidebar(app) }
+            entry.tap()
+            if app.navigationBars["Settings"].waitForExistence(timeout: 5) { return }
+            if attempt == 1 { step("settings-first-tap-no-sheet"); app.revealSidebar(whenVisible: entry) }
         }
         fail(app, "settings-did-not-open", "Settings did not open after two taps")
     }

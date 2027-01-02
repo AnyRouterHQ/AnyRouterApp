@@ -2,18 +2,11 @@ import UIKit
 import XCTest
 
 extension XCUIApplication {
-    /// iPhone: the Bots row of the root menu. iPad: the row above Apps in the sidebar.
+    /// iPhone: Bots at the foot of the channels panel. iPad: the row above Apps in the sidebar.
     func showAgents() {
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            openRootMenu()
-            let entry = buttons["menu.bots"]
-            XCTAssertTrue(entry.waitForExistence(timeout: 10), "the menu lists Bots")
-            entry.tap()
-        } else {
-            let entry = buttons["sidebar-agents"]
-            revealSidebar(whenVisible: entry)
-            entry.tap()
-        }
+        let entry = buttons[UIDevice.current.userInterfaceIdiom == .phone ? "menu.bots" : "sidebar-agents"]
+        revealSidebar(whenVisible: entry)
+        entry.tap()
         XCTAssertTrue(navigationBars["Bots"].waitForExistence(timeout: 10), "Bots opens")
     }
 
@@ -52,20 +45,20 @@ final class AgentsTests: XCTestCase {
         return element
     }
 
-    func testAPressOnTheBotsMenuRowListsTheBotsAndOpensOne() throws {
+    func testAPressOnBotsInThePanelListsTheBotsAndOpensOne() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .phone, "iPad has the quick list on the sidebar row")
         let app = XCUIApplication.launchedOnDemoData()
-        app.openRootMenu()
         let row = app.buttons["menu.bots"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the menu lists Bots")
+        app.revealSidebar(whenVisible: row)
         row.press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["New Bot"].firstMatch.waitForExistence(timeout: 5), "the quick list opens")
-        let news = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning news")).firstMatch
+        // The panel behind the quick list has a row for the bot too.
+        let news = app.buttons.matching(NSPredicate(
+            format: "label BEGINSWITH %@ AND NOT identifier BEGINSWITH %@", "Morning news", "panel.bot.")).firstMatch
         XCTAssertTrue(news.exists, "it lists the bots")
         news.tap()
-        let header = app.element("chat.bot")
-        XCTAssertTrue(header.waitForExistence(timeout: 10), "a pick opens that bot's chat")
-        XCTAssertTrue(app.words(of: header).contains("Morning news"), "not \(app.words(of: header))")
+        let header = app.element("chat.more")
+        XCTAssertTrue(FlowWait.until(10) { header.exists && header.label.contains("Morning news") }, "a pick opens that bot's chat")
     }
 
     func testTheListSaysWhatEachAgentDoesAndPutsTheWaitingOneFirst() {
@@ -84,14 +77,14 @@ final class AgentsTests: XCTestCase {
         }
     }
 
-    func testATapOnABotOpensItsChatAndBackGoesToTheList() {
+    func testATapOnABotOpensItsChat() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
         app.element("agents.row." + news).tap()
-        XCTAssertTrue(app.element(UITestIDs.composerInput).waitForExistence(timeout: 10), "the chat opens")
-        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
-        app.navigationBars.buttons["BackButton"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Bots"].waitForExistence(timeout: 5), "Back leads to the bots and not to the chats")
+        let header = app.element("chat.more")
+        XCTAssertTrue(FlowWait.until(10) { header.exists && header.label.contains("Morning news") }, "the chat of the bot opens")
+        XCTAssertTrue(app.navigationBars["Bots"].waitForNonExistence(timeout: 5), "and the list of bots makes room for it")
+        XCTAssertTrue(app.element(UITestIDs.composerInput).isHittable)
     }
 
     func testAnAgentThatWaitsIsAnsweredInItsChat() {

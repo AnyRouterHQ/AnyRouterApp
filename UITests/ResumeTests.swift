@@ -22,9 +22,16 @@ final class ResumeTests: XCTestCase {
         XCTAssertFalse(app.buttons["home.greeting"].exists, "no new chat")
     }
 
-    func testAColdLaunchAfterLongAwayReopensTheThreadByDefault() {
+    func testAColdLaunchWithinTheHourReopensTheThreadByDefault() {
+        let app = launch(awaySeconds: 3000)
+        XCTAssertTrue(app.descendants(matching: .any)["chat.content"].waitForExistence(timeout: 20), "50 minutes away: same thread")
+    }
+
+    func testAColdLaunchAfterAnHourOpensEverything() {
         let app = launch(awaySeconds: 3600)
-        XCTAssertTrue(app.descendants(matching: .any)["chat.content"].waitForExistence(timeout: 20), "an hour away: same thread")
+        XCTAssertTrue(app.buttons["home.greeting"].waitForExistence(timeout: 20), "an hour away: a new visit")
+        XCTAssertEqual(app.buttons["chat.more"].label, "Everything")
+        XCTAssertFalse(app.descendants(matching: .any)["chat.content"].exists, "the old thread must not reopen")
     }
 
     func testAColdLaunchAfterTheChosenDelayOpensANewChat() {

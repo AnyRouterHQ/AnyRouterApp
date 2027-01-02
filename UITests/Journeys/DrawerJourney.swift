@@ -6,10 +6,11 @@ final class DrawerJourney: JourneyCase {
         runPasses { app, _ in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
             openSidebar(app)
-            XCTAssertTrue(app.staticTexts["Explain Swift actors"].waitForExistence(timeout: 5))
-            XCTAssertTrue(app.staticTexts["Trip ideas for Lisbon"].exists, "pinned thread is listed")
             step("drawer-open")
             audit(app, "drawer")
+            app.revealSidebar(whenVisible: app.staticTexts["Trip ideas for Lisbon"])
+            app.revealSidebar(whenVisible: app.staticTexts["Explain Swift actors"])
+            step("drawer-chats")
 
             let field = app.openChatSearch()
             XCTAssertTrue(field.waitForExistence(timeout: 5), "search screen opens")
@@ -24,9 +25,7 @@ final class DrawerJourney: JourneyCase {
             XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10), "thread opens with its answer")
             step("thread-opened")
 
-            let newChat = visibleButton(app, "New chat")
-            XCTAssertTrue(newChat.waitForExistence(timeout: 5), "New chat button is on screen")
-            newChat.tap()
+            app.startNewChat()
             XCTAssertTrue(greeting(app).waitForExistence(timeout: 10), "new chat shows home")
             step("new-chat-home")
         }

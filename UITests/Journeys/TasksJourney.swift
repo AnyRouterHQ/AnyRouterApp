@@ -6,10 +6,14 @@ final class TasksJourney: JourneyCase {
     func testAnswerATaskAndAddOne() {
         runPasses { app, _ in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
-            openSidebar(app)
-            let entry = UIDevice.current.userInterfaceIdiom == .phone ? app.tabBars.buttons["Tasks"] : app.buttons["sidebar-tasks"]
-            reveal(entry, in: app)
-            entry.tap()
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                app.openTab("Tasks")
+            } else {
+                openSidebar(app)
+                let entry = app.buttons["sidebar-tasks"]
+                reveal(entry, in: app)
+                entry.tap()
+            }
             XCTAssertTrue(app.navigationBars["Tasks"].waitForExistence(timeout: 10), "Tasks opens")
             let lunch = app.buttons["tasks.row.demo-task-lunch"]
             XCTAssertTrue(lunch.waitForExistence(timeout: 5), "the task that asks something is listed")

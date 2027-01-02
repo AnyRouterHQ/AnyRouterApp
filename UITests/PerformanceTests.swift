@@ -83,8 +83,7 @@ final class PerformanceTests: XCTestCase {
         // Manual start/stop makes XCTCPUMetric fail to harvest on the Simulator (checked in CI), so the whole block is
         // measured: about 3 s of tapping and typing plus the stream. The idle control has the same length.
         measure(metrics: metrics, options: options(iterations: 3)) {
-            // isHittable is not a key path XCUITest predicates accept (bakeoff perf 46065091039 failed on it), so filter here.
-            app.buttons.matching(NSPredicate(format: "label == %@", "New chat")).allElementsBoundByIndex.first { $0.isHittable }?.tap()
+            if !app.element(UITestIDs.homeGreeting).exists { app.startNewChat() }
             send("Write something long", in: app)
             XCTAssertTrue(app.buttons["reply.more"].firstMatch.waitForExistence(timeout: 90), "reply did not finish")
         }

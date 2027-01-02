@@ -10,7 +10,7 @@ final class ResponseDetailsJourney: JourneyCase {
         XCTAssertTrue(app.replyText("This is a demo reply.").waitForExistence(timeout: 10), "demo reply")
     }
 
-    private func setToggle(_ on: Bool, in chat: String, _ app: XCUIApplication) {
+    private func setToggle(_ on: Bool, _ app: XCUIApplication) {
         openSettings(app)
         app.openChatSettings()
         let row = button(app, containing: "Responses")
@@ -25,21 +25,10 @@ final class ResponseDetailsJourney: JourneyCase {
         XCTAssertEqual(XCTWaiter().wait(for: [expected], timeout: 5), .completed, "toggle did not change")
         step("toggle-\(on ? "on" : "off")")
         audit(app, "response-customization")
-        // This page stands on Settings > Chat, so go back twice first. The iPad sheet has Close. The iPhone Settings
-        // tab does not, and openSettings left the chat to reach the tab bar, so the chat is opened again from the list.
+        // This page stands on Settings > Chat, so go back twice first: only the first page of the sheet has Close.
         app.goBack(from: "Responses", to: "Chat")
         app.goBack(from: "Chat", to: "Settings")
-        let close = app.buttons["Close"]
-        if close.waitForExistence(timeout: 3) {
-            close.tap()
-        } else {
-            app.tabBars.buttons["Chat"].tap()
-            let chatRow = app.collectionViews.staticTexts.matching(
-                NSPredicate(format: "label == %@ OR label BEGINSWITH %@", chat, "This is a demo reply")).firstMatch
-            XCTAssertTrue(chatRow.waitForExistence(timeout: 10), "the chat is listed")
-            chatRow.tap()
-            XCTAssertTrue(app.replyText("This is a demo reply.").waitForExistence(timeout: 10), "the chat is open again")
-        }
+        app.buttons["Close"].tap()
         sleep(1)
     }
 
@@ -64,7 +53,7 @@ final class ResponseDetailsJourney: JourneyCase {
             XCTAssertTrue(menuOffersDetails(app), "a reply offers its details by default")
             step("details-default-on")
 
-            setToggle(false, in: "Hello there", app)
+            setToggle(false, app)
             XCTAssertFalse(menuOffersDetails(app), "turning the toggle off takes the details away at once")
             step("details-hidden")
             app.terminate()
@@ -76,7 +65,7 @@ final class ResponseDetailsJourney: JourneyCase {
             XCTAssertFalse(menuOffersDetails(relaunched), "the choice survives a relaunch")
             step("relaunch-details-still-hidden")
 
-            setToggle(true, in: "Hello again", relaunched)
+            setToggle(true, relaunched)
             XCTAssertTrue(menuOffersDetails(relaunched), "turning it back on brings the details back")
             step("details-back-on")
         }

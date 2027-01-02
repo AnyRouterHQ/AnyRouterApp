@@ -140,7 +140,7 @@ final class SettingsModelsTests: XCTestCase {
         save.tap()
         sleep(1)
         evidence(app, "instructions-2-after-done")
-        let found = app.staticTexts["chat.instructions-tag"].waitForExistence(timeout: 5)
+        let found = FlowWait.until { app.words(of: more).contains("instructions") }
         // On failure, name what the tree holds that says Instructions (verify-ui 46166828054 saw no tag).
         let seen = found ? [] : app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "Instructions")).allElementsBoundByIndex

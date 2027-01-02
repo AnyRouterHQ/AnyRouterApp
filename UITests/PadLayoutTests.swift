@@ -71,7 +71,7 @@ final class PadLayoutTests: XCTestCase {
     func testEveryAreaOpensBesideTheSidebarAndAChatComesBack() {
         let app = launch(orientation: .landscapeLeft)
         XCTAssertTrue(element(app, "composer.input").waitForExistence(timeout: 15))
-        for (id, title) in [("sidebar-agents", "Bots"), ("sidebar-apps", "Apps"), ("sidebar-artifacts", "Artifacts")] {
+        for (id, title) in [("sidebar-agents", "Bots"), ("sidebar-apps", "Apps"), ("sidebar-artifacts", "Artifacts"), ("sidebar-running", "Running")] {
             let row = app.buttons[id]
             XCTAssertTrue(row.waitForExistence(timeout: 5), "\(title) is in the sidebar")
             row.tap()
@@ -121,6 +121,32 @@ final class PadLayoutTests: XCTestCase {
         XCTAssertTrue(total.exists, "with what it had read")
     }
 
+    /// A page left open in an area must not come along: the chat once showed for a moment and a blank page covered it.
+    func testAChatPickedOverAnOpenPageIsNotCovered() {
+        let app = launch(orientation: .landscapeLeft)
+        let pages: [(String, () -> Void)] = [
+            ("sidebar-agents", { app.showAgent("demo-agent-news", "Morning news") }),
+            ("sidebar-tasks", {
+                app.buttons["tasks.row.demo-task-lunch"].tap()
+                XCTAssertTrue(app.element("task.status").waitForExistence(timeout: 10), "the page of the task opens")
+            }),
+            ("sidebar-apps", {
+                app.buttons["apps-extract"].tap()
+                XCTAssertTrue(app.buttons["extract-run"].waitForExistence(timeout: 10), "Extract opens")
+            }),
+        ]
+        for (area, openPage) in pages {
+            XCTAssertTrue(app.buttons[area].waitForExistence(timeout: 15))
+            app.buttons[area].tap()
+            openPage()
+            app.staticTexts["Explain Swift actors"].firstMatch.tap()
+            XCTAssertTrue(app.replyText("Key points:").waitForExistence(timeout: 10), "the chat opens over \(area)")
+            sleep(2)
+            XCTAssertTrue(element(app, "composer.input").isHittable, "and stays on top, after \(area)")
+            XCTAssertFalse(app.navigationBars.buttons["BackButton"].exists, "with no page to go back from, after \(area)")
+        }
+    }
+
     func testCmdFOpensTheSidebarOfAnUprightIPadWithItsSearchField() {
         let app = launch(orientation: .portrait)
         XCTAssertTrue(element(app, "composer.input").waitForExistence(timeout: 15))
@@ -148,15 +174,13 @@ final class PadLayoutTests: XCTestCase {
     func testCompactWidthTakesThePhoneLayout() {
         // Split View and Slide Over cannot be scripted; -ARSizeClass compact gives the app the size class they give it.
         let app = launch(["-ARSizeClass", "compact"], orientation: .landscapeLeft)
-        // As on iPhone, a launch lands in the chat, which hides the tab bar. Back leads to the list.
-        let back = app.navigationBars.buttons["BackButton"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 15), "compact width shows the chat as a page")
-        back.tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 10), "compact width takes the tab bar")
-        XCTAssertTrue(app.tabBars.buttons["Make"].exists, "the phone's tabs are on screen")
+        XCTAssertTrue(app.buttons["topbar.menu"].waitForExistence(timeout: 15), "compact width has the channels button")
+        XCTAssertTrue(app.buttons["Running"].firstMatch.exists, "the phone's tabs are on screen")
         XCTAssertFalse(app.navigationBars["AnyRouter"].exists, "no split view column")
-        app.buttons["topbar.settings"].tap()
-        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 8), "Settings opens from the top bar")
+        let settings = app.buttons["menu.settings"]
+        app.revealSidebar(whenVisible: settings)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 8), "Settings opens from the panel")
     }
 
     func testChatColumnIsCappedAndCentered() {

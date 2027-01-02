@@ -1,4 +1,3 @@
-import UIKit
 import XCTest
 
 @MainActor
@@ -6,16 +5,8 @@ final class AppsJourney: JourneyCase {
     func testOpenAppsFromTheSidebar() {
         runPasses { app, _ in
             XCTAssertTrue(app.buttons["Model"].waitForExistence(timeout: 15))
-            openSidebar(app)
-            // SidebarSupport.swift is not compiled in the journeys target.
-            if UIDevice.current.userInterfaceIdiom == .phone {
-                app.buttons["topbar.menu"].tap()
-                app.buttons["menu.apps"].tap()
-            } else {
-                let row = app.buttons["sidebar-apps"]
-                reveal(row, in: app)
-                row.tap()
-            }
+            app.revealSidebar(whenVisible: app.appsEntry)
+            app.appsEntry.tap()
             XCTAssertTrue(app.navigationBars["Apps"].waitForExistence(timeout: 10), "Apps opens")
             step("apps-list")
             audit(app, "apps")
