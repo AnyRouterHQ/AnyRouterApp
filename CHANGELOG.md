@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.1.26](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.25...v0.1.26) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ui:** keep tasks that wait for you in Today, and a readable task header at large text ([0021df5](https://github.com/AnyRouterHQ/AnyRouterApp/commit/0021df53addf0e6d5ba3091dd471137ef575ae2e))
+* **ui:** keep the pages of an area off the chat on iPad ([ee810ab](https://github.com/AnyRouterHQ/AnyRouterApp/commit/ee810ab78783927dbce64904e3880ab1ee451dfa))
+* **ui:** open the chat of a bot's run and the artifact itself from Search ([87d2c14](https://github.com/AnyRouterHQ/AnyRouterApp/commit/87d2c14d52d89932ee8b8dd1c8321d2346b7880b))
+
+
+### Performance
+
+* **core:** load the cloud catalog once per refresh ([4885999](https://github.com/AnyRouterHQ/AnyRouterApp/commit/48859990c5956d80bb1c29845679a0671fcd70fe))
+
 ## [0.1.25](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.24...v0.1.25) (2027-01-01)
 
 
