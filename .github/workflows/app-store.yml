@@ -19,6 +19,10 @@ on:
         description: "Version to take out of the review queue first, for example 0.1.14 (needs submit). It loses its place for good. Empty: never cancel"
         required: false
         default: ""
+      waiting:
+        description: "A version is with Apple: report it; with apply, write only its promo text and upload AppStore/art. Never submits"
+        type: boolean
+        default: false
       screenshots_run:
         description: "Run id of a screenshots.yml run made with app_store=true (empty: leave the screenshots alone)"
         required: false
@@ -54,6 +58,7 @@ jobs:
       - name: Fill the listing
         env:
           APPLY: ${{ inputs.apply && '1' || '0' }}
+          WAITING: ${{ inputs.waiting && '1' || '0' }}
           SUBMIT: ${{ inputs.submit && '1' || '0' }}
           WITHDRAW: ${{ inputs.withdraw }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

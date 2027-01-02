@@ -15,6 +15,8 @@ LÀM VIỆC HẰNG NGÀY
 • Apps: hỏi có hay không, chọn hoặc chấm điểm từ chữ và ảnh. Extract lấy thông tin từ hóa đơn, biên lai và tài liệu.
 • Đọc chữ trong ảnh, nói thay cho gõ, và nghe câu trả lời.
 • Mẫu có sẵn để viết lại, tóm tắt và dịch.
+• Bots: tạo trợ lý có hướng dẫn riêng và lịch chạy. iOS quyết định giờ chạy chính xác.
+• Make: nhờ model đám mây làm trang web, tài liệu hoặc bảng và giữ lại trong app.
 • Có Phím tắt, nút trong Trung tâm điều khiển và tiện ích Chia sẻ.
 
 GỌN VÀ RIÊNG TƯ

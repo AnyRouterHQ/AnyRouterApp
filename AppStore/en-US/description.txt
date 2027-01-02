@@ -15,6 +15,8 @@ MADE FOR GETTING THINGS DONE
 • Apps: quick yes/no, choice and score decisions about text or photos, and Extract to pull fields from receipts, bills and documents.
 • Read text from photos, dictate with your voice, and listen to replies.
 • Presets for everyday tasks like rewriting, summarizing and translating.
+• Bots: give a helper its own instructions and a schedule. iOS picks the exact time it runs.
+• Make: ask a cloud model for a page, document or table and keep it with your files in the app.
 • Shortcuts, Control Center controls and a Share extension.
 
 NATIVE AND PRIVATE
