@@ -5,10 +5,10 @@ import Observation
 /// new answer over an earlier one without losing the models of an engine that has not answered yet.
 struct ModelListing: Sendable {
     var order: [ModelSource]
-    var lists: [ModelSource: [ModelDescriptor]] = [:]
+    var lists: [ModelSource: [ModelKind: [ModelDescriptor]]] = [:]
     var failures: [ModelSource: String] = [:]
 
-    var models: [ModelDescriptor] { order.flatMap { lists[$0] ?? [] } }
+    var models: [ModelDescriptor] { order.flatMap { lists[$0]?[.chat] ?? [] } }
 }
 
 struct ListingTimedOut: LocalizedError {
@@ -35,7 +35,7 @@ final class ModelRegistry {
 
     private struct Answer: Sendable {
         let index: Int
-        let result: Result<[ModelDescriptor], any Error>
+        let result: Result<[ModelKind: [ModelDescriptor]], any Error>
     }
 
     /// The model list as it grows: one value each time an engine answers, always every answer so far. Engines are
@@ -49,7 +49,7 @@ final class ModelRegistry {
                 await withTaskGroup(of: Answer.self) { group in
                     for (index, engine) in snapshot.enumerated() {
                         group.addTask {
-                            do { return Answer(index: index, result: .success(try await engine.availableModels())) } catch {
+                            do { return Answer(index: index, result: .success(try await engine.modelsByKind())) } catch {
                                 return Answer(index: index, result: .failure(error))
                             }
                         }

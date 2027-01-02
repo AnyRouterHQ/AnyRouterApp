@@ -837,6 +837,12 @@ struct DemoEngine: ModelProvider {
         return models
     }
 
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] {
+        var kinds = source == .anyrouter ? try await DemoCatalogSource().modelsByKind() : [:]
+        kinds[.chat] = try await availableModels()
+        return kinds
+    }
+
     func model(for descriptor: ModelDescriptor) -> any ChatModel {
         DemoModel(descriptor: descriptor)
     }
@@ -880,6 +886,8 @@ struct DemoApprovalEngine: ModelProvider {
 
     func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
 
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] { try await base.modelsByKind() }
+
     func model(for descriptor: ModelDescriptor) -> any ChatModel {
         DemoApprovalModel(base: DemoModel(descriptor: descriptor))
     }
@@ -914,6 +922,8 @@ struct DemoAppControlEngine: ModelProvider {
     var source: ModelSource { base.source }
 
     func availableModels() async throws -> [ModelDescriptor] { try await base.availableModels() }
+
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] { try await base.modelsByKind() }
 
     func model(for descriptor: ModelDescriptor) -> any ChatModel {
         DemoAppControlModel(base: DemoModel(descriptor: descriptor))

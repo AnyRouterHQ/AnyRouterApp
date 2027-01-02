@@ -73,6 +73,56 @@ struct ModelStoreRefreshTests {
         #expect(store.loadFailures.isEmpty, "the reason goes away when the list loads again")
     }
 
+    /// The catalog is megabytes, and a refresh runs on each return to the app.
+    @Test func oneCatalogRequestFillsTheChatListAndTheOtherKinds() async {
+        let requests = CatalogRequestCount()
+        let data = CatalogSample.list(CatalogSample.chat, CatalogSample.decision, CatalogSample.image)
+        let api = StubbedAPI { _ in
+            requests.add()
+            return StubRegistry.Reply(status: 200, body: data)
+        }
+        let engine = AnyRouterEngine(tokens: FakeTokens(nil), config: api.config, session: api.session)
+        let registry = ModelRegistry()
+        registry.register(engine)
+        let store = ModelStore(registry: registry, defaults: testDefaults())
+        store.catalogSource = engine
+        await store.refresh()
+        #expect(requests.value == 1)
+        #expect(store.models.map(\.wireID) == ["anyrouter/byok"])
+        #expect(store.models(of: .decision).map(\.wireID) == ["anyrouter/decision"])
+        #expect(store.models(of: .image).map(\.wireID) == ["example/image-1"])
+    }
+
+    @Test func aFailedRefreshSaysWhyTheOtherKindsAreMissing() async {
+        let script = ListingScript()
+        let store = make(cloudScript: script)
+        script.fails = true
+        await store.refresh()
+        #expect(store.kindLoadFailure == URLError(.timedOut).localizedDescription)
+        script.fails = false
+        await store.refresh()
+        #expect(store.kindLoadFailure == nil)
+    }
+
+    @Test func theCloudListIsWrittenOnlyWhenItChangesAndAgainAfterSignOut() async {
+        let defaults = testDefaults()
+        let registry = ModelRegistry()
+        registry.register(ScriptedListingEngine(source: .anyrouter, models: [cloud], script: ListingScript()))
+        let store = ModelStore(registry: registry, defaults: defaults)
+        await store.refresh()
+        #expect(ModelStore(registry: registry, defaults: defaults).models == [cloud], "the next launch shows it at once")
+
+        let mark = Data("mark".utf8)
+        defaults.set(mark, forKey: ModelStore.cloudListKey)
+        await store.refresh()
+        #expect(defaults.data(forKey: ModelStore.cloudListKey) == mark, "the same list is not written again")
+
+        store.forgetCloudList()
+        #expect(defaults.data(forKey: ModelStore.cloudListKey) == nil)
+        await store.refresh()
+        #expect(ModelStore(registry: registry, defaults: defaults).models == [cloud])
+    }
+
     @Test func aFirstLoadThatFailsLeavesNoCloudModelsAndTheReason() async {
         let script = ListingScript()
         script.fails = true

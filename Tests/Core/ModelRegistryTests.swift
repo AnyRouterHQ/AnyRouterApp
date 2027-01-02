@@ -25,6 +25,15 @@ struct FakeEngine: ModelProvider {
     }
 }
 
+struct FakeKindsEngine: ModelProvider {
+    let kinds: [ModelKind: [ModelDescriptor]]
+    var source: ModelSource { .anyrouter }
+
+    func availableModels() async throws -> [ModelDescriptor] { [] }
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] { kinds }
+    func model(for model: ModelDescriptor) -> any ChatModel { FakeEngine(source: .anyrouter).model(for: model) }
+}
+
 func descriptor(_ id: String, _ source: ModelSource) -> ModelDescriptor {
     ModelDescriptor(id: id, source: source, displayName: id, contextLength: nil,
                     capabilities: [.chat], sizeBytes: nil, isInstalled: true)
@@ -98,6 +107,15 @@ struct ModelRegistryTests {
         var last: ModelListing?
         for await listing in registry.modelListings() { last = listing }
         #expect(last?.models.map(\.id) == ["mlx/new"])
+    }
+
+    @Test func anEngineWithOtherKindsListsThemApartFromTheChatModels() async {
+        let registry = ModelRegistry()
+        registry.register(FakeKindsEngine(kinds: [.decision: [descriptor("anyrouter/d", .anyrouter)]]))
+        var last: ModelListing?
+        for await listing in registry.modelListings() { last = listing }
+        #expect(last?.models.isEmpty == true, "the chat never offers another kind")
+        #expect(last?.lists[.anyrouter]?[.decision]?.map(\.id) == ["anyrouter/d"])
     }
 
     @Test func missingEngineFailsStreamInsteadOfCrashing() async {

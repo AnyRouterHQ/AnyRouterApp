@@ -21,6 +21,8 @@ final class ModelStore {
     /// The models it listed before stay in `models`, so a failed refresh never empties a list that was fine.
     private(set) var loadFailures: [ModelSource: String] = [:]
     @ObservationIgnored private var listsBySource: [ModelSource: [ModelDescriptor]] = [:]
+    /// What the defaults hold. The list seldom changes, so most refreshes write nothing.
+    @ObservationIgnored private var savedCloudList: [ModelDescriptor]?
     @ObservationIgnored private let onLoadFailure: ((ModelSource, String) -> Void)?
     private(set) var hasLoaded = false
     private(set) var weeklyUsage: [String: ModelUsage] = [:]
@@ -47,6 +49,7 @@ final class ModelStore {
         if let data = defaults.data(forKey: Self.cloudListKey),
            let cloud = try? JSONDecoder().decode([ModelDescriptor].self, from: data) {
             listsBySource[.anyrouter] = cloud
+            savedCloudList = cloud
             models = cloud
         }
         Perf.beginModels()
@@ -78,24 +81,41 @@ final class ModelStore {
         // Each engine's models appear as soon as it answers, so a slow cloud list never keeps Apple and local models waiting.
         // An engine that has not answered yet, or failed, keeps the models it listed before.
         for await listing in registry.modelListings() {
-            listsBySource.merge(listing.lists) { _, new in new }
-            if let cloud = listing.lists[.anyrouter] { defaults.set(try? JSONEncoder().encode(cloud), forKey: Self.cloudListKey) }
+            listsBySource.merge(listing.lists.mapValues { $0[.chat] ?? [] }) { _, new in new }
+            if let cloud = listing.lists[.anyrouter] { show(cloud) }
             let previous = loadFailures
             loadFailures = previous.filter { listing.lists[$0.key] == nil }.merging(listing.failures) { _, new in new }
+            kindLoadFailure = loadFailures[.anyrouter]
             for (source, message) in listing.failures where previous[source] != message { onLoadFailure?(source, message) }
-            models = listing.order.flatMap { listsBySource[$0] ?? [] }
+            let listed = listing.order.flatMap { listsBySource[$0] ?? [] }
+            if models != listed { models = listed }
             if models.contains(where: \.isInstalled) { Perf.endModels() }
         }
         isLoading = false
         hasLoaded = true
-        await refreshKinds()
+        await saveCloudList()
         await refreshWeeklyUsage()
     }
 
+    private func show(_ kinds: [ModelKind: [ModelDescriptor]]) {
+        if listsByKind != kinds { listsByKind = kinds }
+    }
+
+    /// Hundreds of models take longer to encode than a frame lasts, so that is not done on the main actor.
+    private func saveCloudList() async {
+        guard let cloud = listsBySource[.anyrouter], cloud != savedCloudList else { return }
+        let data = await Task.detached { try? JSONEncoder().encode(cloud) }.value
+        // Signed out meanwhile: the list of that account must not come back.
+        guard listsBySource[.anyrouter] == cloud else { return }
+        defaults.set(data, forKey: Self.cloudListKey)
+        savedCloudList = cloud
+    }
+
+    /// The kinds without a whole refresh, for a screen that opens before one has answered.
     func refreshKinds() async {
         guard let catalogSource else { return }
         do {
-            listsByKind = try await catalogSource.modelsByKind()
+            show(try await catalogSource.modelsByKind())
             kindLoadFailure = nil
         } catch {
             kindLoadFailure = error.localizedDescription
@@ -112,6 +132,7 @@ final class ModelStore {
     func forgetCloudList() {
         defaults.removeObject(forKey: Self.cloudListKey)
         listsBySource[.anyrouter] = nil
+        savedCloudList = nil
         models.removeAll { $0.source == .anyrouter }
         listsByKind = [:]
     }

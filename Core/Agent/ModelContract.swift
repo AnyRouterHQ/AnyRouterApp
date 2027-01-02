@@ -43,7 +43,13 @@ struct ModelTraits: Sendable {
 protocol ModelProvider: Sendable {
     var source: ModelSource { get }
     func availableModels() async throws -> [ModelDescriptor]
+    /// Every model it lists, by kind. An engine whose one answer holds more than chat models gives them all here.
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]]
     func model(for descriptor: ModelDescriptor) -> any ChatModel
+}
+
+extension ModelProvider {
+    func modelsByKind() async throws -> [ModelKind: [ModelDescriptor]] { [.chat: try await availableModels()] }
 }
 
 /// One model of a provider. The value is cheap and made for each reply: what outlives a reply (loaded weights, a kept
