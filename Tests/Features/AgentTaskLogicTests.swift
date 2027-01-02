@@ -72,6 +72,17 @@ struct AgentTaskLogicTests {
         #expect(AgentTaskLogic.sections(all, of: "b").map { $0.items.map(\.id) } == [["new"]], "an empty group is left out")
     }
 
+    @Test func todayKeepsWhatIsOpenAndDropsOnlyWhatEndedEarlier() {
+        let week: Double = 7 * 86_400
+        #expect(AgentTaskLogic.isForToday(item("1", .done), now: now))
+        for state in [AgentTaskState.done, .failed, .stopped] {
+            #expect(!AgentTaskLogic.isForToday(item("1", state, ago: week), now: now))
+        }
+        for state in [AgentTaskState.needsInput, .needsApproval, .review, .appClosed, .working] {
+            #expect(AgentTaskLogic.isForToday(item("1", state, ago: week), now: now), "the badge counts it, or it still runs")
+        }
+    }
+
     @Test func onlyOneThingThatWasMadeIsShown() {
         let made = AgentTaskItem.Made(artifactID: UUID(), title: "List", kind: "Page", symbol: "globe")
         #expect(AgentTaskLogic.more([made]) == nil && AgentTaskLogic.more([made, made, made]) == "2 more")

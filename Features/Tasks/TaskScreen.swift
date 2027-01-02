@@ -66,6 +66,8 @@ private struct TaskPage: View {
             .readableWidth()
         }
         .defaultScrollAnchor(.bottom)
+        // The soft edge lets large text show through the status.
+        .scrollEdgeEffectStyle(.hard, for: .top)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("task")
         .navigationTitle(task.title)

@@ -56,8 +56,9 @@ struct TasksScreen: View {
         // A bot that is deleted meanwhile filters nothing.
         let shownBot = filter.flatMap { id in bots.contains { $0.id == id } ? id : nil }
         let needle = ThreadSearchLogic.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
-        let shown = store.taskItems.filter { item in
-            guard scope == .all || Calendar.current.isDateInToday(item.date) else { return false }
+        let items = store.taskItems
+        let shown = items.filter { item in
+            guard scope == .all || AgentTaskLogic.isForToday(item, now: .now) else { return false }
             guard !needle.isEmpty else { return true }
             return ThreadSearchLogic.fold("\(item.title) \(item.detail ?? "") \(item.botName)").contains(needle)
         }
@@ -76,7 +77,7 @@ struct TasksScreen: View {
             .readableList()
             .accessibilityIdentifier("tasks.list")
         }
-        .overlay { if sections.isEmpty { empty(hasBots: !bots.isEmpty) } }
+        .overlay { if sections.isEmpty { empty(hasBots: !bots.isEmpty, hasTasks: !items.isEmpty) } }
         .navigationTitle("Tasks")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Search tasks")
@@ -153,14 +154,22 @@ struct TasksScreen: View {
         .accessibilityIdentifier("tasks.filter")
     }
 
-    private func empty(hasBots: Bool) -> some View {
-        ContentUnavailableView {
-            Label("No tasks yet", systemImage: RootTab.tasks.systemImage)
-        } description: {
-            Text(hasBots ? "Add a task below, or ask a bot in its chat." : "A bot does the tasks. Make one first.")
-        } actions: {
-            if !hasBots {
-                Button("Open Bots") { shell.openAgents([]) }.buttonStyle(.bordered).accessibilityIdentifier("tasks.open-bots")
+    @ViewBuilder private func empty(hasBots: Bool, hasTasks: Bool) -> some View {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            ContentUnavailableView.search(text: query)
+        } else {
+            ContentUnavailableView {
+                Label(!hasTasks ? "No tasks yet" : scope == .today ? "Nothing today" : "No tasks of this bot", systemImage: RootTab.tasks.systemImage)
+            } description: {
+                if !hasTasks {
+                    Text(hasBots ? "Add a task below, or ask a bot in its chat." : "A bot does the tasks. Make one first.")
+                }
+            } actions: {
+                if !hasBots {
+                    Button("Open Bots") { shell.openAgents([]) }.buttonStyle(.bordered).accessibilityIdentifier("tasks.open-bots")
+                } else if hasTasks, scope == .today {
+                    Button("Show All") { scope = .all }.buttonStyle(.bordered).accessibilityIdentifier("tasks.show-all")
+                }
             }
         }
     }

@@ -199,6 +199,12 @@ enum AgentTaskLogic {
         }
     }
 
+    /// Today is what still goes on or waits for the user, whenever it began, and what ended today. A question from
+    /// yesterday counts in the badge, so the list has to show it.
+    static func isForToday(_ item: AgentTaskItem, now: Date, calendar: Calendar = .current) -> Bool {
+        item.group != .done || calendar.isDate(item.date, inSameDayAs: now)
+    }
+
     static func title(ofTask text: String) -> String {
         AgentLimits.clip(ThreadListLogic.title(fromFirstMessage: text), to: titleLength)
     }
