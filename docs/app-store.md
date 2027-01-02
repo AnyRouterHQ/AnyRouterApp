@@ -51,7 +51,7 @@ The API cannot set these.
 | Identifiers › User ID | Yes | App Functionality | The AnyRouter account |
 | User Content › Photos or Videos | Yes | App Functionality | Photos attached to a cloud chat |
 | User Content › Other User Content | Yes | App Functionality | Messages to cloud models |
-| Search History | No | App Functionality | Web search queries (Exa without an account) |
+| Search History | Yes | App Functionality | Web search queries (AnyRouter with the account, else Exa) |
 | Diagnostics › Crash Data | No | App Functionality, Analytics | Opt-in crash reports (Sentry) |
 | Diagnostics › Performance Data | No | Analytics | Opt-in timings (Sentry) |
 | Usage Data › Product Interaction | Yes | App Functionality, Analytics | Cloud requests logged against the account; opt-in event counts (Sentry) |
