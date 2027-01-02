@@ -29,7 +29,7 @@ struct RunningScreen: View {
             .accessibilityIdentifier("running.list")
         }
         .navigationTitle("Running")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .toolbar {
             if AgentsEntry.isShown {
                 ToolbarItem(placement: .primaryAction) {

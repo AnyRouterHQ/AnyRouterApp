@@ -382,11 +382,24 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
+    /// The chat of a bot that waits for an answer, whose face has a mark also in the bar.
+    func testWaitingBotChat() {
+        forEachAppearance { app, appearance in
+            app.showAgents()
+            app.element("agents.row.demo-agent-trip").tap()
+            XCTAssertTrue(app.buttons["chat.more"].waitForExistence(timeout: 10))
+            sleep(1)
+            capture("waiting-bot-chat", appearance)
+        }
+    }
+
     func testThreadList() {
         forEachAppearance { app, appearance in
             showSidebar(app)
-            XCTAssertTrue(app.staticTexts["Explain Swift actors"].waitForExistence(timeout: 5))
             capture("thread-list", appearance)
+            // On iPhone the chats stand under the bots.
+            app.revealSidebar(whenVisible: app.staticTexts["Explain Swift actors"])
+            capture("thread-list-chats", appearance)
         }
     }
 

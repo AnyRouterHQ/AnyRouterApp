@@ -79,7 +79,7 @@ struct TasksScreen: View {
         }
         .overlay { if sections.isEmpty { empty(hasBots: !bots.isEmpty, hasTasks: !items.isEmpty) } }
         .navigationTitle("Tasks")
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .searchable(text: $query, prompt: "Search tasks")
         .toolbar {
             if bots.count > 1 {

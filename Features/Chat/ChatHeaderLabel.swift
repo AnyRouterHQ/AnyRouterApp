@@ -34,6 +34,16 @@ struct ChatHeaderLabel<Face: View>: View {
     }
 }
 
+extension View {
+    /// Puts the head of a chat at the start of the space between the buttons of its bar. The bar gives this slot its ideal
+    /// width, in the middle and right against the buttons, so the head asks for more than there is and keeps its own distance.
+    func leadingInBar() -> some View {
+        padding(.leading, 12)
+            .padding(.trailing, 8)
+            .frame(idealWidth: 2000, maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 #Preview("Chat header") {
     VStack(alignment: .leading, spacing: 16) {
         ChatHeaderLabel(name: "Everything", line: "2 bots need you") { EverythingFace(size: 36) }

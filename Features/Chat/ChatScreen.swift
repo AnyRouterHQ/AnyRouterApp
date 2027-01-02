@@ -106,9 +106,9 @@ struct ChatScreen: View {
                     .accessibilityIdentifier("topbar.menu")
             }
         }
-        // The principal slot is the whole space between the leading button and the right group, which the head fills from its
-        // leading edge. As a leading item the bar sized it once from its first layout and cut it to "Vi" (operator, device).
-        ToolbarItem(placement: .principal) { header.frame(maxWidth: .infinity, alignment: .leading) }
+        // The principal slot is the whole space between the leading button and the right group. As a leading item the bar
+        // sized the head once from its first layout and cut it to "Vi" (operator, device).
+        ToolbarItem(placement: .principal) { header.leadingInBar() }
             .sharedBackgroundVisibility(.hidden)
         if showsNewChat, sizeClass != .compact {
             ToolbarItem(placement: .topBarTrailing) { newChatButton }

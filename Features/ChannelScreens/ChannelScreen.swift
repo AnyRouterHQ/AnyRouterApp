@@ -19,7 +19,7 @@ struct ChannelScreen: View {
                 if let chat { ChannelContent(channel: channel, chat: chat, showsDetails: settings.showResponseDetails) } else { Color.clear }
             }
             .toolbar {
-                ToolbarItem(placement: .principal) { header(channel).frame(maxWidth: .infinity, alignment: .leading) }
+                ToolbarItem(placement: .principal) { header(channel).leadingInBar() }
                     .sharedBackgroundVisibility(.hidden)
             }
             .navigationBarTitleDisplayMode(.inline)

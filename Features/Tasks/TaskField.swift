@@ -33,8 +33,9 @@ struct TaskField<Accessory: View>: View {
                 }
             }
             .padding(.leading, 16)
-            .padding(.trailing, 6)
-            .cardSurface()
+            .padding(.trailing, 2)
+            .padding(.vertical, 2)
+            .fieldSurface()
         }
         // Like the system's bars, which stop growing: the list above has the full size.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -48,22 +49,19 @@ struct TaskField<Accessory: View>: View {
             isStreaming: false, hasInput: !AgentTaskLogic.isBlank(text), hasAttachments: false, isDictating: app.dictation.isActive)
     }
 
-    @ViewBuilder private var button: some View {
-        if action == .send {
-            Button { submit() } label: { Label(action.title, systemImage: action.symbol).labelStyle(.iconOnly).prominentLabel() }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.circle)
-                .frame(minWidth: 44, minHeight: 44)
-                .disabled(!canSend)
-                .accessibilityIdentifier("task-field.send")
-        } else {
-            Button(action.title, systemImage: action == .voice ? "mic" : action.symbol) { speak() }
+    /// As in `Composer`.
+    private var button: some View {
+        Button { action == .send ? submit() : speak() } label: {
+            Label(action.title, systemImage: action.symbol)
                 .labelStyle(.iconOnly)
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.circle)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityIdentifier("task-field.voice")
+                .font(.callout.weight(.semibold))
+                .prominentLabel()
         }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.circle)
+        .frame(minWidth: 44, minHeight: 44)
+        .disabled(action == .send && !canSend)
+        .accessibilityIdentifier(action == .send ? "task-field.send" : "task-field.voice")
     }
 
     private func submit() {

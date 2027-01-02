@@ -1,10 +1,11 @@
 Design/CardSurface.swift:1
+Design/FieldSurface.swift:1
 Design/SettingsIcon.swift:1
 Design/StatusBanner.swift:1
 Features/Attachments/AttachmentCard.swift:2
 Features/Attachments/AttachmentViews.swift:4
 Features/Camera/CameraCaptureView.swift:3
-Features/Chat/Composer.swift:3
+Features/Chat/Composer.swift:1
 Features/Chat/MarkdownTheme.swift:1
 Features/Chat/MentionSuggestions.swift:1
 Features/Chat/MessageViews.swift:1

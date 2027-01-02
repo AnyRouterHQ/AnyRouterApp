@@ -14,8 +14,8 @@ struct BotAvatarView: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.scenePhase) private var scenePhase
 
-    /// `isStill` keeps a busy face from moving, for lists with many. `isOneColor` draws it in the foreground color with the
-    /// eyes cut out, as Increase Contrast does.
+    /// `isStill` keeps a busy face from moving, for lists with many. `isOneColor` draws it in black and white, as
+    /// Increase Contrast does.
     init(_ avatar: BotAvatar, mood: BotMood = .idle, size: CGFloat, isStill: Bool = false, isOneColor: Bool = false) {
         self.avatar = avatar
         self.mood = mood
@@ -34,19 +34,15 @@ struct BotAvatarView: View {
     }
 
     private var color: Color {
-        isFlat ? .primary : ARPalette.rgb(scheme == .dark ? avatar.color.values.dark : avatar.color.values.light)
+        isFlat ? Color(.label) : ARPalette.rgb(scheme == .dark ? avatar.color.values.dark : avatar.color.values.light)
     }
 
     var body: some View {
         let mark = self.mark
         ZStack {
             ZStack {
-                AvatarLayer(drawing: AvatarDrawing.outline(avatar.body)).fill(color)
-                eyes.blendMode(isFlat ? .destinationOut : .normal)
-                // A gap around the mark that shows whatever is behind the face.
-                if let mark {
-                    Circle().frame(width: markSide + 4, height: markSide + 4).position(mark.middle).blendMode(.destinationOut)
-                }
+                AvatarLayer(drawing: outline(around: mark)).fill(color)
+                eyes
             }
             .compositingGroup()
             .opacity(mood == .asleep && !isFlat ? 0.45 : 1)
@@ -69,6 +65,16 @@ struct BotAvatarView: View {
         .accessibilityAddTraits(.isImage)
     }
 
+    /// The body with a gap around the mark that shows whatever is behind the face. Cut from the path: a hole made with a blend
+    /// mode took the whole face with it in a navigation bar.
+    private func outline(around mark: Mark?) -> Path {
+        let body = AvatarDrawing.outline(avatar.body)
+        guard let mark else { return body }
+        let unit = side / AvatarDrawing.side, gap = (markSide + 4) / unit
+        let corner = CGPoint(x: mark.middle.x / unit - gap / 2, y: mark.middle.y / unit - gap / 2)
+        return body.subtracting(Path(ellipseIn: CGRect(origin: corner, size: CGSize(width: gap, height: gap))))
+    }
+
     // MARK: - Eyes
 
     @ViewBuilder private var eyes: some View {
@@ -82,14 +88,15 @@ struct BotAvatarView: View {
     private func drawnEyes(moved: Bool) -> some View {
         let place = avatar.body.eyePlace, unit = side / AvatarDrawing.side
         let glance: CGFloat = mood == .thinking ? -10 : mood == .working ? 4 : 0
+        let ink = isFlat ? Color(.systemBackground) : .white
         return ZStack {
             AvatarLayer(drawing: AvatarDrawing.eyes(avatar.eyes, in: avatar.body, mood: mood))
-                .fill(.white)
+                .fill(ink)
                 .offset(x: moved ? glance * unit : 0)
                 .scaleEffect(moved && mood == .listening ? 0.88 : 1, anchor: anchor(CGPoint(x: place.x, y: place.y)))
             if mood == .talking {
                 AvatarLayer(drawing: AvatarDrawing.mouth(in: avatar.body))
-                    .fill(.white)
+                    .fill(ink)
                     .scaleEffect(x: 1, y: moved ? 0.5 : 1, anchor: anchor(AvatarDrawing.mouthMiddle(in: avatar.body)))
             }
         }

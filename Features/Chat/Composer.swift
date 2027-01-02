@@ -188,10 +188,7 @@ struct Composer: View {
                     .padding(.leading, 16)
                     .padding(.trailing, fieldInset)
                     .padding(.vertical, fieldInset)
-                    // A floating control over the list, so it takes glass directly (the only such place).
-                    // One line is a capsule; more lines keep the same corner radius.
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: fieldRadius))
-                    .contentShape(.rect(cornerRadius: fieldRadius))
+                    .fieldSurface(radius: fieldRadius)
                     // A tap anywhere on the field focuses it; the field is not a Button, so there is no stock control for this.
                     .onTapGesture { focused.wrappedValue = true }
                 }

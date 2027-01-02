@@ -79,7 +79,7 @@ struct ArtifactsScreen: View {
         }
         .readableList()
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleDisplayMode(.inlineLarge)
         .accessibilityIdentifier("artifacts.list")
         .searchable(text: $query, prompt: "Search artifacts")
         .toolbar {

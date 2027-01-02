@@ -8,6 +8,7 @@ struct ChannelPanel: View {
     @Environment(ShellModel.self) private var shell
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric private var footIconWidth: CGFloat = 32
     @Query(sort: \ThreadRecord.updatedAt, order: .reverse) private var threads: [ThreadRecord]
 
     @State private var editing = ThreadEditing()
@@ -69,10 +70,16 @@ struct ChannelPanel: View {
         .accessibilityIdentifier("chats.list")
         .safeAreaBar(edge: .bottom, spacing: 0) {
             if !typeSize.isAccessibilitySize, !isSearching {
-                VStack(alignment: .leading, spacing: 0) { foot }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 8)
+                VStack(alignment: .leading, spacing: 0) {
+                    Divider().padding(.bottom, 8)
+                    foot
+                }
+                .buttonStyle(.plain)
+                .labelReservedIconWidth(footIconWidth)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
+                // Four rows of plain text: the chats that pass under a bar without a fill showed through them.
+                .background(Color(.systemBackground))
             }
         }
         .threadEditingDialogs($editing)
@@ -105,8 +112,18 @@ struct ChannelPanel: View {
                         .accessibilityIdentifier("menu.channel.\(channel.id)")
                     }
                 }
-                Button { shell.requestNewBot() } label: { Label("New Bot", systemImage: "plus").frame(minHeight: 44) }
-                    .accessibilityIdentifier("menu.new-bot")
+                Button { shell.requestNewBot() } label: {
+                    HStack(spacing: 12) {
+                        if !typeSize.isAccessibilitySize {
+                            Image(systemName: "plus").frame(minWidth: 40, minHeight: 40).background(ARPalette.bubble, in: .circle)
+                                .accessibilityHidden(true)
+                        }
+                        Text("New Bot").font(.headline)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
+                }
+                .accessibilityIdentifier("menu.new-bot")
             }
         }
         .buttonStyle(.plain)
@@ -133,7 +150,9 @@ struct ChannelPanel: View {
 
     private var openBotID: String? { threads.first { $0.id == shell.selectedThreadID }?.agentID }
 
-    private func highlight(_ isOpen: Bool) -> Color? { isOpen ? Color(.secondarySystemBackground) : nil }
+    @ViewBuilder private func highlight(_ isOpen: Bool) -> some View {
+        if isOpen { Color.clear.cardSurface().padding(.horizontal, 8) } else { Color.clear }
+    }
 
     // MARK: - Foot
 
