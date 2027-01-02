@@ -152,7 +152,7 @@ struct MessageRow: View {
             if isStreamingThis && !answerStarted && !thinking && !steps.contains(where: { $0.result == nil }) {
                 if let loadingModelName {
                     HStack(spacing: 8) {
-                        ProgressView().controlSize(.small)
+                        LaunchingRocket()
                         Text("Loading \(loadingModelName)…").font(.footnote).foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 8)
