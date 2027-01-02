@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.28](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.27...v0.1.28) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ui:** keep every prompt that nobody sent out of the user's messages ([#120](https://github.com/AnyRouterHQ/AnyRouterApp/issues/120)) ([#125](https://github.com/AnyRouterHQ/AnyRouterApp/issues/125)) ([b96156d](https://github.com/AnyRouterHQ/AnyRouterApp/commit/b96156db1740f4bd34d20f20bff8833c2a39a8bd))
+
 ## [0.1.27](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.26...v0.1.27) (2027-01-02)
 
 
