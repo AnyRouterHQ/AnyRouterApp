@@ -1,2 +1,3 @@
 # Files in Features/ allowed to use Color(red:, Color(hex, UIColor(red: or .foregroundColor(.
-# One path per line, then "# reason". Empty on purpose: every current use is a semantic color. Do not add files without a reason.
+# One path per line, then "# reason". Everything else uses a semantic color. Do not add files without a reason.
+Features/ModelPicker/SVGMark.swift # the colors come from the provider's own logo file, not from the app

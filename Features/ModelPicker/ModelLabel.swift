@@ -22,14 +22,8 @@ struct ModelLogo: View {
                     .scaledToFit()
                     .padding(size * 0.2)
                     .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: size * 0.22))
-            case .remote(let url):
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image {
-                        image.resizable().renderingMode(.template).scaledToFit()
-                    } else {
-                        Image(systemName: "cube").resizable().scaledToFit()
-                    }
-                }
+            case .remote(let url, let fallback):
+                RemoteLogo(url: url, fallback: fallback, side: size)
             }
         }
         .frame(width: size, height: size)
@@ -39,6 +33,28 @@ struct ModelLogo: View {
     private func asset(_ name: String, template: Bool) -> some View {
         let image = LogoImage.make(name, side: size, template: template).map(Image.init(uiImage:)) ?? Image(name)
         return image.resizable().renderingMode(template ? .template : .original).scaledToFit()
+    }
+}
+
+/// Not an `AsyncImage`: the catalog's logos are SVG, which that view cannot read.
+private struct RemoteLogo: View {
+    let url: URL
+    let fallback: String
+    let side: CGFloat
+    @State private var loaded: UIImage?
+
+    var body: some View {
+        Group {
+            if let image = LogoImage.drawn(url, side: side) ?? loaded {
+                Image(uiImage: image)
+                    .resizable()
+                    .renderingMode(image.renderingMode == .alwaysTemplate ? .template : .original)
+                    .scaledToFit()
+            } else {
+                Image(systemName: fallback).resizable().scaledToFit()
+            }
+        }
+        .task(id: [url.absoluteString, side.description]) { loaded = await LogoImage.load(url, side: side) }
     }
 }
 

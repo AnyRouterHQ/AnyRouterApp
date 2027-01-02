@@ -16,11 +16,23 @@ struct ModelsResponse: Decodable {
         var pricing: Pricing?
         var canRoute: Bool?
         var canRouteReason: String?
-        var logo: String?
+        var logos: Logos?
         var provider: LenientString?
         var knowledgeCutoff: LenientString?
         var topProvider: TopProvider?
         var reasoning: Reasoning?
+
+        /// The provider's mark, an SVG. Read leniently, like `Reasoning`.
+        struct Logos: Decodable {
+            let provider: URL?
+
+            enum CodingKeys: String, CodingKey { case provider }
+
+            init(from decoder: Decoder) throws {
+                let values = try? decoder.container(keyedBy: CodingKeys.self)
+                provider = try? values?.decode(URL.self, forKey: .provider)
+            }
+        }
 
         /// The effort levels the model takes, and the one it uses when a request names none. Read leniently: an entry
         /// that fails to decode is dropped from the list.
@@ -76,7 +88,7 @@ struct ModelsResponse: Decodable {
         }
 
         enum CodingKeys: String, CodingKey {
-            case id, name, category, description, capabilities, architecture, created, providers, members, pricing, logo, provider, reasoning
+            case id, name, category, description, capabilities, architecture, created, providers, members, pricing, logos, provider, reasoning
             case contextLength = "context_length"
             case knowledgeCutoff = "knowledge_cutoff"
             case topProvider = "top_provider"
@@ -111,7 +123,7 @@ struct ModelsResponse: Decodable {
                 supportsReasoning: tags.contains("reasoning")
                     || !parameters.isDisjoint(with: ["reasoning", "reasoning_effort", "include_reasoning"]),
                 created: created.map { Date(timeIntervalSince1970: $0) },
-                logoURL: logo.flatMap(URL.init(string:)),
+                logoURL: logos?.provider,
                 providerName: provider?.value,
                 knowledgeCutoff: knowledgeCutoff?.value,
                 upstreamNames: providers,

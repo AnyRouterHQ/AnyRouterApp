@@ -3,7 +3,8 @@ import Foundation
 /// Slugs follow the AnyRouter web app (provider aliases and model families), so both apps agree.
 enum ModelBrand: Equatable {
     case asset(String)
-    case remote(URL)
+    /// The catalog's logo, and the symbol that stands in until it is there.
+    case remote(URL, fallback: String)
     case symbol(String)
     case tile(String)
 
@@ -16,10 +17,12 @@ enum ModelBrand: Equatable {
     static let bundledSlugs = Set(table.brands.keys)
 
     static func resolve(_ model: ModelDescriptor) -> ModelBrand {
-        if let url = model.cloud?.logoURL { return .remote(url) }
         // A catalog family's logo, so "Meta-Llama-3.1-8B" and "Llama-3.2-3B" show the same mark.
         if let key = model.familyLogo, let mark = logo(slug(owner: key, bareName: key)) { return mark }
-        return resolve(id: model.id, source: model.source)
+        let mark = resolve(id: model.id, source: model.source)
+        // A bundled mark is there at once, offline and in color. The catalog's logo is for an owner without one.
+        if case .symbol(let letter) = mark, let url = model.cloud?.logoURL { return .remote(url, fallback: letter) }
+        return mark
     }
 
     static func resolve(id: String) -> ModelBrand {

@@ -114,10 +114,18 @@ struct ModelBrandTests {
         }
     }
 
-    @Test func aLogoFromTheAPIWins() throws {
-        var model = cloudModel("openai/gpt-5")
-        model.cloud?.logoURL = URL(string: "https://example.com/openai.png")
-        #expect(ModelBrand.resolve(model) == .remote(try #require(URL(string: "https://example.com/openai.png"))))
+    /// The bundled mark needs no network and has colors, so the catalog's logo only fills the gaps.
+    @Test func theCatalogsLogoIsForAnOwnerWithoutABundledMark() throws {
+        let url = try #require(URL(string: "https://example.com/logo.svg"))
+        func brand(_ wire: String) -> ModelBrand {
+            var model = cloudModel(wire)
+            model.cloud?.logoURL = url
+            return ModelBrand.resolve(model)
+        }
+        #expect(brand("thedrummer/cydonia") == .remote(url, fallback: "t.circle.fill"))
+        #expect(brand("01-ai/mystery") == .remote(url, fallback: "cube"))
+        #expect(brand("openai/gpt-5") == .asset("Logo-openai"))
+        #expect(brand("anyrouter/auto") == .asset(ModelBrand.anyRouterMark))
     }
 
     @Test func aSavedIdResolvesWithoutTheModelList() {
