@@ -52,7 +52,7 @@ Apple's rules: [creative asset sizes](https://developer.apple.com/help/app-store
 [screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/),
 [version fields](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/).
 
-`AppStore/art/universal.png` is drawn by `duyet/art-engine` (the AnyRouter site picture: one key, many doors):
+`AppStore/art/universal.png` is drawn by `duyet/art-engine` in the art-engine style (one chat: a question, and a reply that holds several doors):
 `node AppStore/art/art.mjs <art-engine clone> AppStore/art/universal.png`.
 
 ## Secrets
