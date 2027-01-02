@@ -11,6 +11,7 @@ struct SearchTab: View {
     @State private var query = ""
     @State private var summaries = ThreadSummaries()
     @State private var failures: String?
+    @State private var opened: ArtifactListItem?
 
     private var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -34,7 +35,7 @@ struct SearchTab: View {
             if isSearching, !results.tasks.isEmpty {
                 Section("Tasks") {
                     ForEach(app.agents.taskItems.filter { results.tasks.contains($0.id) }) { item in
-                        Button { shell.openTask(item.id) } label: {
+                        Button { open(item) } label: {
                             VStack(alignment: .leading) {
                                 Text(item.title)
                                 Text(AgentTaskLogic.line(item)).font(.subheadline).foregroundStyle(.secondary)
@@ -47,7 +48,7 @@ struct SearchTab: View {
             if isSearching, !results.artifacts.isEmpty {
                 Section("Make") {
                     ForEach(artifacts.filter { results.artifacts.contains($0.id) }) { item in
-                        Button { shell.open(.artifacts) } label: {
+                        Button { opened = item } label: {
                             Label(item.title, systemImage: ArtifactListLogic.symbol(item.kind))
                         }
                         .accessibilityIdentifier("search.artifact.\(item.id)")
@@ -85,6 +86,17 @@ struct SearchTab: View {
             }
         }
         .failureAlert($failures)
+        .sheet(item: $opened) { item in
+            ArtifactViewerSheet(item: item, record: records.first { $0.localID == item.localID }).presentationSizing(.page)
+        }
         .accessibilityIdentifier("search.list")
+    }
+
+    /// A run of a bot's own chat has no page.
+    private func open(_ item: AgentTaskItem) {
+        switch item.target {
+        case .task(let id): shell.openTask(id)
+        case .chat(let agentID): shell.openChat(of: agentID, in: app, failure: $failures)
+        }
     }
 }
