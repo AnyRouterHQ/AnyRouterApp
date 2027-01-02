@@ -43,26 +43,10 @@ jobs:
           if [ -z "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls /Applications | grep -i xcode; exit 1; fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
+          echo "XCODE_BUILD=$(xcodebuild -version | awk '/^Build version/ {print $3}')" >> "$GITHUB_ENV"
 
-      - name: Cache SwiftPM and DerivedData
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            .build
-            SourcePackages
-            DerivedData
-          key: spm-dd-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            spm-dd-${{ runner.os }}-
-
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Generate project
-        run: xcodegen generate
-
-      - name: Pick an iPhone simulator
+      # First, so the first boot's data migration runs beside the download and the build, not inside the test step.
+      - name: Pick and boot an iPhone simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
@@ -76,8 +60,35 @@ jobs:
           sys.exit(1)')
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
           echo "Using simulator $UDID"
+          xcrun simctl boot "$UDID"
+
+      # Built packages are reused only by the same Xcode and the same build settings, so this key belongs to this job.
+      # The repository has 10 GB of cache: no other workflow saves DerivedData for the Simulator.
+      - name: Restore SwiftPM and DerivedData
+        id: dd
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            SourcePackages
+            DerivedData
+          key: ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
+          restore-keys: |
+            ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
+
+      # project.yml's preGenCommand builds tinyasr from source (Rust, three targets) unless this pinned build is there.
+      - uses: actions/cache@v6
+        with:
+          path: Packages/TinyASRBinary/CTinyASR.xcframework
+          key: tinyasr-${{ runner.os }}-${{ hashFiles('scripts/tinyasr-build.sh') }}
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
 
       - name: Build for testing
+        id: build
         run: |
           set -o pipefail
           xcodebuild build-for-testing \
@@ -87,12 +98,26 @@ jobs:
             -clonedSourcePackagesDirPath SourcePackages \
             -enableCodeCoverage YES \
             -showBuildTimingSummary \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO | tee build.log | tail -n 80
 
       - name: Build errors
         if: failure()
         run: |
           grep -n -E "error:" build.log | sort -u -t: -k2 | cut -c1-500 | head -60 || true
+
+      # A fresh Simulator is "Booted" long before it can start an app: on a hosted runner the first launch inside
+      # xcodebuild once waited 9 minutes. Wait for the boot to finish and start the app once, each step timed.
+      - name: Warm up the simulator
+        timeout-minutes: 12
+        run: |
+          step() { local t=$SECONDS; "$@"; echo "warm-up: $2 $3 took $((SECONDS - t))s"; }
+          step xcrun simctl bootstatus "$SIM_UDID" -b
+          step xcrun simctl install "$SIM_UDID" DerivedData/Build/Products/Debug-iphonesimulator/AnyRouter.app
+          step xcrun simctl launch "$SIM_UDID" oneni.anyr.app
+          xcrun simctl terminate "$SIM_UDID" oneni.anyr.app
+          # The tests start from an app that never ran.
+          xcrun simctl uninstall "$SIM_UDID" oneni.anyr.app
 
       - name: Test
         timeout-minutes: 15
@@ -105,6 +130,29 @@ jobs:
             -resultBundlePath TestResults.xcresult \
             -enableCodeCoverage YES \
             CODE_SIGNING_ALLOWED=NO | tee test.log | tail -n 200
+
+      - name: Slowest tests
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "## Slowest tests (seconds)"
+            echo '```'
+            if [ -f test.log ]; then
+              sed -nE -e 's/^[^ ]+ Test (.*) (passed|failed) after ([0-9.]+) seconds.*/\3 \1/p' \
+                      -e "s/^Test Case '-\[(.*)\]' (passed|failed) \(([0-9.]+) seconds\).*/\3 \1/p" test.log \
+                | grep -v ' run with ' | sort -rn | head -20
+            fi
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the test log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-log
+          path: test.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Measurement reports
         if: always()
@@ -152,6 +200,28 @@ jobs:
           path: TestResults.xcresult
           retention-days: 7
 
+      # The app's own output is rebuilt on every run (a checkout gives every source a new time), so only the packages'
+      # is worth the space. A new key appears only when a package version, project.yml or Xcode changes.
+      - name: Trim DerivedData
+        id: trim
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.build.outcome == 'success' }}
+        run: |
+          rm -rf DerivedData/Build/Intermediates.noindex/AnyRouter.build DerivedData/Build/Products/*/AnyRouter.app \
+            DerivedData/Build/ProfileData DerivedData/Logs DerivedData/Index.noindex
+          du -sh SourcePackages DerivedData
+
+      - name: Save SwiftPM and DerivedData
+        if: >-
+          ${{ !cancelled() && steps.trim.outcome == 'success' &&
+              steps.dd.outputs.cache-matched-key != format('ci-sim-{0}-{1}-{2}', env.XCODE_BUILD, hashFiles('project.yml'), hashFiles('SourcePackages/workspace-state.json')) }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            SourcePackages
+            DerivedData
+          key: ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-${{ hashFiles('SourcePackages/workspace-state.json') }}
+
+
   # The Simulator build above cannot see device-only code (MLX has no Simulator build), so a phone-only break once
   # stayed green here and failed only in device-ipa (46128267685). This job compiles for a device, unsigned, no tests,
   # beside build-test, so such a break turns this run red.
@@ -169,17 +239,24 @@ jobs:
           if [ -z "$XCODE" ]; then echo "No Xcode 26 on this runner"; ls /Applications | grep -i xcode; exit 1; fi
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
+          echo "XCODE_BUILD=$(xcodebuild -version | awk '/^Build version/ {print $3}')" >> "$GITHUB_ENV"
 
-      - name: Cache SwiftPM and device DerivedData
-        uses: actions/cache@v6
+      - name: Restore SwiftPM and device DerivedData
+        id: dd
+        uses: actions/cache/restore@v6
         with:
           path: |
-            ~/Library/Caches/org.swift.swiftpm
             SourcePackages
             DerivedDataDevice
-          key: spm-dd-device-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
+          key: ci-device-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
           restore-keys: |
-            spm-dd-device-${{ runner.os }}-
+            ci-device-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
+
+      # project.yml's preGenCommand builds tinyasr from source (Rust, three targets) unless this pinned build is there.
+      - uses: actions/cache@v6
+        with:
+          path: Packages/TinyASRBinary/CTinyASR.xcframework
+          key: tinyasr-${{ runner.os }}-${{ hashFiles('scripts/tinyasr-build.sh') }}
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -188,6 +265,7 @@ jobs:
         run: xcodegen generate
 
       - name: Build for a device (unsigned, no tests)
+        id: build
         run: |
           set -o pipefail
           xcodebuild build \
@@ -197,6 +275,7 @@ jobs:
             -derivedDataPath DerivedDataDevice \
             -clonedSourcePackagesDirPath SourcePackages \
             -showBuildTimingSummary \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             SENTRY_DSN="$SENTRY_DSN" \
             CURRENT_PROJECT_VERSION=${{ github.run_number }} AR_GIT_COMMIT="${GITHUB_SHA::7}" | tee device-build.log | tail -n 80
@@ -271,3 +350,21 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Trim device DerivedData
+        id: trim
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.build.outcome == 'success' }}
+        run: |
+          rm -rf DerivedDataDevice/Build/Intermediates.noindex/AnyRouter.build DerivedDataDevice/Build/Products/*/AnyRouter.app \
+            DerivedDataDevice/Logs DerivedDataDevice/Index.noindex
+          du -sh SourcePackages DerivedDataDevice
+
+      - name: Save SwiftPM and device DerivedData
+        if: >-
+          ${{ !cancelled() && steps.trim.outcome == 'success' &&
+              steps.dd.outputs.cache-matched-key != format('ci-device-{0}-{1}-{2}', env.XCODE_BUILD, hashFiles('project.yml'), hashFiles('SourcePackages/workspace-state.json')) }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            SourcePackages
+            DerivedDataDevice
+          key: ci-device-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-${{ hashFiles('SourcePackages/workspace-state.json') }}

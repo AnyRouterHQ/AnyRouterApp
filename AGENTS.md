@@ -73,6 +73,7 @@ git push origin HEAD:main            # retry pull --rebase + push if rejected
 ```
 
 - **Builds:** every push to `main` builds on macOS. A running build always finishes; only the newest waiting push queues behind it (pushes in between are skipped), so pushes are cheap. Put `[skip ci]` in the commit message for docs-only or work-in-progress pushes you don't need built. Docs-only changes skip the macOS build automatically.
+- **Actions cache:** the repository has 10 GB, and one DerivedData cache is about 3 GB. Only `ci.yml` saves DerivedData, from `main`, under its own keys. Do not add a DerivedData cache to another workflow: it evicts CI's and every CI build compiles all packages again (about 8 minutes more).
 - **Runner budget:** the org has 5 macOS runners. `main` CI comes first. Don't dispatch CI, screenshots, perf or verify runs on your own branches to check work; push to main and read its build. Dispatch perf/screenshots/verify on main only when you need their output, one at a time.
 - **Red main:** if the build on your commit fails, fixing it is your first job, as a new commit. Never revert someone else's work without telling the manager.
 - **Review:** a reviewer agent reads commits since the `review/last` tag, pushes fix commits, then moves the tag. Don't wait for review.

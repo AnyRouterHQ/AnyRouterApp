@@ -32,18 +32,6 @@ jobs:
           sudo xcode-select -s "$XCODE/Contents/Developer"
           xcodebuild -version
 
-      - name: Cache SwiftPM and DerivedData
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            .build
-            SourcePackages
-            DerivedData
-          key: spm-dd-mac-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            spm-dd-mac-${{ runner.os }}-
-
       - name: Install XcodeGen
         run: brew install xcodegen
 

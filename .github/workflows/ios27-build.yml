@@ -38,16 +38,11 @@ jobs:
       - name: Metal toolchain
         run: .github/scripts/ensure-metal-toolchain.sh
 
-      - name: Cache SwiftPM and DerivedData
-        uses: actions/cache@v6
+      # project.yml's preGenCommand builds tinyasr from source (Rust, three targets) unless this pinned build is there.
+      - uses: actions/cache@v6
         with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            SourcePackages
-            DerivedDataIOS27
-          key: spm-dd-ios27-${{ runner.os }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            spm-dd-ios27-${{ runner.os }}-
+          path: Packages/TinyASRBinary/CTinyASR.xcframework
+          key: tinyasr-${{ runner.os }}-${{ hashFiles('scripts/tinyasr-build.sh') }}
 
       - name: Install XcodeGen
         run: brew install xcodegen

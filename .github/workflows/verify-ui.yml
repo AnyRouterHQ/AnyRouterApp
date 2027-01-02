@@ -63,18 +63,6 @@ jobs:
         if: inputs.xcode == '27'
         run: .github/scripts/ensure-metal-toolchain.sh
 
-      - name: Cache SwiftPM and DerivedData
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/Library/Caches/org.swift.swiftpm
-            .build
-            SourcePackages
-            DerivedData
-          key: spm-dd-${{ runner.os }}-xc${{ inputs.xcode || '26' }}-${{ hashFiles('project.yml', '**/Package.resolved') }}
-          restore-keys: |
-            spm-dd-${{ runner.os }}-xc${{ inputs.xcode || '26' }}-
-
       - name: Install XcodeGen
         run: brew install xcodegen
 
