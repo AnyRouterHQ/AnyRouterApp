@@ -39,8 +39,7 @@ struct MessageRow: View {
     var body: some View {
         switch message.role {
         case .user:
-            if message.attachments.isEmpty,
-               let title = AutomaticPromptLogic.title(of: message.content, authorship: message.authorship) {
+            if let title = message.automaticTitle {
                 runRow(title)
             } else {
                 userRow
@@ -53,6 +52,7 @@ struct MessageRow: View {
     private func runRow(_ title: String) -> some View {
         Label(title, systemImage: "clock")
             .font(.footnote)
+            .lineLimit(2)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("chat.event.run")

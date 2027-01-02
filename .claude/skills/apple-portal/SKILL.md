@@ -28,8 +28,8 @@ The GitHub Actions workflow `apple-portal.yml` runs this with `--file-issues` ev
 Each issue body starts with `apple-portal-id: <id>`. That line is the dedupe key. Kinds:
 
 - `crash` — a tester submitted a crash (`betaFeedbackCrashSubmissions`)
-- `feedback` — a tester note that is not a crash (`betaFeedbacks`)
-- `diagnostic` — a signature from the diagnostics log (`diagnosticSignatures`)
+- `feedback` — a tester note that is not a crash (`betaFeedbackScreenshotSubmissions`)
+- `diagnostic` — a hang, disk write or launch backtrace of one of the newest five builds (`/v1/builds/{id}/diagnosticSignatures`; Apple has no such list for an app). Its id comes from the backtrace, so the same one in a later build is not filed again. Apple lists them only once enough people use a build.
 
 Tester email and name are removed before the report is printed and before the issue is written. Do not add them back.
 

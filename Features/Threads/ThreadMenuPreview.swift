@@ -12,9 +12,9 @@ struct ThreadMenuPreview: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(thread.title).font(.headline).lineLimit(2)
             ForEach(turns) { message in
-                Text(message.plainContent)
+                Text(message.automaticTitle ?? message.plainContent)
                     .font(.subheadline)
-                    .foregroundStyle(message.role == .user ? .primary : .secondary)
+                    .foregroundStyle(message.role == .user && message.automaticTitle == nil ? .primary : .secondary)
                     .lineLimit(3)
             }
             if turns.isEmpty {

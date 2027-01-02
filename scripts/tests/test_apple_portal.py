@@ -321,6 +321,34 @@ class ScreenshotTests(unittest.TestCase):
         self.assertIn(portal.SHOT_MARKER, created[0][created[0].index("--body") + 1])
 
 
+class SignatureTests(unittest.TestCase):
+    """Apple answers 404 for the signatures of an app, so they are read build by build."""
+
+    @staticmethod
+    def call(auth, method, path):
+        def hang(row_id, signature):
+            return {"id": row_id, "attributes": {"diagnosticType": "HANGS", "signature": signature, "weight": 0.5}}
+        if path.startswith("/v1/builds?"):
+            return 200, {"data": [{"id": f"b{n}", "attributes": {"version": str(n)}} for n in (3, 2, 1)]}
+        if path.startswith("/v1/builds/b3/diagnosticSignatures"):
+            return 200, {"data": [hang("x3", "AnyRouter: draw + 1")]}
+        if path.startswith("/v1/builds/b2/diagnosticSignatures"):
+            return 200, {"data": [hang("x2", "AnyRouter: draw + 1"), hang("y2", "AnyRouter: load + 8")]}
+        return (404, {}) if path.startswith("/v1/builds/") else (200, {"data": []})
+
+    def test_one_backtrace_in_two_builds_is_one_report_of_the_newest(self):
+        rows, errors = portal.collect(self.call, "t", "app")
+        self.assertEqual([(r["attributes"]["signature"], r["attributes"]["build"]) for r in rows],
+                         [("AnyRouter: draw + 1", "3"), ("AnyRouter: load + 8", "2")])
+        self.assertEqual(len({r["id"] for r in rows}), 2)
+        self.assertEqual(errors, ["diagnostic build 1 404"])
+        self.assertEqual(portal.issue_title(rows[0]), "diagnostic(testflight): AnyRouter: draw + 1")
+
+    def test_builds_that_cannot_be_listed_are_an_error(self):
+        rows, errors = portal.collect(lambda *_: (500, {}), "t", "app")
+        self.assertEqual((rows, errors[-1]), ([], "diagnostic builds 500"))
+
+
 class GhTests(unittest.TestCase):
     def test_filed_issues_and_comments_read_json_from_gh(self):
         with mock.patch.object(portal, "gh_output", return_value='[{"number": 1, "body": "b"}]') as out:

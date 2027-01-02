@@ -12,6 +12,7 @@ struct ChatMessageList: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var following = true
     @State private var atBottom = true
+    @State private var lastWordsShown = true
     @State private var visibleHeight: CGFloat = 0
     @State private var questionHeight: CGFloat = 0
     /// The sent question that holds the top of the view (D27) until the reader scrolls. Layout after the send (the new rows,
@@ -94,7 +95,7 @@ struct ChatMessageList: View {
 
     /// In a view of its own with its animation, outside `body`, whose modifier chain is long for the type checker.
     private func jumpButton(_ proxy: ScrollViewProxy) -> some View {
-        let isShown = ScrollFollow.showsJumpButton(following: following, atBottom: atBottom)
+        let isShown = ScrollFollow.showsJumpButton(following: following, atBottom: atBottom, lastWordsShown: lastWordsShown)
         return ZStack {
             if isShown {
                 Button {
@@ -171,10 +172,13 @@ struct ChatMessageList: View {
                                        heldGap: message.id == heldRow?.id ? heldRow?.gap : nil))
                     // The last turn is at least one view tall, so a new question can settle at the top (decision D27).
                     if message.id == lastID {
-                        VStack(spacing: rowSpacing) {
-                            row
-                            // Inside that height: below it, the notice would be a screen away from a short last reply.
-                            CompactionNotice(chat: chat)
+                        VStack(spacing: 0) {
+                            VStack(spacing: rowSpacing) {
+                                row
+                                // Inside that height: below it, the notice would be a screen away from a short last reply.
+                                CompactionNotice(chat: chat)
+                            }
+                            Color.clear.frame(height: 1).onScrollVisibilityChange { lastWordsShown = $0 }
                         }
                             .frame(minHeight: lastMinHeight, alignment: .top)
                             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {

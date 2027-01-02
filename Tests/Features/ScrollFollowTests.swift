@@ -12,7 +12,7 @@ struct ScrollFollowTests {
         for old in [ScrollPhase.decelerating, .interacting, .tracking] {
             let following = ScrollFollow.following(from: old, to: .idle, atBottom: true, was: false)
             #expect(following)
-            #expect(!ScrollFollow.showsJumpButton(following: following, atBottom: true))
+            #expect(!ScrollFollow.showsJumpButton(following: following, atBottom: true, lastWordsShown: false))
         }
         #expect(!ScrollFollow.following(from: .decelerating, to: .idle, atBottom: false, was: false))
     }
@@ -89,9 +89,10 @@ struct ScrollFollowTests {
     }
 
     @Test func theJumpButtonShowsOnlyWhenTheEndIsOffScreenAndNothingFollows() {
-        #expect(ScrollFollow.showsJumpButton(following: false, atBottom: false))
-        #expect(!ScrollFollow.showsJumpButton(following: false, atBottom: true), "at the bottom it never shows")
-        #expect(!ScrollFollow.showsJumpButton(following: true, atBottom: false), "following: the list scrolls itself")
-        #expect(!ScrollFollow.showsJumpButton(following: true, atBottom: true))
+        #expect(ScrollFollow.showsJumpButton(following: false, atBottom: false, lastWordsShown: false))
+        #expect(!ScrollFollow.showsJumpButton(following: false, atBottom: true, lastWordsShown: false), "at the bottom it never shows")
+        #expect(!ScrollFollow.showsJumpButton(following: true, atBottom: false, lastWordsShown: false), "following: the list scrolls itself")
+        #expect(!ScrollFollow.showsJumpButton(following: true, atBottom: true, lastWordsShown: false))
+        #expect(!ScrollFollow.showsJumpButton(following: false, atBottom: false, lastWordsShown: true), "only empty room is below")
     }
 }

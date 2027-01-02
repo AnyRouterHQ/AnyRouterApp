@@ -6,6 +6,14 @@ final class BotChatTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// On iPhone, Bots is a sheet over the chat list.
+    private func closeBots(_ app: XCUIApplication) {
+        let bar = app.navigationBars["Bots"]
+        bar.buttons["Close"].tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 10), "Bots closes")
+        XCTAssertTrue(app.navigationBars["Chats"].waitForExistence(timeout: 10))
+    }
+
     func testTheHeaderOfABotsChatNamesTheBotAndOpensItsPage() {
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
@@ -19,7 +27,7 @@ final class BotChatTests: XCTestCase {
         XCTAssertTrue(app.element("agent.page").waitForExistence(timeout: 10), "a tap opens the page of the bot")
     }
 
-    func testABotsChatOpensAgainFromTheListAndFromTheTab() {
+    func testABotsChatOpensAgainFromTheListAndFromTheMenu() {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let app = XCUIApplication.launchedOnDemoData()
         app.showAgents()
@@ -29,14 +37,15 @@ final class BotChatTests: XCTestCase {
             app.navigationBars.buttons["BackButton"].firstMatch.tap()
             XCTAssertTrue(app.navigationBars["Bots"].waitForExistence(timeout: 5))
         }
-        app.tabBars.buttons["Chat"].tap()
-        XCTAssertTrue(app.navigationBars["Chats"].waitForExistence(timeout: 10))
+        closeBots(app)
         app.openRootMenu()
-        app.buttons["menu.bots"].press(forDuration: 1.2)
+        let bots = app.buttons["menu.bots"]
+        XCTAssertTrue(bots.waitForExistence(timeout: 10), "the menu lists Bots")
+        bots.press(forDuration: 1.2)
         let news = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning news")).firstMatch
-        XCTAssertTrue(news.waitForExistence(timeout: 5), "the list opens over the tab")
+        XCTAssertTrue(news.waitForExistence(timeout: 5), "the list opens over the row")
         news.tap()
-        XCTAssertTrue(app.element("chat.bot").waitForExistence(timeout: 10), "a visit from another tab")
+        XCTAssertTrue(app.element("chat.bot").waitForExistence(timeout: 10), "a visit from the menu")
     }
 
     func testABotsChatIsNotInTheChatsListButSearchFindsIt() {
@@ -47,10 +56,9 @@ final class BotChatTests: XCTestCase {
         XCTAssertTrue(app.element("chat.bot").waitForExistence(timeout: 10), "the chat is made on the first visit")
         app.navigationBars.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Bots"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Chat"].tap()
-        XCTAssertTrue(app.navigationBars["Chats"].waitForExistence(timeout: 10))
+        closeBots(app)
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Morning news")).firstMatch
-        XCTAssertFalse(row.waitForExistence(timeout: 2), "the Bots tab lists it already")
+        XCTAssertFalse(row.waitForExistence(timeout: 2), "Bots lists it already")
         let field = app.openChatSearch()
         XCTAssertTrue(field.exists, "the list has a search field")
         field.typeText("Morning news")

@@ -9,6 +9,7 @@ is public. The .p8 never leaves this process.
 """
 
 import base64
+import hashlib
 import importlib.util
 import json
 import os
@@ -25,8 +26,10 @@ API_HOST = "https://api.appstoreconnect.apple.com"
 ENDPOINTS = (
     ("crash", "/v1/apps/{app}/betaFeedbackCrashSubmissions?limit=20&include=build&fields[builds]=version"),
     ("feedback", "/v1/apps/{app}/betaFeedbackScreenshotSubmissions?limit=20"),
-    ("diagnostic", "/v1/apps/{app}/diagnosticSignatures?limit=20"),
 )
+# Apple lists diagnostic signatures (hangs, disk writes, launches) for one build, never for an app.
+BUILDS_PATH = "/v1/builds?filter[app]={app}&sort=-uploadedDate&limit=5&fields[builds]=version"
+SIGNATURES_PATH = "/v1/builds/{build}/diagnosticSignatures?limit=20"
 PRIVATE = {"tester", "firstname", "lastname", "contact"}
 CRASH_LOG_PATH = "/v1/betaFeedbackCrashSubmissions/{id}/crashLog"
 BUILD_PATH = "/v1/builds/{id}?include=preReleaseVersion&fields[builds]=version&fields[preReleaseVersions]=version"
@@ -171,8 +174,7 @@ def issue_title(row: dict) -> str:
         or row["kind"]
     )
     hint = " ".join(str(hint).split())[:80]
-    prefix = "feedback" if row["kind"] == "feedback" else "crash"
-    return sanitize(f"{prefix}(testflight): {hint}")
+    return sanitize(f"{row['kind']}(testflight): {hint}")
 
 
 def sanitize(text: str) -> str:
@@ -311,7 +313,31 @@ def collect(call, auth: str, app_id: str) -> tuple:
             nxt = (payload.get("links") or {}).get("next")
             path = api_path(nxt) if nxt else ""
             pages += 1
-    return rows, errors
+    signatures, failed = collect_signatures(call, auth, app_id)
+    return rows + signatures, errors + failed
+
+
+def collect_signatures(call, auth: str, app_id: str) -> tuple:
+    """The signatures of the newest builds. Apple gives the same backtrace a new id in every build, so the id here comes
+    from the backtrace, and the newest build that has it speaks for the others."""
+    code, payload = call(auth, "GET", BUILDS_PATH.format(app=app_id))
+    if code != 200 or not isinstance(payload, dict):
+        return [], [f"diagnostic builds {code}"]
+    found = {}
+    errors = []
+    for build in payload.get("data") or []:
+        code, page = call(auth, "GET", SIGNATURES_PATH.format(build=build["id"]))
+        number = (build.get("attributes") or {}).get("version") or build["id"]
+        if code != 200 or not isinstance(page, dict):
+            errors.append(f"diagnostic build {number} {code}")
+            continue
+        for row in rows_from(page, "diagnostic"):
+            attributes = row["attributes"]
+            text = f"{attributes.get('diagnosticType')} {attributes.get('signature')}"
+            row["id"] = "signature-" + hashlib.sha256(text.encode()).hexdigest()[:16]
+            attributes["build"] = number
+            found.setdefault(row["id"], row)
+    return list(found.values()), errors
 
 
 def key_file() -> tuple:

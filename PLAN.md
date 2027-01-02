@@ -260,6 +260,7 @@ Ids are stable. Delete a line when the task is done.
 
 **Design Direction A** (iPhone is on tabs; what is left)
 - DA5 Account page: the last-7-days chart. It needs usage per day, which the app does not read from the server. The rest of DA5 is built (no Add Credits, D37).
+- DA8 iPad: a chat picked while a page of an area is open (Extract, a task, a bot) can end as a blank page with Back over the chat (`PadLayoutTests/testAnOpenExtractSurvivesAPickedChat`, verify-ui 53283381009, iPad Pro 13-inch). `Detail` swaps whole `NavigationStack`s, and the split view's column hands the pages of the stack that leaves to the one that comes; a path that refuses them (`chatPath`) leaves the pushed page up. The fix is one stack in `Detail` whose root and path follow `padArea`, with each area only a root in it.
 - DA7 iPad, what is left: Bots in three columns (PD-03: the list stays beside the chat) and a channel with its plan beside it (PD-07, with Channels).
 
 **Release and CI**
