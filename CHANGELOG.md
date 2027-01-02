@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.27](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.26...v0.1.27) (2027-01-02)
+
+
+### Bug Fixes
+
+* **ui:** show the catalog's logo for a provider without a bundled one ([4f17e78](https://github.com/AnyRouterHQ/AnyRouterApp/commit/4f17e78e662f4bc4407d9fe9cf6d5e4d50a0fe80))
+
+
+### Performance
+
+* **remote:** ask for the catalog fields the app reads, and only when they changed ([c701945](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c7019458c8716173c3d58df96262d90059e75516))
+
 ## [0.1.26](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.25...v0.1.26) (2027-01-02)
 
 
