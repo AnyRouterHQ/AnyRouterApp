@@ -138,7 +138,10 @@ struct ChatScreen: View {
     private var header: some View {
         let (name, line, place) = head
         return Menu { headerMenu } label: {
-            ChatHeaderLabel(name: name, line: line, place: bot == nil ? nil : place) { face }
+            ChatHeaderLabel(
+                name: name, line: line, place: bot == nil ? nil : place,
+                symbol: bot != nil || isEverything ? "chevron.right" : "chevron.down"
+            ) { face }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
@@ -155,7 +158,8 @@ struct ChatScreen: View {
         if isEverything {
             let waiting = app.agents.waitingCountWithChannels
             // Who waits goes first, and the tag takes the place of the plain line.
-            let line = waiting == 0 && tag != nil ? nil : ChannelPanelLogic.everythingLine(waiting: waiting)
+            let line = waiting > 0 ? ChannelPanelLogic.everythingLine(waiting: waiting)
+                : tag == nil ? String(localized: "Knows every channel") : nil
             return (String(localized: "Everything"), [line, tag].compactMap(\.self).joined(separator: " · "), nil)
         }
         let hasReply = chat?.thread?.messages.contains(where: { $0.role == .assistant }) ?? false

@@ -417,7 +417,8 @@ struct ShellModelTests {
             shell.detailPath = [page]
             #expect(shell.detailPath.isEmpty)
         }
-        #expect(shell.agentPath == [.agent("a")] && shell.taskPath == ["t"] && shell.openApps.path == [.extract] && shell.artifactPath == [artifact])
+        #expect(shell.agentPath.isEmpty && shell.taskPath.isEmpty, "the next pick starts those areas again")
+        #expect(shell.openApps.path == [.extract] && shell.artifactPath == [artifact], "neither a picked chat nor its writes clear a page")
         shell.pick(.area(.tasks))
         shell.detailPath = [.bots(.agent("b")), .apps(.paper), .artifact(artifact)]
         #expect(shell.detailPath.isEmpty && shell.openApps.path == [.extract], "pages that are left over from another area")
