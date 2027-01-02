@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.29](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.28...v0.1.29) (2027-01-02)
+
+
+### Features
+
+* **auth:** add Sign in with Apple entitlement and App Store release tooling ([#130](https://github.com/AnyRouterHQ/AnyRouterApp/issues/130)) ([33ad44a](https://github.com/AnyRouterHQ/AnyRouterApp/commit/33ad44a6ae75b976838c41673eb45b79576adfc4))
+* **chat:** show a rocket going round a dial while a model gets ready ([#128](https://github.com/AnyRouterHQ/AnyRouterApp/issues/128)) ([c6ba18f](https://github.com/AnyRouterHQ/AnyRouterApp/commit/c6ba18ffb74bc817c5a46039321364898c9c5a6f))
+
 ## [0.1.28](https://github.com/AnyRouterHQ/AnyRouterApp/compare/v0.1.27...v0.1.28) (2027-01-02)
 
 
