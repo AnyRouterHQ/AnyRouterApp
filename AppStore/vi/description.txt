@@ -3,7 +3,7 @@ Chat với AI trên iPhone và iPad, không có mạng vẫn dùng được. Any
 CHẠY TRÊN MÁY
 • Apple Intelligence: chat với model có sẵn trên máy. Không cần tài khoản, nhưng cần máy được hỗ trợ và đã bật Apple Intelligence.
 • Model mở: tải model GGUF hoặc MLX về rồi chat offline. App cho biết model nào hợp với máy bạn trước khi tải.
-• Các model này tạo câu trả lời ngay trên máy. Tìm trên web được bật sẵn: khi câu hỏi cần thông tin mới, tối đa 300 ký tự trong tin nhắn của bạn, hoặc từ khóa do model viết, được gửi tới Exa (exa.ai). App hỏi bạn trước khi gửi, và bạn có thể tắt tìm kiếm.
+• Các model này tạo câu trả lời ngay trên máy. Tìm trên web được bật sẵn: khi câu hỏi cần thông tin mới, tối đa 300 ký tự trong tin nhắn của bạn, hoặc từ khóa do model viết, được gửi tới Exa (exa.ai). App xin phép bạn trước lần tìm đầu tiên, và bạn có thể tắt tìm kiếm.
 
 TRÊN ĐÁM MÂY (KHÔNG BẮT BUỘC)
 • Đăng nhập AnyRouter để dùng model của nhiều hãng với một tài khoản.
