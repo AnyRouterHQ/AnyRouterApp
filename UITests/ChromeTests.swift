@@ -57,7 +57,9 @@ final class ChromeTests: XCTestCase {
         XCTAssertFalse(app.buttons["chat.new"].exists, "the start screen has no conversation to leave")
         header.tap()
         XCTAssertTrue(app.buttons["Instructions for this chat"].waitForExistence(timeout: 5), "the chat's menu stays on the start screen")
-        XCTAssertFalse(app.buttons["New chat"].exists && UIDevice.current.userInterfaceIdiom == .phone, "without New chat")
+        // The head of a fresh chat is named "New chat" too, and it is not the menu's item.
+        let item = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "New chat", "chat.more")).firstMatch
+        XCTAssertFalse(item.exists && UIDevice.current.userInterfaceIdiom == .phone, "without New chat")
     }
 
     func testRoundButtonGoesVoiceThenSendThenStop() {

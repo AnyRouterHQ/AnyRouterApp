@@ -41,7 +41,7 @@ enum ARPalette {
 
 extension EnvironmentValues {
     /// The bubble of what the user wrote. The chat of a bot sets the color of its face.
-    @Entry var bubbleFill = ARPalette.bubble
+    @Entry var bubbleFill: Color = ARPalette.bubble
 }
 
 extension ContextUse.Part {

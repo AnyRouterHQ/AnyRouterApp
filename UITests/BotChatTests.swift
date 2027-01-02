@@ -51,7 +51,8 @@ final class BotChatTests: XCTestCase {
         app.element("agents.row.demo-agent-news").tap()
         XCTAssertTrue(botChatIsOpen(app), "the chat is made on the first visit")
         app.revealSidebar(whenVisible: app.staticTexts["Explain Swift actors"])
-        let row = app.buttons.matching(NSPredicate(
+        // Only the panel's list: the head of the chat that it covers is in the tree too, with the same name.
+        let row = app.collectionViews["chats.list"].buttons.matching(NSPredicate(
             format: "label CONTAINS %@ AND NOT identifier BEGINSWITH %@", "Morning news", "panel.bot.")).firstMatch
         XCTAssertFalse(row.exists, "it has its own row above the chats already")
         app.openChatSearch().typeText("Morning news")

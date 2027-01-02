@@ -56,9 +56,12 @@ struct ChannelPanel: View {
                 ChannelSearchResults(
                     query: query, threads: threads, now: now, summaries: summaries, editing: $editing, file: $file, failure: $failure)
             } else {
-                channels
-                // The foot would cover half the screen at these sizes. Over the chats, because nobody finds it under them.
-                if typeSize.isAccessibilitySize { Section { foot } }
+                // A search starts from every chat: over the keyboard, the channels and the foot left none of them in sight.
+                if !shell.isSearchPresented {
+                    channels
+                    // The foot would cover half the screen at these sizes. Over the chats, because nobody finds it under them.
+                    if typeSize.isAccessibilitySize { Section { foot } }
+                }
                 ThreadSections(
                     sections: ThreadListLogic.sections(
                         from: threads, includesBots: !AgentsEntry.isShown, except: shell.everythingID),
@@ -69,7 +72,7 @@ struct ChannelPanel: View {
         .listStyle(.plain)
         .accessibilityIdentifier("chats.list")
         .safeAreaBar(edge: .bottom, spacing: 0) {
-            if !typeSize.isAccessibilitySize, !isSearching {
+            if !typeSize.isAccessibilitySize, !shell.isSearchPresented {
                 VStack(alignment: .leading, spacing: 0) {
                     Divider().padding(.bottom, 8)
                     foot

@@ -28,6 +28,52 @@ struct ChatScreen: View {
     }
 
     var body: some View {
+        content
+            .toolbar { bar }
+            .navigationBarTitleDisplayMode(.inline)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: chat?.messages.isEmpty)
+            .task(id: shell.selectedThreadID) {
+                prepare()
+                applyInbound()
+            }
+            .onAppear {
+                isShown = true
+                // A popover presented in the turn its chat appears is dropped.
+                if shell.takeChooseModelRequest() { Task { @MainActor in shell.isModelPickerPresented = true } }
+            }
+            .onDisappear {
+                isShown = false
+                OpenChatsStore.shared.close(screen: screenID)
+            }
+            // On a window that already shows the fresh chat the task above does not run again.
+            .onChange(of: shell.inbound?.id) { applyInbound() }
+            // A chat restored at launch can open before the device models are listed: its waiting run goes on once they are, and
+            // Context has a window to measure.
+            .onChange(of: models.models.map(\.id)) {
+                chat?.resumeWaitingRun()
+                chat?.refreshContext()
+            }
+            // An agent's run that stopped to ask while its chat is open shows its card at once.
+            .onChange(of: app.agents.waitingAgentIDs) { chat?.resumeWaitingRun() }
+            .toolApprovalDialog(app.toolApprovals) { callID in
+                isAskedElsewhere || chat?.messages.last?.toolSteps.contains { $0.call.id == callID } ?? false
+            }
+            .alert("Rename chat", isPresented: $showsRename) {
+                TextField("Title", text: $renameText)
+                    .accessibilityIdentifier("chat.rename.field")
+                Button("Cancel", role: .cancel) {}
+                Button("Save") {
+                    if let thread = chat?.thread { ThreadActions.rename(thread, to: renameText) }
+                }
+                .accessibilityIdentifier("chat.rename.save")
+            }
+            .sheet(isPresented: $showsInstructions) {
+                ChatInstructionsSheet(current: chat?.chatInstructions, global: settings.systemPrompt) { chat?.setChatInstructions($0) }
+            }
+    }
+
+    /// Outside `body`, whose chain of modifiers is long for the type checker.
+    private var content: some View {
         Group {
             if let chat {
                 ChatContent(chat: chat, presets: app.presets,
@@ -37,49 +83,18 @@ struct ChatScreen: View {
                 Color.clear
             }
         }
-        .background(botColor.map { ARPalette.wash($0) }, ignoresSafeAreaEdges: .all)
-        .environment(\.bubbleFill, botColor.map { ARPalette.bubble($0) } ?? ARPalette.bubble)
-        .toolbar { bar }
-        .navigationBarTitleDisplayMode(.inline)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: chat?.messages.isEmpty)
-        .task(id: shell.selectedThreadID) {
-            prepare()
-            applyInbound()
-        }
-        .onAppear {
-            isShown = true
-            // A popover presented in the turn its chat appears is dropped.
-            if shell.takeChooseModelRequest() { Task { @MainActor in shell.isModelPickerPresented = true } }
-        }
-        .onDisappear {
-            isShown = false
-            OpenChatsStore.shared.close(screen: screenID)
-        }
-        // On a window that already shows the fresh chat the task above does not run again.
-        .onChange(of: shell.inbound?.id) { applyInbound() }
-        // A chat restored at launch can open before the device models are listed: its waiting run goes on once they are, and
-        // Context has a window to measure.
-        .onChange(of: models.models.map(\.id)) {
-            chat?.resumeWaitingRun()
-            chat?.refreshContext()
-        }
-        // An agent's run that stopped to ask while its chat is open shows its card at once.
-        .onChange(of: app.agents.waitingAgentIDs) { chat?.resumeWaitingRun() }
-        .toolApprovalDialog(app.toolApprovals) { callID in
-            isAskedElsewhere || chat?.messages.last?.toolSteps.contains { $0.call.id == callID } ?? false
-        }
-        .alert("Rename chat", isPresented: $showsRename) {
-            TextField("Title", text: $renameText)
-                .accessibilityIdentifier("chat.rename.field")
-            Button("Cancel", role: .cancel) {}
-            Button("Save") {
-                if let thread = chat?.thread { ThreadActions.rename(thread, to: renameText) }
-            }
-            .accessibilityIdentifier("chat.rename.save")
-        }
-        .sheet(isPresented: $showsInstructions) {
-            ChatInstructionsSheet(current: chat?.chatInstructions, global: settings.systemPrompt) { chat?.setChatInstructions($0) }
-        }
+        .background(wash, ignoresSafeAreaEdges: .all)
+        .environment(\.bubbleFill, bubbleFill)
+    }
+
+    private var wash: Color {
+        guard let botColor else { return .clear }
+        return ARPalette.wash(botColor)
+    }
+
+    private var bubbleFill: Color {
+        guard let botColor else { return ARPalette.bubble }
+        return ARPalette.bubble(botColor)
     }
 
     // MARK: - Header
