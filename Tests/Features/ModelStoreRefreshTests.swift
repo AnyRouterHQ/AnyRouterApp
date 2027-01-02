@@ -93,6 +93,16 @@ struct ModelStoreRefreshTests {
         #expect(store.models(of: .image).map(\.wireID) == ["example/image-1"])
     }
 
+    @Test func anAnswerWithoutChatModelsReplacesTheEarlierList() async {
+        let registry = ModelRegistry()
+        registry.register(ScriptedListingEngine(source: .anyrouter, models: [cloud], script: ListingScript()))
+        let store = ModelStore(registry: registry, defaults: testDefaults())
+        await store.refresh()
+        registry.register(FakeKindsEngine(kinds: [.decision: [cloud]]))
+        await store.refresh()
+        #expect(store.models.isEmpty && store.models(of: .decision) == [cloud])
+    }
+
     @Test func aFailedRefreshSaysWhyTheOtherKindsAreMissing() async {
         let script = ListingScript()
         let store = make(cloudScript: script)
