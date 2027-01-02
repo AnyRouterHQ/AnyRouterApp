@@ -17,6 +17,7 @@ struct MessageRow: View {
     @Environment(AppState.self) private var app
     @Environment(AppSettings.self) private var settings
     @Environment(\.modelContext) private var context
+    @Environment(\.bubbleFill) private var bubbleFill
     @State private var report = ReplyReportPrompt()
 
     init(message: MessageRecord, isStreamingThis: Bool, showsRegenerate: Bool,
