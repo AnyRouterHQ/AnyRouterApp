@@ -17,7 +17,8 @@
 // Env: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, APPLE_TEAM_ID, IOS_DIST_P12
 // (base64), IOS_DIST_P12_PASSWORD, PROFILES ("bundle=Profile name,..."),
 // CAPABILITIES ("bundle=ASSOCIATED_DOMAINS+...", optional: what the bundle's
-// entitlements claim; a missing one is turned on and the profile remade),
+// entitlements claim; a missing one is turned on, and a profile that does not
+// carry the entitlement is remade),
 // EXPORT_OPTIONS (path of the export options plist to write).
 
 import { execFileSync } from "node:child_process";
@@ -41,6 +42,16 @@ const CAPABILITIES = new Map(
     .filter(([bundle, caps]) => bundle && caps)
     .map(([bundle, caps]) => [bundle, caps.split("+").map((c) => c.trim()).filter(Boolean)])
 );
+
+// What each name in CAPABILITIES puts in a profile, and how the App ID has to be set up for it.
+const CAPABILITY = {
+  ASSOCIATED_DOMAINS: { entitlement: "com.apple.developer.associated-domains" },
+  APPLE_ID_AUTH: {
+    entitlement: "com.apple.developer.applesignin",
+    // "Enable as a primary App ID": this app is not grouped under another one.
+    settings: [{ key: "APPLE_ID_AUTH_APP_CONSENT", options: [{ key: "PRIMARY_APP_CONSENT" }] }],
+  },
+};
 
 function token() {
   const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -104,25 +115,35 @@ async function certificateId(p12) {
   return match.id;
 }
 
-/** Turns on the capabilities the bundle's entitlements claim. True when one was missing: a profile made before it lacks it. */
-async function ensureCapabilities(bundle) {
-  const wanted = CAPABILITIES.get(bundle.attributes.identifier) ?? [];
-  if (!wanted.length) return false;
+/** Turns on, and sets up, the capabilities the bundle's entitlements claim. */
+async function ensureCapabilities(bundle, wanted) {
+  if (!wanted.length) return;
   const { data } = await asc("GET", `/v1/bundleIds/${bundle.id}/bundleIdCapabilities`);
-  const have = new Set(data.map((c) => c.attributes.capabilityType));
-  let added = false;
-  for (const capabilityType of wanted.filter((c) => !have.has(c))) {
-    await asc("POST", "/v1/bundleIdCapabilities", {
-      data: {
-        type: "bundleIdCapabilities",
-        attributes: { capabilityType },
-        relationships: { bundleId: { data: { type: "bundleIds", id: bundle.id } } },
-      },
-    });
-    summary(`Turned on ${capabilityType} for ${bundle.attributes.identifier}.`);
-    added = true;
+  for (const capabilityType of wanted) {
+    const { settings } = CAPABILITY[capabilityType];
+    const have = data.find((c) => c.attributes.capabilityType === capabilityType);
+    if (!have) {
+      await asc("POST", "/v1/bundleIdCapabilities", {
+        data: {
+          type: "bundleIdCapabilities",
+          attributes: { capabilityType, settings },
+          relationships: { bundleId: { data: { type: "bundleIds", id: bundle.id } } },
+        },
+      });
+      summary(`Turned on ${capabilityType} for ${bundle.attributes.identifier}.`);
+    } else if (settings?.some((s) => !have.attributes.settings?.some((h) => h.key === s.key))) {
+      await asc("PATCH", `/v1/bundleIdCapabilities/${have.id}`, {
+        data: { type: "bundleIdCapabilities", id: have.id, attributes: { capabilityType, settings } },
+      });
+      summary(`Set up ${capabilityType} for ${bundle.attributes.identifier}.`);
+    }
   }
-  return added;
+}
+
+/** The entitlements the profile lacks. Its plist is stored as text inside the signed file. */
+function missingEntitlements(p, wanted) {
+  const content = Buffer.from(p.attributes.profileContent, "base64").toString("latin1");
+  return wanted.map((c) => CAPABILITY[c].entitlement).filter((key) => !content.includes(`<key>${key}</key>`));
 }
 
 /** The bundle's App Store profile with that certificate, made once and reused. */
@@ -130,15 +151,16 @@ async function profile(certId, bundleId, name) {
   const bundles = await asc("GET", `/v1/bundleIds?filter[identifier]=${bundleId}&limit=20`);
   const bundle = bundles.data.find((b) => b.attributes.identifier === bundleId);
   if (!bundle) throw new Error(`No bundle id ${bundleId} in App Store Connect`);
-  const stale = await ensureCapabilities(bundle);
+  const wanted = CAPABILITIES.get(bundleId) ?? [];
+  await ensureCapabilities(bundle, wanted);
   const found = await asc(
     "GET",
     `/v1/profiles?filter[name]=${encodeURIComponent(name)}&include=certificates&limit=20`
   );
   for (const p of found.data.filter((p) => p.attributes.name === name)) {
     const certs = p.relationships?.certificates?.data?.map((c) => c.id) ?? [];
-    if (!stale && p.attributes.profileState === "ACTIVE" && certs.includes(certId)) return p;
-    // Expired, invalid, made for another certificate, or made before a capability was turned on: replace it.
+    if (p.attributes.profileState === "ACTIVE" && certs.includes(certId) && !missingEntitlements(p, wanted).length) return p;
+    // Invalid, made for another certificate, or without an entitlement the app claims: replace it.
     await asc("DELETE", `/v1/profiles/${p.id}`);
   }
   const made = await asc("POST", "/v1/profiles", {
@@ -151,12 +173,16 @@ async function profile(certId, bundleId, name) {
       },
     },
   });
+  const missing = missingEntitlements(made.data, wanted);
+  if (missing.length) throw new Error(`The new profile "${name}" lacks ${missing.join(", ")}. Check the capabilities of ${bundleId} in the Apple Developer portal.`);
   summary(`Made the App Store profile "${name}" (first run, or the old one was replaced).`);
   return made.data;
 }
 
 async function profiles() {
   if (!PROFILES.length) throw new Error('Set PROFILES, for example "com.example.app=Example App Store CI".');
+  const unknown = [...CAPABILITIES.values()].flat().filter((c) => !Object.hasOwn(CAPABILITY, c));
+  if (unknown.length) throw new Error(`CAPABILITIES names ${unknown.join(", ")}: add it to CAPABILITY in ci-signing.mjs.`);
   const p12 = writeP12();
   try {
     const certId = await certificateId(p12);

@@ -6,6 +6,8 @@ unless APPLY=1: it reads every field first and prints what it would change; SUBM
 It never answers a declaration, agreement, export compliance, age rating or trader question, never changes the price and
 cancels a waiting submission only for the version named in WITHDRAW: whatever blocks a submission prints a BLOCKED line
 and exits 1.
+WAITING=1 is for the time a version is with Apple: it reports what App Store Connect holds for that version, and with
+APPLY=1 writes only its promotional text and uploads the art in AppStore/art/ to the Asset Library. It submits nothing.
 Secrets (the API key, the review contact phone, the demo account) come from the environment and are never printed.
 """
 
@@ -377,6 +379,16 @@ def fill_availability(store: Store, excluded: frozenset = frozenset()):
     }, f"availability: {len(ids) - len(excluded & set(ids))} of {len(ids)} territories")
 
 
+def send_parts(data: bytes, operations: list):
+    """The upload half of Apple's reserve, upload, commit: PUT each part to the address the reservation gave."""
+    for op in operations:
+        part = data[op["offset"]: op["offset"] + op["length"]]
+        req = urllib.request.Request(op["url"], data=part, method=op["method"],
+                                     headers={h["name"]: h["value"] for h in op.get("requestHeaders") or []})
+        with urllib.request.urlopen(req, timeout=120):
+            pass
+
+
 def upload_set(store: Store, loc_id: str, display: str, files: list):
     sets = store.get(f"/v1/appStoreVersionLocalizations/{loc_id}/appScreenshotSets?filter[screenshotDisplayType]={display}") or []
     shot_set = sets[0] if sets else store.send("POST", "/v1/appScreenshotSets", {"data": {"type": "appScreenshotSets",
@@ -401,12 +413,7 @@ def upload_set(store: Store, loc_id: str, display: str, files: list):
             f"{display}: reserve {path.name}")
         if not made:
             continue
-        for op in made["attributes"].get("uploadOperations") or []:
-            part = data[op["offset"]: op["offset"] + op["length"]]
-            req = urllib.request.Request(op["url"], data=part, method=op["method"],
-                                         headers={h["name"]: h["value"] for h in op.get("requestHeaders") or []})
-            with urllib.request.urlopen(req, timeout=120):
-                pass
+        send_parts(data, made["attributes"].get("uploadOperations") or [])
         store.send("PATCH", f"/v1/appScreenshots/{made['id']}", {"data": {"type": "appScreenshots", "id": made["id"],
             "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}},
             f"{display}: commit {path.name}")
@@ -583,6 +590,107 @@ def submit(store: Store, version_row, version: str) -> int:
     return 0
 
 
+def compared(current: dict, wanted: dict) -> str:
+    changed = differing(current, wanted)
+    return "matches AppStore/" if not changed else f"differs in {', '.join(changed)}"
+
+
+def report_listing(store: Store, cfg: dict, texts: dict, row: dict):
+    """Reads only: what App Store Connect holds for one version. Review contact and demo account show as set or empty."""
+    attrs = row["attributes"]
+    print(f"version {attrs.get('versionString')}: {state_of(row)}")
+    print(f"copyright: {attrs.get('copyright')!r}, release type: {attrs.get('releaseType')}")
+    build = store.get(f"/v1/appStoreVersions/{row['id']}/build")
+    print(f"build: {build['attributes'].get('version') if build else 'none'}")
+    for info in store.get(f"/v1/apps/{store.app}/appInfos") or []:
+        for loc in store.get(f"/v1/appInfos/{info['id']}/appInfoLocalizations") or []:
+            text = texts.get(loc["attributes"].get("locale"))
+            if text:
+                wanted = {"name": text["name"], "subtitle": text["subtitle"], "privacyPolicyUrl": cfg["privacyPolicyUrl"]}
+                print(f"{loc['attributes']['locale']} app info ({info['attributes'].get('state')}): "
+                      f"{compared(loc['attributes'], wanted)}")
+    for loc in store.get(f"/v1/appStoreVersions/{row['id']}/appStoreVersionLocalizations") or []:
+        have = loc["attributes"]
+        text = texts.get(have.get("locale"))
+        if text:
+            wanted = {"description": text["description"], "keywords": text["keywords"],
+                      "promotionalText": text["promotionalText"], "supportUrl": cfg["supportUrl"],
+                      "marketingUrl": cfg["marketingUrl"]}
+            print(f"{have['locale']} version text and URLs: {compared(have, wanted)}")
+        for kind, sets, items, type_key in (
+                ("screenshots", "appScreenshotSets", "appScreenshots", "screenshotDisplayType"),
+                ("previews", "appPreviewSets", "appPreviews", "previewType")):
+            found = store.get(f"/v1/appStoreVersionLocalizations/{loc['id']}/{sets}") or []
+            counts = [f"{s['attributes'].get(type_key)} {len(store.get(f'/v1/{sets}/{s['id']}/{items}') or [])}" for s in found]
+            print(f"{have.get('locale')} {kind}: {', '.join(counts) or 'none'}")
+    detail = (store.get(f"/v1/appStoreVersions/{row['id']}/appStoreReviewDetail") or {}).get("attributes") or {}
+    notes = (STORE / "review_notes.txt").read_text(encoding="utf-8").strip()
+    print("review: " + ", ".join(f"{key} {'set' if detail.get(key) else 'empty'}"
+                                 for key in ("contactFirstName", "contactEmail", "contactPhone", "demoAccountName", "notes")))
+    print(f"review notes: {compared(detail, {'notes': notes})}")
+
+
+def art_name(path: Path, data: bytes) -> str:
+    """The name in the Asset Library carries the content, so a second run uploads nothing and new art is a new asset."""
+    return f"{path.stem}-{hashlib.md5(data).hexdigest()[:8]}"
+
+
+def upload_art(store: Store, files: list, wait=time.sleep):
+    """Put creative assets (header and search art) into the Asset Library. Never places or submits them."""
+    library = store.get(f"/v1/apps/{store.app}/assetLibrary")
+    if not library:
+        store.problems.append("art: the app has no Asset Library")
+        return
+    have = {row["attributes"].get("referenceName"): row["attributes"].get("state")
+            for row in store.get(f"/v1/appAssetLibraries/{library['id']}/images?limit=200") or []}
+    for name, state in sorted(have.items(), key=str):
+        print(f"asset library: {name}: {state}")
+    for path in files:
+        data = path.read_bytes()
+        name, size = art_name(path, data), "x".join(map(str, png_size(data[:32])))
+        if name in have:
+            print(f"art {name}: already in the library ({have[name]})")
+            continue
+        made = store.send("POST", "/v1/appAssetLibraryImages", {"data": {"type": "appAssetLibraryImages",
+            "attributes": {"fileName": path.name, "fileSize": len(data), "category": "CREATIVE_ASSETS", "referenceName": name},
+            "relationships": {"assetLibrary": {"data": {"type": "appAssetLibraries", "id": library["id"]}}}}},
+            f"art {name} ({size}): reserve")
+        if not made:
+            continue
+        send_parts(data, made["attributes"].get("uploadOperations") or [])
+        if store.send("PATCH", f"/v1/appAssetLibraryImages/{made['id']}", {"data": {"type": "appAssetLibraryImages",
+                "id": made["id"], "attributes": {"uploaded": True}}}, f"art {name}: commit") is None:
+            continue
+        for _ in range(12):
+            now = (store.get(f"/v1/appAssetLibraryImages/{made['id']}") or {}).get("attributes") or {}
+            if now.get("state") not in {"AWAITING_UPLOAD", "UPLOAD_COMPLETE"}:
+                break
+            wait(5)
+        print(f"art {name}: {now.get('state')} {now.get('stateDetails') or ''}".rstrip())
+        if now.get("state") == "FAILED":
+            store.problems.append(f"art {name}: App Store Connect could not process it")
+
+
+def fill_waiting(store: Store, cfg: dict, texts: dict) -> int:
+    """While a version is with Apple: report it, keep its promotional text current and stock the Asset Library."""
+    rows = store.get(f"/v1/apps/{store.app}/appStoreVersions?filter[platform]=IOS&limit=20") or []
+    row = next((r for r in rows if state_of(r) in IN_FLIGHT), None)
+    if not row:
+        print("no version is with Apple; run without waiting to fill the next one")
+        return 0
+    report_listing(store, cfg, texts, row)
+    # Promotional text is the one store field Apple lets change in this state.
+    for loc in store.get(f"/v1/appStoreVersions/{row['id']}/appStoreVersionLocalizations") or []:
+        text = texts.get(loc["attributes"].get("locale"))
+        if text:
+            store.patch("appStoreVersionLocalizations", loc, {"promotionalText": text["promotionalText"]},
+                        f"{loc['attributes']['locale']} promo text")
+    upload_art(store, sorted((STORE / "art").glob("*.png")))
+    for problem in store.problems:
+        print(f"- {problem}")
+    return 1 if store.problems else 0
+
+
 def main() -> int:
     client = load_client()
     apply = os.environ.get("APPLY") == "1"
@@ -596,6 +704,8 @@ def main() -> int:
     auth = client.token(os.environ["ASC_KEY_PATH"], os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"])
     store = Store(client, auth, apply)
     print(f"{'Applying' if apply else 'Dry run'} for version {version}")
+    if os.environ.get("WAITING") == "1":
+        return fill_waiting(store, cfg, texts)
     if submitting:
         old = os.environ.get("WITHDRAW", "").strip()
         if old:

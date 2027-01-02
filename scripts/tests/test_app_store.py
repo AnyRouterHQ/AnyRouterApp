@@ -356,6 +356,39 @@ class WithdrawTests(unittest.TestCase):
             self.assertEqual((stopped, client.writes), ("", []))
 
 
+class WaitingTests(unittest.TestCase):
+    """While a version is with Apple only the promo text and unsubmitted library art may be written."""
+
+    def run_waiting(self, apply, art=()):
+        client = FakeClient({
+            ("GET", "/v1/apps/app1/appStoreVersions"): ok([version_row(state="WAITING_FOR_REVIEW")]),
+            ("GET", "/v1/appStoreVersions/v1/appStoreVersionLocalizations"): ok(
+                [{"id": "l1", "attributes": {"locale": "en-US", "description": "old", "promotionalText": "old"}}]),
+            ("GET", "/v1/apps/app1/assetLibrary"): ok({"id": "lib1"}),
+            ("GET", "/v1/appAssetLibraries/lib1/images"): ok(
+                [{"id": "i1", "attributes": {"referenceName": name, "state": "PREPARE_FOR_SUBMISSION"}} for name in art]),
+            ("PATCH", "/v1/appStoreVersionLocalizations/l1"): ok({}),
+        })
+        target = store.Store(client, "auth", apply)
+        texts = {"en-US": {"name": "n", "subtitle": "s", "description": "new", "keywords": "k", "promotionalText": "new"}}
+        with contextlib.redirect_stdout(io.StringIO()):
+            store.fill_waiting(target, {"privacyPolicyUrl": "p", "supportUrl": "s", "marketingUrl": "m"}, texts)
+        return client
+
+    def test_a_dry_run_writes_nothing(self):
+        self.assertEqual(self.run_waiting(apply=False).writes, [])
+
+    def test_apply_writes_the_promo_text_alone_and_submits_nothing(self):
+        writes = self.run_waiting(apply=True).writes
+        self.assertEqual(writes[0][2]["data"]["attributes"], {"promotionalText": "new"})
+        self.assertFalse([path for _, path, _ in writes if "reviewSubmission" in path or "Placement" in path])
+
+    def test_art_already_in_the_library_is_not_uploaded_again(self):
+        art = store.STORE / "art" / "universal.png"
+        client = self.run_waiting(apply=True, art=[store.art_name(art, art.read_bytes())])
+        self.assertFalse([path for _, path, _ in client.writes if "appAssetLibraryImages" in path])
+
+
 class AvailabilityTests(unittest.TestCase):
     """The owner keeps the app out of some territories (China); every run must hold that, not reopen it."""
 
