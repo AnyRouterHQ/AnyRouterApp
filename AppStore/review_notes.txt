@@ -12,7 +12,11 @@ Payments: there are no in-app purchases. AnyRouter credits are bought only on th
 
 Content safety: cloud model replies are filtered by the model providers and governed by https://anyrouter.dev/terms. Report a reply: long-press the reply text > Report Reply, choose a reason; the report (model, request id, reason, no chat text) goes to AnyRouter and is reviewed within 24 hours. Support contact: Settings > About > Contact Support, https://anyrouter.dev/ios#support.
 
-Permissions: camera to attach a photo, microphone and speech recognition for dictation (recognized on the device). Photos use the system picker.
+Permissions: camera to take photos for a message or a decision and to scan pages; microphone and speech recognition for dictation (recognized on the device). Attaching photos uses the system picker. Photo library access is asked only for the find-photos tool, which reads date, size and kind, never a picture. AlarmKit sets, lists and cancels alarms when the user asks in chat; setting or cancelling asks first.
+
+Web search: signed out, with an on-device model, or without an AnyRouter search tool, the search words go to Exa (exa.ai), and the app asks before the first use.
+
+Save to AnyRouter: on by default for a bot made while signed in. The bot's setup, instructions, memory, schedules and run summaries are saved to the account. It can be turned off on the bot's page.
 
 Background time: the app uses background time only to run a bot at a time that the user set. In Bots the user makes a bot and gives it a schedule. When a scheduled run is due, the app asks iOS for a background refresh or processing task, runs what is due, and ends. In time that is left Apple's model on the device may tidy the bot's own notes, at most once a day. Without a schedule that is turned on, it asks for no background time. iOS decides when a task runs, so a notification also says that a run is due, and opening the app runs it. A run that needs the user's approval stops and waits.
 

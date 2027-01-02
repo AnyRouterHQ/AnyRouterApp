@@ -91,7 +91,7 @@ targets:
         BGTaskSchedulerPermittedIdentifiers:
           - oneni.anyr.app.agents.refresh
           - oneni.anyr.app.agents.processing
-        NSCameraUsageDescription: AnyRouter uses the camera to attach a photo to a message.
+        NSCameraUsageDescription: AnyRouter uses the camera to take photos for a message or a decision, and to scan pages.
         NSPhotoLibraryUsageDescription: AnyRouter looks up the date, size and kind of your photos when you ask it to find them. It never reads a picture.
         NSAlarmKitUsageDescription: AnyRouter sets alarms on this device when you ask it to.
         NSMicrophoneUsageDescription: AnyRouter uses the microphone to turn your speech into text on this device.

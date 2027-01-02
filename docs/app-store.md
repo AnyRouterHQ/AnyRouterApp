@@ -46,6 +46,7 @@ The API cannot set these.
 
 | Data type | Linked to the user | Purposes | Why |
 |---|---|---|---|
+| Contact Info › Name | Yes | App Functionality | The AnyRouter account |
 | Contact Info › Email Address | Yes | App Functionality | The AnyRouter account |
 | Identifiers › User ID | Yes | App Functionality | The AnyRouter account |
 | User Content › Photos or Videos | Yes | App Functionality | Photos attached to a cloud chat |
@@ -53,7 +54,7 @@ The API cannot set these.
 | Search History | No | App Functionality | Web search queries (Exa without an account) |
 | Diagnostics › Crash Data | No | App Functionality, Analytics | Opt-in crash reports (Sentry) |
 | Diagnostics › Performance Data | No | Analytics | Opt-in timings (Sentry) |
-| Usage Data › Product Interaction | No | Analytics | Opt-in event counts (Sentry) |
+| Usage Data › Product Interaction | Yes | App Functionality, Analytics | Cloud requests logged against the account; opt-in event counts (Sentry) |
 
 **Availability.** Pricing and Availability: untick the Mac (Apple silicon) and Apple Vision Pro availability. Neither is
 tested (`mac.yml` only compiles).
