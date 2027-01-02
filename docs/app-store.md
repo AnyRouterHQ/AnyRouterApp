@@ -96,9 +96,18 @@ The API cannot set these.
 **Availability.** Pricing and Availability: untick the Mac (Apple silicon) and Apple Vision Pro availability. Neither is
 tested (`mac.yml` only compiles).
 
-**Sign in with Apple** (App Review 4.8). The anyrouter.dev sign-in page offers Google and GitHub, so it also needs Apple:
-in Apple Developer, create a Services ID and a Sign in with Apple key for anyrouter.dev; in the Clerk dashboard, User &
-Authentication › Social connections › Apple, turn it on for production with that Services ID, Team ID, Key ID and key.
-The app needs no change: it signs in through the web page.
+**Sign in with Apple** (App Review 4.8). The app signs in with Clerk's native sheet, which offers Google and GitHub, so it
+must also offer Apple. It is native only: no Services ID and no Sign in with Apple key. The anyrouter.dev sign-in page
+hides the Apple button.
+
+1. The app ships the entitlement; the TestFlight job turns the capability on ([testflight.md](testflight.md)).
+2. The Clerk production instance has the Native API on and the app `oneni.anyr.app` registered.
+3. Only when a build with the entitlement **and** the web change that hides the button are both live: in the Clerk
+   dashboard, User & Authentication › Social connections › Apple, add it for production with bundle ID `oneni.anyr.app`.
+4. Owner, for users who choose Hide My Email: Apple's relay delivers mail only from registered senders. In Apple
+   Developer, Services › Sign in with Apple for Email Communication, register the sender that the Clerk Apple connection
+   shows as **Email Source for Apple Private Email Relay**, and any other domain or address AnyRouter mails users from.
+   Each needs SPF or DKIM ([Apple](https://developer.apple.com/help/account/capabilities/configure-private-email-relay-service/),
+   [Clerk](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/apple)).
 
 **Submit.** Open the version, check the listing, press **Add for Review**, then **Submit**. Or run `gh workflow run app-store.yml -f apply=true -f submit=true` (with `apply` unticked it only runs the checks). It first stops when a review is already under way (the same version with the same build: it says so and passes; anything else in flight prints `BLOCKED: in flight`; it cancels a review only when `-f withdraw=<version>` names the version, that version still waits, and the new build can be submitted). It then refuses, with a `BLOCKED` line and a failed job, when the build has no export compliance answer, the fill left an item open, or App Store Connect answers the submit with an agreement, EU DSA trader status, App Privacy or other state error (its text is printed whole). It never answers a declaration, agreement, export compliance, age rating or trader question and never changes the price. Those answers stay with the owner in App Store Connect.
