@@ -45,8 +45,10 @@ jobs:
           xcodebuild -version
           echo "XCODE_BUILD=$(xcodebuild -version | awk '/^Build version/ {print $3}')" >> "$GITHUB_ENV"
 
-      # First, so the first boot's data migration runs beside the download and the build, not inside the test step.
-      - name: Pick and boot an iPhone simulator
+      # The first boot of a Simulator migrates its data for 2 to 3 minutes (run 53283381009). It runs beside the downloads
+      # instead of inside the test step, and then shuts down: an idle Simulator holds memory the build needs (the build of
+      # run 53301785077 took 1292 s beside one, 730 s without).
+      - name: Migrate an iPhone simulator
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
           import json, sys
@@ -60,7 +62,8 @@ jobs:
           sys.exit(1)')
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
           echo "Using simulator $UDID"
-          xcrun simctl boot "$UDID"
+          nohup bash -c "xcrun simctl bootstatus $UDID -b; echo \"first boot took \$SECONDS s\"; xcrun simctl shutdown $UDID; touch $RUNNER_TEMP/sim-ready" \
+            > "$RUNNER_TEMP/first-boot.log" 2>&1 &
 
       # Built packages are reused only by the same Xcode and the same build settings, so this key belongs to this job.
       # The repository has 10 GB of cache: no other workflow saves DerivedData for the Simulator.
@@ -74,6 +77,7 @@ jobs:
           key: ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
           restore-keys: |
             ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
+            ci-sim-${{ env.XCODE_BUILD }}-
 
       # project.yml's preGenCommand builds tinyasr from source (Rust, three targets) unless this pinned build is there.
       - uses: actions/cache@v6
@@ -106,18 +110,41 @@ jobs:
         run: |
           grep -n -E "error:" build.log | sort -u -t: -k2 | cut -c1-500 | head -60 || true
 
-      # A fresh Simulator is "Booted" long before it can start an app: on a hosted runner the first launch inside
-      # xcodebuild once waited 9 minutes. Wait for the boot to finish and start the app once, each step timed.
-      - name: Warm up the simulator
+      # Saved before the tests: a run that is cancelled or fails later still leaves the next one its packages. The app's own
+      # output is rebuilt on every run (a checkout gives every source a new time), so only the packages' is worth the space;
+      # the rest stands aside meanwhile. A new key appears only when a package version, project.yml or Xcode changes.
+      - name: Set the app's output aside
+        id: aside
+        if: >-
+          ${{ github.event_name != 'pull_request' &&
+              steps.dd.outputs.cache-matched-key != format('ci-sim-{0}-{1}-{2}', env.XCODE_BUILD, hashFiles('project.yml'), hashFiles('SourcePackages/workspace-state.json')) }}
+        run: |
+          rm -rf DerivedData/Logs DerivedData/Index.noindex
+          mkdir -p "$RUNNER_TEMP/aside"
+          for d in DerivedData/Build/Intermediates.noindex/AnyRouter.build DerivedData/Build/Products/*/AnyRouter.app; do
+            [ ! -d "$d" ] || { echo "$d" >> "$RUNNER_TEMP/aside/list"; mv "$d" "$RUNNER_TEMP/aside/$(basename "$d")"; }
+          done
+          du -sh SourcePackages DerivedData
+
+      - name: Save SwiftPM and DerivedData
+        if: ${{ steps.aside.outcome == 'success' }}
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            SourcePackages
+            DerivedData
+          key: ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-${{ hashFiles('SourcePackages/workspace-state.json') }}
+
+      - name: Put the app's output back
+        if: ${{ steps.aside.outcome == 'success' }}
+        run: while read -r d; do mv "$RUNNER_TEMP/aside/$(basename "$d")" "$d"; done < "$RUNNER_TEMP/aside/list"
+
+      - name: Boot the simulator
         timeout-minutes: 12
         run: |
-          step() { local t=$SECONDS; "$@"; echo "warm-up: $2 $3 took $((SECONDS - t))s"; }
-          step xcrun simctl bootstatus "$SIM_UDID" -b
-          step xcrun simctl install "$SIM_UDID" DerivedData/Build/Products/Debug-iphonesimulator/AnyRouter.app
-          step xcrun simctl launch "$SIM_UDID" oneni.anyr.app
-          xcrun simctl terminate "$SIM_UDID" oneni.anyr.app
-          # The tests start from an app that never ran.
-          xcrun simctl uninstall "$SIM_UDID" oneni.anyr.app
+          until [ -f "$RUNNER_TEMP/sim-ready" ]; do sleep 1; done
+          tail -n 4 "$RUNNER_TEMP/first-boot.log"
+          xcrun simctl bootstatus "$SIM_UDID" -b | tail -n 3
 
       - name: Test
         timeout-minutes: 15
@@ -200,27 +227,6 @@ jobs:
           path: TestResults.xcresult
           retention-days: 7
 
-      # The app's own output is rebuilt on every run (a checkout gives every source a new time), so only the packages'
-      # is worth the space. A new key appears only when a package version, project.yml or Xcode changes.
-      - name: Trim DerivedData
-        id: trim
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.build.outcome == 'success' }}
-        run: |
-          rm -rf DerivedData/Build/Intermediates.noindex/AnyRouter.build DerivedData/Build/Products/*/AnyRouter.app \
-            DerivedData/Build/ProfileData DerivedData/Logs DerivedData/Index.noindex
-          du -sh SourcePackages DerivedData
-
-      - name: Save SwiftPM and DerivedData
-        if: >-
-          ${{ !cancelled() && steps.trim.outcome == 'success' &&
-              steps.dd.outputs.cache-matched-key != format('ci-sim-{0}-{1}-{2}', env.XCODE_BUILD, hashFiles('project.yml'), hashFiles('SourcePackages/workspace-state.json')) }}
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            SourcePackages
-            DerivedData
-          key: ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-${{ hashFiles('SourcePackages/workspace-state.json') }}
-
 
   # The Simulator build above cannot see device-only code (MLX has no Simulator build), so a phone-only break once
   # stayed green here and failed only in device-ipa (46128267685). This job compiles for a device, unsigned, no tests,
@@ -251,6 +257,7 @@ jobs:
           key: ci-device-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
           restore-keys: |
             ci-device-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
+            ci-device-${{ env.XCODE_BUILD }}-
 
       # project.yml's preGenCommand builds tinyasr from source (Rust, three targets) unless this pinned build is there.
       - uses: actions/cache@v6
@@ -352,7 +359,7 @@ jobs:
 
       - name: Trim device DerivedData
         id: trim
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.build.outcome == 'success' }}
         run: |
           rm -rf DerivedDataDevice/Build/Intermediates.noindex/AnyRouter.build DerivedDataDevice/Build/Products/*/AnyRouter.app \
             DerivedDataDevice/Logs DerivedDataDevice/Index.noindex

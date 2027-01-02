@@ -63,6 +63,24 @@ jobs:
         if: inputs.xcode == '27'
         run: .github/scripts/ensure-metal-toolchain.sh
 
+      # CI's packages, read only: CI alone saves them (AGENTS.md, Actions cache).
+      - name: Restore SwiftPM and DerivedData
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            SourcePackages
+            DerivedData
+          key: ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
+          restore-keys: |
+            ci-sim-${{ env.XCODE_BUILD }}-${{ hashFiles('project.yml') }}-
+            ci-sim-${{ env.XCODE_BUILD }}-
+
+      # project.yml's preGenCommand builds tinyasr from source (Rust, three targets) unless this pinned build is there.
+      - uses: actions/cache@v6
+        with:
+          path: Packages/TinyASRBinary/CTinyASR.xcframework
+          key: tinyasr-${{ runner.os }}-${{ hashFiles('scripts/tinyasr-build.sh') }}
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -104,6 +122,8 @@ jobs:
             -destination "platform=iOS Simulator,id=$IPHONE_UDID" \
             -derivedDataPath DerivedData \
             -clonedSourcePackagesDirPath SourcePackages \
+            -showBuildTimingSummary \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO | tail -n 100
 
       - name: Run journeys

@@ -30,4 +30,5 @@ runs:
         fi
         sudo xcode-select -s "$XCODE/Contents/Developer"
         xcodebuild -version
+        echo "XCODE_BUILD=$(xcodebuild -version | awk '/^Build version/ {print $3}')" >> "$GITHUB_ENV"
         xcodebuild -showsdks | grep -i iphoneos
